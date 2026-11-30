@@ -7,7 +7,6 @@ import { CloseIcon } from '@/components/icons'
 import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
 import { DayPicker } from '@/features/ideate/day-picker'
-import { SHOOT_TIMES } from '@/features/shoot/model'
 import { addDays, todayDate } from '@/lib/dates'
 
 import { useCalendarPlace } from './calendar-view'
@@ -299,17 +298,20 @@ export function EventForm({
               const start = e.target.value || null
               edit({
                 start,
-                end: start ? (draft.end && draft.end > start ? draft.end : hourAfter(start)) : null,
+                // An end the event has stays where the event runs over a night: it may be earlier.
+                end: start
+                  ? draft.end && (draft.end > start || (several && draft.lastDay > draft.day))
+                    ? draft.end
+                    : hourAfter(start)
+                  : null,
               })
             }}
             className={SELECT}
           >
             <option value="">All day</option>
-            {[...new Set([...SHOOT_TIMES, ...(draft.start ? [draft.start] : [])])]
-              .sort()
-              .map((t) => (
-                <option key={t}>{t}</option>
-              ))}
+            {[...new Set([...TIMES, ...(draft.start ? [draft.start] : [])])].sort().map((t) => (
+              <option key={t}>{t}</option>
+            ))}
           </select>
           {draft.start && (
             <>

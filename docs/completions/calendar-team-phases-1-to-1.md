@@ -59,7 +59,7 @@ Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web
 
 ### Review
 
-Eight passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
+Nine passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
 a multi-day event with a start and no end in the feed, months the brands' runs of weeks do not
 reach, a failed load that offered a reset, the other brands not reloading on a change, a last day
 over a year out, focus into and back out of the dialogs, the token of `calendar.feed_owner` in
@@ -69,8 +69,8 @@ the log of a signed-in call, the address left in the browser after sign-out, and
 
 - A feed answers 30 reads a minute; more get a 429. The count is per feed, not per address, so
   a calendar server that reads many feeds never spends one person's reads, nor share links'.
-- "+ New" in the all-brands view makes the shoot or the event for the brand picked before; the
-  event form names that brand.
+- "+ New" in the all-brands view makes a post, a shoot or an event for the brand picked before; the
+  menu and the event form name that brand.
 - The dialog moves the focus in and back but does not trap Tab.
 - The static demo's calendar link is local only: no server makes or serves it.
 

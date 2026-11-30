@@ -13,6 +13,9 @@ import { FORMAT_LABEL } from '@/features/publish/model'
 import { postersOf, sendsOf } from '@/features/publish/publishers'
 import { NewShootForm } from '@/features/shoot/new-shoot'
 
+import { BrandMark } from '@/components/brand-mark'
+
+import { useCalendarPlace } from './calendar-view'
 import { Dialog } from './event-form'
 import { useBrand } from './posts-store'
 import { openTeamEvent } from './team-events'
@@ -38,7 +41,8 @@ export function NewMenu({
   /** A phone's round "+". */
   compact?: boolean
 }) {
-  const { brand } = useBrand()
+  const { brand, brands } = useBrand()
+  const all = useCalendarPlace().all && brands.length > 1 && !compact
   const sends = sendsOf(useConnections(brand.id))
   const stories = useStoryAccounts(brand.id)
   const [open, setOpen] = React.useState(false)
@@ -81,6 +85,13 @@ export function NewMenu({
           aria-label="New"
           className="bb-menu absolute top-11 right-0 z-30 flex w-[200px] origin-top-right flex-col rounded-[12px] bg-page p-1 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
         >
+          {/* On the calendar of all brands, what is made is for the brand picked last: say so. */}
+          {all && (
+            <span className="flex items-center gap-2 px-2.5 pt-2 pb-1.5 text-[12px] text-ink-4">
+              <BrandMark brandId={brand.id} size={16} />
+              {brand.name}
+            </span>
+          )}
           {FORMATS.map((f) => {
             const posters = postersOf(sends, f, stories)
             // Something posts, but not this: planned on the calendar, never sent.

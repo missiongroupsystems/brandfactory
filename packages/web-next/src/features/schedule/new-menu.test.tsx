@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetConnections } from '@/features/connections/connections-store'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
+import { setCalendarPlace } from './calendar-view'
 import { NewMenu } from './new-menu'
 
 // A wide screen: the editor is a dialog.
@@ -83,5 +84,12 @@ describe('the New menu', () => {
     const dialog = screen.getByRole('dialog', { name: 'New shoot' })
     expect(within(dialog).getByRole('button', { name: 'Add shoot' })).toBeInTheDocument()
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('names the brand it makes for on the calendar of all brands', () => {
+    setCalendarPlace({ all: true })
+    const menu = open()
+    expect(menu).toHaveTextContent('Casa Vostra')
+    setCalendarPlace({ all: false })
   })
 })
