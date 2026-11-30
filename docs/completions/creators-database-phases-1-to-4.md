@@ -19,7 +19,8 @@ deployed.
 - `influencer_contacts`: email, phone, address, dietary needs. Its own table, behind the
   company's walls. Only `influencer.contact_read` reads it, and its rule
   `influencer.by_a_person` refuses an agent (403 `PERSON_ONLY`). No list, no job and no other
-  move answers it, so the tag job's model never gets it.
+  move answers it, so the tag job's model never gets it. The moves that write it mark those
+  fields `secret`, so the call log keeps none of them.
 - `influencer_engagements`: one engagement or invitation of a creator: `name`, `kinds` (event,
   gifting, tasting, paid, other), `on_date`, `brand_id` (the creator's company's; a brand that goes
   leaves the record with no brand), `rsvp` (invited, accepted, declined, backup, attended), `fee`,
@@ -58,7 +59,7 @@ deployed.
   once; engagements are written by key, and what a row leaves empty stays as the team set it. A row one of whose accounts is no creator is refused (409
   `NOT_A_CREATOR`).
 - Internal, for the stats job: `influencer.stats_due` and `influencer.stats_set`. The picture
-  run's follower count now counts as the account's stats (`influencer.picture_set`).
+  run's follower count fills only an account with no stats yet (`influencer.picture_set`).
 - `influencer.import` (the old script's move) refuses an account that is no creator, so it never
   adds one again. `influencer.tag_due` and `influencer.picture_due` leave such accounts out.
 

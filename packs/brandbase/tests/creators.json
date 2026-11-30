@@ -242,6 +242,26 @@
               }
             ]
           }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where op in ('influencer.contact_edit', 'influencer.sheet_row') and (input::text like '%example.com%' or input::text like '%9000%' or input::text like '%pork%' or input::text like '%1 Road%')",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select input ->> 'email' as email from packs.op_calls where op = 'influencer.contact_edit' order by id limit 1",
+          "expect": {
+            "rows": [
+              {
+                "email": "(secret)"
+              }
+            ]
+          }
         }
       ]
     },
