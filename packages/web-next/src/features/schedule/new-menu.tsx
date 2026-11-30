@@ -83,7 +83,7 @@ export function NewMenu({
         <div
           role="menu"
           aria-label="New"
-          className="bb-menu absolute top-11 right-0 z-30 flex w-[200px] origin-top-right flex-col rounded-[12px] bg-page p-1 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
+          className="bb-menu absolute top-11 right-0 z-40 flex w-[200px] origin-top-right flex-col rounded-[12px] bg-page p-1 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
         >
           {/* On the calendar of all brands, what is made is for the brand picked last: say so. */}
           {all && (
