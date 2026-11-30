@@ -18,7 +18,7 @@
         "type": "string",
         "minLength": 2,
         "maxLength": 2048,
-        "pattern": "^(https?://|/(?![/\\\\]))"
+        "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f])(https?://|/(?![/\\\\]))"
       },
       "name": {
         "type": ["string", "null"],

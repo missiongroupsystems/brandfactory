@@ -498,6 +498,32 @@
           "input": {
             "brand": "casa",
             "id": "x",
+            "src": "/\t/evil.example/x.png",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "/media/x.png\n",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
             "src": "javascript:alert(1)",
             "name": null
           },

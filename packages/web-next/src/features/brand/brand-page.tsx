@@ -137,9 +137,16 @@ function LineField() {
     if (!dirty) return
     const next = lineOf(line)
     setText(next)
-    if (dirty && next !== brand.line) setLine(brand.id, next)
+    if (next !== brand.line) setLine(brand.id, next)
     setDirty(false)
   }
+  // Typing not yet saved when the field goes (another brand picked, another page) is saved then:
+  // React runs no blur on the way out.
+  const unsaved = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => {
+    unsaved.current = dirty ? () => setLine(brand.id, lineOf(line)) : null
+  }, [dirty, line, brand.id, setLine])
+  React.useEffect(() => () => unsaved.current?.(), [])
   return (
     <textarea
       ref={field}
@@ -148,12 +155,10 @@ function LineField() {
       aria-label="Brand line"
       placeholder="One line about the brand"
       onChange={(e) => {
-        // At most 120 characters as the pack counts them, so a long paste stops where it shows.
-        setText(
-          Array.from(e.target.value.replace(/[\r\n]+/g, ' '))
-            .slice(0, 120)
-            .join(''),
-        )
+        // At most 120 characters as the pack counts them, so a long paste stops where it shows:
+        // past that, the field holds the line as it will be saved.
+        const typed = e.target.value.replace(/[\r\n]+/g, ' ')
+        setText(Array.from(lineOf(typed + 'x')).length > 120 ? lineOf(typed) : typed)
         setDirty(true)
       }}
       onBlur={save}
@@ -173,11 +178,16 @@ function LineField() {
   )
 }
 
-/** An address a tile draws: http(s), a path on this host, or the browser's own copy. */
-const DRAWABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
+/**
+ * An address a tile draws: http(s), a path on this host, or the browser's own copy, with no control
+ * character (a browser drops a tab, so `/<tab>/host` would be another host).
+ */
+// eslint-disable-next-line no-control-regex
+const DRAWABLE = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
 /** An address Download may open: a file of this app, the web or the browser, never a script. */
-const SAVABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
+// eslint-disable-next-line no-control-regex
+const SAVABLE = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
 type Look = 'a' | 'b'
 

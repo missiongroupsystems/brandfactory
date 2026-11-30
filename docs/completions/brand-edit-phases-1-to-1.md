@@ -25,8 +25,9 @@ migration `0033_brand_logos.sql`.
     has none. A logo already gone answers the kit as it is. The stored file stays.
   - `kit.logo` now replaces the main logo in its place among the logos; a brand with none gets it
     as its first.
-  - Every logo address must start with `http://`, `https://` or a single `/`. A `blob:`,
-    `data:`, `javascript:` or `//host` address is refused (`kit.logo` refused only `blob:`).
+  - Every logo address must start with `http://`, `https://` or a single `/`, and hold no
+    control character. A `blob:`, `data:`, `javascript:`, `//host` or `/\host` address is
+    refused (`kit.logo` refused only `blob:`).
 - **Web.**
   - The line under the brand's name is a field in place, as the Creators sidebar edits a name.
     A press puts the cursor in it; Enter or leaving saves a line that changed; Escape puts the
@@ -112,6 +113,11 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
    characters as it is typed; the field fits its height again when the window's width changes;
    a step of the add queue that throws takes its tile away and says so; a screen reader read each
    logo's name twice, now once, from the image ("…, main logo" for the main one).
+10. Round 10: a tab or a newline in a logo address passed the "this host" rule (a browser drops
+    it, so `/<tab>/host` is `//host`), now refused by the moves and drawn by no tile; typing not
+    yet saved when another brand was picked was lost, now saved; a long paste with runs of spaces
+    stopped early. Not changed: two `kit.logo_add` calls with one id and two addresses at once,
+    since `kit.found` locks the kit first and they run one after the other.
 
 ### Known limits
 
