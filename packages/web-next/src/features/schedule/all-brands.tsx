@@ -513,7 +513,7 @@ function Agenda({
             <div className="flex min-w-0 flex-col gap-1">
               <SharedEvents events={shared.get(day.date) ?? []} className="max-w-[320px]" />
               {list.length === 0 ? (
-                <span className="flex h-6 items-center text-[12px] text-ink-5">Nothing yet</span>
+                <span aria-hidden="true" className="h-6" />
               ) : (
                 list.map((item) => (
                   <ItemLine

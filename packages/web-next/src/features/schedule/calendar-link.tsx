@@ -129,8 +129,8 @@ export function CalendarLink() {
   return (
     <div className="flex flex-col gap-3 text-[13px]">
       <p className="text-ink-3">
-        Subscribe to this link in Google Calendar or Lark. It shows shoots, events and scheduled
-        posts for all your brands.
+        Add it to Google Calendar or Lark to see the shoots, events and scheduled posts of all your
+        brands.
       </p>
       {link.state === 'loading' && <span className="h-9" />}
       {link.state === 'failed' && (

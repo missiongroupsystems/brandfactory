@@ -148,7 +148,7 @@ export function Dialog({
         className="bb-menu relative flex w-[400px] flex-col gap-4 rounded-[16px] bg-page p-5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[15px] font-medium">{title}</span>
+          <span className="text-[14px] font-medium">{title}</span>
           <button
             ref={shut}
             type="button"
