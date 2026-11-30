@@ -77,6 +77,77 @@ describe('the inbox', () => {
     expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull()
   })
 
+  describe('a screen that turns out to be a phone', () => {
+    // The first paint is the desktop's, which opens a message; then the phone's query matches.
+    const desktop = window.matchMedia
+    let phone = false
+    let listeners: Array<() => void> = []
+    beforeEach(() => {
+      phone = false
+      listeners = []
+      window.matchMedia = (query: string) =>
+        ({
+          matches: query === '(max-width: 767px)' && phone,
+          addEventListener: (_: string, cb: () => void) => listeners.push(cb),
+          removeEventListener() {},
+        }) as unknown as MediaQueryList
+    })
+    afterEach(() => {
+      window.matchMedia = desktop
+    })
+    const turnPhone = () =>
+      act(() => {
+        phone = true
+        listeners.forEach((cb) => cb())
+      })
+
+    it('shows the list first', () => {
+      page()
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      turnPhone()
+      expect(screen.queryByRole('article', { name: /Rachel Tan/ })).toBeNull()
+      expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
+    })
+
+    it('closes a message the desktop opened by itself after one the person opened', () => {
+      // The person opens a message and replies; the desktop opens the next one by itself; the
+      // screen narrows: the list comes back.
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
+      pick(0)
+      fireEvent.click(send())
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+      expect(screen.getByRole('article')).toBeInTheDocument()
+      expect(screen.queryByRole('article', { name: /Aisha Rahman/ })).toBeNull()
+      turnPhone()
+      expect(screen.queryByRole('article')).toBeNull()
+    })
+
+    it('forgets a message the person opened once they go back from it', () => {
+      // The first message, opened and closed on a phone, then opened by the desktop by itself.
+      phone = true
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Rachel Tan/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Inbox$|Back/ }))
+      act(() => {
+        phone = false
+        listeners.forEach((cb) => cb())
+      })
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      turnPhone()
+      expect(screen.queryByRole('article')).toBeNull()
+    })
+
+    it('keeps a message the person opened (a tablet turned, a window made narrow)', () => {
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
+      turnPhone()
+      expect(screen.getByRole('article', { name: /Aisha Rahman/ })).toBeInTheDocument()
+    })
+  })
+
   it('writes the reply for the picked direction, then another for the next one', () => {
     page()
     fireEvent.click(directions()[0]!)

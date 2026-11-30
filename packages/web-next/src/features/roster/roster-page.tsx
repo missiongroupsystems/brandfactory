@@ -382,7 +382,7 @@ function Select({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-[132px] min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-auto max-md:pr-7 max-md:pl-3.5"
+        className="h-9 w-[132px] min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-auto max-md:pr-7 max-md:pl-3.5 max-md:[field-sizing:content]"
       >
         {plain.map((o) => (
           <option key={o.value} value={o.value}>

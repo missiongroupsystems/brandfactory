@@ -479,7 +479,11 @@ function DayList({
       aria-label={day ? dayWords(day.date) : undefined}
       className={`mx-auto flex max-w-[760px] flex-col gap-1 border-t border-(--cal-line) pt-4 ${day?.past ? 'opacity-60' : ''}`}
     >
-      <SharedEvents events={events} className="max-w-[320px] pb-1" />
+      {/* Each event as wide as its name: a day's list has no columns for a bar to span. */}
+      <SharedEvents
+        events={events}
+        className="max-w-[min(320px,100%)] items-start self-start pb-1 [&>*]:max-w-full"
+      />
       {list.map((item) => (
         <ItemLine
           key={`${item.brandId}-${item.key}`}

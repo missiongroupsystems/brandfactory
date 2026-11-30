@@ -85,6 +85,20 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
   const messages = messagesOf(brand.id)
   const [filter, setFilter] = React.useState<InboxFilter>('all')
   const [selected, setSelected] = React.useState<string | null>(null)
+  // The first paint is the desktop's (`usePhone`), which opens a message by itself: once the
+  // screen turns out to be a phone, that message closes, so the list comes first. A message the
+  // person opened stays open (a tablet turned, a window made narrow).
+  const [chosen, setChosen] = React.useState<string | null>(null)
+  /** A message the page opens or closes itself (Back, a filter, a reply sent): not chosen. */
+  const pick = (id: string | null) => {
+    setSelected(id)
+    setChosen(null)
+  }
+  const [wasPhone, setWasPhone] = React.useState(phone)
+  if (phone !== wasPhone) {
+    setWasPhone(phone)
+    if (phone && selected !== chosen) setSelected(null)
+  }
   const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set())
   const { open, noise } = queue(messages, done, filter)
   const staying = open.filter((m) => !leaving.has(m.id))
@@ -107,7 +121,7 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
   function leave(id: string, act: () => void) {
     setLeaving((s) => new Set(s).add(id))
     // On a phone the list comes back, so the reply is seen to leave it.
-    setSelected(phone ? null : nextAfter(staying, id))
+    pick(phone ? null : nextAfter(staying, id))
     window.setTimeout(() => {
       act()
       setLeaving((s) => {
@@ -129,7 +143,10 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
       current={current?.id === m.id}
       leaving={leaving.has(m.id)}
       sentTo={routed[m.id]}
-      onOpen={() => setSelected(m.id)}
+      onOpen={() => {
+        setSelected(m.id)
+        setChosen(m.id)
+      }}
     />
   )
 
@@ -145,7 +162,7 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
             aria-pressed={on}
             onClick={() => {
               setFilter(f.value)
-              setSelected(null)
+              pick(null)
             }}
             className={`h-7 text-[12.5px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`}
           >
@@ -214,7 +231,7 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
           {/* The open message: beside the list on a desktop, over it on a phone. */}
           {current &&
             (phone ? (
-              <FullScreen onBack={() => setSelected(null)}>
+              <FullScreen onBack={() => pick(null)}>
                 <Thread
                   key={current.id}
                   m={current}

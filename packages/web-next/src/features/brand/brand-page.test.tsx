@@ -179,6 +179,26 @@ describe('editing the kit', () => {
     expect(logos.queryByRole('img', { name: 'casa-mono.png' })).toBeNull()
   })
 
+  it('rings the main logo only once there is another logo beside it', () => {
+    ;(URL as { createObjectURL?: (f: Blob) => string }).createObjectURL = () => 'blob:ring'
+    URL.revokeObjectURL = () => undefined
+    open()
+    const logos = within(screen.getByRole('region', { name: 'Logos' }))
+    // The mark and the ring it draws agree.
+    const ringed = () =>
+      logos.getAllByRole('figure').map((f) => {
+        const ring = f.className.includes('shadow-[')
+        expect(f.hasAttribute('data-ringed')).toBe(ring)
+        return ring
+      })
+    // One logo alone is the main one: no mark is needed.
+    expect(ringed()).toEqual([false])
+    fireEvent.change(screen.getByLabelText('Upload logos'), {
+      target: { files: [new File(['x'], 'casa-mono.png', { type: 'image/png' })] },
+    })
+    expect(ringed()).toEqual([true, false])
+  })
+
   it('takes a dropped file only if it is an image', () => {
     ;(URL as { createObjectURL?: (f: Blob) => string }).createObjectURL = () => 'blob:x'
     open()
