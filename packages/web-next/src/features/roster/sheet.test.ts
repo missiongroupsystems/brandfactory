@@ -220,6 +220,57 @@ describe('the KOL sheet', () => {
     ])
   })
 
+  it('previews what the core writes: no account another person holds, no stats over newer ones', () => {
+    const person = (id: string, handle: string, statsAt: string | null): RosterPerson => ({
+      id,
+      orgId: 'co',
+      slug: id,
+      name: id,
+      category: null,
+      status: 'active',
+      accounts: [
+        {
+          platform: 'instagram',
+          handle,
+          followers: 100,
+          engagement: 1,
+          url: null,
+          picture: null,
+          statsAt,
+        },
+      ],
+      brands: [],
+    })
+    const roster = [person('A', 'alice', '2026-11-15T00:00:00.000Z'), person('B', 'bob', null)]
+    const rows = [
+      ['First Name', 'IG handle', 'IG followers', 'TikTok handle', 'Stats last updated'],
+      ['A', 'alice', '90', '', '1/11/2026'],
+      ['A', 'alice', '', 'bob.tt', ''],
+    ]
+    const creators = creatorsOfTables([{ name: 'M', rows }], 'co', BRANDS)
+    expect(previewOf(creators, roster, new Set())[0]).toMatchObject({
+      action: 'update',
+      changes: ['+ @bob.tt'],
+    })
+    const both = creatorsOfTables(
+      [
+        {
+          name: 'M',
+          rows: [
+            ['First Name', 'IG handle', 'TikTok handle', 'ID'],
+            ['A', 'alice', '', 'K'],
+          ],
+        },
+      ],
+      'co',
+      BRANDS,
+    )
+    both[0]!.row.accounts.push({ platform: 'instagram', handle: 'bob' })
+    const [p] = previewOf(both, roster, new Set())
+    expect(p!.changes).not.toContain('+ @bob')
+    expect(p!.problems).toContain('@bob is B’s, left out')
+  })
+
   it('keeps the master row’s fields whatever the order of the tabs', () => {
     const [clara] = creatorsOfTables(
       [

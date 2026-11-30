@@ -565,12 +565,29 @@ export function previewOf(
           : undefined)
     if (!person) return { ...c, action: 'add', changes: [], person: null }
     const changes: string[] = []
+    const problems = [...c.problems]
     for (const g of row.accounts) {
       const a = person.accounts.find((x) => x.platform === g.platform && x.handle === g.handle)
-      if (!a) changes.push(`+ @${g.handle}`)
-      else if (
+      if (!a) {
+        // As the core: an account another person holds stays theirs.
+        const other = ours.find(
+          (p) =>
+            p !== person &&
+            p.accounts.some((x) => x.platform === g.platform && x.handle === g.handle),
+        )
+        if (other) problems.push(`@${g.handle} is ${other.name}’s, left out`)
+        else changes.push(`+ @${g.handle}`)
+        continue
+      }
+      // As the core: the sheet's stats are written only over older ones, or where none are dated.
+      const stored = a.statsAt ? a.statsAt.slice(0, 10) : null
+      const newer = stored === null || (row.stats_at != null && row.stats_at >= stored)
+      const stats = g.followers != null || g.engagement != null
+      if (!newer || !stats) continue
+      if (
         (g.followers != null && g.followers !== a.followers) ||
-        (g.engagement != null && g.engagement !== a.engagement)
+        (g.engagement != null && g.engagement !== a.engagement) ||
+        (row.stats_at != null && row.stats_at !== stored)
       ) {
         changes.push(`@${g.handle} stats`)
       }
@@ -589,6 +606,6 @@ export function previewOf(
     if (row.email || row.phone || row.address || row.dietary) changes.push('contact')
     const n = row.engagements?.length ?? 0
     if (n) changes.push(`${n} engagement${n > 1 ? 's' : ''}`)
-    return { ...c, action: changes.length ? 'update' : 'same', changes, person }
+    return { ...c, problems, action: changes.length ? 'update' : 'same', changes, person }
   })
 }
