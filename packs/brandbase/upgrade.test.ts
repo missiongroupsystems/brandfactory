@@ -168,7 +168,7 @@ describe('migrations 0019 and 0020 on a 1.10.0 database', () => {
       await db.exec(`
         insert into brandbase.organizations (id, name) values ('co', 'Co');
         insert into brandbase.brands (id, name, handle, org_id) values
-          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co'), ('three', 'Three', '@three', 'co');
+          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co');
         insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values
           ('one', 'pinterest', 'p1', 'one.pins', 'sealed', '{"board": "b1"}', 'u'),
           ('two', 'pinterest', 'p2', 'two.pins', 'sealed', '{}', 'u');
@@ -523,7 +523,8 @@ describe('migration 0025 on a database with 0024', () => {
 
 /**
  * Migration 0033 on a 1.21.0 database: each kit's logo becomes its first logo, under the id
- * "logo", and stays its main logo; a kit with no logo keeps none. It can run again.
+ * "logo", and stays its main logo, whatever its address; a kit with no logo keeps none. It can run
+ * again.
  */
 describe('migration 0033 on a 1.21.0 database', () => {
   it("makes each kit's logo its first and main logo, and changes nothing the second time", async () => {
@@ -542,16 +543,17 @@ describe('migration 0033 on a 1.21.0 database', () => {
         insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values
           ('one', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": "/logos/one.png", "name": null}'),
           ('two', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": null, "name": null}'),
-          ('three', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": "javascript:alert(1)", "name": "x"}');
+          ('three', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": "data:image/png;base64,AAAA", "name": "x.png"}');
       `)
       await applyPackMigrations(db, 'brandbase', content.migrations)
       const kits = () =>
         db.query('select brand_id, logo, logos from brandbase.brand_kits order by brand_id')
       const one = { id: 'logo', src: '/logos/one.png', name: null }
+      // An address the logo moves now refuse is kept as it was: nothing is lost.
+      const three = { id: 'logo', src: 'data:image/png;base64,AAAA', name: 'x.png' }
       const after = [
         { brand_id: 'one', logo: one, logos: [one] },
-        // An address the logo moves would refuse is not kept.
-        { brand_id: 'three', logo: { src: null, name: null }, logos: [] },
+        { brand_id: 'three', logo: three, logos: [three] },
         { brand_id: 'two', logo: { src: null, name: null }, logos: [] },
       ]
       expect(await kits()).toEqual(after)

@@ -162,6 +162,9 @@ function LineField() {
   )
 }
 
+/** An address Download may open: a file of this app, the web or the browser, never a script. */
+const SAVABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
+
 type Look = 'a' | 'b'
 
 const noSubscribe = () => () => {}
@@ -289,6 +292,18 @@ function LogoTile({
   const { brand } = useBrand()
   const rising = isUploading(logo.id)
   const name = logo.name ?? `${brand.name} logo`
+  const download: MenuItem = {
+    label: 'Download',
+    act: () => {
+      const a = document.createElement('a')
+      a.href = logo.src
+      a.download = logo.name ?? `${brand.id}-logo.png`
+      // A file on another host cannot be saved by `download`: it opens in a new tab instead.
+      a.target = '_blank'
+      a.rel = 'noopener'
+      a.click()
+    },
+  }
   const items: MenuItem[] = [
     ...(main
       ? []
@@ -301,18 +316,7 @@ function LogoTile({
             },
           },
         ]),
-    {
-      label: 'Download',
-      act: () => {
-        const a = document.createElement('a')
-        a.href = logo.src
-        a.download = logo.name ?? `${brand.id}-logo.png`
-        // A file on another host cannot be saved by `download`: it opens in a new tab instead.
-        a.target = '_blank'
-        a.rel = 'noopener'
-        a.click()
-      },
-    },
+    ...(SAVABLE.test(logo.src) ? [download] : []),
     {
       label: 'Remove',
       act: () => {

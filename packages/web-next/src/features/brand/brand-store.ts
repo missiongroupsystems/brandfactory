@@ -234,7 +234,7 @@ export function addLogos(
       const turn = (turns.get(brandId) ?? Promise.resolve()).then(() =>
         up.then((stored) => {
           uploading.delete(a.id)
-          URL.revokeObjectURL(a.src)
+          URL.revokeObjectURL?.(a.src)
           if (!stored) {
             setKit(brandId, (k) => withoutLogo(k, a.id))
             report(`${a.name} did not upload.`)
@@ -248,7 +248,13 @@ export function addLogos(
           send(brandId, 'POST', '/logos', stored)
         }),
       )
-      turns.set(brandId, turn)
+      // A step that throws still lets the next one run, and its tile still leaves "uploading".
+      turns.set(
+        brandId,
+        turn.catch(() => {
+          uploading.delete(a.id)
+        }),
+      )
     }
   }
   return refusal

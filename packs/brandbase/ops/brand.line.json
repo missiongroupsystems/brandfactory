@@ -19,5 +19,5 @@
   },
   "before": ["brand.reachable"],
   "returns": "one",
-  "sql": "update brandbase.brands b set line = regexp_replace(btrim(:line::text), '\\s+', ' ', 'g') where b.id = :brand returning brandbase.camel(to_jsonb(b)) || jsonb_build_object('createdAt', brandbase.iso(b.created_at)) as result"
+  "sql": "update brandbase.brands b set line = btrim(regexp_replace(:line::text, '\\s+', ' ', 'g')) where b.id = :brand returning brandbase.camel(to_jsonb(b)) || jsonb_build_object('createdAt', brandbase.iso(b.created_at)) as result"
 }

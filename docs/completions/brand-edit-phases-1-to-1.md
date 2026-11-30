@@ -82,11 +82,22 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
    keeps only an address the new moves take; Make main logo puts the focus on Upload; the logo
    of a core before 1.23.0 gets the id `logo`, so its tile is the main one. `kit.logo` reads the
    kit `for update` (the lock `kit.found` takes already covers it).
+3. Round 3: the backfill cleared an old address the moves now refuse, with no copy; it now keeps
+   every address, and Download is offered only for a safe one. A step of the add queue that throws
+   no longer stops the brand's later adds. `brand.line` collapses spaces before it trims, as the
+   page does. A stray brand in the 0019 upgrade test is gone. Not changed: the release numbers
+   (1.23.0, 0033, 2.79.0 were assigned beside another branch's 1.22.0, 0032, 2.78.0); Enter and
+   Escape leave the line field, as the Creators sidebar's fields do; any `http(s)://` host
+   (a known limit).
 
 ### Known limits
 
 - The main logo shows as a round avatar across the app, so a wide wordmark as the main logo is cut
   at the sides there.
 - A removed logo’s stored file stays in storage.
-- Before 1.23.0 a kit logo could hold any address but `blob:`; the migration drops one that is not `http(s)://` or a path on this host, so that brand shows its initials.
+- A logo may still come from any `http(s)://` host, as before; the moves do not check that the
+  address is one of our stored files.
+- Before 1.23.0 a kit logo could hold any address but `blob:`. The migration keeps such an
+  address as it is; the page offers Download only for `http(s)://`, a path on this host, `blob:`
+  or `data:image/`.
 - Logos have no names past their file names, and no order of their own past the order added.
