@@ -1,6 +1,6 @@
 {
   "name": "kit.logo_add",
-  "description": "Keeps one more logo file in the brand's kit, after its others, under the client's id: an uploaded file's address, never a blob: URL. A brand with no main logo gets this one as its main logo. The same id again changes nothing. A brand keeps at most 20 logos.",
+  "description": "Keeps one more logo file in the brand's kit, after its others, under the client's id: an uploaded file's address, never a blob: URL. A brand with no main logo gets this one as its main logo. The same id again with the same address changes nothing; with another address it is refused. A brand keeps at most 20 logos.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -26,7 +26,7 @@
       }
     }
   },
-  "before": ["brand.reachable", "kit.found"],
+  "before": ["brand.reachable", "kit.found", "kit.logo_id_free"],
   "returns": "one",
   "empty": {
     "status": 409,

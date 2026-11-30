@@ -34,8 +34,6 @@ export type Kit = BrandKit & { logo: Logo; logos: KitLogo[] }
 
 /** A brand keeps at most this many logos (the pack's `kit.logo_add`). */
 export const MAX_LOGOS = 20
-/** How long one logo's upload may take before it counts as failed. */
-export const UPLOAD_LIMIT_MS = 3 * 60 * 1000
 /** The largest logo file the page takes. */
 export const MAX_LOGO_BYTES = 20 * 1024 * 1024
 
@@ -69,6 +67,8 @@ let state: State = initial()
 let serial = 0
 /** The ids of logos still on their way up. */
 const uploading = new Set<string>()
+/** For each logo still uploading, what Remove calls to end its wait. */
+const cancels = new Map<string, () => void>()
 /** Per brand, the last logo add in line: each waits for the one picked before it. */
 const turns = new Map<BrandId, Promise<void>>()
 const listeners = new Set<() => void>()
@@ -229,20 +229,20 @@ export function addLogos(
     // The uploads run side by side; the adds go in the order the files were picked, across picks.
     for (const a of added) {
       uploading.add(a.id)
-      // An upload that never answers counts as failed after a while, so it holds no add back.
+      // Remove on a tile still uploading ends its wait at once, so it holds no add back.
       const up = Promise.race([
-        upload(a.file),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('timeout')), UPLOAD_LIMIT_MS),
+        upload(a.file).then(
+          (src) => ({ id: a.id, src, name: a.name }),
+          () => null,
         ),
-      ]).then(
-        (src) => ({ id: a.id, src, name: a.name }),
-        () => null,
-      )
+        new Promise<'removed'>((resolve) => cancels.set(a.id, () => resolve('removed'))),
+      ])
       const turn = (turns.get(brandId) ?? Promise.resolve()).then(() =>
         up.then((stored) => {
           uploading.delete(a.id)
+          cancels.delete(a.id)
           URL.revokeObjectURL?.(a.src)
+          if (stored === 'removed') return
           if (!stored) {
             setKit(brandId, (k) => withoutLogo(k, a.id))
             report(`${a.name} did not upload.`)
@@ -261,6 +261,7 @@ export function addLogos(
         brandId,
         turn.catch(() => {
           uploading.delete(a.id)
+          cancels.delete(a.id)
         }),
       )
     }
@@ -296,7 +297,12 @@ export function makeMainLogo(brandId: BrandId, id: string) {
 
 /** Removes one of the brand's logos. */
 export function dropLogo(brandId: BrandId, id: string) {
-  if (uploading.has(id)) return
+  if (uploading.has(id)) {
+    // Not stored yet: the tile goes, and its file is never added (it may still reach storage).
+    setKit(brandId, (k) => withoutLogo(k, id))
+    cancels.get(id)?.()
+    return
+  }
   const gone = (state[brandId] ?? EMPTY).logos.find((l) => l.id === id)
   setKit(brandId, (k) => withoutLogo(k, id))
   if (gone?.src.startsWith('blob:')) URL.revokeObjectURL(gone.src)
@@ -316,6 +322,7 @@ function newLogoId(brandId: BrandId): string {
 /** For tests. */
 export function resetBrandKit() {
   uploading.clear()
+  cancels.clear()
   turns.clear()
   state = initial()
   listeners.forEach((l) => l())

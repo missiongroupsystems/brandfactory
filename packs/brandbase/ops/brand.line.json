@@ -13,7 +13,7 @@
       "line": {
         "type": "string",
         "maxLength": 120,
-        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
       }
     }
   },

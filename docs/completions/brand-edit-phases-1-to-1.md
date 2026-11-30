@@ -15,9 +15,10 @@ migration `0033_brand_logos.sql`.
 - **Moves.** All for every member of the brand's company (`brand.reachable` and the row rules),
   as its other settings; an outsider gets not-found.
   - `brand.line`: the line under the brand's name, at most 120 characters, no control
-    characters, spaces collapsed, blank allowed.
+    characters (C0, DEL or C1), spaces collapsed, blank allowed.
   - `kit.logo_add`: one more logo under the client's id, after the others. A brand with no main
-    logo gets this one. The same id again changes nothing. At 20 the update itself answers
+    logo gets this one. The same id again with the same address changes nothing; with another
+    address it is refused (`kit.logo_id_free`, 409 `ID_TAKEN`). At 20 the update itself answers
     `TOO_MANY_LOGOS` (409), so two adds at once cannot pass the limit.
   - `kit.logo_main`: makes one the main logo (`kit.logo_found`, 404).
   - `kit.logo_drop`: removes one; the main one hands over to the first of the others, or the brand
@@ -33,7 +34,8 @@ migration `0033_brand_logos.sql`.
     saves through `PUT /brands/:id/line`, and the brand's state sets the line again after a refusal.
   - The Logo section is now Logos. Upload takes several images at once (`multiple`), and a drop of
     several files on the section does the same (the composer's `DropZone`, "Drop to add"). Each
-    logo shows at once from the browser's copy, faded until it is stored; the uploads run side by
+    logo shows at once from the browser's copy, faded until it is stored (its menu then offers
+    Remove only); the uploads run side by
     side and the kit adds them in the order picked. A file that does not upload goes, with one line.
     Only images, at most 20 MB each and 20 a brand; one line says what was left out.
   - Each tile has a menu at its top right, on hover or focus (always on a touch screen): Make main
@@ -92,9 +94,14 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 4. Round 4: a control character pasted in the line was refused by the pack, now a space; Enter
    and Escape no longer take the cursor out of the line field. An upload that never ended held
    back the brand's later adds; see round 5.
-5. Round 5: an upload now counts as failed after 3 minutes, so it holds no add back; a refused
-   line shows the stored line again once the person has saved (it was sent again on blur); the
-   line field shows a focus ring for the keyboard.
+5. Round 5: an upload that never ended held back the brand's later adds; a refused line was sent
+   again on blur, now the stored line shows once the person has saved; the line field shows a
+   focus ring for the keyboard.
+6. Round 6: a 3-minute limit (round 5's first fix) hid an upload that was only slow; now Remove on
+   a tile still uploading takes it away at once and frees the queue, with no limit. `kit.logo_add`
+   with a held id and another address is refused (`ID_TAKEN`, rule `kit.logo_id_free`), never a
+   silent success. The line refuses C1 control characters too. A focus and a blur with no typing
+   save nothing.
 
 ### Known limits
 
@@ -107,5 +114,5 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
   address as it is; the page offers Download only for `http(s)://`, a path on this host, `blob:`
   or `data:image/`.
 - Logos have no names past their file names, and no order of their own past the order added.
-- An upload that does not answer in 3 minutes counts as failed; its file, if it arrives later, is
-  stored but not added.
+- An upload has no time limit. A slow one keeps its tile faded and holds back the brand's later
+  adds; Remove on that tile frees them. A file removed while it uploads may still reach storage.

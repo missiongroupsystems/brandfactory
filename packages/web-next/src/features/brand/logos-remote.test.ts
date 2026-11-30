@@ -43,9 +43,8 @@ describe('logos on the core', () => {
     store.addLogos('casa-vostra', [file('mono.png'), file('wordmark.png')], upload)
     const kit = () => store.kitOf('casa-vostra')
     expect(kit().logos.map((l) => l.name)).toEqual([null, 'mono.png', 'wordmark.png'])
-    // Neither can be picked or removed while it is on its way up.
+    // A file on its way up cannot be the main logo yet.
     store.makeMainLogo('casa-vostra', 'id1')
-    store.dropLogo('casa-vostra', 'id2')
     expect(gate.sent).toEqual([])
 
     done['wordmark.png']!('https://files.test/w.png#photo')
@@ -101,6 +100,22 @@ describe('logos on the core', () => {
       'big.png',
       'small.png',
     ])
+  })
+
+  it('takes away a file still uploading on Remove, and the next pick is added at once', async () => {
+    store.resetBrandKit()
+    gate.sent.length = 0
+    store.addLogos('casa-vostra', [file('stuck.png')], () => new Promise<string>(() => undefined))
+    store.addLogos('casa-vostra', [file('next.png')], async () => '/media/next.png')
+    const stuck = store.kitOf('casa-vostra').logos.find((l) => l.name === 'stuck.png')!
+    store.dropLogo('casa-vostra', stuck.id)
+    await vi.waitFor(() => expect(gate.sent).toHaveLength(1))
+    expect(gate.sent[0]).toMatchObject([
+      'POST',
+      '/brands/casa-vostra/kit/logos',
+      { name: 'next.png' },
+    ])
+    expect(store.kitOf('casa-vostra').logos.map((l) => l.name)).toEqual([null, 'next.png'])
   })
 
   it('takes images only, up to 20 MB each and 20 logos a brand', () => {

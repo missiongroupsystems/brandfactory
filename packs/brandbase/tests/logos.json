@@ -4,7 +4,7 @@
   "as": "member",
   "cases": [
     {
-      "name": "keeps several logos in the order they come, the first as the main logo, for every member of the company",
+      "name": "keeps several logos in the order they come, the first as the main logo, for every member of the company; an id again with another file is refused",
       "steps": [
         {
           "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
@@ -138,6 +138,19 @@
               ],
               "version": 4
             }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/other.png",
+            "name": "other.png"
+          },
+          "expect": {
+            "status": 409,
+            "code": "ID_TAKEN"
           }
         },
         {
@@ -911,6 +924,17 @@
           "input": {
             "brand": "casa",
             "line": "one\ntwo"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
+            "line": "one\u0085two"
           },
           "expect": {
             "status": 400,

@@ -128,10 +128,11 @@ function LineField() {
     el.style.height = `${el.scrollHeight}px`
   }, [line])
   const save = () => {
+    if (!dirty) return
     const next = lineOf(line)
     setText(next)
+    if (dirty && next !== brand.line) setLine(brand.id, next)
     setDirty(false)
-    if (next !== brand.line) setLine(brand.id, next)
   }
   return (
     <textarea
@@ -347,11 +348,12 @@ function LogoTile({
           className="object-contain"
         />
       </span>
-      {!rising && (
+      {
         <span className="absolute top-1 right-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
-          <Menu title={name} items={items} small />
+          {/* A file still uploading can only be removed. */}
+          <Menu title={name} items={rising ? items.slice(-1) : items} small />
         </span>
-      )}
+      }
     </figure>
   )
 }
