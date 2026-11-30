@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { RemoteError } from '@/lib/remote'
+import { CALENDAR_KEY, RemoteError, signOut } from '@/lib/remote'
 
 import { DEFAULT_LAYERS } from '@/data/demo'
 
@@ -40,6 +40,10 @@ describe('the calendar link on the core', () => {
       `https://core.test/calendar/${'a'.repeat(43)}.ics`,
     )
     expect(mocks.request).toHaveBeenCalledWith('POST', '/me/calendar')
+    // Sign-out takes it out of the browser: the next person here never finds it.
+    expect(localStorage.getItem(CALENDAR_KEY)).toContain('a'.repeat(43))
+    signOut()
+    expect(localStorage.getItem(CALENDAR_KEY)).toBeNull()
   })
 
   it('says a link made on another device is there, and makes a new one only on a press', async () => {

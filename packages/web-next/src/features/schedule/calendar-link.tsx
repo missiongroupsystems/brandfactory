@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 
-import { CORE_URL, RemoteError, remote, request, sessionEmail } from '@/lib/remote'
+import { CALENDAR_KEY, CORE_URL, RemoteError, remote, request, sessionEmail } from '@/lib/remote'
 
 /**
  * The person's calendar feed: a secret address that Google Calendar or Lark subscribes to, with
@@ -11,8 +11,8 @@ import { CORE_URL, RemoteError, remote, request, sessionEmail } from '@/lib/remo
  * Another device makes a new one, which stops the old.
  */
 
-/** Where this browser keeps the address it made, by person. */
-const KEY = 'brandbase.calendar'
+/** Where this browser keeps the address it made, by person; sign-out removes it. */
+const KEY = CALENDAR_KEY
 
 interface Kept {
   who: string
@@ -24,13 +24,15 @@ function kept(): Kept | null {
   try {
     const raw = localStorage.getItem(KEY)
     const k = raw ? (JSON.parse(raw) as Kept) : null
-    return k && k.who === sessionEmail() ? k : null
+    // Only a person the session names: with no name, no address is kept for anyone.
+    return k && k.who !== '' && k.who === sessionEmail() ? k : null
   } catch {
     return null
   }
 }
 
 function keep(k: Kept) {
+  if (k.who === '') return
   try {
     localStorage.setItem(KEY, JSON.stringify(k))
   } catch {

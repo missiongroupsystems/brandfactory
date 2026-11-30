@@ -57,6 +57,23 @@ Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web
 - "+ New" lists Post, Reel, Story, then Shoot and Event. Shoot opens the shoot form in a dialog
   (a sheet on a phone). "…" no longer holds New shoot.
 
+### Review
+
+Six passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
+a multi-day event with a start and no end in the feed, months the brands' runs of weeks do not
+reach, a failed load that offered a reset, the other brands not reloading on a change, a last day
+over a year out, focus into and back out of the dialogs, the token of `calendar.feed_owner` in
+the log of a signed-in call, and the address left in the browser after sign-out.
+
+### Known limits
+
+- The feed's requests share the guest limit: 30 a minute per address. Google reads feeds from
+  shared addresses, so many subscribers may see a 429 and keep old data for a while.
+- "+ New" in the all-brands view makes the shoot or the event for the brand picked before; the
+  event form names that brand.
+- The dialog moves the focus in and back but does not trap Tab.
+- The static demo's calendar link is local only: no server makes or serves it.
+
 ### Checked
 
 - Pack tests (`tests/calendar.json`): create, edit (a new first day keeps the length, a null

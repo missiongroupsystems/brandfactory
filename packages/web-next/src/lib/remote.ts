@@ -213,9 +213,18 @@ export const accountEmpty = () =>
 
 export function signOut() {
   writeSession(null)
-  // The next person's account loads afresh; nothing of this one's stays.
+  // The next person's account loads afresh; nothing of this one's stays, nor their calendar
+  // link (`calendar-link.tsx`), which opens their feed with no sign-in.
+  try {
+    localStorage.removeItem(CALENDAR_KEY)
+  } catch {
+    // Storage off: nothing was kept.
+  }
   account = null
 }
+
+/** Where the browser keeps the person's calendar link (`calendar-link.tsx`). */
+export const CALENDAR_KEY = 'brandbase.calendar'
 
 /** Signs out with a full page load: nothing of this account's brands or posts stays in memory. */
 export function leave() {
