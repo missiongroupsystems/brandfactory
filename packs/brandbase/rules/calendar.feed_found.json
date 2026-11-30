@@ -1,0 +1,7 @@
+{
+  "id": "calendar.feed_found",
+  "sql": "select exists (select 1 from brandbase.calendar_feeds f where f.token_hash = brandbase.token_hash(:token)) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "this calendar link is not known"
+}

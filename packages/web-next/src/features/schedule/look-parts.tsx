@@ -257,7 +257,7 @@ export function EventChips({ events }: { events: Week['events'] }) {
     <div className="flex flex-wrap gap-1.5">
       {events.map((e) => (
         <EventChip
-          key={e.shootId ?? e.eventId ?? e.text}
+          key={e.shootId ?? e.eventId ?? e.teamId ?? e.text}
           event={e}
           className="flex h-7 items-center rounded-[7px] px-2.5 text-[13px] font-medium"
         >

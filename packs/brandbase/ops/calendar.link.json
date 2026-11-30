@@ -1,0 +1,17 @@
+{
+  "name": "calendar.link",
+  "description": "When the caller's own calendar feed was made, or not-found when they have none. The address itself shows only when it is made (calendar.link_reset): only its hash is kept.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "before": ["account.exists", "account.active"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('madeAt', brandbase.iso(f.created_at)) as result from brandbase.calendar_feeds f where f.user_id = brandbase.caller()",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "no calendar link yet"
+  }
+}

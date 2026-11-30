@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; the owner's pick of three looks: a grid of days), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 2025 tests by count: 1720 pass, 305 skipped without a Postgres server.
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
@@ -163,6 +164,40 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.80.0 — 2026-11-30
+
+- **Why.** The client's notes on the Schedule: an overview of all brands, events of their own,
+  the calendar in their own calendars (their reference is Lark), and New shoot under "+ New".
+- **All brands.** The brand switcher offers "All brands" on a wide screen's calendar. Every
+  brand's posts, ideas, shoots and events on one calendar, each with its brand's logo; a row of
+  brand toggles filters them, and the stage and layer filters apply. City events and holidays
+  show once. A week or a month is a grid of days, a week's titles on two lines; a day is one
+  list. The owner picked this look (a) of three; the other two are gone. A post or a shoot
+  opens on its own brand.
+- **Our events.** New table `team_events` and moves `event.create`, `event.edit`, `event.drop`
+  for any member of the company; `brand.state` answers `teamEvents`. The events from Mission
+  Events stay read only. On the calendar, an event of the team's opens its editor: name, days,
+  times or all day, Save and Delete.
+- **Calendar link.** "…" ends with "Calendar link": a private address per person,
+  `GET /calendar/<token>.ics` on the server (`packages/connect/src/brandbase/calendar-feed.ts`),
+  with the shoots, both kinds of event and the scheduled and posted posts of every brand the
+  person reaches. Table `calendar_feeds` keeps only the token's SHA-256 hash. The guest move
+  `calendar.feed_owner` checks the hash; the internal `calendar.feed` then reads as the person.
+  `calendar.link` and `calendar.link_reset` (a person only) read and replace it; a reset stops
+  the old address at once. Two-way sync is out of scope.
+- **New.** "+ New" lists Post, Reel, Story, Shoot and Event; "…" no longer holds New shoot.
+- **Checked** with Playwright in Chromium at 1440 px on the static demo, step by step; the feed
+  parsed with `ical.js` and `node-ical` from a test core over HTTP.
+- **Review.** Ten adversarial passes, each by a fresh session; the tenth found nothing. Every finding is fixed
+  with a test where one fits (the hours of a one-day event, a multi-day feed end, months off the
+  run, a failed load never resetting the link, every brand reloaded on a change, focus, the
+  token kept out of the log and out of the browser after sign-out, reads counted per feed, guesses refused per address).
+- **Release.** Production `release` 1.27.0 (people's loadouts follow it; an agent such as Bubbles gets
+  `event.create`, `event.edit`, `event.drop` only through `agent-loadout`, if wanted),
+  then `deploy` for the `/calendar` route. No new setting.
+- **Docs.** `docs/completions/calendar-team-phases-1-to-1.md`, with its plan.
+- **Tests:** 2025 tests by count: 1720 pass, 305 skipped without a Postgres server.
 
 ## 2.79.0 — 2026-11-30
 

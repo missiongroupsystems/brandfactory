@@ -1,0 +1,20 @@
+{
+  "name": "calendar.feed",
+  "description": "What the caller's calendar feed holds, for the server to write as iCalendar: the shoots, the team's own events, the events from Mission Events, and the scheduled and posted posts of every brand the caller reaches, from 93 days back. An event over several days with a start and no end runs to the end of its last day. Internal: the server runs it as the feed's person once the token is checked, and the token must still be theirs.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["token"],
+    "properties": {
+      "token": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,200}$"
+      }
+    }
+  },
+  "internal": true,
+  "secret": ["token"],
+  "before": ["account.exists", "account.active", "calendar.feed_current"],
+  "returns": "one",
+  "sql": "with b as (\n  select b.id, b.name, b.timezone, brandbase.today(b.id, :now::timestamptz) - 93 as since from brandbase.brands b\n),\nitems as (\n  select 'shoot-' || s.id as uid, 'shoot' as kind, b.id as brand, b.name as brand_name, s.title as title,\n    nullif(s.place, '') as place, brandbase.instant(s.day, s.start, b.timezone) as starts,\n    brandbase.instant(s.day, s.\"end\", b.timezone) as ends, null::date as day, null::date as last_day,\n    s.updated_at as updated\n  from brandbase.shoots s join b on b.id = s.brand_id where s.day >= b.since\n  union all\n  select 'team-' || e.id, 'event', b.id, b.name, e.name, null,\n    case when e.start is not null then brandbase.instant(e.day, e.start, b.timezone) end,\n    case when e.start is null then null\n      when e.\"end\" is not null then brandbase.instant(e.last_day, e.\"end\", b.timezone)\n      when e.last_day > e.day then brandbase.instant(e.last_day + 1, '00:00', b.timezone)\n      else brandbase.instant(e.day, e.start, b.timezone) end,\n    case when e.start is null then e.day end, case when e.start is null then e.last_day end, e.updated_at\n  from brandbase.team_events e join b on b.id = e.brand_id where e.last_day >= b.since\n  union all\n  select 'mission-' || b.id || '-' || x.id, 'event', b.id, b.name,\n    case when x.status = 'tentative' then x.name || ' (tentative)' else x.name end, x.room_name,\n    case when not x.all_day then x.starts_at end, case when not x.all_day then x.ends_at end,\n    case when x.all_day then (x.starts_at at time zone 'Asia/Singapore')::date end,\n    case when x.all_day then (coalesce(x.ends_at, x.starts_at) at time zone 'Asia/Singapore')::date end,\n    x.pulled_at\n  from brandbase.events x join b on b.id = x.brand_id\n  where coalesce(x.ends_at, x.starts_at) >= :now::timestamptz - interval '93 days'\n  union all\n  select 'post-' || p.id, 'post', b.id, b.name, initcap(p.format) || ': ' || p.hook, null,\n    brandbase.instant(p.day, p.time, b.timezone), null, null, null, p.updated_at\n  from brandbase.posts p join b on b.id = p.brand_id\n  where p.day >= b.since and p.time is not null and brandbase.post_stage(p.id) in ('scheduled', 'posted')\n)\nselect jsonb_build_object('items', coalesce((select jsonb_agg(jsonb_build_object('uid', i.uid, 'kind', i.kind,\n    'brand', i.brand, 'brandName', i.brand_name, 'title', i.title, 'place', i.place,\n    'start', brandbase.iso(i.starts), 'end', brandbase.iso(i.ends), 'day', i.day, 'lastDay', i.last_day,\n    'updated', brandbase.iso(i.updated)) order by coalesce(i.starts, i.day::timestamptz), i.uid)\n  from (select * from items order by coalesce(starts, day::timestamptz) desc limit 3000) i), '[]')) as result"
+}

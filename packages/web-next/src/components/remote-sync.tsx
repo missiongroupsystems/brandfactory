@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
+import { calendarPlace } from '@/features/schedule/calendar-view'
 import { watchChanges } from '@/lib/live'
 import {
   accountEmpty,
@@ -11,6 +12,7 @@ import {
   leave,
   loadAll,
   loadBrand,
+  loadedBrands,
   needsPassword,
   noAccess,
   onProblem,
@@ -118,7 +120,7 @@ export function RemoteSync({ children }: { children: React.ReactNode }) {
         timer = null
         // Someone typing outside the Inbox keeps their words: the reload waits until they stop.
         if (!path.current.startsWith('/inbox') && editing()) later()
-        else reloadBrand()
+        else reloadBrand(path.current)
       }, CHANGE_WAIT_MS)
     }
     const stop = watchChanges({
@@ -189,8 +191,12 @@ function editing() {
   return Boolean(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))
 }
 
-/** Loads the brand on screen again; a failure leaves the screen as it is until the next try. */
-function reloadBrand() {
-  const brand = currentBrand()
-  if (brand) void loadBrand(brand).catch(() => undefined)
+/**
+ * Loads the brand on screen again; on the calendar of all brands, every brand. A failure leaves
+ * the screen as it is until the next try.
+ */
+function reloadBrand(pathname?: string) {
+  const all = pathname === '/' && calendarPlace().all
+  const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
+  for (const brand of brands) void loadBrand(brand).catch(() => undefined)
 }

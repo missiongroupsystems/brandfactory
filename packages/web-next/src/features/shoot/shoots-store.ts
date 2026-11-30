@@ -116,6 +116,11 @@ export function useShoots(brandId: BrandId): Shoot[] {
   return useState().shoots[brandId] ?? NONE
 }
 
+/** Every brand's shoots, by brand: the calendar of all brands. */
+export function useAllShoots(): Record<string, Shoot[]> {
+  return useState().shoots
+}
+
 /** A brand made on the core, before its state loads. One list, so a reader's memo holds. */
 const NONE: Shoot[] = []
 

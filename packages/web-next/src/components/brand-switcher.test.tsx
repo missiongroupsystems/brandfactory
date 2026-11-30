@@ -47,13 +47,31 @@ async function openMenu(role: typeof mocks.role) {
 describe('adding a brand from the switcher', () => {
   it('is offered to an owner, and opens the new brand room', async () => {
     await openMenu('owner')
+    // On the calendar, every brand at once comes first.
     expect(screen.getAllByRole('menuitemradio').map((el) => el.textContent)).toEqual([
+      'All brands',
       'Casa Vostra',
       'Temper',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Add brand' }))
     expect(screen.getByRole('dialog', { name: 'New brand' })).toBeInTheDocument()
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('offers every brand at once on the calendar: the pill says so, and a brand leaves it', async () => {
+    await openMenu('member')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'All brands' }))
+    const pill = screen.getByRole('button', { name: 'All brands. Switch brand' })
+    expect(pill).toHaveTextContent('All brands')
+    fireEvent.click(pill)
+    expect(screen.getByRole('menuitemradio', { name: 'All brands' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Casa Vostra' }))
+    expect(screen.getByRole('button', { name: /Brand: Casa Vostra/ })).toBeInTheDocument()
+    const { setCalendarPlace } = await import('@/features/schedule/calendar-view')
+    setCalendarPlace({ all: false })
   })
 
   it('is not offered to a plain member', async () => {
