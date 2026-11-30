@@ -139,7 +139,6 @@ function LineField() {
       ref={field}
       value={line}
       rows={1}
-      maxLength={120}
       aria-label="Brand line"
       placeholder="One line about the brand"
       onChange={(e) => {
@@ -163,8 +162,8 @@ function LineField() {
   )
 }
 
-/** An address a tile can draw: absolute, a path on this host, or the browser's own copy. */
-const DRAWABLE = /^(https?:\/\/|\/|blob:|data:image\/)/i
+/** An address a tile draws: http(s), a path on this host, or the browser's own copy. */
+const DRAWABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
 /** An address Download may open: a file of this app, the web or the browser, never a script. */
 const SAVABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i

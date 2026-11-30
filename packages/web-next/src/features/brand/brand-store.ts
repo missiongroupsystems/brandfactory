@@ -245,7 +245,8 @@ export function addLogos(
           cancels.delete(a.id)
           URL.revokeObjectURL?.(a.src)
           // Removed while it uploaded, or after its upload ended while it waited its turn.
-          if (stored === 'removed' || removed.delete(a.id)) return
+          const gone = removed.delete(a.id)
+          if (stored === 'removed' || gone) return
           if (!stored) {
             setKit(brandId, (k) => withoutLogo(k, a.id))
             report(`${a.name} did not upload.`)

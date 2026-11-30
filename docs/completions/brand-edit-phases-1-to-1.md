@@ -39,7 +39,7 @@ migration `0033_brand_logos.sql`.
     side and the kit adds them in the order picked. A file that does not upload goes, with one line.
     Only images, at most 20 MB each and 20 a brand; one line says what was left out.
   - Each tile has a menu at its top right, on hover or focus (always on a touch screen): Make main
-    logo, Download, Remove. A tile still uploading has no menu.
+    logo, Download, Remove. A tile still uploading offers Remove only.
   - Two looks behind `?look=a|b`. **A** (the default): equal 120 px tiles, the main one with a ring.
     **B**: the main logo large (152 px) and the others small (72 px) beside it.
   - The new-brand form puts its logo on the kit through `kit.logo`, as before.
@@ -105,6 +105,9 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 7. Round 7: a logo removed after its upload ended, while it waited for an earlier one, was still
    added; now its turn adds nothing. A tile with an old address `next/image` cannot load (kept by
    the migration) draws nothing, so the page cannot break on it.
+8. Round 8: a tile drew an old `//host` or `/\host` address, now nothing (as Download); the line
+   field had a browser limit of 120 UTF-16 units, so 60 emoji filled it, now the 120 characters
+   are cut by `lineOf` as the pack counts them; a removed id was kept in a set for good.
 
 ### Known limits
 
