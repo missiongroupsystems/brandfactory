@@ -541,6 +541,8 @@ export function useContact(person: RosterPerson): {
   contact: Contact | null
   failed: boolean
   retry: () => void
+  /** Changes when a refused save reads the contact again: fields show what is stored. */
+  version: number
 } {
   const [read, setRead] = React.useState<{ id: string; contact: Contact } | null>(null)
   const [failedFor, setFailed] = React.useState<string | null>(null)
@@ -578,8 +580,9 @@ export function useContact(person: RosterPerson): {
     setFailed(null)
     setTries((n) => n + 1)
   }
-  if (!remote) return { contact: contacts[person.id] ?? NO_CONTACT, failed: false, retry }
-  return { contact: read?.id === person.id ? read.contact : null, failed, retry }
+  if (!remote)
+    return { contact: contacts[person.id] ?? NO_CONTACT, failed: false, retry, version: again }
+  return { contact: read?.id === person.id ? read.contact : null, failed, retry, version: again }
 }
 
 export function saveContact(personId: string, edit: Partial<Contact>) {

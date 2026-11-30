@@ -827,7 +827,7 @@ function Links({
  * the company's people only (PDPA). The lock says so on hover.
  */
 export function ContactFields({ person }: { person: RosterPerson }) {
-  const { contact, failed, retry } = useContact(person)
+  const { contact, failed, retry, version } = useContact(person)
   const save = (field: keyof Contact) => (v: string) =>
     saveContact(person.id, { [field]: v || null })
   return (
@@ -853,7 +853,8 @@ export function ContactFields({ person }: { person: RosterPerson }) {
       ) : contact === null ? (
         <div aria-hidden="true" className="h-[120px] rounded-[12px] bg-surface-2" />
       ) : (
-        <div className="flex flex-col gap-1">
+        // A refused save reads the contact again; fresh fields show what is stored.
+        <div key={version} className="flex flex-col gap-1">
           <Row label="Email">
             <TextField
               label="Email"

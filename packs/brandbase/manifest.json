@@ -37,6 +37,11 @@
       "status": 409,
       "code": "HANDLE_TAKEN",
       "message": "another person on the roster has this account"
+    },
+    "influencer_accounts_position": {
+      "status": 409,
+      "code": "BUSY",
+      "message": "another change to this creator's accounts came first: try again"
     }
   },
   "scheduler": {
