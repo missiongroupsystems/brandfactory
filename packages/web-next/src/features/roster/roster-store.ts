@@ -55,6 +55,8 @@ const demoHidden = () =>
   )
 /** Every account that is no creator, as `hiddenKey` spells them. */
 let hidden: Set<string> = remote ? new Set() : demoHidden()
+/** The company's own accounts among them: the mark cannot be taken away. */
+let own: Set<string> = remote ? new Set() : demoHidden()
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
@@ -101,6 +103,7 @@ export async function loadRoster(): Promise<void> {
     people = withAddresses(list)
     profiles = named.map((p) => ({ ...p, picture: address(p.picture) }))
     hidden = new Set(marked.map((h) => hiddenKey(h.orgId, h.platform, h.handle)))
+    own = new Set(marked.filter((h) => h.own).map((h) => hiddenKey(h.orgId, h.platform, h.handle)))
   } catch (err) {
     if (read !== reads) return
     // A core still on brandbase 1.18.0 has no roster yet: the screens show none.
@@ -247,7 +250,9 @@ export function resetRoster(list: RosterPerson[] = DEMO_ROSTER, named: HandlePro
   people = list
   profiles = named
   hidden = remote ? new Set() : demoHidden()
+  own = remote ? new Set() : demoHidden()
   engagementsOf = {}
+  engagementChanges.clear()
   contacts = { ...DEMO_CONTACTS }
   loaded = true
   emit()
@@ -279,7 +284,8 @@ export function useNotes(person: RosterPerson): {
   retry: () => void
 } {
   const [read, setRead] = React.useState<{ id: string; notes: string } | null>(null)
-  const [failed, setFailed] = React.useState(false)
+  const [failedFor, setFailed] = React.useState<string | null>(null)
+  const failed = failedFor === person.id
   const [tries, setTries] = React.useState(0)
   React.useEffect(() => {
     if (!remote) return
@@ -290,13 +296,13 @@ export function useNotes(person: RosterPerson): {
         const one = await request<RosterPerson>('GET', `/roster/${person.id}`)
         if (live) setRead({ id: person.id, notes: one.notes ?? '' })
         // The person's engagements come with the notes; changes made since stay.
-        if (!engagementChanges.has(person.id)) {
+        if (!engagementChanges.get(person.id)) {
           engagementsOf = { ...engagementsOf, [person.id]: one.engagements ?? [] }
           emit()
         }
       } catch (err) {
         console.error('roster notes', err)
-        if (live) setFailed(true)
+        if (live) setFailed(person.id)
       }
     })()
     return () => {
@@ -304,7 +310,7 @@ export function useNotes(person: RosterPerson): {
     }
   }, [person.id, tries])
   const retry = () => {
-    setFailed(false)
+    setFailed(null)
     setTries((n) => n + 1)
   }
   if (!remote) return { notes: person.notes ?? '', failed: false, retry }
@@ -338,7 +344,7 @@ export function markNotCreator(
     else next.delete(key)
   }
   // The demo's own accounts stay marked, as the core's do.
-  if (!remote) for (const key of demoHidden()) next.add(key)
+  for (const key of own) next.add(key)
   hidden = next
   people = people.map((p) =>
     p.orgId === orgId
@@ -362,8 +368,28 @@ export function markNotCreator(
 
 /** Each person's engagements, as read with the notes or as changed here; by person id. */
 let engagementsOf: Record<string, Engagement[]> = {}
-/** People with an engagement change made here: a read on its way does not put back the old. */
-const engagementChanges = new Set<string>()
+/**
+ * Each person's engagement changes on their way: a read that answers meanwhile does not put back
+ * what the screen moved past.
+ */
+const engagementChanges = new Map<string, number>()
+
+/** Sends an engagement change; while it is on its way, a read of the person keeps the screen's. */
+function sendEngagement(personId: string, make: () => Promise<unknown>, undo?: () => void) {
+  engagementChanges.set(personId, (engagementChanges.get(personId) ?? 0) + 1)
+  send(async () => {
+    try {
+      await make()
+    } catch (err) {
+      undo?.()
+      throw err
+    } finally {
+      const left = (engagementChanges.get(personId) ?? 1) - 1
+      if (left > 0) engagementChanges.set(personId, left)
+      else engagementChanges.delete(personId)
+    }
+  })
+}
 /** The core's id for an engagement made here, by the id the screen gave it. */
 const realId = new Map<string, string>()
 const engagementsSnapshot = () => engagementsOf
@@ -379,7 +405,6 @@ const listOf = (personId: string) =>
 
 function setEngagements(personId: string, list: Engagement[]) {
   changes++
-  engagementChanges.add(personId)
   engagementsOf = { ...engagementsOf, [personId]: list }
   // A brand of an engagement links the person to it, as the core does.
   const brands = list.flatMap((e) => (e.brand ? [e.brand] : []))
@@ -396,19 +421,28 @@ const bodyOf = (e: Partial<Engagement>) => {
 }
 
 let made = 0
+const isNew = (id: string) => id.startsWith('new-')
 
 /** Adds an engagement to a person, newest first; answers its id on screen. */
 export function addEngagement(personId: string, draft: Omit<Engagement, 'id'>): string {
   const id = `new-${Date.now().toString(36)}-${++made}`
   setEngagements(personId, [{ ...draft, id }, ...listOf(personId)])
-  send(async () => {
-    const saved = await request<Engagement>(
-      'POST',
-      `/roster/${personId}/engagements`,
-      bodyOf(draft),
-    )
-    if (saved?.id) realId.set(id, saved.id)
-  })
+  sendEngagement(
+    personId,
+    async () => {
+      const saved = await request<Engagement>(
+        'POST',
+        `/roster/${personId}/engagements`,
+        bodyOf(draft),
+      )
+      if (saved?.id) realId.set(id, saved.id)
+    },
+    // Refused: it goes from the screen, and the person's next read shows what the core keeps.
+    () => {
+      engagementsOf = { ...engagementsOf, [personId]: listOf(personId).filter((e) => e.id !== id) }
+      emit()
+    },
+  )
   return id
 }
 
@@ -417,7 +451,11 @@ export function editEngagement(personId: string, id: string, edit: Partial<Engag
     personId,
     listOf(personId).map((e) => (e.id === id ? { ...e, ...edit, id } : e)),
   )
-  send(() => request('PATCH', `/roster/engagements/${realId.get(id) ?? id}`, bodyOf(edit)))
+  sendEngagement(personId, async () => {
+    // One the core never made (its add was refused) has nothing to change there.
+    if (isNew(id) && !realId.has(id)) return
+    await request('PATCH', `/roster/engagements/${realId.get(id) ?? id}`, bodyOf(edit))
+  })
 }
 
 export function dropEngagement(personId: string, id: string) {
@@ -425,7 +463,10 @@ export function dropEngagement(personId: string, id: string) {
     personId,
     listOf(personId).filter((e) => e.id !== id),
   )
-  send(() => request('DELETE', `/roster/engagements/${realId.get(id) ?? id}`))
+  sendEngagement(personId, async () => {
+    if (isNew(id) && !realId.has(id)) return
+    await request('DELETE', `/roster/engagements/${realId.get(id) ?? id}`)
+  })
 }
 
 // ── Accounts ──────────────────────────────────────────────────────────────────────────────
@@ -491,7 +532,8 @@ export function useContact(person: RosterPerson): {
   retry: () => void
 } {
   const [read, setRead] = React.useState<{ id: string; contact: Contact } | null>(null)
-  const [failed, setFailed] = React.useState(false)
+  const [failedFor, setFailed] = React.useState<string | null>(null)
+  const failed = failedFor === person.id
   const [tries, setTries] = React.useState(0)
   React.useEffect(() => {
     if (!remote) return
@@ -513,7 +555,7 @@ export function useContact(person: RosterPerson): {
         }
       } catch (err) {
         console.error('roster contact', err)
-        if (live) setFailed(true)
+        if (live) setFailed(person.id)
       }
     })()
     return () => {
@@ -521,7 +563,7 @@ export function useContact(person: RosterPerson): {
     }
   }, [person.id, tries])
   const retry = () => {
-    setFailed(false)
+    setFailed(null)
     setTries((n) => n + 1)
   }
   if (!remote) return { contact: contacts[person.id] ?? NO_CONTACT, failed: false, retry }
@@ -590,6 +632,11 @@ export async function importRows(
     }
     onProgress?.(written + refused.length)
   }
+  // The import wrote engagements: each person's are read again when their panel opens.
+  for (const id of Object.keys(engagementsOf)) {
+    if (!engagementChanges.get(id)) delete engagementsOf[id]
+  }
+  engagementsOf = { ...engagementsOf }
   await loadRoster()
   return { written, refused }
 }

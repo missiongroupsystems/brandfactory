@@ -156,15 +156,43 @@ export function numberOf(raw: string): number | null {
   return Number.isFinite(n) ? Math.round(n) : null
 }
 
-/** "2.4%", "2.4", "0.024" (a fraction of one, as Excel keeps a percent) → 2.4. */
-export function rateOf(raw: string): number | null {
+/**
+ * "2.4%" or "2.4" → 2.4, in percent. `fraction`: the column holds fractions of one, as Excel keeps
+ * a cell formatted as a percent (0.024 → 2.4); `fractionColumn` tells.
+ */
+export function rateOf(raw: string, fraction = false): number | null {
   const t = raw.trim().replace(/,/g, '.')
   const m = /^(\d+(?:\.\d+)?)\s*(%)?$/.exec(t)
   if (!m) return null
   let n = Number(m[1])
-  if (!m[2] && n > 0 && n < 0.3 && /^0\./.test(t)) n *= 100
+  if (fraction && !m[2]) n *= 100
   if (!Number.isFinite(n) || n > 999) return null
   return Math.round(n * 100) / 100
+}
+
+/**
+ * Whether a rate column holds fractions of one: no cell says "%", every value is at most 1, and
+ * one has three decimals or more (Excel's 0.0245 for 2.45%). A column of rates typed by hand, as
+ * "0.8" for 0.8%, has fewer.
+ */
+export function fractionColumn(cells: string[]): boolean {
+  const values = cells.map((c) => c.trim()).filter(Boolean)
+  if (values.length === 0 || values.some((v) => v.includes('%'))) return false
+  const numbers = values.map((v) => Number(v.replace(/,/g, '.')))
+  return (
+    numbers.every((n) => Number.isFinite(n) && n <= 1) &&
+    values.some((v) => /\.\d{3,}$/.test(v.replace(/,/g, '.')))
+  )
+}
+
+/** Engagements with one key each: a second of the same key is named `<key>-2`, and so on. */
+export function uniqueKeys<T extends { key: string }>(list: T[]): T[] {
+  const seen = new Map<string, number>()
+  return list.map((e) => {
+    const n = (seen.get(e.key) ?? 0) + 1
+    seen.set(e.key, n)
+    return n === 1 ? e : { ...e, key: `${e.key}-${n}`.slice(0, 64) }
+  })
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -339,6 +367,13 @@ export function creatorsOf(
   })
   const out: SheetCreator[] = []
   const byHandle = new Map<string, SheetCreator>()
+  // Each rate column is read once as a whole: fractions of one, or percents.
+  const fraction = new Map(
+    PLATFORMS.map(([f]) => [
+      f,
+      col.has(`${f}Er`) && fractionColumn(body.map((r) => r[col.get(`${f}Er`)!] ?? '')),
+    ]),
+  )
   body.forEach((cells, n) => {
     const get = (f: string) => (col.has(f) ? (cells[col.get(f)!] ?? '').trim() : '')
     const problems: string[] = []
@@ -349,7 +384,7 @@ export function creatorsOf(
       if (raw && !handle) problems.push(`${raw} is no handle`)
       if (!handle) continue
       const followers = numberOf(get(`${f}Followers`))
-      const engagement = rateOf(get(`${f}Er`))
+      const engagement = rateOf(get(`${f}Er`), fraction.get(f))
       accounts.push({
         platform,
         handle,
@@ -438,7 +473,7 @@ export function creatorsOf(
     const ig = accounts.find((a) => a.platform === 'instagram')?.handle
     const had = ig ? byHandle.get(ig) : undefined
     if (had) {
-      had.row.engagements = [...(had.row.engagements ?? []), ...(row.engagements ?? [])]
+      had.row.engagements = uniqueKeys([...(had.row.engagements ?? []), ...(row.engagements ?? [])])
       had.problems.push(...problems)
       return
     }
@@ -467,7 +502,7 @@ export function creatorsOfTables(
       continue
     }
     // The master's fields stay; the other's engagements and anything the master lacks join it.
-    const engagements = [...(had.row.engagements ?? []), ...(c.row.engagements ?? [])]
+    const engagements = uniqueKeys([...(had.row.engagements ?? []), ...(c.row.engagements ?? [])])
     had.row = { ...c.row, ...stripEmpty(had.row), engagements }
     had.problems.push(...c.problems)
   }

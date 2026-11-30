@@ -10,7 +10,7 @@ import { type MetaApp, MetaError, MetaReconnect } from './meta'
  * the mean of likes plus comments over the account's last 12 posts, as a percent of its
  * followers. TikTok and Xiaohongshu have no such read: people set those by hand or by an import.
  *
- * A run, every hour, reads at most `limit` accounts due (`influencer.stats_due`: never set or not
+ * A run, every hour, works on at most `limit` accounts due (`influencer.stats_due`: never set or not
  * for 30 days, not tried for 7 days), one Graph call each, `gapMs` apart. The job holds at most
  * `share` calls an hour of each reader account (discovery.ts), so the picture run, the tag job's
  * bios and the brand's own Inbox keep the rest of Meta's hourly limit; at Meta's rate limit every
@@ -114,14 +114,17 @@ export function creatorStats(
   async function run(): Promise<StatsRun> {
     const counts: StatsRun = { due: 0, read: 0, notFound: 0, noReader: 0, failed: 0, later: 0 }
     if (!meta) return counts
-    const due = (await move('influencer.stats_due', { limit })) as Due[]
+    // More than a run works on: a company whose reads wait cannot fill the run for the others.
+    const due = (await move('influencer.stats_due', { limit: Math.min(limit * 4, 100) })) as Due[]
     counts.due = due.length
     if (due.length === 0) return counts
     const from = await readersOf(move, meta, new Set(due.map((d) => d.orgId)))
     /** Companies whose reads wait for the next run: a rate limit, the share, a sign-in. */
     const waiting = new Set<string>()
     let called = false
+    let worked = 0
     for (const d of due) {
+      if (worked === limit) break
       const reader = from.get(d.orgId)
       if (!reader) {
         // Tried, so the company's accounts do not fill every run; read once a brand is linked.
@@ -137,6 +140,7 @@ export function creatorStats(
       }
       if (called) await sleep(gapMs)
       called = true
+      worked++
       try {
         const got = await meta.graph<{
           business_discovery?: { followers_count?: unknown; media?: { data?: Media[] } }
@@ -161,8 +165,12 @@ export function creatorStats(
         else counts.read++
       } catch (err) {
         if (err instanceof MetaReconnect) {
+          // The sign-in must be renewed, which may take days: this account waits its 7 days.
           waiting.add(d.orgId)
           counts.later++
+          await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false }).catch(
+            () => undefined,
+          )
           continue
         }
         if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {

@@ -6,6 +6,7 @@ import { testCore } from './test-core'
 
 const NOW = new Date('2026-11-30T04:00:00Z')
 const IG = '17841400000000001'
+const IG_B = '17841400000000002'
 const TOKEN = 'page-token'
 
 type Answer = { followers?: number; media?: unknown[]; error?: number; down?: boolean }
@@ -16,7 +17,7 @@ function fakeMeta() {
   const answers = new Map<string, Answer>()
   const graph = (async (input: string | URL | Request) => {
     const url = new URL(String(input))
-    expect(url.pathname).toBe(`/v26.0/${IG}`)
+    expect([`/v26.0/${IG}`, `/v26.0/${IG_B}`]).toContain(url.pathname)
     expect(url.searchParams.get('access_token')).toBe(TOKEN)
     const fields = url.searchParams.get('fields') ?? ''
     expect(fields).toContain('{followers_count,media.limit(12){like_count,comments_count}}')
@@ -42,7 +43,7 @@ function fakeMeta() {
   return { meta, asked, answers }
 }
 
-async function setUp({ linked = true, share = 40 } = {}) {
+async function setUp({ linked = true, share = 40, as = 'owner', limit = 25 } = {}) {
   const f = fakeMeta()
   const t = await testCore(NOW)
   // A second creator of company A on Instagram, and one whose account is the brand's own.
@@ -62,7 +63,7 @@ async function setUp({ linked = true, share = 40 } = {}) {
     )
   }
   const counter = discoveryCounter(() => t.core.now().getTime())
-  const job = creatorStats(t.core, f.meta, { as: 'owner' }, { gapMs: 0, share, discovery: counter })
+  const job = creatorStats(t.core, f.meta, { as }, { gapMs: 0, share, limit, discovery: counter })
   const stats = () =>
     t.db.query<{
       handle: string
@@ -153,6 +154,20 @@ describe('the creator stats job', () => {
     t.answers.set('ana.cooks', { followers: 10, media: [{ like_count: 1, comments_count: 0 }] })
     t.answers.set('mia.ho', { followers: 20, media: [] })
     expect(await t.job.once()).toEqual(expect.objectContaining({ read: 2 }))
+  })
+
+  it("reads another company's accounts while one company's reader waits", async () => {
+    // `both` reaches company A and company B; B's brand temper reads through its own account.
+    const t = await setUp({ as: 'both', limit: 1 })
+    await t.db.query(
+      `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values
+        ('temper', 'instagram', $1, 'temper', $2, '{"via": "meta"}', 'b-owner')`,
+      [IG_B, t.meta.sealToken(TOKEN, `instagram:temper:${IG_B}`)],
+    )
+    t.counter.pause(IG)
+    t.answers.set('bentan', { followers: 800, media: [] })
+    expect(await t.job.once()).toEqual(expect.objectContaining({ read: 1, later: 2 }))
+    expect(t.asked).toEqual(['bentan'])
   })
 
   it('takes no more than its share of the hour, and leaves the rest to the next run', async () => {

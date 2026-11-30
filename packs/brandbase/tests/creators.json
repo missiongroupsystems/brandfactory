@@ -1201,6 +1201,87 @@
               "email": null
             }
           }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Ana Lee",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "ana.cooks",
+                "followers": 1
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt0"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt1"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt2"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt3"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt4"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt5"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt6"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt7"
+              },
+              {
+                "platform": "youtube",
+                "handle": "ana.yt8"
+              }
+            ],
+            "engagements": [
+              {
+                "key": "dup",
+                "name": "First"
+              },
+              {
+                "key": "dup",
+                "name": "Second"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-00000000a001",
+              "made": false,
+              "accounts": 9,
+              "engagements": 1
+            }
+          }
+        },
+        {
+          "sql": "select (select count(*)::int from brandbase.influencer_accounts where influencer_id = '00000000-0000-4000-8000-00000000a001') as accounts, (select max(position)::int from brandbase.influencer_accounts where influencer_id = '00000000-0000-4000-8000-00000000a001') as last, (select name from brandbase.influencer_engagements where influencer_id = '00000000-0000-4000-8000-00000000a001' and sheet_key = 'dup') as name",
+          "expect": {
+            "rows": [
+              {
+                "accounts": 10,
+                "last": 9,
+                "name": "Second"
+              }
+            ]
+          }
         }
       ]
     },

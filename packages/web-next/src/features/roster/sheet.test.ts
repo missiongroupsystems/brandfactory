@@ -8,12 +8,14 @@ import {
   brandOf,
   creatorsOfTables,
   dateOf,
+  fractionColumn,
   handleOf,
   layoutOf,
   numberOf,
   parseCsv,
   previewOf,
   rateOf,
+  uniqueKeys,
   yesOf,
 } from './sheet'
 import { readXlsx } from './xlsx'
@@ -51,7 +53,23 @@ describe('the KOL sheet', () => {
 
   it('reads numbers, rates, dates, yes and no, handles and brand codes as the team writes them', () => {
     expect(['41,200', '12K', '1.2m', 'n/a'].map(numberOf)).toEqual([41200, 12000, 1_200_000, null])
-    expect(['2.4%', '5.1', '0.024', 'x'].map(rateOf)).toEqual([2.4, 5.1, 2.4, null])
+    expect(['2.4%', '5.1', '0.024', '0.25', 'x'].map((r) => rateOf(r))).toEqual([
+      2.4,
+      5.1,
+      0.02,
+      0.25,
+      null,
+    ])
+    expect(rateOf('0.024', true)).toBe(2.4)
+    // Excel's percent cells are fractions of one; rates typed by hand are percents.
+    expect(fractionColumn(['0.0245', '0.31', ''])).toBe(true)
+    expect(fractionColumn(['0.8', '0.25'])).toBe(false)
+    expect(fractionColumn(['0.0245', '2.4%'])).toBe(false)
+    expect(uniqueKeys([{ key: 'a' }, { key: 'b' }, { key: 'a' }])).toEqual([
+      { key: 'a' },
+      { key: 'b' },
+      { key: 'a-2' },
+    ])
     expect(
       ['2026-10-01', '1/10/2026', '1 Oct 2026', 'Oct 2026', '45931', '31/2/2026', ''].map(dateOf),
     ).toEqual(['2026-10-01', '2026-10-01', '2026-10-01', '2026-10-01', '2025-10-01', null, null])
