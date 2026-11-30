@@ -24,7 +24,7 @@ import {
 const SELECT =
   'h-8 cursor-pointer appearance-none rounded-full bg-surface px-3 text-[12.5px] font-medium tabular-nums outline-none transition-colors hover:bg-paper focus-visible:shadow-[0_0_0_2px_var(--ink)]'
 const INPUT =
-  'h-9 w-full rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)]'
+  'h-9 w-full rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:h-11 max-md:text-[15px]'
 /** The times an event starts or ends at: every half hour of the day. */
 const TIMES = Array.from(
   { length: 48 },

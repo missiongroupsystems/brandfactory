@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; three looks behind `?look=`, grid by default), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 1974 tests by count: 1680 pass, 294 skipped without a Postgres server.
+- **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; the owner's pick of three looks: a grid of days), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 1974 tests by count: 1680 pass, 294 skipped without a Postgres server.
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
@@ -172,8 +172,9 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **All brands.** The brand switcher offers "All brands" on a wide screen's calendar. Every
   brand's posts, ideas, shoots and events on one calendar, each with its brand's logo; a row of
   brand toggles filters them, and the stage and layer filters apply. City events and holidays
-  show once. Looks behind `?look=`: `a` a grid of days (default), `b` a list by day, `c` a row
-  per brand. A post or a shoot opens on its own brand.
+  show once. A week or a month is a grid of days, a week's titles on two lines; a day is one
+  list. The owner picked this look (a) of three; the other two are gone. A post or a shoot
+  opens on its own brand.
 - **Our events.** New table `team_events` and moves `event.create`, `event.edit`, `event.drop`
   for any member of the company; `brand.state` answers `teamEvents`. The events from Mission
   Events stay read only. On the calendar, an event of the team's opens its editor: name, days,

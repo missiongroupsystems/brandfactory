@@ -16,8 +16,9 @@ Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web
   apply as before. City events and holidays are the same for every brand and show once.
 - A post or a shoot opens on its own brand: the press switches the brand, then opens the page.
 - The place (`all`, `hidden`) lives in `calendar-view.ts`, so it stays while a post is open.
-- Three looks behind `?look=`: **a** a grid of days (the default), **b** a list by day, **c** a
-  row per brand (a dot per item in the month). The day view of look a is the list.
+- The owner picked look a of three (a grid of days; a list by day; a row per brand): a week or a
+  month is a grid of days, a week's titles on two lines and a month's on one with the full title
+  on hover; the day view is one list. The other two looks and `?look=` are gone.
 - The phone keeps its one-brand layout.
 
 ### The team's own events
@@ -89,4 +90,5 @@ the log of a signed-in call, the address left in the browser after sign-out, and
 - Playwright, Chromium at 1440 px, on the static demo: + New and its five rows, the new shoot
   dialog, "…" with Calendar link, made, copied (clipboard read back) and reset asked, an event
   added with a time, edited with an end day, saved, deleted, the switcher's All brands, and each
-  look in week, month (with Temper hidden in look a) and day. No page errors.
+  look in week, month (with Temper hidden) and day. No page errors. After the pick, the one look
+  again, and the phone views in Chromium (Pixel 7) and WebKit (iPhone 15).

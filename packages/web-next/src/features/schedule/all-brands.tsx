@@ -21,30 +21,8 @@ import { openTeamEvent, useAllTeamEvents, withTeamEvents } from './team-events'
  * filters them. The stage filter and the layers apply as on one brand's calendar. City events
  * and holidays are the same for every brand, so they show once, with no brand.
  *
- * Three layouts, behind `?look=`: a grid of days (a), a list by day (b) and a row per brand (c).
+ * A week or a month is a grid of days, each day its items as lines; a day is one list.
  */
-export type Look = 'a' | 'b' | 'c'
-
-/** The look the page opens on without a `?look=`. */
-export const DEFAULT_LOOK: Look = 'a'
-
-function lookOf(search: string): Look {
-  const v = new URLSearchParams(search).get('look')
-  return v === 'a' || v === 'b' || v === 'c' ? v : DEFAULT_LOOK
-}
-
-/** The look the address asks for. Read in the browser, so the page needs no Suspense. */
-export function useLook(): Look {
-  return React.useSyncExternalStore(
-    (l) => {
-      window.addEventListener('popstate', l)
-      return () => window.removeEventListener('popstate', l)
-    },
-    () => lookOf(window.location.search),
-    () => DEFAULT_LOOK,
-  )
-}
-
 export interface Item {
   key: string
   brandId: string
@@ -111,7 +89,7 @@ function byDate(weeks: Week[]): Map<string, { day: Day; events: CalendarEvent[] 
 }
 
 /**
- * Each brand's items on each date shown, and the city's events by date: what every look draws.
+ * Each brand's items on each date shown, and the city's events by date: what the calendar draws.
  * Items keep their brand's order, then come by time; all-day events first.
  */
 function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey, boolean>) {
@@ -218,7 +196,6 @@ const dayWords = (date: string) =>
   `${WEEKDAY[weekdayOf(date)]} ${dayNumber(date)} ${MONTH_SHORT[monthOf(date).month]}`
 
 export function AllBrands({
-  look,
   view,
   rows,
   stages,
@@ -226,7 +203,6 @@ export function AllBrands({
   hidden,
   onOpenDay,
 }: {
-  look: Look
   view: CalendarMode
   /** The weeks shown: a month's rows, one week, or the week of the day shown. */
   rows: Day[][]
@@ -250,17 +226,8 @@ export function AllBrands({
   return (
     <div className="mx-auto w-full max-w-[1440px] px-10 pb-24">
       <BrandFilter hidden={hidden} />
-      {look === 'c' ? (
-        <Lanes
-          brands={shown}
-          days={days}
-          view={view}
-          items={items}
-          shared={shared}
-          onOpenDay={onOpenDay}
-        />
-      ) : look === 'b' || view === 'day' ? (
-        <Agenda days={days} items={items} shared={shared} view={view} />
+      {view === 'day' ? (
+        <DayList day={days[0]} items={items} shared={shared} />
       ) : (
         <Grid rows={rows} view={view} items={items} shared={shared} onOpenDay={onOpenDay} />
       )}
@@ -330,28 +297,40 @@ function KindMark({ item }: { item: Item }) {
 function ItemLine({
   item,
   brandName,
-  bare = false,
+  wrap = false,
+  large = false,
 }: {
   item: Item
   brandName?: string
-  /** In the brand's own row: no logo. */
-  bare?: boolean
+  /** A week's day: the name takes two lines, so most read in full. */
+  wrap?: boolean
+  /** The day view's list: a size up, as the one-brand day view reads. */
+  large?: boolean
 }) {
   const inner = (
     <>
-      {!bare && <BrandMark brandId={item.brandId} size={16} />}
-      {item.time && (
-        <span className="shrink-0 font-mono text-[10.5px] text-ink-4 tabular-nums">
-          {item.time}
-        </span>
+      <span className={`flex shrink-0 items-center gap-1.5 ${wrap ? 'h-4' : ''}`}>
+        <BrandMark brandId={item.brandId} size={large ? 22 : 16} />
+        {item.time && (
+          <span
+            className={`font-mono text-ink-4 tabular-nums ${large ? 'w-11 text-[12px]' : 'text-[10.5px]'}`}
+          >
+            {item.time}
+          </span>
+        )}
+        <KindMark item={item} />
+      </span>
+      <span
+        className={`min-w-0 ${wrap ? 'line-clamp-2 leading-[16px] break-words' : 'truncate'} ${item.kind === 'idea' ? 'text-ink-4' : ''}`}
+      >
+        {item.title}
+      </span>
+      {brandName && (
+        <span className="ml-auto shrink-0 pl-2 text-[12.5px] text-ink-4">{brandName}</span>
       )}
-      <KindMark item={item} />
-      <span className={`truncate ${item.kind === 'idea' ? 'text-ink-4' : ''}`}>{item.title}</span>
-      {brandName && <span className="ml-auto shrink-0 pl-2 text-ink-5">{brandName}</span>}
     </>
   )
-  const cls =
-    'flex h-6 w-full min-w-0 items-center gap-1.5 rounded-[6px] px-1 text-left text-[11.5px] leading-none'
+  const cls = `flex w-full min-w-0 rounded-[6px] text-left ${large ? 'h-11 items-center gap-2.5 px-2 text-[14px]' : `gap-1.5 px-1 text-[11.5px] ${wrap ? 'items-start py-1' : 'h-6 items-center leading-none'}`}`
   return item.open ? (
     <button
       type="button"
@@ -396,7 +375,7 @@ function DayNumber({ day }: { day: Day }) {
   )
 }
 
-/** Look A: the month or the week as a grid of days, each day its items as lines. */
+/** The month or the week as a grid of days, each day its items as lines. */
 function Grid({
   rows,
   view,
@@ -449,7 +428,11 @@ function Grid({
                         <SharedEvents events={shared.get(day.date) ?? []} />
                         <div className={`flex min-w-0 flex-col ${day.past ? 'opacity-60' : ''}`}>
                           {list.slice(0, most).map((item) => (
-                            <ItemLine key={`${item.brandId}-${item.key}`} item={item} />
+                            <ItemLine
+                              key={`${item.brandId}-${item.key}`}
+                              item={item}
+                              wrap={view === 'week'}
+                            />
                           ))}
                           {more > 0 && (
                             <button
@@ -474,168 +457,37 @@ function Grid({
   )
 }
 
-/** Look B: a list by day, each item a row with its time, its brand and its name. */
-function Agenda({
-  days,
+/** The day view: the day's items as one list, each with its time, its brand and its name. */
+function DayList({
+  day,
   items,
   shared,
-  view,
 }: {
-  days: Day[]
+  day: Day | undefined
   items: Map<string, Item[]>
   shared: Map<string, CalendarEvent[]>
-  view: CalendarMode
 }) {
   const { brands } = useBrand()
   const nameOf = (id: string) => brands.find((b) => b.id === id)?.name ?? ''
-  // A month lists its busy days only; a week and a day list every day.
-  const listed =
-    view === 'month'
-      ? days.filter((d) => (items.get(d.date)?.length ?? 0) + (shared.get(d.date)?.length ?? 0))
-      : days
-  if (listed.length === 0) {
+  const list = day ? (items.get(day.date) ?? []) : []
+  const events = day ? (shared.get(day.date) ?? []) : []
+  if (list.length === 0 && events.length === 0) {
     return <p className="py-16 text-center text-[13px] text-ink-4">Nothing on the calendar.</p>
   }
   return (
-    <div className="mx-auto flex max-w-[960px] flex-col">
-      {listed.map((day) => {
-        const list = items.get(day.date) ?? []
-        return (
-          <section
-            key={day.date}
-            aria-label={dayWords(day.date)}
-            className={`grid grid-cols-[120px_minmax(0,1fr)] gap-x-6 border-t border-(--cal-line) py-3.5 ${day.past ? 'opacity-60' : ''}`}
-          >
-            <div className="flex items-center gap-2 self-start pt-0.5">
-              <DayNumber day={day} />
-              <span className="text-[12.5px] text-ink-3">{WEEKDAY[weekdayOf(day.date)]}</span>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <SharedEvents events={shared.get(day.date) ?? []} className="max-w-[320px]" />
-              {list.length === 0 ? (
-                <span aria-hidden="true" className="h-6" />
-              ) : (
-                list.map((item) => (
-                  <ItemLine
-                    key={`${item.brandId}-${item.key}`}
-                    item={item}
-                    brandName={nameOf(item.brandId)}
-                  />
-                ))
-              )}
-            </div>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-
-/**
- * Look C: one row per brand. A week or a day shows each brand's items under each day; a month
- * shows a dot per item, so the busy days and brands stand out at a glance.
- */
-function Lanes({
-  brands,
-  days,
-  view,
-  items,
-  shared,
-  onOpenDay,
-}: {
-  brands: Brand[]
-  days: Day[]
-  view: CalendarMode
-  items: Map<string, Item[]>
-  shared: Map<string, CalendarEvent[]>
-  onOpenDay: (date: string) => void
-}) {
-  const month = view === 'month'
-  const cols = `160px repeat(${days.length}, minmax(0, 1fr))`
-  const sharedAny = days.some((d) => (shared.get(d.date)?.length ?? 0) > 0)
-  return (
-    <div className="overflow-x-auto">
-      <div className={`flex flex-col ${month ? 'min-w-[1100px]' : 'min-w-[760px]'}`}>
-        <div
-          className={`grid pb-2 ${view === 'day' ? 'hidden' : ''}`}
-          style={{ gridTemplateColumns: cols }}
-        >
-          <span />
-          {days.map((d) => (
-            <button
-              key={d.date}
-              type="button"
-              onClick={() => onOpenDay(d.date)}
-              aria-label={`Open ${dayWords(d.date)}`}
-              className={`flex items-center gap-1.5 ${month ? 'flex-col justify-center gap-0.5' : 'px-2'}`}
-            >
-              {month ? (
-                <span className="font-mono text-[9px] text-ink-5">
-                  {DAY_NAMES[weekdayOf(d.date)]![0]}
-                </span>
-              ) : (
-                <span className="font-mono text-[10px] tracking-[0.08em] text-ink-5">
-                  {DAY_NAMES[weekdayOf(d.date)]}
-                </span>
-              )}
-              <DayNumber day={d} />
-            </button>
-          ))}
-        </div>
-        {sharedAny && !month && (
-          <div
-            className="grid border-t border-(--cal-line) py-1.5"
-            style={{ gridTemplateColumns: cols }}
-          >
-            <span />
-            {days.map((d) => (
-              <div key={d.date} className="min-w-0 px-1">
-                <SharedEvents events={shared.get(d.date) ?? []} />
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="border-b border-(--cal-line)">
-          {brands.map((b) => (
-            <div
-              key={b.id}
-              className="grid border-t border-(--cal-line)"
-              style={{ gridTemplateColumns: cols }}
-            >
-              <div className="flex min-w-0 items-start gap-2 py-3 pr-3">
-                <BrandMark brandId={b.id} size={22} />
-                <span className="truncate pt-0.5 text-[13px] font-medium">{b.name}</span>
-              </div>
-              {days.map((d) => {
-                const list = (items.get(d.date) ?? []).filter((i) => i.brandId === b.id)
-                return month ? (
-                  <button
-                    key={d.date}
-                    type="button"
-                    onClick={() => onOpenDay(d.date)}
-                    aria-label={`${b.name}, ${dayWords(d.date)}: ${list.length} on the calendar`}
-                    title={list.map((i) => i.title).join('\n')}
-                    className={`flex min-h-[52px] flex-wrap content-center justify-center gap-[3px] border-l border-(--cal-line) px-0.5 transition-colors hover:bg-(--cal-hover) ${d.past ? 'opacity-50' : ''} ${d.today ? 'bg-surface' : ''}`}
-                  >
-                    {list.slice(0, 6).map((i) => (
-                      <KindMark key={i.key} item={i} />
-                    ))}
-                  </button>
-                ) : (
-                  <div
-                    key={d.date}
-                    className={`flex min-h-[64px] min-w-0 flex-col border-l border-(--cal-line) px-1 py-2 ${d.past ? 'opacity-60' : ''}`}
-                  >
-                    {list.map((item) => (
-                      <ItemLine key={item.key} item={item} bare />
-                    ))}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    <section
+      aria-label={day ? dayWords(day.date) : undefined}
+      className={`mx-auto flex max-w-[760px] flex-col gap-1 border-t border-(--cal-line) pt-4 ${day?.past ? 'opacity-60' : ''}`}
+    >
+      <SharedEvents events={events} className="max-w-[320px] pb-1" />
+      {list.map((item) => (
+        <ItemLine
+          key={`${item.brandId}-${item.key}`}
+          item={item}
+          brandName={nameOf(item.brandId)}
+          large
+        />
+      ))}
+    </section>
   )
 }

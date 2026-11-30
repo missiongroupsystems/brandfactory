@@ -12,7 +12,7 @@ import { withShoots } from '@/features/shoot/model'
 import { useShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, MONTH_SHORT, monthOf, todayDate, weekdayOf } from '@/lib/dates'
 
-import { AllBrands, useLook } from './all-brands'
+import { AllBrands } from './all-brands'
 import { setCalendarPlace, useCalendarPlace, type CalendarMode } from './calendar-view'
 import { ALL_STAGES, itemsOf } from './calendar-items'
 import { DayView } from './day-view'
@@ -68,7 +68,6 @@ export function SchedulePage() {
   const { view, offset, week, day, stages } = place
   // Every brand on one calendar, with more than one brand: a wide screen only, as the phone's
   // layout (LookAgenda) shows one brand.
-  const look = useLook()
   const all = place.all && brands.length > 1
   // "Only failed" with none left (fixed, or another brand): the calendar shows everything again.
   const noneFailed = failed.length === 0
@@ -287,12 +286,11 @@ export function SchedulePage() {
       {/* Keyed by what is shown, so each step settles in with a short rise. */}
       <div
         // Keyed by the filter too, so filtering (the Failed pill) replays the rise.
-        key={`${all ? `all-${look}` : brand.id}-${view}-${offset}-${view === 'month' ? '' : week}-${view === 'day' ? day : ''}-${Object.values(stages).join('')}`}
+        key={`${all ? 'all' : brand.id}-${view}-${offset}-${view === 'month' ? '' : week}-${view === 'day' ? day : ''}-${Object.values(stages).join('')}`}
         className="bb-swap max-md:hidden"
       >
         {all ? (
           <AllBrands
-            look={look}
             view={view}
             rows={
               view === 'month'

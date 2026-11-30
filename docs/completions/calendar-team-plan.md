@@ -38,6 +38,7 @@ The client's notes on the Schedule asked for four things:
   show again. On another device a person makes a new link, which stops the old one.
 - **The all-brands view is a wide screen's.** The phone's layout shows one brand, as before.
 - **Three looks behind `?look=`**: a grid of days (a), a list by day (b), a row per brand (c).
+  The owner picked a; the other two are gone.
 
 ## Phase 1
 
@@ -47,5 +48,5 @@ The client's notes on the Schedule asked for four things:
    `teamEvents`. Tests in `tests/calendar.json`.
 2. `packages/connect`: `GET /calendar/<token>.ics` (`calendar-feed.ts`), the text in `ics.ts`.
 3. Web: the team events store and editor, "Shoot" and "Event" in "+ New", "Calendar link" in
-   "…", "All brands" in the brand switcher, and the all-brands view with its three looks.
+   "…", "All brands" in the brand switcher, and the all-brands view (three looks, then the one picked).
 4. Visual test at 1440 px, the gate, an adversarial review until a pass is clean.

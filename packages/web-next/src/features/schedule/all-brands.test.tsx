@@ -5,7 +5,7 @@ import { DEFAULT_LAYERS, WEEKS } from '@/data/demo'
 
 import { AllBrands } from './all-brands'
 import { ALL_STAGES } from './calendar-items'
-import { useCalendarPlace } from './calendar-view'
+import { useCalendarPlace, type CalendarMode } from './calendar-view'
 import { BrandProvider } from './posts-store'
 
 const push = vi.fn()
@@ -15,13 +15,14 @@ vi.mock('next/navigation', () => ({
 }))
 
 /** The view as the schedule page draws it, the hidden brands from the calendar's place. */
-function View({ look }: { look: 'a' | 'b' | 'c' }) {
+function View({ view }: { view: CalendarMode }) {
   const { hidden } = useCalendarPlace()
+  const week = WEEKS[0]!.days
   return (
     <AllBrands
-      look={look}
-      view="week"
-      rows={[WEEKS[0]!.days]}
+      view={view}
+      // The day view gets the day shown first, as the schedule page passes it.
+      rows={view === 'day' ? [[week[3]!]] : [week]}
       stages={ALL_STAGES}
       layers={DEFAULT_LAYERS}
       hidden={hidden}
@@ -30,41 +31,40 @@ function View({ look }: { look: 'a' | 'b' | 'c' }) {
   )
 }
 
-const draw = (look: 'a' | 'b' | 'c') =>
+const draw = (view: CalendarMode) =>
   render(
     <BrandProvider>
-      <View look={look} />
+      <View view={view} />
     </BrandProvider>,
   )
 
+// Temper's post on Thursday 8 October in the demo.
+const TEMPER_POST = 'The pour that starts the in-between.'
+
 describe('the calendar of all brands', () => {
-  it('lists every brand’s items by day, each with its brand, and opens a post on its brand', () => {
-    draw('b')
-    const thursday = screen.getByRole('region', { name: 'Thu 8 Oct' })
-    const text = thursday.textContent ?? ''
-    expect(text).toContain('Casa Vostra')
-    expect(text).toContain('Temper')
-    // City events show once a day, with no brand.
+  it('draws each day with every brand’s items, the city’s events once, and opens a post on its brand', () => {
+    draw('week')
+    const thursday = screen.getByRole('group', { name: 'Thu 8 Oct' })
+    expect(within(thursday).getByText(TEMPER_POST)).toBeInTheDocument()
     expect(within(thursday).getAllByText('TOKEN2049')).toHaveLength(1)
-    fireEvent.click(within(thursday).getAllByRole('button')[0]!)
-    expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/(post|shoot)\//))
+    fireEvent.click(within(thursday).getByText(TEMPER_POST))
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/post\//))
   })
 
   it('leaves a brand out once its toggle is off, and back in once on', () => {
-    draw('c')
-    const rows = () => screen.getAllByText('Temper').length
-    const before = rows()
-    expect(before).toBeGreaterThan(1)
+    draw('week')
+    expect(screen.getByText(TEMPER_POST)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Temper', pressed: true }))
-    // Only the toggle names it now: its row is gone.
-    expect(rows()).toBe(1)
+    expect(screen.queryByText(TEMPER_POST)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Temper', pressed: false }))
-    expect(rows()).toBe(before)
+    expect(screen.getByText(TEMPER_POST)).toBeInTheDocument()
   })
 
-  it('draws the grid of days with the brands’ items', () => {
-    draw('a')
-    const day = screen.getByRole('group', { name: 'Thu 8 Oct' })
-    expect(within(day).getAllByRole('button').length).toBeGreaterThan(1)
+  it('lists a day as one list, each item with its brand’s name', () => {
+    draw('day')
+    const day = screen.getByRole('region', { name: 'Thu 8 Oct' })
+    expect(day).toHaveTextContent('Temper')
+    expect(day).toHaveTextContent('Casa Vostra')
+    expect(day).toHaveTextContent(TEMPER_POST)
   })
 })
