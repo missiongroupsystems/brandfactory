@@ -157,10 +157,11 @@ function LineField() {
       placeholder="One line about the brand"
       onChange={(e) => {
         // At most 120 characters as the pack counts them: a key past that adds nothing, and a long
-        // paste into an empty field stops where it shows.
+        // paste is cut where the field shows it.
         const typed = e.target.value.replace(/[\r\n]+/g, ' ')
-        if (Array.from(lineOf(typed + 'x')).length <= 120) setText(typed)
-        else if (line.trim() === '') setText(lineOf(typed))
+        const whole = Array.from(typed.replace(/\s+/g, ' ').trim()).length
+        if (whole <= 120 && !(whole === 120 && /\s$/.test(typed))) setText(typed)
+        else if (Array.from(typed).length - Array.from(line).length > 1) setText(lineOf(typed))
         else return
         setDirty(true)
       }}

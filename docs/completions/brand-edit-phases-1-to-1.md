@@ -123,6 +123,9 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     only for a changed line; the line refuses U+2028 and U+2029 too; one address rule for tiles
     and Download. Not changed: a stuck upload holds back later adds until Remove on its tile (a
     known limit).
+12. Round 12: the field took 119 characters, not 120, and refused a long paste into a full
+    field, now 120 fit and a paste is cut at 120. The plan went straight to `docs/completions/`
+    with the code, on one branch, and not through `docs/executing/` first.
 
 ### Known limits
 

@@ -207,6 +207,16 @@ describe('the brand line', () => {
     fireEvent.blur(line)
     expect(line).toHaveValue('Pasta by hand, every day')
 
+    // 120 characters fit; a key past them adds nothing; a long paste is cut at 120.
+    fireEvent.change(line, { target: { value: 'x'.repeat(119) } })
+    fireEvent.change(line, { target: { value: 'x'.repeat(120) } })
+    expect(line).toHaveValue('x'.repeat(120))
+    fireEvent.change(line, { target: { value: 'x'.repeat(121) } })
+    expect(line).toHaveValue('x'.repeat(120))
+    fireEvent.change(line, { target: { value: 'y'.repeat(200) } })
+    expect(line).toHaveValue('y'.repeat(120))
+    fireEvent.keyDown(line, { key: 'Escape' })
+
     // A control character pasted in is a space, as the pack wants.
     fireEvent.focus(line)
     fireEvent.change(line, { target: { value: 'Pasta\u001bby hand' } })
