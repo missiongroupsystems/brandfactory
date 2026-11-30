@@ -42,11 +42,13 @@ migration `0033_brand_logos.sql`.
   - Each tile has a menu at its top right, on hover or focus (always on a touch screen): Make main
     logo, Download, Remove. A tile still uploading offers Remove only.
   - The layout is the owner's pick of two looks (A, of A and B behind `?look=`; B and the flag are
-    gone): equal 120 px tiles in the order added, the main one with a fine ring, and a quiet "+"
-    tile at the end that opens the same picker as Upload (until 20).
+    gone): equal 120 px tiles in the order added, the main one with a fine ring. A tile still
+    uploading is dimmed and pulses softly (not with reduced motion).
   - A wide or tall main logo, such as a wordmark, shows whole on white in the round brand coins
     (the switcher, the share page, the posted page), where it was cut at the sides; a square
-    logo fills the coin as before (`BrandLogo` reads the image's shape once it loads).
+    logo fills the coin as before (`BrandLogo` reads the image's shape once it loads; an SVG that
+    reports the browser's default 300 x 150 is measured by its viewBox, and keeps the fill when
+    that cannot be read).
   - The new-brand form puts its logo on the kit through `kit.logo`, as before.
   - Routes `POST /brands/:id/kit/logos`, `PUT /brands/:id/kit/logos/:logo/main`,
     `DELETE /brands/:id/kit/logos/:logo`, `PUT /brands/:id/line`. Bubbles draws a logo card for the

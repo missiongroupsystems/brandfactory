@@ -173,8 +173,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   its place. A logo address must start with `http(s)://` or one `/`.
 - **Web.** The line under the brand's name is a field in place (Enter saves, Escape puts it back).
   Logos: Upload and a drop take several images (20 MB each), shown at once and stored in the order
-  picked; equal tiles with a fine ring on the main one (the owner's pick of two looks) and a "+"
-  tile; each tile's menu has Make main logo, Download and Remove. A wide or tall main logo shows
+  picked; equal tiles with a fine ring on the main one (the owner's pick of two looks); each tile's
+  menu has Make main logo, Download and Remove. A wide or tall main logo shows
   whole on white in the brand's coin across the app, where it was cut.
 - **Release.** Production `release` 1.26.0, then `deploy`. No loadout change for the screens.
 - **Docs.** `docs/completions/brand-edit-phases-1-to-1.md`, with its plan.
@@ -201,7 +201,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Release.** Production `release` 1.25.0, then `deploy`, then the task `pinterest` to read
   Pinterest's code for the refused account.
 - **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 are held by branches not yet
-  merged (`feat/brand-edit` holds 0033 and 1.23.0). The core applies each migration not yet
+  merged (`feat/brand-edit` holds 0033 and 1.26.0). The core applies each migration not yet
   recorded, by name, so a gap is safe; 0035 touches only `brandbase.accounts`, so it gives the
   same result before or after them. Renumber the pack version if this merges first.
 - **Docs.** `docs/completions/pinterest-shared-phases-1-to-1.md`, with its plan.

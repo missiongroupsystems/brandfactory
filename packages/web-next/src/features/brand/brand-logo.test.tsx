@@ -45,24 +45,52 @@ describe('a brand with no logo yet', () => {
   })
 })
 
-describe('a wide logo', () => {
-  it('shows whole in the coin, where a square one fills it', async () => {
-    const { container } = render(
+describe('the shape of a logo in its coin', () => {
+  /** The switcher's coin for Casa Vostra, after its image loads at this natural size. */
+  async function coinAfterLoad(w: number, h: number) {
+    const { container, unmount } = render(
       <BrandProvider>
         <BrandSwitcher />
       </BrandProvider>,
     )
     const img = container.querySelector('img')!
-    const load = (w: number, h: number) => {
-      Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true })
-      Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true })
-      fireEvent.load(img)
-    }
-    load(400, 400)
+    Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true })
+    Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true })
+    fireEvent.load(img)
+    // next/image hands the load on after the image decodes: wait for that turn.
+    await new Promise((r) => setTimeout(r, 20))
+    return { img, unmount }
+  }
+
+  it('keeps the caller’s fill for a square logo', async () => {
+    const { img, unmount } = await coinAfterLoad(400, 400)
     expect(img).toHaveClass('object-cover')
-    load(1200, 400)
-    // next/image hands the load on after the image decodes.
+    expect(img).not.toHaveClass('object-contain')
+    unmount()
+  })
+
+  it('shows a wide logo whole on white', async () => {
+    const { img, unmount } = await coinAfterLoad(1200, 400)
     await waitFor(() => expect(img).toHaveClass('object-contain'))
+    expect(img).toHaveClass('bg-white')
     expect(img).not.toHaveClass('object-cover')
+    unmount()
+  })
+
+  it('reads the viewBox of an SVG that reports the default 300 x 150', async () => {
+    const svg = (box: string) =>
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(`<svg viewBox="${box}"></svg>`))
+    const square = svg('0 0 100 100')
+    const a = await coinAfterLoad(300, 150)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(a.img).toHaveClass('object-cover')
+    a.unmount()
+    square.mockRestore()
+
+    const wide = svg('0 0 300 100')
+    const b = await coinAfterLoad(300, 150)
+    await waitFor(() => expect(b.img).toHaveClass('object-contain'))
+    b.unmount()
+    wide.mockRestore()
   })
 })

@@ -4,7 +4,6 @@ import Image from 'next/image'
 import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
-import { PlusIcon } from '@/components/icons'
 import type { BrandFile, FileKind } from '@/data/brand-kit'
 import { DropZone } from '@/features/publish/drop-zone'
 import { lineOf, useBrand } from '@/features/schedule/posts-store'
@@ -20,7 +19,6 @@ import {
   isUploading,
   type KitLogo,
   makeMainLogo,
-  MAX_LOGOS,
   newFileId,
   useBrandFiles,
   useBrandKit,
@@ -261,18 +259,6 @@ function LogoSection() {
               <LogoTile logo={l} main={l === main} onRemoved={focusUpload} />
             </li>
           ))}
-          {kit.logos.length < MAX_LOGOS && (
-            <li>
-              <button
-                type="button"
-                onClick={() => input.current?.click()}
-                aria-label="Add logos"
-                className="flex size-[120px] items-center justify-center rounded-[18px] text-ink-4 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink focus-visible:shadow-[inset_0_0_0_1.5px_var(--ink)] focus-visible:outline-none"
-              >
-                <PlusIcon size={16} />
-              </button>
-            </li>
-          )}
         </ul>
       </DropZone>
     </Section>
@@ -337,19 +323,21 @@ function LogoTile({
       className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
     >
       <span
-        className={`absolute inset-[17px] overflow-hidden transition-opacity duration-300 ${rising ? 'animate-pulse opacity-40' : ''}`}
+        className={`absolute inset-[17px] overflow-hidden transition-opacity duration-300 ${rising ? 'opacity-40' : ''}`}
       >
-        {/* An old address that is not one the image can load (pack 1.26.0 kept it) shows nothing. */}
-        {SAFE_SRC.test(logo.src) && (
-          <Image
-            src={logo.src}
-            alt={main ? `${name}, main logo` : name}
-            fill
-            sizes="172px"
-            unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
-            className="object-contain"
-          />
-        )}
+        <span className={`absolute inset-0 ${rising ? 'motion-safe:animate-pulse' : ''}`}>
+          {/* An old address that is not one the image can load (pack 1.26.0 kept it) shows nothing. */}
+          {SAFE_SRC.test(logo.src) && (
+            <Image
+              src={logo.src}
+              alt={main ? `${name}, main logo` : name}
+              fill
+              sizes="172px"
+              unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
+              className="object-contain"
+            />
+          )}
+        </span>
       </span>
       <span className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
         {/* A file still uploading can only be removed. */}

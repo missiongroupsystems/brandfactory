@@ -62,6 +62,24 @@ export function BrandLogo({
   return <LogoImage key={src} src={src} alt={alt} sizes={sizes} className={className} />
 }
 
+/** True for a shape far enough from square that a coin would cut it. */
+const far = (ratio: number) => ratio > 1.15 || ratio < 1 / 1.15
+
+/** The width over the height of an SVG's viewBox, or null when it cannot be read. */
+export async function svgRatio(src: string): Promise<number | null> {
+  try {
+    const text = await (await fetch(src)).text()
+    const box = /viewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(
+      text,
+    )
+    const w = Number(box?.[1])
+    const h = Number(box?.[2])
+    return w > 0 && h > 0 ? w / h : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * The logo's image. A square logo (most are) fills the coin as the caller asks. A wide or tall
  * one, such as a wordmark, is shown whole on white with a margin, so the coin never cuts its
@@ -88,7 +106,11 @@ function LogoImage({
       unoptimized={src.startsWith('blob:') || /^https?:/.test(src)}
       onLoad={(e) => {
         const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-        if (w > 0 && h > 0) setOblong(w / h > 1.15 || h / w > 1.15)
+        if (!(w > 0 && h > 0)) return
+        // An SVG with only a viewBox reports the browser's default 300 x 150: its viewBox says its
+        // shape. Without one that can be read, the coin stays as the caller asks.
+        if (w === 300 && h === 150) void svgRatio(src).then((r) => setOblong(r !== null && far(r)))
+        else setOblong(far(w / h))
       }}
       className={oblong ? 'bg-white object-contain p-[9%]' : className}
     />
