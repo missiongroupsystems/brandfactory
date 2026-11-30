@@ -143,6 +143,25 @@ describe('the KOL sheet', () => {
     expect(again[1]!.row.engagements![0]!.key).toBe(fresh!.row.engagements![0]!.key)
   })
 
+  it('makes one creator of two rows of one handle in a tab, and takes no stats from the paid tab', () => {
+    const rows = parseCsv(
+      [
+        'First Name,Last Name,IG handle,TikTok handle,Email,ID',
+        'Ann,Lee,@ann,,,',
+        'Ann,Lee,@ann,ann.tt,ann@example.com,K1',
+      ].join('\n'),
+    )
+    const [ann, ...rest] = creatorsOfTables([{ name: 'Master', rows }], 'co', BRANDS)
+    expect(rest).toEqual([])
+    expect(ann!.row).toMatchObject({ name: 'Ann Lee', email: 'ann@example.com', sheet_id: 'K1' })
+    expect(ann!.row.accounts.map((a) => a.handle)).toEqual(['ann', 'ann.tt'])
+    const paid = creatorsOfTables([{ name: 'P', rows: parseCsv(PAID) }], 'co', BRANDS)
+    expect(paid.flatMap((c) => c.row.accounts.map((a) => a.followers))).toEqual([
+      undefined,
+      undefined,
+    ])
+  })
+
   it('keeps the master row’s fields whatever the order of the tabs', () => {
     const [clara] = creatorsOfTables(
       [

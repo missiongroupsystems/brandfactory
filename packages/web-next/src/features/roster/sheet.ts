@@ -359,8 +359,9 @@ export function creatorsOf(
       const handle = handleOf(raw)
       if (raw && !handle) problems.push(`${raw} is no handle`)
       if (!handle) continue
-      const followers = numberOf(get(`${f}Followers`))
-      const engagement = rateOf(get(`${f}Er`))
+      // The paid tab has no stats date: its followers are not stats (the monthly read sets them).
+      const followers = layout === 'master' ? numberOf(get(`${f}Followers`)) : null
+      const engagement = layout === 'master' ? rateOf(get(`${f}Er`)) : null
       accounts.push({
         platform,
         handle,
@@ -449,8 +450,7 @@ export function creatorsOf(
     const ig = accounts.find((a) => a.platform === 'instagram')?.handle
     const had = ig ? byHandle.get(ig) : undefined
     if (had) {
-      had.row.engagements = uniqueKeys([...(had.row.engagements ?? []), ...(row.engagements ?? [])])
-      had.problems.push(...problems)
+      merge(had, { row, where: had.where, problems, layout })
       return
     }
     const creator = { row, where: `${table.name}, row ${top + n + 2}`, problems, layout }
@@ -477,22 +477,29 @@ export function creatorsOfTables(
       out.push(c)
       continue
     }
-    // A master row's fields win, in whichever tab order; the other's engagements, the accounts
-    // and the fields the master lacks join it.
-    const [main, other] = c.layout === 'master' && had.layout !== 'master' ? [c, had] : [had, c]
-    const accounts = [
-      ...main.row.accounts,
-      ...other.row.accounts.filter(
-        (a) => !main.row.accounts.some((m) => m.platform === a.platform && m.handle === a.handle),
-      ),
-    ].slice(0, 10)
-    const engagements = uniqueKeys([...(had.row.engagements ?? []), ...(c.row.engagements ?? [])])
-    had.row = { ...stripEmpty(other.row), ...stripEmpty(main.row), accounts, engagements }
-    had.where = main.where
-    had.layout = main.layout
-    had.problems.push(...c.problems)
+    merge(had, c)
   }
   return out
+}
+
+/**
+ * Two rows of one Instagram handle as one creator, kept in `had`: a master row's fields win over
+ * a paid row's, the first row's over a later one's; the accounts, the engagements and the fields
+ * one row lacks join from the other.
+ */
+function merge(had: SheetCreator, c: SheetCreator) {
+  const [main, other] = c.layout === 'master' && had.layout !== 'master' ? [c, had] : [had, c]
+  const accounts = [
+    ...main.row.accounts,
+    ...other.row.accounts.filter(
+      (a) => !main.row.accounts.some((m) => m.platform === a.platform && m.handle === a.handle),
+    ),
+  ].slice(0, 10)
+  const engagements = uniqueKeys([...(had.row.engagements ?? []), ...(c.row.engagements ?? [])])
+  had.row = { ...stripEmpty(other.row), ...stripEmpty(main.row), accounts, engagements }
+  had.where = main.where
+  had.layout = main.layout
+  had.problems.push(...c.problems)
 }
 
 const stripEmpty = (row: SheetRow) =>

@@ -54,7 +54,7 @@ deployed.
   neither) the same name, else adds them
   (status active, a free slug). A field the row gives is written; one left out stays. Accounts are
   added or their stats written (as of `stats_at`, never over newer stats; a row with no date only
-  fills empty stats; at most 10 accounts a person); brands are
+  fills an account with no stats date and leaves the date empty, so the monthly read comes; at most 10 accounts a person); brands are
   linked for good; contact details are written; the row's notes are added after the team's,
   once; engagements are written by key, and what a row leaves empty stays as the team set it. A row one of whose accounts is no creator is refused (409
   `NOT_A_CREATOR`).
@@ -118,7 +118,8 @@ deployed.
   the brand codes (CV, TMP, CLT, CMC, WLW, FRB, PTA, MTN, CRL) or names. A category, a brand or a
   date it cannot read is shown on the row in the preview, and left out.
 - The master tab's past campaigns and content links become one engagement (`sheet-summary`); each
-  paid row is an engagement keyed by its brand, date, fee and link.
+  paid row is an engagement keyed by its brand, date, fee and link; its followers are not taken (the
+  tab has no stats date). Two rows of one Instagram handle, in one tab or two, become one creator.
 - The preview says, by handle: new, update (with what changes), no change, or not a creator (left
   out). Apply sends the rows one after the other and loads the roster again; a refusal is listed by
   name. `xlsx.ts` reads an XLSX with the browser's own `DecompressionStream`, no library; a cell

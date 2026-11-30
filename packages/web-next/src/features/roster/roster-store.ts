@@ -534,6 +534,7 @@ export function useContact(person: RosterPerson): {
   const [read, setRead] = React.useState<{ id: string; contact: Contact } | null>(null)
   const [failedFor, setFailed] = React.useState<string | null>(null)
   const failed = failedFor === person.id
+  const again = React.useSyncExternalStore(subscribe, contactReadsSnapshot, contactReadsSnapshot)
   const [tries, setTries] = React.useState(0)
   React.useEffect(() => {
     if (!remote) return
@@ -561,7 +562,7 @@ export function useContact(person: RosterPerson): {
     return () => {
       live = false
     }
-  }, [person.id, tries])
+  }, [person.id, tries, again])
   const retry = () => {
     setFailed(null)
     setTries((n) => n + 1)
@@ -573,8 +574,21 @@ export function useContact(person: RosterPerson): {
 export function saveContact(personId: string, edit: Partial<Contact>) {
   contacts = { ...contacts, [personId]: { ...(contacts[personId] ?? NO_CONTACT), ...edit } }
   emit()
-  send(() => request('PATCH', `/roster/${personId}/contact`, edit))
+  send(async () => {
+    try {
+      await request('PATCH', `/roster/${personId}/contact`, edit)
+    } catch (err) {
+      // Refused: the panel reads the stored contact again.
+      contactReads++
+      emit()
+      throw err
+    }
+  })
 }
+
+/** Bumped by a refused contact save: an open panel reads the contact again. */
+let contactReads = 0
+const contactReadsSnapshot = () => contactReads
 
 // ── The sheet's import ────────────────────────────────────────────────────────────────────
 
