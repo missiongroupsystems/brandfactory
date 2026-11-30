@@ -114,6 +114,12 @@ describe('the board picker when Pinterest does not answer', () => {
     )
     expect(await screen.findByText('Pinterest is not set up.')).toBeVisible()
 
+    // While the sign-in starts, the card keeps its words and says so on the link.
+    answers['/brands/casa-vostra/pinterest/connect'] = new Promise(() => undefined)
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest again' }))
+    expect(await screen.findByRole('button', { name: 'Connecting…' })).toBeDisabled()
+    expect(screen.queryByLabelText('Loading boards')).toBeNull()
+
     // Try again reads once more, and the boards show once Pinterest answers.
     answers['/brands/casa-vostra/pinterest'] = {
       account: { username: 'brand.pins' },

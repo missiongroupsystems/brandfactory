@@ -19,7 +19,9 @@ Plan: `docs/completions/pinterest-shared-plan.md`. Branch `fix/pinterest-connect
   `PINTEREST_RECONNECT`, for that brand only.
 - **Web** (`ideate-page.tsx`, `PinterestSetup`). When the first read of the account and its
   boards fails, the picker shows the reason, a Try again button and a Connect Pinterest again
-  link. The loading rows no longer stand in for an error.
+  link. The loading rows no longer stand in for an error, and the card stays while the sign-in
+  starts ("Connecting…"). The return page (`pinterest-return.tsx`) ends the server's words with a
+  full stop.
 - **Production workflow.** Task `pinterest` (PR #50): each brand's setup status and code, then the
   server's Pinterest log lines. Its first run found the 403.
 
@@ -33,7 +35,10 @@ Plan: `docs/completions/pinterest-shared-plan.md`. Branch `fix/pinterest-connect
   tokens asks only the brand whose tokens died to connect again, and a refused refresh likewise;
   a 403 answers `PINTEREST_REFUSED` and logs Pinterest's code, a 500 answers `PLATFORM`.
 - `pinterest-setup-error-remote.test.tsx`: the picker's refused read shows the reason, Connect
-  Pinterest again asks the server for the sign-in, and Try again shows the boards.
+  Pinterest again asks the server for the sign-in (and shows "Connecting…" while it starts), and
+  Try again shows the boards. `pinterest-return.test.tsx`: the return page's refused callback.
+- `upgrade.test.ts`: 0035 on a 1.21.0 database with accounts keeps them, lets a Pinterest account
+  join a second brand and refuses a TikTok one under `accounts_platform_account`.
 
 ### Checked in a browser
 

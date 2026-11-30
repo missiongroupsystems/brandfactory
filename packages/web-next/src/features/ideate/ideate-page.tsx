@@ -1251,8 +1251,8 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
     setReads((n) => n + 1)
   }
 
-  if (!setup && error) {
-    // The first read failed: try it again, or sign in again if the account's sign-in is the cause.
+  if (!setup && (error || busy)) {
+    // The first read failed: try it again, or sign in again. It stays while the sign-in starts.
     return (
       <div className="flex flex-col gap-4 text-left">
         <span className={EYEBROW}>Pinterest</span>
