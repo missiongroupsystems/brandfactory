@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import * as React from 'react'
 
 import type { BrandId } from '@/data/brands'
 import { useBrand } from '@/features/schedule/posts-store'
@@ -58,6 +59,26 @@ export function BrandLogo({
       </svg>
     )
   }
+  return <LogoImage key={src} src={src} alt={alt} sizes={sizes} className={className} />
+}
+
+/**
+ * The logo's image. A square logo (most are) fills the coin as the caller asks. A wide or tall
+ * one, such as a wordmark, is shown whole on white with a margin, so the coin never cuts its
+ * letters off.
+ */
+function LogoImage({
+  src,
+  alt,
+  sizes,
+  className,
+}: {
+  src: string
+  alt: string
+  sizes: string
+  className?: string
+}) {
+  const [oblong, setOblong] = React.useState(false)
   return (
     <Image
       src={src}
@@ -65,7 +86,11 @@ export function BrandLogo({
       fill
       sizes={sizes}
       unoptimized={src.startsWith('blob:') || /^https?:/.test(src)}
-      className={className}
+      onLoad={(e) => {
+        const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+        if (w > 0 && h > 0) setOblong(w / h > 1.15 || h / w > 1.15)
+      }}
+      className={oblong ? 'bg-white object-contain p-[9%]' : className}
     />
   )
 }

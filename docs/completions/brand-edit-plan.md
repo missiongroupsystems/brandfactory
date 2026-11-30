@@ -34,8 +34,8 @@ The client's notes on a brand's page (header "Petra", "Mediterranean-Levantine a
 3. **Web.** The line is a field in place under the name (Enter or leaving saves, Escape puts it
    back), as the Creators sidebar edits a name. The Logo section becomes Logos: Upload takes several
    images, and so does a drop on the section; each tile has a menu with Make main logo, Download and
-   Remove. Two looks behind `?look=a|b`: A, equal tiles with a ring on the main one; B, the main one
-   large and the others small. Images only, 20 MB each, 20 a brand, said in one line.
+   Remove. Two looks behind `?look=a|b` for the owner to pick: A, equal tiles with a ring on the
+   main one; B, the main one large and the others small (A picked; B removed). Images only, 20 MB each, 20 a brand, said in one line.
 4. **Tests.** Pack cases (`tests/logos.json`), the 0033 backfill (`upgrade.test.ts`), routes, the
    store on the core (order of adds, a failed upload), the page (several at once, main, remove,
    line).

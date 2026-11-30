@@ -41,8 +41,12 @@ migration `0033_brand_logos.sql`.
     Only images, at most 20 MB each and 20 a brand; one line says what was left out.
   - Each tile has a menu at its top right, on hover or focus (always on a touch screen): Make main
     logo, Download, Remove. A tile still uploading offers Remove only.
-  - Two looks behind `?look=a|b`. **A** (the default): equal 120 px tiles, the main one with a ring.
-    **B**: the main logo large (152 px) and the others small (72 px) beside it.
+  - The layout is the owner's pick of two looks (A, of A and B behind `?look=`; B and the flag are
+    gone): equal 120 px tiles in the order added, the main one with a fine ring, and a quiet "+"
+    tile at the end that opens the same picker as Upload (until 20).
+  - A wide or tall main logo, such as a wordmark, shows whole on white in the round brand coins
+    (the switcher, the share page, the posted page), where it was cut at the sides; a square
+    logo fills the coin as before (`BrandLogo` reads the image's shape once it loads).
   - The new-brand form puts its logo on the kit through `kit.logo`, as before.
   - Routes `POST /brands/:id/kit/logos`, `PUT /brands/:id/kit/logos/:logo/main`,
     `DELETE /brands/:id/kit/logos/:logo`, `PUT /brands/:id/line`. Bubbles draws a logo card for the
@@ -60,8 +64,8 @@ migration `0033_brand_logos.sql`.
   throwaway Postgres 16 cluster) and `pnpm dev` with `NEXT_PUBLIC_CORE_URL`. Steps: edit the line,
   Enter, reload (the new line is kept); upload two logos at once (faded, then stored); drop one more
   file on the section; make the wordmark the main logo; remove one; reload (three logos, the
-  wordmark main, the header's switcher shows it); look B. Screenshots under the session scratchpad
-  `brand/` (01 to 18).
+  wordmark main, the header's switcher shows it whole). Screenshots under the session scratchpad
+  `brand/`.
 
 ### Release
 
@@ -129,12 +133,11 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 13. Round 13: no new defect. It named the stuck upload (a known limit), two adds of one id at
     once (`kit.found` locks the kit first, so the second sees the first and is refused), spaces
     outside ASCII that the pack may keep from a caller other than the page, and the two looks
-    that wait for the owner's pick.
+    that waited for the owner's pick (look A since, the other gone).
 
 ### Known limits
 
-- The main logo shows as a round avatar across the app, so a wide wordmark as the main logo is cut
-  at the sides there.
+- The phone previews of a post show the main logo as the platforms do, cut to a circle.
 - A removed logo’s stored file stays in storage.
 - A logo may still come from any `http(s)://` host, as before; the moves do not check that the
   address is one of our stored files.

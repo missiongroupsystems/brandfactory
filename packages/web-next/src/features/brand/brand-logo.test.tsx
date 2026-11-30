@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandSwitcher } from '@/components/brand-switcher'
@@ -42,5 +42,27 @@ describe('a brand with no logo yet', () => {
     expect(logo.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
     expect(logo.queryByRole('button', { name: /^More for/ })).toBeNull()
     expect(logo.getByRole('img', { name: 'Casa Vostra logo' })).toHaveTextContent('CV')
+  })
+})
+
+describe('a wide logo', () => {
+  it('shows whole in the coin, where a square one fills it', async () => {
+    const { container } = render(
+      <BrandProvider>
+        <BrandSwitcher />
+      </BrandProvider>,
+    )
+    const img = container.querySelector('img')!
+    const load = (w: number, h: number) => {
+      Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true })
+      Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true })
+      fireEvent.load(img)
+    }
+    load(400, 400)
+    expect(img).toHaveClass('object-cover')
+    load(1200, 400)
+    // next/image hands the load on after the image decodes.
+    await waitFor(() => expect(img).toHaveClass('object-contain'))
+    expect(img).not.toHaveClass('object-cover')
   })
 })

@@ -4,6 +4,7 @@ import Image from 'next/image'
 import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
+import { PlusIcon } from '@/components/icons'
 import type { BrandFile, FileKind } from '@/data/brand-kit'
 import { DropZone } from '@/features/publish/drop-zone'
 import { lineOf, useBrand } from '@/features/schedule/posts-store'
@@ -19,6 +20,7 @@ import {
   isUploading,
   type KitLogo,
   makeMainLogo,
+  MAX_LOGOS,
   newFileId,
   useBrandFiles,
   useBrandKit,
@@ -190,19 +192,6 @@ function LineField() {
 // eslint-disable-next-line no-control-regex
 const SAFE_SRC = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
-type Look = 'a' | 'b'
-
-const noSubscribe = () => () => {}
-
-/** The logos' layout, from `?look=a|b` while the owner picks one; look A without it. */
-function useLook(): Look {
-  return React.useSyncExternalStore(
-    noSubscribe,
-    () => (new URLSearchParams(window.location.search).get('look') === 'b' ? 'b' : 'a'),
-    () => 'a',
-  )
-}
-
 /**
  * The brand's logos: several files (a primary, a mono, a wordmark), one of them the main logo
  * that every screen shows. Upload takes several files at once, and so does a drop on the section.
@@ -211,7 +200,6 @@ function useLook(): Look {
 function LogoSection() {
   const { brand } = useBrand()
   const kit = useBrandKit(brand.id)
-  const look = useLook()
   const input = React.useRef<HTMLInputElement>(null)
   const uploadButton = React.useRef<HTMLButtonElement>(null)
   const focusUpload = () => uploadButton.current?.focus()
@@ -224,7 +212,6 @@ function LogoSection() {
   }
 
   const main = kit.logos.find((l) => l.id === kit.logo.id) ?? null
-  const others = kit.logos.filter((l) => l !== main)
 
   return (
     <Section
@@ -254,43 +241,39 @@ function LogoSection() {
         </span>
       }
     >
-      <DropZone onFiles={add} radius={18}>
-        {kit.logos.length === 0 ? (
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            aria-label="Choose logos"
-            className="flex size-[120px] items-center justify-center rounded-[18px] bg-surface"
-          >
-            <span
-              className="relative size-[88px] overflow-hidden rounded-full"
-              style={{ background: `var(${brand.colour})` }}
-            >
-              <BrandLogo brandId={brand.id} alt={`${brand.name} logo`} sizes="176px" />
-            </span>
-          </button>
-        ) : look === 'a' ? (
-          <ul className="flex flex-wrap gap-3">
-            {kit.logos.map((l) => (
-              <li key={l.id}>
-                <LogoTile logo={l} main={l === main} size={120} ring onRemoved={focusUpload} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="flex items-start gap-5">
-            {main && <LogoTile logo={main} main size={152} onRemoved={focusUpload} />}
-            {others.length > 0 && (
-              <ul className="flex flex-wrap gap-2.5">
-                {others.map((l) => (
-                  <li key={l.id}>
-                    <LogoTile logo={l} main={false} size={72} onRemoved={focusUpload} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+      <DropZone onFiles={add} radius={20}>
+        <ul className="flex flex-wrap gap-3.5">
+          {kit.logos.length === 0 && (
+            // No logo yet: the initials on the brand's colour, as every screen shows them.
+            <li>
+              <span className="flex size-[120px] items-center justify-center rounded-[18px] bg-surface">
+                <span
+                  className="relative size-[76px] overflow-hidden rounded-full"
+                  style={{ background: `var(${brand.colour})` }}
+                >
+                  <BrandLogo brandId={brand.id} alt={`${brand.name} logo`} sizes="152px" />
+                </span>
+              </span>
+            </li>
+          )}
+          {kit.logos.map((l) => (
+            <li key={l.id}>
+              <LogoTile logo={l} main={l === main} onRemoved={focusUpload} />
+            </li>
+          ))}
+          {kit.logos.length < MAX_LOGOS && (
+            <li>
+              <button
+                type="button"
+                onClick={() => input.current?.click()}
+                aria-label="Add logos"
+                className="flex size-[120px] items-center justify-center rounded-[18px] text-ink-4 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink focus-visible:shadow-[inset_0_0_0_1.5px_var(--ink)] focus-visible:outline-none"
+              >
+                <PlusIcon size={16} />
+              </button>
+            </li>
+          )}
+        </ul>
       </DropZone>
     </Section>
   )
@@ -298,19 +281,15 @@ function LogoSection() {
 
 /**
  * One logo on its own tile, whole (`contain`), with its menu at the top right on hover or focus.
- * In look A the main logo carries a ring; in look B its size says it.
+ * The main logo carries a fine ring.
  */
 function LogoTile({
   logo,
   main,
-  size,
-  ring = false,
   onRemoved,
 }: {
   logo: KitLogo
   main: boolean
-  size: number
-  ring?: boolean
   /** After Remove or Make main logo: the menu (or the tile) goes, so the focus goes elsewhere. */
   onRemoved: () => void
 }) {
@@ -355,12 +334,10 @@ function LogoTile({
     <figure
       aria-busy={rising || undefined}
       title={logo.name ?? undefined}
-      className={`group relative shrink-0 rounded-[18px] bg-surface ${ring && main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
-      style={{ width: size, height: size }}
+      className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
     >
       <span
-        className={`absolute overflow-hidden transition-opacity ${rising ? 'opacity-40' : ''}`}
-        style={{ inset: Math.round(size * 0.14) }}
+        className={`absolute inset-[17px] overflow-hidden transition-opacity duration-300 ${rising ? 'animate-pulse opacity-40' : ''}`}
       >
         {/* An old address that is not one the image can load (pack 1.26.0 kept it) shows nothing. */}
         {SAFE_SRC.test(logo.src) && (
@@ -368,18 +345,16 @@ function LogoTile({
             src={logo.src}
             alt={main ? `${name}, main logo` : name}
             fill
-            sizes={`${size * 2}px`}
+            sizes="172px"
             unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
             className="object-contain"
           />
         )}
       </span>
-      {
-        <span className="absolute top-1 right-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
-          {/* A file still uploading can only be removed. */}
-          <Menu title={name} items={rising ? items.slice(-1) : items} small />
-        </span>
-      }
+      <span className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
+        {/* A file still uploading can only be removed. */}
+        <Menu title={name} items={rising ? items.slice(-1) : items} small />
+      </span>
     </figure>
   )
 }
