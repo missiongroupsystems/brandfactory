@@ -52,11 +52,13 @@ describe('the KOL sheet', () => {
   })
 
   it('reads numbers, rates, dates, yes and no, handles and brand codes as the team writes them', () => {
-    expect(['41,200', '12K', '1.2m', '1,5K', 'n/a'].map(numberOf)).toEqual([
+    expect(['41,200', '12K', '1.2m', '1,5K', '41.000', '1.250.000', 'n/a'].map(numberOf)).toEqual([
       41200,
       12000,
       1_200_000,
       1500,
+      41000,
+      1_250_000,
       null,
     ])
     // A Windows Excel CSV is not UTF-8.

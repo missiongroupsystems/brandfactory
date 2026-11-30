@@ -398,7 +398,12 @@ export function Accounts({ person }: { person: RosterPerson }) {
     >
       {person.accounts.map((a) =>
         editing ? (
-          <AccountFields key={`${a.platform}:${a.handle}`} person={person} account={a} />
+          <AccountFields
+            // New stats from the core show in fresh fields.
+            key={`${a.platform}:${a.handle}:${a.followers}:${a.engagement}`}
+            person={person}
+            account={a}
+          />
         ) : (
           <a
             key={`${a.platform}:${a.handle}`}
@@ -440,6 +445,8 @@ const numberIn = (s: string, rate = false) => {
 }
 
 function AccountFields({ person, account }: { person: RosterPerson; account: RosterAccount }) {
+  // What a field held when it got the focus: a field left unchanged saves nothing.
+  const typed = React.useRef('')
   const save = (field: 'followers' | 'engagement', raw: string) => {
     const n = numberIn(raw, field === 'engagement')
     if (n === undefined) return
@@ -459,7 +466,8 @@ function AccountFields({ person, account }: { person: RosterPerson; account: Ros
           aria-label={`Followers of @${account.handle}`}
           defaultValue={account.followers ?? ''}
           placeholder="Followers"
-          onBlur={(e) => save('followers', e.target.value)}
+          onFocus={(e) => (typed.current = e.target.value)}
+          onBlur={(e) => e.target.value !== typed.current && save('followers', e.target.value)}
           className="h-7 w-[84px] rounded-[7px] bg-page px-2 text-right text-[13px] text-ink tabular-nums outline-none placeholder:text-ink-5"
         />
       </label>
@@ -469,7 +477,8 @@ function AccountFields({ person, account }: { person: RosterPerson; account: Ros
           aria-label={`Engagement rate of @${account.handle}, in percent`}
           defaultValue={account.engagement ?? ''}
           placeholder="ER"
-          onBlur={(e) => save('engagement', e.target.value)}
+          onFocus={(e) => (typed.current = e.target.value)}
+          onBlur={(e) => e.target.value !== typed.current && save('engagement', e.target.value)}
           className="h-7 w-[52px] rounded-[7px] bg-page px-2 text-right text-[13px] text-ink tabular-nums outline-none placeholder:text-ink-5"
         />
         %
