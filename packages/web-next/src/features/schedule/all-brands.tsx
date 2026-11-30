@@ -204,7 +204,7 @@ export function AllBrands({
   onOpenDay,
 }: {
   view: CalendarMode
-  /** The weeks shown: a month's rows, one week, or the week of the day shown. */
+  /** The weeks shown: a month's rows, one week, or, in the day view, the day alone. */
   rows: Day[][]
   stages: StageFilter
   layers: Record<LayerKey, boolean>
