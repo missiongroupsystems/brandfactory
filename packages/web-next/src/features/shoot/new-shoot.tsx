@@ -14,7 +14,7 @@ import { addShoot, useShoots } from './shoots-store'
 /**
  * A shoot added by hand on the calendar, as the team adds one to its Lark calendar today: the
  * call sheet's own details, then Add opens the new sheet. Ideas join it later from an idea's page.
- * A wide screen opens it from the calendar's "…" menu, a phone from its plus.
+ * The calendar's "+ New" opens it: in a dialog on a wide screen, in a sheet on a phone.
  */
 export function NewShootForm({ date }: { date?: string }) {
   const router = useRouter()

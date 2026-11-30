@@ -20,9 +20,19 @@ export interface CalendarPlace {
   week: number
   day: number
   stages: StageFilter
+  /** Every brand on one calendar, each item marked with its brand. */
+  all: boolean
+  /** The brands the all-brands calendar leaves out. */
+  hidden: string[]
 }
 
-let place: CalendarPlace = { view: 'week', ...todayPlace(), stages: ALL_STAGES }
+let place: CalendarPlace = {
+  view: 'week',
+  ...todayPlace(),
+  stages: ALL_STAGES,
+  all: false,
+  hidden: [],
+}
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -39,6 +49,9 @@ export function useCalendarPlace(): CalendarPlace {
     () => place,
   )
 }
+
+/** Where the calendar is now, outside React. */
+export const calendarPlace = () => place
 
 export function setCalendarPlace(next: Partial<CalendarPlace>) {
   place = { ...place, ...next }

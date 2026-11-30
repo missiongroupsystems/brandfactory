@@ -1,4 +1,5 @@
 import { serveCore } from '@brandfactory/core/src/server'
+import { calendarFeedRoutes } from './calendar-feed'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
@@ -14,7 +15,8 @@ import { accountRoutes } from './routes'
  * brand's TikTok inbox as a draft, and keep each brand's Instagram account and Facebook Page. The
  * `social` connector posts due Instagram and Facebook jobs through our own Meta app for an account
  * linked by its sign-in, through Make otherwise, and refuses every other account. With an
- * OpenRouter key, a job tags the roster's creators every five minutes.
+ * OpenRouter key, a job tags the roster's creators every five minutes. Each person's calendar feed
+ * (`calendar-feed.ts`) is an iCalendar address a calendar app reads.
  */
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
@@ -44,6 +46,10 @@ await serveCore((core) => {
         signedReadUrl,
       }),
     },
-    routes: (app) => app.route('/', accountRoutes(core, platforms, meta)),
+    routes: (app) => {
+      app.route('/', accountRoutes(core, platforms, meta))
+      // Each person's calendar feed, which Google Calendar and Lark read with no sign-in.
+      app.route('/', calendarFeedRoutes(core))
+    },
   }
 })

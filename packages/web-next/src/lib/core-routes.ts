@@ -173,6 +173,25 @@ const ROUTES: Route[] = [
     /^\/brands\/([^/]+)\/ideas\/([^/]+)\/calendar$/,
     ([b, id], body) => ({ op: 'idea.to_calendar', input: { ...body, brand: b, id } }),
   ],
+  // The team's own events on the calendar ("Our events").
+  [
+    'POST',
+    /^\/brands\/([^/]+)\/events$/,
+    ([b], body) => ({ op: 'event.create', input: { ...body, brand: b } }),
+  ],
+  [
+    'PATCH',
+    /^\/brands\/([^/]+)\/events\/([^/]+)$/,
+    ([b, id], body) => ({ op: 'event.edit', input: { ...body, brand: b, id } }),
+  ],
+  [
+    'DELETE',
+    /^\/brands\/([^/]+)\/events\/([^/]+)$/,
+    ([b, id]) => ({ op: 'event.drop', input: { brand: b, id } }),
+  ],
+  // The person's own calendar feed: when it was made, and a new secret address.
+  ['GET', /^\/me\/calendar$/, () => ({ op: 'calendar.link', input: {} })],
+  ['POST', /^\/me\/calendar$/, () => ({ op: 'calendar.link_reset', input: {} })],
   [
     'POST',
     /^\/brands\/([^/]+)\/shoots$/,

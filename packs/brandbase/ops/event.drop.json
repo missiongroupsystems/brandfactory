@@ -1,0 +1,22 @@
+{
+  "name": "event.drop",
+  "description": "Removes one of the team's own events from the calendar. The events Mission Events sends are not the team's and stay.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "event.team_found"],
+  "returns": "one",
+  "sql": "delete from brandbase.team_events e where e.id = :id and e.brand_id = :brand returning jsonb_build_object('deleted', e.id) as result"
+}

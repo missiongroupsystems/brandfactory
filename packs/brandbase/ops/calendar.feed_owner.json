@@ -1,0 +1,27 @@
+{
+  "name": "calendar.feed_owner",
+  "description": "Whose calendar feed a token opens: the calendar app's request, with no sign-in. The server then reads the feed as that person (calendar.feed).",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["token"],
+    "properties": {
+      "token": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,200}$"
+      }
+    }
+  },
+  "guest": {
+    "capability": "token"
+  },
+  "secret": ["token"],
+  "before": ["calendar.feed_found"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('person', f.user_id) as result from brandbase.calendar_feeds f where f.token_hash = brandbase.token_hash(:token)",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "this calendar link is not known"
+  }
+}

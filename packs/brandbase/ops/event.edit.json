@@ -1,0 +1,43 @@
+{
+  "name": "event.edit",
+  "description": "Changes one of the team's own events: its name, its days, or its times. A new first day alone keeps the event's length. A start or an end of null takes that time away; with no start the event is all day.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "\\S"
+      },
+      "day": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "lastDay": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "start": {
+        "type": ["string", "null"],
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      },
+      "end": {
+        "type": ["string", "null"],
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "event.team_found"],
+  "returns": "one",
+  "sql": "update brandbase.team_events e set\n  name = coalesce(btrim(:name), e.name), day = coalesce(:day::date, e.day),\n  last_day = coalesce(:lastDay::date, case when :day::date is null then e.last_day\n    else :day::date + (e.last_day - e.day) end),\n  start = case when :fields::jsonb ? 'start' then :start else e.start end,\n  \"end\" = case when :fields::jsonb ? 'end' then :end\n    when :fields::jsonb ? 'start' and :start::text is null then null else e.\"end\" end,\n  updated_at = now()\nwhere e.id = :id and e.brand_id = :brand\nreturning jsonb_build_object('id', e.id, 'name', e.name, 'day', e.day, 'lastDay', e.last_day, 'start', e.start, 'end', e.\"end\") as result"
+}

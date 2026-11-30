@@ -1,0 +1,7 @@
+{
+  "id": "event.team_found",
+  "sql": "select exists (select 1 from brandbase.team_events e where e.id = :id and e.brand_id = :brand) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "event not found"
+}
