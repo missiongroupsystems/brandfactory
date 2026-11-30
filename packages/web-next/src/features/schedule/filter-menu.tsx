@@ -34,6 +34,7 @@ export function MoreMenu({
 }) {
   const [open, setOpen] = React.useState<'menu' | 'link' | null>(null)
   const root = React.useRef<HTMLDivElement>(null)
+  const button = React.useRef<HTMLButtonElement>(null)
   const hidden = STAGES.filter((s) => !stages[s.key]).length
   // Only a change from the usual layers counts as a filter.
   const filtering = hidden > 0 || LAYERS.some((l) => layers[l.key] !== DEFAULT_LAYERS[l.key])
@@ -58,6 +59,7 @@ export function MoreMenu({
   return (
     <div ref={root} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label={filtering ? 'More, filter on' : 'More'}
         aria-haspopup="menu"
@@ -144,7 +146,7 @@ export function MoreMenu({
         </div>
       )}
       {open === 'link' && (
-        <Dialog title="Calendar link" onClose={() => setOpen(null)}>
+        <Dialog title="Calendar link" onClose={() => setOpen(null)} returnTo={button}>
           <CalendarLink />
         </Dialog>
       )}

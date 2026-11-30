@@ -50,6 +50,9 @@ export function useCalendarPlace(): CalendarPlace {
   )
 }
 
+/** Where the calendar is now, outside React. */
+export const calendarPlace = () => place
+
 export function setCalendarPlace(next: Partial<CalendarPlace>) {
   place = { ...place, ...next }
   listeners.forEach((l) => l())

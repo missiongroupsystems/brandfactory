@@ -183,7 +183,13 @@ export function withTeamEvents(weeks: Week[], events: TeamEvent[]): Week[] {
 // ── The editor ──────────────────────────────────────────────────────────────────────────────
 
 /** The event open in the editor: one being made (on a day), or one of a brand's to change. */
-export type Editing = { brandId: string; id?: string; date?: string } | null
+export type Editing = {
+  brandId: string
+  id?: string
+  date?: string
+  /** What takes the focus back once the editor closes, when what opened it is gone. */
+  returnTo?: HTMLElement | null
+} | null
 
 let editing: Editing = null
 const editors = new Set<() => void>()

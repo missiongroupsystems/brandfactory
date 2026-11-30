@@ -89,7 +89,7 @@ export function EventEditor() {
     )
   }
   return (
-    <Dialog title={title} onClose={close}>
+    <Dialog title={title} onClose={close} returnTo={editing.returnTo}>
       {form}
     </Dialog>
   )
@@ -99,24 +99,37 @@ export function EventEditor() {
 export function Dialog({
   title,
   onClose,
+  returnTo,
   children,
 }: {
   title: string
   onClose: () => void
+  /**
+   * What takes the focus back on close, when what opened it (a menu's row) is gone: the menu's
+   * button, as a ref, or an element.
+   */
+  returnTo?: React.RefObject<HTMLElement | null> | HTMLElement | null
   children: React.ReactNode
 }) {
   const close = React.useEffectEvent(onClose)
+  const box = React.useRef<HTMLDivElement>(null)
+  const shut = React.useRef<HTMLButtonElement>(null)
+  const giveBack = React.useRef(returnTo)
   React.useEffect(() => {
     // The page under it does not scroll while it is open.
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
     const opener = document.activeElement as HTMLElement | null
+    const given = giveBack.current
+    const back = (given && 'current' in given ? given.current : given) ?? opener
+    // The focus goes into the dialog, unless what it holds took it already (a name field).
+    if (!box.current?.contains(document.activeElement)) shut.current?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', onKey)
-      opener?.focus()
+      if (back?.isConnected) back.focus({ preventScroll: true })
     }
   }, [])
   return createPortal(
@@ -129,6 +142,7 @@ export function Dialog({
         className="bb-fade absolute inset-0 bg-ink/20"
       />
       <div
+        ref={box}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -137,6 +151,7 @@ export function Dialog({
         <div className="flex items-center justify-between">
           <span className="text-[15px] font-medium">{title}</span>
           <button
+            ref={shut}
             type="button"
             aria-label="Close"
             onClick={onClose}
@@ -244,7 +259,10 @@ export function EventForm({
                 label="Last day"
                 value={draft.lastDay}
                 onChange={(lastDay) => setDraft((d) => fit({ ...d, lastDay }))}
-                infoOf={(d) => ({ disabled: d.date < draft.day })}
+                // The server takes an event of a year at most.
+                infoOf={(d) => ({
+                  disabled: d.date < draft.day || d.date > addDays(draft.day, 366),
+                })}
               />
               <button
                 type="button"

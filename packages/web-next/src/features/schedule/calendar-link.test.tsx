@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RemoteError } from '@/lib/remote'
 
+import { DEFAULT_LAYERS } from '@/data/demo'
+
+import { ALL_STAGES } from './calendar-items'
 import { CalendarLink } from './calendar-link'
+import { MoreMenu } from './filter-menu'
+import { BrandProvider } from './posts-store'
 
 // The core is on; each case says what the calendar link's two routes answer.
 const mocks = vi.hoisted(() => ({ request: vi.fn() }))
@@ -53,5 +58,30 @@ describe('the calendar link on the core', () => {
     expect(await screen.findByText(/made on another device/)).toBeInTheDocument()
     expect(mocks.request).toHaveBeenCalledTimes(2)
     expect(mocks.request).not.toHaveBeenCalledWith('POST', '/me/calendar')
+  })
+
+  it('opens from the calendar\'s "…", takes the focus, and gives it back to "…" on Escape', async () => {
+    mocks.request.mockRejectedValue(new RemoteError(404, 'NOT_FOUND', 'no calendar link yet'))
+    render(
+      <BrandProvider>
+        <MoreMenu
+          stages={ALL_STAGES}
+          layers={DEFAULT_LAYERS}
+          onStages={() => {}}
+          onLayers={() => {}}
+        />
+      </BrandProvider>,
+    )
+    const more = screen.getByRole('button', { name: 'More' })
+    fireEvent.click(more)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Calendar link' }))
+    const dialog = screen.getByRole('dialog', { name: 'Calendar link' })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    // A press inside the dialog keeps it open.
+    fireEvent.pointerDown(dialog)
+    expect(screen.getByRole('dialog', { name: 'Calendar link' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(more).toHaveFocus()
   })
 })

@@ -453,6 +453,9 @@ export type BrandState = Record<string, any> & {
 const states = new Map<string, BrandState>()
 const hydrators = new Set<(brandId: string, state: BrandState) => void>()
 
+/** The brands loaded so far, by id. */
+export const loadedBrands = () => [...states.keys()]
+
 /** A store's way in: called for every brand loaded, and at once for the ones loaded already. */
 export function onState(hydrate: (brandId: string, state: BrandState) => void) {
   hydrators.add(hydrate)

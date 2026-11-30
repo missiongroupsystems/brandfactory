@@ -16,6 +16,7 @@ const remote = vi.hoisted(() => ({
   CORE_URL: 'https://core.test',
   currentBrand: vi.fn(() => 'casa'),
   loadBrand: vi.fn(async () => ({})),
+  loadedBrands: vi.fn(() => ['casa', 'temper']),
   token: vi.fn(async () => 'tok'),
 }))
 vi.mock('@/lib/remote', () => remote)
@@ -35,6 +36,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => nav.path,
   useRouter: () => ({ replace: nav.replace }),
 }))
+
+import { setCalendarPlace } from '@/features/schedule/calendar-view'
 
 import { RemoteSync } from './remote-sync'
 
@@ -173,6 +176,19 @@ describe('RemoteSync', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(remote.loadBrand).toHaveBeenCalledTimes(2)
+  })
+
+  it('reloads every brand on the calendar of all brands, and only the one on screen elsewhere', async () => {
+    setCalendarPlace({ all: true })
+    render(tree())
+    await screen.findByText('the app')
+    vi.useFakeTimers()
+    act(() => live.opts!.onChanged())
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
+    setCalendarPlace({ all: false })
   })
 
   it('asks every five seconds on the Inbox while the signal is down, and stops when it is back', async () => {

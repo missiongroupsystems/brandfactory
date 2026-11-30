@@ -44,6 +44,7 @@ export function NewMenu({
   const [open, setOpen] = React.useState(false)
   const [shoot, setShoot] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
+  const button = React.useRef<HTMLButtonElement>(null)
 
   useMenu(
     open,
@@ -58,6 +59,7 @@ export function NewMenu({
   return (
     <div ref={root} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label={compact ? 'New' : undefined}
         aria-haspopup="menu"
@@ -121,7 +123,11 @@ export function NewMenu({
             role="menuitem"
             onClick={() => {
               setOpen(false)
-              openTeamEvent({ brandId: brand.id, date: shootDay })
+              openTeamEvent({
+                brandId: brand.id,
+                date: shootDay,
+                returnTo: button.current,
+              })
             }}
             className={`${ROW} text-ink`}
           >
@@ -135,7 +141,7 @@ export function NewMenu({
             <NewShootForm date={shootDay} />
           </Sheet>
         ) : (
-          <Dialog title="New shoot" onClose={() => setShoot(false)}>
+          <Dialog title="New shoot" onClose={() => setShoot(false)} returnTo={button}>
             <NewShootForm date={shootDay} />
           </Dialog>
         ))}
