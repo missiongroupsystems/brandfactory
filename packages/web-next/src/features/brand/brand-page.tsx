@@ -362,7 +362,7 @@ function LogoTile({
         className={`absolute overflow-hidden transition-opacity ${rising ? 'opacity-40' : ''}`}
         style={{ inset: Math.round(size * 0.14) }}
       >
-        {/* An old address that is not one the image can load (pack 1.23.0 kept it) shows nothing. */}
+        {/* An old address that is not one the image can load (pack 1.26.0 kept it) shows nothing. */}
         {SAFE_SRC.test(logo.src) && (
           <Image
             src={logo.src}

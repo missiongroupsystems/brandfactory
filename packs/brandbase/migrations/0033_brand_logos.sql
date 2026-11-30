@@ -1,4 +1,4 @@
--- brandbase 1.23.0: several logos per brand, and the brand's line edited on its page
+-- brandbase 1.26.0: several logos per brand, and the brand's line edited on its page
 -- (docs/completions/brand-edit-phases-1-to-1.md). Additive.
 --
 -- A brand's kit keeps up to 20 logo files (logos), each {id, src, name}, in the order they were

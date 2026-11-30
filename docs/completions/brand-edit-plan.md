@@ -1,7 +1,7 @@
 # Brand edit: plan
 
-Branch `feat/brand-edit`, from `main`. Pack brandbase 1.23.0, migration `0033_brand_logos.sql`
-(1.22.0 and `0032` are another branch's). Completion document:
+Branch `feat/brand-edit`, from `main`. Pack brandbase 1.26.0, migration `0033_brand_logos.sql`
+(other branches take 1.22.0 to 1.25.0 and `0032`, `0034`, `0035`; the core applies migrations by name, so the gap is safe). Completion document:
 `docs/completions/brand-edit-phases-1-to-1.md`.
 
 The client's notes on a brand's page (header "Petra", "Mediterranean-Levantine at Dempsey Hill"):
@@ -22,7 +22,7 @@ The client's notes on a brand's page (header "Petra", "Mediterranean-Levantine a
 
 ## Phase 1 (one phase)
 
-1. **Pack 1.23.0**, additive. `brand_kits.logos jsonb` (at most 20, `{id, src, name}`, in the
+1. **Pack 1.26.0**, additive. `brand_kits.logos jsonb` (at most 20, `{id, src, name}`, in the
    order added); `logo` stays the main logo and gains its `id`. Backfill: a kit's logo becomes its
    first logo under the id `logo`. `GRANT UPDATE (line) ON brands`.
 2. **Moves**, for every member of the brand's company (`brand.reachable`, the row rules):
@@ -43,6 +43,6 @@ The client's notes on a brand's page (header "Petra", "Mediterranean-Levantine a
 
 ## Release (the owner)
 
-1. Merge, then the Production workflow's `release` task with version 1.23.0, then `deploy`.
+1. Merge, then the Production workflow's `release` task with version 1.26.0, then `deploy`.
 2. No agent loadout change is needed for the screens. An agent that should edit logos or the line
    needs `kit.logo_add kit.logo_main kit.logo_drop brand.line` in its loadout.

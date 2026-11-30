@@ -15,7 +15,7 @@ import { printed } from '@/lib/remote-days'
 
 /**
  * The brand's main logo, the one every screen shows: `name` is null for the brand's own, `src`
- * until there is one. `id` names it among the kit's logos (pack 1.23.0; a core before it has none).
+ * until there is one. `id` names it among the kit's logos (pack 1.26.0; a core before it has none).
  */
 export interface Logo {
   id?: string
@@ -87,7 +87,7 @@ function subscribe(listener: () => void) {
 if (remote) {
   onState((brandId, s) => {
     if (!s.kit) return
-    // A core before 1.23.0 keeps one logo, with no id, and no list: the list is that logo.
+    // A core before 1.26.0 keeps one logo, with no id, and no list: the list is that logo.
     const kept = s.kit.logo as Logo
     const logo: Logo = kept.src && !kept.id ? { ...kept, id: 'logo' } : kept
     const stored: KitLogo[] = Array.isArray(s.kit.logos)

@@ -1,13 +1,13 @@
 # Brand edit: phases 1 to 1
 
-Plan: `brand-edit-plan.md`. Branch `feat/brand-edit`, release 2.79.0, pack brandbase 1.23.0,
+Plan: `brand-edit-plan.md`. Branch `feat/brand-edit`, release 2.79.0, pack brandbase 1.26.0,
 migration `0033_brand_logos.sql`.
 
 ## Phase 1
 
 ### What changed
 
-- **Pack 1.23.0** (additive). `brand_kits.logos` keeps up to 20 logo files, `{id, src, name}`, in
+- **Pack 1.26.0** (additive). `brand_kits.logos` keeps up to 20 logo files, `{id, src, name}`, in
   the order added (a `CHECK` holds the limit). `brand_kits.logo` stays the main logo, the one every
   screen reads, and now carries its `id`. The migration makes each kit's logo its first logo
   under the id `logo`, under lifted row rules (as 0024), and can run again. Functions
@@ -65,7 +65,7 @@ migration `0033_brand_logos.sql`.
 
 ### Release
 
-1. The Production workflow's `release` task with version 1.23.0, then `deploy`. Release the pack
+1. The Production workflow's `release` task with version 1.26.0, then `deploy`. Release the pack
    before the web deploy: an older core refuses the new routes, and the page then shows what is
    stored.
 2. No agent loadout change is needed for the screens. An agent that should edit logos or the
@@ -83,13 +83,13 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 2. Round 2: two picks in a row could reach the core out of order (each had its own queue), now
    one queue per brand; a failed upload is handled at once, never left unhandled; the backfill
    keeps only an address the new moves take; Make main logo puts the focus on Upload; the logo
-   of a core before 1.23.0 gets the id `logo`, so its tile is the main one. `kit.logo` reads the
+   of a core before 1.26.0 gets the id `logo`, so its tile is the main one. `kit.logo` reads the
    kit `for update` (the lock `kit.found` takes already covers it).
 3. Round 3: the backfill cleared an old address the moves now refuse, with no copy; it now keeps
    every address, and Download is offered only for a safe one. A step of the add queue that throws
    no longer stops the brand's later adds. `brand.line` collapses spaces before it trims, as the
    page does. A stray brand in the 0019 upgrade test is gone. Not changed: the release numbers
-   (1.23.0, 0033, 2.79.0 were assigned beside another branch's 1.22.0, 0032, 2.78.0); Enter and
+   (0033 and 2.79.0 were assigned beside other branches; the pack is 1.26.0, the next free version, as the coordinator asked); Enter and
    Escape leave the line field, as the Creators sidebar's fields do; any `http(s)://` host
    (a known limit).
 4. Round 4: a control character pasted in the line was refused by the pack, now a space; Enter
@@ -138,7 +138,7 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 - A removed logo’s stored file stays in storage.
 - A logo may still come from any `http(s)://` host, as before; the moves do not check that the
   address is one of our stored files.
-- Before 1.23.0 a kit logo could hold any address but `blob:`. The migration keeps such an
+- Before 1.26.0 a kit logo could hold any address but `blob:`. The migration keeps such an
   address as it is; the page offers Download only for `http(s)://`, a path on this host, `blob:`
   or `data:image/`.
 - Logos have no names past their file names, and no order of their own past the order added.
