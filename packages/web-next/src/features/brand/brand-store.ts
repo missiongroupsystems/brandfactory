@@ -264,8 +264,11 @@ export function addLogos(
       turns.set(
         brandId,
         turn.catch(() => {
+          // The tile goes as for a failed upload, so none looks stored that is not.
           uploading.delete(a.id)
           cancels.delete(a.id)
+          setKit(brandId, (k) => withoutLogo(k, a.id))
+          report(`${a.name} did not upload.`)
         }),
       )
     }

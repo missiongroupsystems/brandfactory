@@ -120,12 +120,18 @@ function LineField() {
     setSaved(brand.line)
     if (!dirty) setText(brand.line)
   }
-  // The field grows with what it holds, so a long line wraps as the page's text does.
+  // The field grows with what it holds, so a long line wraps as the page's text does, and again
+  // when the window's width changes.
   React.useLayoutEffect(() => {
     const el = field.current
     if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
   }, [line])
   const save = () => {
     if (!dirty) return
@@ -142,7 +148,12 @@ function LineField() {
       aria-label="Brand line"
       placeholder="One line about the brand"
       onChange={(e) => {
-        setText(e.target.value.replace(/[\r\n]+/g, ' '))
+        // At most 120 characters as the pack counts them, so a long paste stops where it shows.
+        setText(
+          Array.from(e.target.value.replace(/[\r\n]+/g, ' '))
+            .slice(0, 120)
+            .join(''),
+        )
         setDirty(true)
       }}
       onBlur={save}
@@ -331,7 +342,6 @@ function LogoTile({
   ]
   return (
     <figure
-      aria-label={main ? `${name}, main logo` : name}
       aria-busy={rising || undefined}
       title={logo.name ?? undefined}
       className={`group relative shrink-0 rounded-[18px] bg-surface ${ring && main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
@@ -345,7 +355,7 @@ function LogoTile({
         {DRAWABLE.test(logo.src) && (
           <Image
             src={logo.src}
-            alt={name}
+            alt={main ? `${name}, main logo` : name}
             fill
             sizes={`${size * 2}px`}
             unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}

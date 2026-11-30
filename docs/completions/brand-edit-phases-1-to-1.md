@@ -108,6 +108,10 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 8. Round 8: a tile drew an old `//host` or `/\host` address, now nothing (as Download); the line
    field had a browser limit of 120 UTF-16 units, so 60 emoji filled it, now the 120 characters
    are cut by `lineOf` as the pack counts them; a removed id was kept in a set for good.
+9. Round 9: a long paste was cut only on save, with no sign, now the field stops at 120
+   characters as it is typed; the field fits its height again when the window's width changes;
+   a step of the add queue that throws takes its tile away and says so; a screen reader read each
+   logo's name twice, now once, from the image ("…, main logo" for the main one).
 
 ### Known limits
 

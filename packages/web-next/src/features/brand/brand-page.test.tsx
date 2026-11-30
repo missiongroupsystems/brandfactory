@@ -162,7 +162,7 @@ describe('editing the kit', () => {
     ]
     fireEvent.change(screen.getByLabelText('Upload logos'), { target: { files: picked } })
     const logos = within(screen.getByRole('region', { name: 'Logos' }))
-    expect(logos.getAllByRole('figure').map((f) => f.getAttribute('aria-label'))).toEqual([
+    expect(logos.getAllByRole('img').map((f) => f.getAttribute('alt'))).toEqual([
       'Casa Vostra logo, main logo',
       'casa-mono.png',
       'casa-wordmark.svg',
@@ -171,12 +171,12 @@ describe('editing the kit', () => {
 
     fireEvent.click(logos.getByRole('button', { name: 'More for casa-wordmark.svg' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Make main logo' }))
-    expect(logos.getByRole('figure', { name: 'casa-wordmark.svg, main logo' })).toBeInTheDocument()
+    expect(logos.getByRole('img', { name: 'casa-wordmark.svg, main logo' })).toBeInTheDocument()
 
     fireEvent.click(logos.getByRole('button', { name: 'More for casa-mono.png' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     expect(logos.getAllByRole('figure')).toHaveLength(2)
-    expect(logos.queryByRole('figure', { name: 'casa-mono.png' })).toBeNull()
+    expect(logos.queryByRole('img', { name: 'casa-mono.png' })).toBeNull()
   })
 
   it('takes a dropped file only if it is an image', () => {
