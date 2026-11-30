@@ -70,9 +70,23 @@ migration `0033_brand_logos.sql`.
 
 ### Review
 
+Fresh reviewer sessions read the whole diff, with no word of what was found before.
+
+1. Round 1: `/\host` passed the address pattern (a browser reads it as `//host`), now refused;
+   `kit.logo_main` now checks the logo in its own update (404, never a 500); the line no longer
+   resets while a person types in it, and Enter while an input method composes picks the word;
+   the line is cut by whole characters; Download opens a file on another host in a new tab;
+   Remove puts the focus on Upload.
+2. Round 2: two picks in a row could reach the core out of order (each had its own queue), now
+   one queue per brand; a failed upload is handled at once, never left unhandled; the backfill
+   keeps only an address the new moves take; Make main logo puts the focus on Upload; the logo
+   of a core before 1.23.0 gets the id `logo`, so its tile is the main one. `kit.logo` reads the
+   kit `for update` (the lock `kit.found` takes already covers it).
+
 ### Known limits
 
 - The main logo shows as a round avatar across the app, so a wide wordmark as the main logo is cut
   at the sides there.
-- A removed logo's stored file stays in storage.
+- A removed logo’s stored file stays in storage.
+- Before 1.23.0 a kit logo could hold any address but `blob:`; the migration drops one that is not `http(s)://` or a path on this host, so that brand shows its initials.
 - Logos have no names past their file names, and no order of their own past the order added.
