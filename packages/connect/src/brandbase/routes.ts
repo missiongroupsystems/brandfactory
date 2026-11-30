@@ -216,7 +216,8 @@ export function accountRoutes(
         // The person may have lost the brand in the ten minutes.
         await readAccount(core, who(c), brand, 'pinterest')
         const got = await ask(() => pinterest.exchange(code, now()))
-        // Another brand's account is refused, never moved; the same account keeps its board.
+        // An account other brands hold joins this brand in its own row, with its own tokens (0035);
+        // the same account keeps its boards, another starts clean.
         await linkAccount(core, who(c), brand, 'pinterest', {
           accountId: got.accountId,
           username: got.username,

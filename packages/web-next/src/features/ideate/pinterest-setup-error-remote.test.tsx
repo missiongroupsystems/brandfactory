@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
@@ -7,8 +7,8 @@ import type * as Remote from '@/lib/remote'
 
 import { IdeatePage } from './ideate-page'
 
-// On the core, with Pinterest set up: the board picker's first read fails (Pinterest did not
-// answer). The picker says what to do and offers Try again and Connect again. Its own file: the
+// On the core, with Pinterest set up: the board picker's first read fails (Pinterest refused the
+// account, as production's 403 did). The picker says what to do and offers Try again and Connect again. Its own file: the
 // picker keeps the setup read last per brand for the page load, and here none is read yet.
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_CORE_URL = 'https://core.test'
@@ -94,31 +94,31 @@ function openMoodboard() {
   act(() => hydrate.fn('casa-vostra', current))
 }
 
-describe('the board picker when Pinterest does not answer', () => {
+describe('the board picker when Pinterest refuses the account', () => {
   it('says what to do, and offers Connect again and Try again', async () => {
     answers['/brands/casa-vostra/pinterest/pins'] = { boards: [SALSA] }
     // Production's answer for one brand (30 Nov): Pinterest refused the boards read with a 403.
     answers['/brands/casa-vostra/pinterest'] = new Error(
       'Pinterest refused access to this account. Connect Pinterest again. If it still fails, tell the Brand Base team',
     )
-    // The sign-in cannot start either: its reason shows in the same place.
-    answers['/brands/casa-vostra/pinterest/connect'] = new Error('Pinterest is not set up')
+    // The sign-in's start waits until the test lets it fail.
+    let fail: (err: Error) => void = () => undefined
+    answers['/brands/casa-vostra/pinterest/connect'] = new Promise((_, reject) => (fail = reject))
     openMoodboard()
     fireEvent.click(await screen.findByRole('button', { name: 'Pinterest boards' }))
     expect(await screen.findByText(/^Pinterest refused access to this account\./)).toBeVisible()
 
-    // Connect again asks the server to start this brand's sign-in.
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest again' }))
-    await waitFor(() =>
-      expect(sends).toContainEqual(['POST', '/brands/casa-vostra/pinterest/connect', undefined]),
-    )
-    expect(await screen.findByText('Pinterest is not set up.')).toBeVisible()
-
-    // While the sign-in starts, the card keeps its words and says so on the link.
-    answers['/brands/casa-vostra/pinterest/connect'] = new Promise(() => undefined)
+    // Connect again asks the server to start this brand's sign-in. Meanwhile the card keeps its
+    // place and both actions wait.
     fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest again' }))
     expect(await screen.findByRole('button', { name: 'Connecting…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled()
     expect(screen.queryByLabelText('Loading boards')).toBeNull()
+    expect(sends).toContainEqual(['POST', '/brands/casa-vostra/pinterest/connect', undefined])
+
+    // The sign-in cannot start: its reason shows in the same place.
+    act(() => fail(new Error('Pinterest is not set up')))
+    expect(await screen.findByText('Pinterest is not set up.')).toBeVisible()
 
     // Try again reads once more, and the boards show once Pinterest answers.
     answers['/brands/casa-vostra/pinterest'] = {

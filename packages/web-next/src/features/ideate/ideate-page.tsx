@@ -1259,8 +1259,9 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
         {problem}
         <button
           type="button"
+          disabled={busy}
           onClick={readAgain}
-          className="bb-press flex h-10 items-center self-start rounded-full bg-ink px-5 text-[13.5px] font-medium text-page hover:opacity-85"
+          className="bb-press flex h-10 items-center self-start rounded-full bg-ink px-5 text-[13.5px] font-medium text-page hover:opacity-85 disabled:opacity-40"
         >
           Try again
         </button>
