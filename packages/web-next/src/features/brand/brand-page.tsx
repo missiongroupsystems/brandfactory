@@ -111,12 +111,14 @@ function LineField() {
   const { brand, setLine } = useBrand()
   const [line, setText] = React.useState(brand.line)
   const field = React.useRef<HTMLTextAreaElement>(null)
-  const [editing, setEditing] = React.useState(false)
-  // A line saved elsewhere (a reload after a refusal) shows once the field is not in use.
+  // True while the field holds typing not yet saved.
+  const [dirty, setDirty] = React.useState(false)
+  // The line as stored (after a save, or a reload after a refusal) shows unless the person is
+  // typing a new one.
   const [saved, setSaved] = React.useState(brand.line)
   if (saved !== brand.line) {
     setSaved(brand.line)
-    if (!editing) setText(brand.line)
+    if (!dirty) setText(brand.line)
   }
   // The field grows with what it holds, so a long line wraps as the page's text does.
   React.useLayoutEffect(() => {
@@ -128,6 +130,7 @@ function LineField() {
   const save = () => {
     const next = lineOf(line)
     setText(next)
+    setDirty(false)
     if (next !== brand.line) setLine(brand.id, next)
   }
   return (
@@ -138,12 +141,11 @@ function LineField() {
       maxLength={120}
       aria-label="Brand line"
       placeholder="One line about the brand"
-      onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ' '))}
-      onFocus={() => setEditing(true)}
-      onBlur={() => {
-        setEditing(false)
-        save()
+      onChange={(e) => {
+        setText(e.target.value.replace(/[\r\n]+/g, ' '))
+        setDirty(true)
       }}
+      onBlur={save}
       // Enter saves and Escape puts the saved line back; the cursor stays in the field.
       onKeyDown={(e) => {
         // Enter while an input method composes a word picks the word, not the save.
@@ -152,9 +154,10 @@ function LineField() {
           save()
         } else if (e.key === 'Escape') {
           setText(brand.line)
+          setDirty(false)
         }
       }}
-      className="-mx-2 max-w-[576px] resize-none overflow-hidden rounded-[10px] bg-transparent px-2 py-1 text-[15px] leading-[1.5] text-ink-3 transition-colors outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2 focus:text-ink"
+      className="-mx-2 max-w-[576px] resize-none overflow-hidden rounded-[10px] bg-transparent px-2 py-1 text-[15px] leading-[1.5] text-ink-3 transition-colors outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2 focus:text-ink focus-visible:shadow-[0_0_0_2px_var(--line-strong)]"
     />
   )
 }

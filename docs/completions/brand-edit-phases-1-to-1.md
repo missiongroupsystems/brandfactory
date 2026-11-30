@@ -90,8 +90,11 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
    Escape leave the line field, as the Creators sidebar's fields do; any `http(s)://` host
    (a known limit).
 4. Round 4: a control character pasted in the line was refused by the pack, now a space; Enter
-   and Escape no longer take the cursor out of the line field. Not changed: an upload that never
-   ends holds back the brand's later adds until a reload (a known limit, as for Files).
+   and Escape no longer take the cursor out of the line field. An upload that never ended held
+   back the brand's later adds; see round 5.
+5. Round 5: an upload now counts as failed after 3 minutes, so it holds no add back; a refused
+   line shows the stored line again once the person has saved (it was sent again on blur); the
+   line field shows a focus ring for the keyboard.
 
 ### Known limits
 
@@ -104,5 +107,5 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
   address as it is; the page offers Download only for `http(s)://`, a path on this host, `blob:`
   or `data:image/`.
 - Logos have no names past their file names, and no order of their own past the order added.
-- An upload has no time limit: one that never ends keeps its tile faded and holds back the
-  brand’s later logo adds until a reload.
+- An upload that does not answer in 3 minutes counts as failed; its file, if it arrives later, is
+  stored but not added.

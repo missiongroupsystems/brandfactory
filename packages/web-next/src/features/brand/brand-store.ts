@@ -34,6 +34,8 @@ export type Kit = BrandKit & { logo: Logo; logos: KitLogo[] }
 
 /** A brand keeps at most this many logos (the pack's `kit.logo_add`). */
 export const MAX_LOGOS = 20
+/** How long one logo's upload may take before it counts as failed. */
+export const UPLOAD_LIMIT_MS = 3 * 60 * 1000
 /** The largest logo file the page takes. */
 export const MAX_LOGO_BYTES = 20 * 1024 * 1024
 
@@ -227,7 +229,13 @@ export function addLogos(
     // The uploads run side by side; the adds go in the order the files were picked, across picks.
     for (const a of added) {
       uploading.add(a.id)
-      const up = upload(a.file).then(
+      // An upload that never answers counts as failed after a while, so it holds no add back.
+      const up = Promise.race([
+        upload(a.file),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('timeout')), UPLOAD_LIMIT_MS),
+        ),
+      ]).then(
         (src) => ({ id: a.id, src, name: a.name }),
         () => null,
       )
