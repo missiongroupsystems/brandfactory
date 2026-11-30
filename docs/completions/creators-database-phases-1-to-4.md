@@ -21,7 +21,8 @@ deployed.
   `influencer.by_a_person` refuses an agent (403 `PERSON_ONLY`). No list, no job and no other
   move answers it, so the tag job's model never gets it. The moves that write it mark those
   fields `secret`, so the call log keeps none of them.
-- `influencer_engagements`: one engagement or invitation of a creator: `name`, `kinds` (event,
+- `influencer_engagements`: one engagement or invitation of a creator (two keys on the brand: one
+  sets it null when the brand goes, on any Postgres; one holds it to the creator's company): `name`, `kinds` (event,
   gifting, tasting, paid, other), `on_date`, `brand_id` (the creator's company's; a brand that goes
   leaves the record with no brand), `rsvp` (invited, accepted, declined, backup, attended), `fee`,
   `approved`, `links` (https only, at most 10), `performance`, `notes`, and `sheet_key` (the
@@ -103,9 +104,13 @@ deployed.
 - "Not a creator" hides the person (all their accounts) or the saved handle at once, with an Undo
   for 7 seconds. "Not creators" in the status filter lists them, with "Show as a creator again".
   The company's own accounts stay hidden.
-- Three looks behind `?look=`: `a` one column of sections; `b` the filters in one menu and the
-  panel in three tabs (Profile, Engagements, Contact); `c` a wide panel in two columns. The owner
-  picks one; the others are then deleted.
+- Look A, the owner's pick of three (B, a filter menu and tabs, and C, a wide two-column panel,
+  are gone, with `?look=`). On a laptop the search, the five menus (one width each) and "Import
+  sheet" sit in one row; on a phone the search has its own line, the menus a row that scrolls
+  sideways, and "Import sheet" sits by the title. The panel is one column: the name and tags, the
+  status, categories and the sheet's fields (no title), accounts, engagements, brands, contact,
+  notes. An empty field waits behind one "Add details" or "Add contact" line; a section with
+  nothing (brands) is left out.
 
 ## Phase 4: the import
 
@@ -128,10 +133,10 @@ deployed.
 
 ## Checked
 
-- Playwright, Chromium at 1440 x 900, the demo on static data: the list, the niche and followers
-  filters, the sort by rate, the panel in each look, an engagement added with its RSVP, the
-  accounts in edit, the import (pick, preview, done, the new creator), "Not a creator" with Undo
-  and the "Not creators" view. Screenshots in the session scratchpad, `creators-db/`.
+- Playwright, the demo on static data, in Chromium at 1440 x 900, Chromium as a Pixel 7 and
+  WebKit as an iPhone 15: the list, the filters, the panel from top to bottom, an engagement added
+  then edited, the import (pick, preview, apply), "Not a creator" with Undo. Screenshots in the
+  session scratchpad, `creators-db/final/`.
 
 ## Gate
 

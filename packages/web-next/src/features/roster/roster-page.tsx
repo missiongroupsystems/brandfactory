@@ -76,11 +76,9 @@ import {
  * An account marked "Not a creator", or one of the company's own, is left out; the status filter's
  * last choice lists them, to take the mark away.
  *
- * `look` (the page's `?look=`) places the filters and the panel's parts: `a` one column of
- * sections, `b` the filters in one menu and the panel in tabs, `c` a wide panel in two columns.
+ * On a laptop the search, the five menus and "Import sheet" sit in one row; on a phone the search
+ * has its own line and the menus a row that scrolls sideways.
  */
-
-export type Look = 'a' | 'b' | 'c'
 
 type Entry = { kind: 'person'; p: RosterPerson } | { kind: 'handle'; h: SavedHandle }
 const entryName = (e: Entry) => (e.kind === 'person' ? e.p.name : (e.h.name ?? e.h.handle))
@@ -101,7 +99,7 @@ const PANEL_OUT_MS = 240
 /** A change the team can take back for a few seconds: "Not a creator". */
 type Undo = { text: string; run: () => void }
 
-export function RosterPage({ look = 'a' }: { look?: Look }) {
+export function RosterPage() {
   const people = useRoster()
   const loaded = useRosterLoaded()
   const { brands, brand: current } = useBrand()
@@ -204,21 +202,13 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
       { value: 'engagement', label: 'By engagement' },
     ],
   }
-  const set = {
-    brand: setBrand,
-    niche: setNiche,
-    size: (v: string) => setSize(v as SizeFilter),
-    status: (v: string) => setStatus(v as StatusFilter),
-    sort: (v: string) => setSort(v as Sort),
-  }
-  const values = { brand, niche, size, status, sort }
   const company = remote ? orgOf(current.id) : 'demo'
 
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[1120px] flex-col px-10 pb-24 max-md:px-4">
-        <div className="flex flex-col gap-6 pt-8 pb-7 max-md:gap-5 max-md:pt-4">
+        <div className="flex flex-col gap-6 pt-8 pb-7 max-md:gap-4 max-md:pt-4">
           <div className="flex items-end justify-between gap-6">
             <h1 className="font-display text-[40px] leading-none tracking-[-0.035em] max-md:text-[30px]">
               Creators
@@ -226,23 +216,26 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
                 {loaded ? count : ''}
               </span>
             </h1>
+            {/* On a phone the import sits by the title; on a laptop, at the end of the row. */}
             {company && (
-              <button
-                type="button"
-                onClick={() => {
-                  // A panel opened after the import reads the person again.
-                  if (open) closePerson()
-                  setImporting(true)
-                }}
-                className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
-              >
-                Import sheet
-              </button>
+              <span className="md:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // A panel opened after the import reads the person again.
+                    if (open) closePerson()
+                    setImporting(true)
+                  }}
+                  className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  Import sheet
+                </button>
+              </span>
             )}
           </div>
-          {/* On a phone: the search on its own line, the lists side by side under it. */}
-          <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2">
-            <label className="relative max-md:col-span-2">
+          {/* One row on a laptop: the search takes what the menus, of one width, leave. */}
+          <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch">
+            <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search creators</span>
               <SearchGlyph />
               <input
@@ -250,7 +243,7 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search"
-                className="h-9 w-[200px] rounded-full bg-surface-2 pr-8 pl-9 text-[13.5px] outline-none placeholder:text-ink-5 focus:bg-surface max-md:w-full [&::-webkit-search-cancel-button]:hidden"
+                className="h-9 w-full rounded-full bg-surface-2 pr-8 pl-9 text-[13.5px] outline-none placeholder:text-ink-5 focus:bg-surface [&::-webkit-search-cancel-button]:hidden"
               />
               {query !== '' && (
                 <button
@@ -263,21 +256,43 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
                 </button>
               )}
             </label>
-            {look === 'b' ? (
-              <FilterMenu options={options} values={values} set={set} />
-            ) : (
-              <>
-                <Select label="Brand" value={brand} onChange={setBrand} options={options.brand} />
-                <Select label="Niche" value={niche} onChange={setNiche} options={options.niche} />
-                <Select label="Followers" value={size} onChange={set.size} options={options.size} />
-                <Select
-                  label="Status"
-                  value={status}
-                  onChange={set.status}
-                  options={options.status}
-                />
-                <Select label="Sort" value={sort} onChange={set.sort} options={options.sort} />
-              </>
+            {/* On a phone the menus scroll sideways, past the screen's edge. */}
+            <div className="flex shrink-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+              <Select label="Brand" value={brand} onChange={setBrand} options={options.brand} />
+              <Select label="Niche" value={niche} onChange={setNiche} options={options.niche} />
+              <Select
+                label="Followers"
+                value={size}
+                onChange={(v) => setSize(v as SizeFilter)}
+                options={options.size}
+              />
+              <Select
+                label="Status"
+                value={status}
+                onChange={(v) => setStatus(v as StatusFilter)}
+                options={options.status}
+              />
+              <Select
+                label="Sort"
+                value={sort}
+                onChange={(v) => setSort(v as Sort)}
+                options={options.sort}
+              />
+            </div>
+            {company && (
+              <span className="flex shrink-0 max-md:hidden">
+                <button
+                  type="button"
+                  onClick={() => {
+                    // A panel opened after the import reads the person again.
+                    if (open) closePerson()
+                    setImporting(true)
+                  }}
+                  className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
+                >
+                  Import sheet
+                </button>
+              </span>
             )}
           </div>
         </div>
@@ -299,7 +314,6 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
       {entry && (
         <Panel
           entry={entry}
-          look={look}
           leaving={leaving}
           onClose={closePerson}
           onMark={(on) => mark(entry, on)}
@@ -309,7 +323,7 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
       {undo && (
         <div
           role="status"
-          className="bb-pop fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pr-2 pl-5 text-[13.5px] text-page shadow-sheet"
+          className="bb-pop fixed bottom-6 left-1/2 whitespace-nowrap max-md:bottom-[calc(env(safe-area-inset-bottom)+84px)] z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pr-2 pl-5 text-[13.5px] text-page shadow-sheet"
         >
           {undo.text}
           <button
@@ -331,85 +345,6 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
 // ── Parts ───────────────────────────────────────────────────────────────────────────────────
 
 type Option = { value: string; label: string; group?: string }
-
-/**
- * Look b: every filter and the sort behind one button, which counts the filters on. Each list is
- * a row of pills; a long one (the niches) scrolls in its own box.
- */
-function FilterMenu({
-  options,
-  values,
-  set,
-}: {
-  options: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', Option[]>
-  values: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', string>
-  set: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', (v: string) => void>
-}) {
-  const [open, setOpen] = React.useState(false)
-  const box = React.useRef<HTMLDivElement>(null)
-  React.useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
-    }
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', away)
-    window.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('mousedown', away)
-      window.removeEventListener('keydown', key)
-    }
-  }, [open])
-  const on = (['brand', 'niche', 'size'] as const).filter((k) => values[k] !== 'all').length
-  const names = {
-    brand: 'Brand',
-    niche: 'Niche',
-    size: 'Followers',
-    status: 'Status',
-    sort: 'Sort',
-  }
-  return (
-    <div ref={box} className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex h-9 items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface-2 text-ink-2 hover:bg-surface'}`}
-      >
-        Filters
-        {on > 0 && <span className="tabular-nums">{on}</span>}
-        <ChevronIcon open={open} size={9} />
-      </button>
-      {open && (
-        <div className="bb-pop absolute top-11 right-0 z-30 flex w-[380px] flex-col gap-4 rounded-[18px] bg-page p-4 shadow-sheet max-md:left-0 max-md:w-[calc(100vw-32px)]">
-          {(['brand', 'niche', 'size', 'status', 'sort'] as const).map((k) => (
-            <div key={k} className="flex flex-col gap-1.5">
-              <span className={LABEL}>{names[k]}</span>
-              <div
-                className={`flex flex-wrap gap-1.5 ${k === 'niche' ? 'max-h-[132px] overflow-y-auto' : ''}`}
-              >
-                {options[k].map((o) => {
-                  const chosen = values[k] === o.value
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      aria-pressed={chosen}
-                      onClick={() => set[k](o.value)}
-                      className={`h-7 rounded-full px-3 text-[12.5px] transition-colors ${chosen ? 'bg-ink text-page' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}
-                    >
-                      {o.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function SearchGlyph() {
   return (
@@ -440,13 +375,13 @@ function Select({
   const plain = options.filter((o) => !o.group)
   const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))]
   return (
-    <label className="relative flex min-w-0 items-center">
+    <label className="relative flex min-w-0 items-center max-md:shrink-0">
       <span className="sr-only">{label}</span>
       <select
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 max-w-[176px] min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-full max-md:pr-6 max-md:pl-3"
+        className="h-9 w-[132px] min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-auto max-md:pr-7 max-md:pl-3.5"
       >
         {plain.map((o) => (
           <option key={o.value} value={o.value}>
@@ -723,13 +658,11 @@ function RowHandle({
 
 function Panel({
   entry,
-  look,
   leaving,
   onClose,
   onMark,
 }: {
   entry: Entry
-  look: Look
   leaving: boolean
   onClose: () => void
   /** Marks the entry "Not a creator" (true), or takes the mark away. */
@@ -753,7 +686,6 @@ function Panel({
       opener?.focus()
     }
   }, [])
-  const wide = look === 'c' && entry.kind === 'person'
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -770,7 +702,7 @@ function Panel({
         aria-modal="true"
         aria-label={entryName(entry)}
         tabIndex={-1}
-        className={`${leaving ? 'bb-sheet-out max-md:bb-push-out' : 'bb-sheet max-md:bb-push'} relative flex h-full ${wide ? 'w-[840px]' : 'w-[460px]'} max-w-full flex-col overflow-y-auto bg-page shadow-sheet outline-none`}
+        className={`${leaving ? 'bb-sheet-out max-md:bb-push-out' : 'bb-sheet max-md:bb-push'} relative flex h-full w-[460px] max-w-full flex-col overflow-y-auto bg-page shadow-sheet outline-none`}
       >
         <div className="flex justify-end px-4 pt-4">
           <button
@@ -783,7 +715,7 @@ function Panel({
           </button>
         </div>
         {entry.kind === 'person' ? (
-          <PersonBody key={entry.p.id} person={entry.p} look={look} onMark={onMark} />
+          <PersonBody key={entry.p.id} person={entry.p} onMark={onMark} />
         ) : (
           <HandleBody key={handleKey(entry.h)} h={entry.h} onMark={onMark} />
         )}
@@ -808,20 +740,11 @@ function MarkButton({ hidden, onMark }: { hidden: boolean; onMark: (on: boolean)
   )
 }
 
-function PersonBody({
-  person,
-  look,
-  onMark,
-}: {
-  person: RosterPerson
-  look: Look
-  onMark: (on: boolean) => void
-}) {
+function PersonBody({ person, onMark }: { person: RosterPerson; onMark: (on: boolean) => void }) {
   const { brands, brand: current } = useBrand()
   const orgOf = useOrgOf()
   // Only the person's own company's brands can be linked.
   const theirs = brands.filter((b) => !remote || orgOf(b.id) === person.orgId)
-  const [tab, setTab] = React.useState<'profile' | 'engagements' | 'contact'>('profile')
 
   const head = (
     <div className="flex flex-col items-start gap-4">
@@ -854,33 +777,29 @@ function PersonBody({
   const linked = theirs.filter((b) => person.brands.includes(b.id))
   const brandsPart = linked.length > 0 && (
     <Section title="Brands">
-      {
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {linked.map((b) => (
-            <span key={b.id} className="flex items-center gap-2">
-              <BrandMark brandId={b.id} size={20} />
-              <span className="text-[14px] text-ink">{b.name}</span>
-            </span>
-          ))}
-        </div>
-      }
-    </Section>
-  )
-  const profile = (
-    <Section title="Profile">
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">{status}</div>
-        <Categories person={person} />
-        <Details person={person} />
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {linked.map((b) => (
+          <span key={b.id} className="flex items-center gap-2">
+            <BrandMark brandId={b.id} size={20} />
+            <span className="text-[14px] text-ink">{b.name}</span>
+          </span>
+        ))}
       </div>
     </Section>
+  )
+  // Under the name, with no title of its own: the status, what they make, the sheet's fields.
+  const profile = (
+    <div className="flex flex-col gap-3">
+      {status}
+      <Categories person={person} />
+      <Details person={person} />
+    </div>
   )
   const engagements = (
     <Engagements
       person={person}
       brands={theirs}
       defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
-      titled={look !== 'b'}
     />
   )
   const notes = (
@@ -891,69 +810,8 @@ function PersonBody({
   const contact = <ContactFields person={person} />
   const mark = <MarkButton hidden={person.hidden === true} onMark={onMark} />
 
-  if (look === 'b') {
-    const tabs = [
-      ['profile', 'Profile'],
-      ['engagements', 'Engagements'],
-      ['contact', 'Contact'],
-    ] as const
-    return (
-      <div className="flex flex-col gap-6 px-8 pb-10">
-        {head}
-        <div role="tablist" aria-label="Creator" className="flex gap-5 border-b border-line">
-          {tabs.map(([id, name]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={`-mb-px border-b-2 pb-2.5 text-[14px] transition-colors ${tab === id ? 'border-ink font-medium text-ink' : 'border-transparent text-ink-4 hover:text-ink'}`}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-        {tab === 'profile' && (
-          <>
-            {profile}
-            <Accounts person={person} />
-            {brandsPart}
-          </>
-        )}
-        {tab === 'engagements' && engagements}
-        {tab === 'contact' && (
-          <>
-            {contact}
-            {notes}
-          </>
-        )}
-        {mark}
-      </div>
-    )
-  }
-  if (look === 'c') {
-    return (
-      <div className="flex flex-col gap-8 px-8 pb-10">
-        {head}
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 max-md:grid-cols-1">
-          <div className="flex flex-col gap-8">
-            {profile}
-            <Accounts person={person} />
-            {contact}
-          </div>
-          <div className="flex flex-col gap-8">
-            {engagements}
-            {brandsPart}
-            {notes}
-          </div>
-        </div>
-        {mark}
-      </div>
-    )
-  }
   return (
-    <div className="flex flex-col gap-8 px-8 pb-10">
+    <div className="flex flex-col gap-8 px-8 pb-10 max-md:px-5">
       {head}
       {profile}
       <Accounts person={person} />
@@ -1096,7 +954,7 @@ function HandleBody({ h, onMark }: { h: SavedHandle; onMark: (on: boolean) => vo
   const { brands } = useBrand()
   const named = brands.filter((b) => h.brands.includes(b.id))
   return (
-    <div className="flex flex-col gap-8 px-8 pb-10">
+    <div className="flex flex-col gap-8 px-8 pb-10 max-md:px-5">
       <div className="flex flex-col items-start gap-1.5">
         <HandleAvatar h={h} size={72} />
         <span className="h-2.5" />

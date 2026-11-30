@@ -186,7 +186,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   an hour after Meta's rate limit.
 - **Web.** Niche and followers filters, a sort by engagement rate, the sidebar's new parts
   (profile, accounts with stats, engagements by year, contact), "Not a creator" with Undo, and
-  "Import sheet" (CSV or XLSX, preview, apply). Three looks behind `?look=a|b|c`.
+  "Import sheet" (CSV or XLSX, preview, apply). Look A, the owner's pick; empty fields hidden.
 - **Release.** Production `release` 1.28.0, then `deploy`; `agent-loadout` for the jobs'
   principal adds `influencer.stats_due influencer.stats_set`. No new secret.
 - **Docs.** `docs/completions/creators-database-phases-1-to-4.md`, with its proposal and plan in

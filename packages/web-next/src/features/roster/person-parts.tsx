@@ -46,7 +46,7 @@ import {
 /**
  * The parts of a creator's panel (pack 1.28.0): their accounts with the stats, the sheet's fields,
  * their engagements and invitations by year, and their personal data. Each saves as it changes; a
- * text field saves when it is left. The page's `look` places them (roster-page.tsx).
+ * text field saves when it is left. The panel (roster-page.tsx) places them.
  */
 
 export const LABEL = 'text-[12px] font-medium text-ink-4'
@@ -57,18 +57,15 @@ export function Section({
   title,
   action,
   children,
-  titled = true,
 }: {
   title: string
   action?: React.ReactNode
   children: React.ReactNode
-  /** False under a tab of the same name: the title is for screen readers only. */
-  titled?: boolean
 }) {
   return (
     <section className="flex flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <h3 className={titled ? LABEL : 'sr-only'}>{title}</h3>
+        <h3 className={LABEL}>{title}</h3>
         {action}
       </div>
       {children}
@@ -616,13 +613,11 @@ export function Engagements({
   person,
   brands,
   defaultBrand,
-  titled = true,
 }: {
   person: RosterPerson
   /** The brands of the person's company. */
   brands: Array<{ id: string; name: string }>
   defaultBrand: string | null
-  titled?: boolean
 }) {
   const list = useEngagements(person)
   const [open, setOpen] = React.useState<string | null>(null)
@@ -644,7 +639,6 @@ export function Engagements({
   return (
     <Section
       title="Engagements"
-      titled={titled}
       action={
         <RoundButton label="Add an engagement" onClick={add}>
           <PlusIcon size={11} />
@@ -777,7 +771,6 @@ function EngagementForm({
       </div>
       <Many label="Kind" options={KINDS} value={e.kinds} onChange={(kinds) => edit({ kinds })} />
       <div className="flex flex-col gap-1.5">
-        <span className={LABEL}>RSVP</span>
         <Choice label="RSVP" options={RSVPS} value={e.rsvp} onChange={(rsvp) => edit({ rsvp })} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -803,7 +796,6 @@ function EngagementForm({
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className={LABEL}>Performance</span>
         <Choice
           label="Performance of the engagement"
           options={PERFORMANCES}

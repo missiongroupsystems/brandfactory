@@ -239,7 +239,7 @@ function Preview({
   return (
     <>
       <div className="flex items-baseline justify-between gap-4 px-7 pb-3">
-        <p className="truncate text-[13.5px] text-ink-3">
+        <p className="text-[13.5px] text-ink-3 md:truncate">
           <span className="text-ink">{file}</span> · {summary}
         </p>
       </div>
@@ -247,8 +247,8 @@ function Preview({
         <table className="w-full table-fixed text-left text-[13.5px]">
           <thead className="sticky top-0 bg-page text-[12px] text-ink-4">
             <tr>
-              <th className="w-[36%] py-2.5 font-medium">Creator</th>
-              <th className="w-[18%] py-2.5 font-medium">Instagram</th>
+              <th className="w-[36%] max-md:w-[48%] py-2.5 font-medium">Creator</th>
+              <th className="w-[18%] py-2.5 font-medium max-md:hidden">Instagram</th>
               <th className="py-2.5 font-medium">What changes</th>
             </tr>
           </thead>
@@ -259,13 +259,20 @@ function Preview({
                 <tr key={i} className="border-t border-line align-top">
                   <td className="py-2.5 pr-3">
                     <span className="block truncate text-ink">{r.row.name}</span>
+                    {ig && (
+                      <span className="block truncate text-[12.5px] text-ink-4 md:hidden">
+                        @{ig.handle}
+                      </span>
+                    )}
                     {r.problems.length > 0 && (
                       <span className="block text-[12px] text-fail-ink">
                         {r.problems.join(' · ')}
                       </span>
                     )}
                   </td>
-                  <td className="truncate py-2.5 pr-3 text-ink-3">{ig ? `@${ig.handle}` : '–'}</td>
+                  <td className="truncate py-2.5 pr-3 text-ink-3 max-md:hidden">
+                    {ig ? `@${ig.handle}` : '–'}
+                  </td>
                   <td className="py-2.5">
                     <span
                       className={`mr-2 rounded-full px-2 py-0.5 text-[11.5px] font-medium ${r.action === 'add' ? 'bg-ink text-page' : r.action === 'update' ? 'bg-surface-2 text-ink-2' : 'text-ink-4'}`}
