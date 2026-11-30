@@ -49,7 +49,7 @@ const ROUTES: Route[] = [
     /^\/roster\/([^/]+)\/tags\/([^/]+)$/,
     ([id, tag]) => ({ op: 'influencer.tag_drop', input: { id, tag } }),
   ],
-  // The accounts that are no creators, and the mark "Not a creator" (pack 1.24.0).
+  // The accounts that are no creators, and the mark "Not a creator" (pack 1.26.0).
   ['GET', /^\/roster\/hidden$/, () => ({ op: 'influencer.hidden_list', input: {} })],
   [
     'POST',

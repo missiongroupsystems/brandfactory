@@ -1,4 +1,4 @@
--- brandbase 1.24.0: the Creators database (docs/completions/creators-database-phases-1-to-4.md).
+-- brandbase 1.26.0: the Creators database (docs/completions/creators-database-phases-1-to-4.md).
 -- The fields of the client's KOL Master Database that the roster lacked, a creator's engagements
 -- and invitations as their own records, their contact details behind a person-only wall, the
 -- monthly Instagram stats, and the accounts that are no creators. Additive: every new column has

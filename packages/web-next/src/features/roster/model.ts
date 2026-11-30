@@ -249,7 +249,7 @@ export function filterHandles(
 export const hiddenKey = (orgId: string, platform: string, handle: string) =>
   `${orgId}:${platform}:${handle}`
 
-// ── The KOL sheet's fields (pack 1.24.0) ──────────────────────────────────────────────────────
+// ── The KOL sheet's fields (pack 1.26.0) ──────────────────────────────────────────────────────
 
 /** The sheet's content categories, in its order, as the team names them. */
 export const CATEGORY_NAME: Record<CreatorCategory, string> = {

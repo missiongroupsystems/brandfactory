@@ -25,7 +25,7 @@ export interface RosterAccount {
   url: string | null
   /** Our own copy of the profile picture; none shows initials. */
   picture: string | null
-  /** When the followers and the rate were last set (pack 1.24.0), and by whom. */
+  /** When the followers and the rate were last set (pack 1.26.0), and by whom. */
   statsAt?: string | null
   statsBy?: 'meta' | 'manual' | 'sheet' | null
 }
@@ -49,7 +49,7 @@ export type Performance = 'strong' | 'average' | 'weak'
 export type EngagementKind = 'event' | 'gifting' | 'tasting' | 'paid' | 'other'
 export type Rsvp = 'invited' | 'accepted' | 'declined' | 'backup' | 'attended'
 
-/** One engagement of a creator: an invitation, a gifting, a tasting, a paid collab (pack 1.24.0). */
+/** One engagement of a creator: an invitation, a gifting, a tasting, a paid collab (pack 1.26.0). */
 export interface Engagement {
   id: string
   brand: string | null
@@ -93,7 +93,7 @@ export interface RosterPerson {
    * gave from the notes and the bio (pack 1.21.0). A core before it sends none.
    */
   tags?: string[]
-  /** The KOL sheet's fields (pack 1.24.0); a core before it sends none. */
+  /** The KOL sheet's fields (pack 1.26.0); a core before it sends none. */
   categories?: CreatorCategory[]
   paidBefore?: boolean | null
   /** Their usual fee or barter value, as the team writes it. */
