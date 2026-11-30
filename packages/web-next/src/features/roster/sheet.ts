@@ -168,11 +168,13 @@ export function rateOf(raw: string): number | null {
 
 /** Engagements with one key each: a second of the same key is named `<key>-2`, and so on. */
 export function uniqueKeys<T extends { key: string }>(list: T[]): T[] {
-  const seen = new Map<string, number>()
+  const taken = new Set<string>()
   return list.map((e) => {
-    const n = (seen.get(e.key) ?? 0) + 1
-    seen.set(e.key, n)
-    return n === 1 ? e : { ...e, key: `${e.key}-${n}`.slice(0, 64) }
+    let key = e.key
+    // The first free name: a list merged before may hold `k` and `k-2` already.
+    for (let n = 2; taken.has(key); n++) key = `${e.key.slice(0, 58)}-${n}`
+    taken.add(key)
+    return key === e.key ? e : { ...e, key }
   })
 }
 

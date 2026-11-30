@@ -54,6 +54,12 @@ describe('the KOL sheet', () => {
     expect(['41,200', '12K', '1.2m', 'n/a'].map(numberOf)).toEqual([41200, 12000, 1_200_000, null])
     // A rate is in percent; an XLSX percent cell comes as "3%" (xlsx.ts).
     expect(['2.4%', '5.1', '0.25', 'x'].map(rateOf)).toEqual([2.4, 5.1, 0.25, null])
+    // A list merged before already holds a and a-2: a third a is a-3.
+    expect(uniqueKeys(uniqueKeys([{ key: 'a' }, { key: 'a' }]).concat({ key: 'a' }))).toEqual([
+      { key: 'a' },
+      { key: 'a-2' },
+      { key: 'a-3' },
+    ])
     expect(uniqueKeys([{ key: 'a' }, { key: 'b' }, { key: 'a' }])).toEqual([
       { key: 'a' },
       { key: 'b' },
