@@ -13,7 +13,9 @@ import { FORMAT_LABEL } from '@/features/publish/model'
 import { postersOf, sendsOf } from '@/features/publish/publishers'
 import { NewShootForm } from '@/features/shoot/new-shoot'
 
+import { Dialog } from './event-form'
 import { useBrand } from './posts-store'
+import { openTeamEvent } from './team-events'
 
 const FORMATS: Format[] = ['carousel', 'reel', 'story']
 const ROW =
@@ -21,8 +23,9 @@ const ROW =
 
 /**
  * The one strong button, "New": a menu of what to make, a post, a reel or a story, each with
- * the accounts that post it. A format no linked account can post is greyed and says "Plan only":
- * the composer plans it on the calendar. A phone's round "+" adds a shoot, in a sheet.
+ * the accounts that post it, then a shoot and an event. A format no linked account can post is
+ * greyed and says "Plan only": the composer plans it on the calendar. A shoot opens its form in a
+ * dialog (a sheet on a phone), an event the event editor.
  */
 export function NewMenu({
   onPost,
@@ -30,9 +33,9 @@ export function NewMenu({
   compact = false,
 }: {
   onPost: (format: Format) => void
-  /** The day a new shoot takes, when the calendar shows one. */
+  /** The day a new shoot or event takes, when the calendar shows one. */
   shootDay?: string
-  /** A phone's round "+", with Shoot in the menu. */
+  /** A phone's round "+". */
   compact?: boolean
 }) {
   const { brand } = useBrand()
@@ -101,29 +104,41 @@ export function NewMenu({
               </button>
             )
           })}
-          {compact && (
-            <>
-              <span aria-hidden="true" className="mx-2.5 my-1 h-px bg-line" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false)
-                  setShoot(true)
-                }}
-                className={`${ROW} text-ink`}
-              >
-                Shoot
-              </button>
-            </>
-          )}
+          <span aria-hidden="true" className="mx-2.5 my-1 h-px bg-line" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              setShoot(true)
+            }}
+            className={`${ROW} text-ink`}
+          >
+            Shoot
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              openTeamEvent({ brandId: brand.id, date: shootDay })
+            }}
+            className={`${ROW} text-ink`}
+          >
+            Event
+          </button>
         </div>
       )}
-      {shoot && (
-        <Sheet title="New shoot" onClose={() => setShoot(false)}>
-          <NewShootForm date={shootDay} />
-        </Sheet>
-      )}
+      {shoot &&
+        (compact ? (
+          <Sheet title="New shoot" onClose={() => setShoot(false)}>
+            <NewShootForm date={shootDay} />
+          </Sheet>
+        ) : (
+          <Dialog title="New shoot" onClose={() => setShoot(false)}>
+            <NewShootForm date={shootDay} />
+          </Dialog>
+        ))}
     </div>
   )
 }

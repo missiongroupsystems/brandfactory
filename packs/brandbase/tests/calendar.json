@@ -1,0 +1,397 @@
+{
+  "name": "calendar",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "agents": { "bot": "member" },
+  "cases": [
+    {
+      "name": "a member adds the team's own event, edits it and removes it; every member of the company reads it",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": { "brand": "casa", "id": "ev1", "name": "  Wine night  ", "day": "2026-10-09" },
+          "expect": {
+            "result": {
+              "id": "ev1",
+              "name": "Wine night",
+              "day": "2026-10-09",
+              "lastDay": "2026-10-09",
+              "start": null,
+              "end": null
+            }
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "brand.state",
+          "as": "owner",
+          "input": { "brand": "casa" },
+          "expect": {
+            "result": {
+              "teamEvents": [
+                { "id": "ev1", "name": "Wine night", "day": "2026-10-09", "lastDay": "2026-10-09" },
+                {
+                  "id": "ev2",
+                  "day": "2026-10-17",
+                  "lastDay": "2026-10-18",
+                  "start": "18:00",
+                  "end": "23:00"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "event.edit",
+          "input": { "brand": "casa", "id": "ev2", "name": "Harvest", "day": "2026-10-24" },
+          "expect": {
+            "result": {
+              "name": "Harvest",
+              "day": "2026-10-24",
+              "lastDay": "2026-10-25",
+              "start": "18:00",
+              "end": "23:00"
+            }
+          }
+        },
+        {
+          "call": "event.edit",
+          "input": { "brand": "casa", "id": "ev2", "start": null },
+          "expect": { "result": { "start": null, "end": null } }
+        },
+        {
+          "call": "event.edit",
+          "input": { "brand": "casa", "id": "ev1", "start": "19:00", "end": "22:30" },
+          "expect": { "result": { "start": "19:00", "end": "22:30", "lastDay": "2026-10-09" } }
+        },
+        {
+          "call": "event.drop",
+          "input": { "brand": "casa", "id": "ev1" },
+          "expect": { "result": { "deleted": "ev1" } }
+        },
+        {
+          "call": "brand.state",
+          "input": { "brand": "casa" },
+          "expect": { "result": { "teamEvents": [{ "id": "ev2", "name": "Harvest" }] } }
+        },
+        {
+          "call": "brand.state",
+          "input": { "brand": "osteria" },
+          "expect": { "result": { "teamEvents": [] } }
+        }
+      ]
+    },
+    {
+      "name": "refuses another company's brand, an event that is not there, days out of order and an end with no start",
+      "steps": [
+        {
+          "call": "event.create",
+          "as": "b-owner",
+          "input": { "brand": "casa", "id": "ev1", "name": "Not theirs", "day": "2026-10-09" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "event.create",
+          "input": { "brand": "casa", "id": "ev1", "name": "Wine night", "day": "2026-10-09" }
+        },
+        {
+          "call": "event.create",
+          "input": { "brand": "casa", "id": "ev1", "name": "Again", "day": "2026-10-10" },
+          "expect": { "status": 409, "code": "ID_TAKEN" }
+        },
+        {
+          "call": "event.edit",
+          "as": "b-owner",
+          "input": { "brand": "casa", "id": "ev1", "name": "Mine now" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "event.edit",
+          "input": { "brand": "osteria", "id": "ev1", "name": "Wrong brand" },
+          "expect": { "status": 404, "code": "NOT_FOUND", "message": "event not found" }
+        },
+        {
+          "call": "event.drop",
+          "input": { "brand": "casa", "id": "nope" },
+          "expect": { "status": 404, "code": "NOT_FOUND", "message": "event not found" }
+        },
+        {
+          "call": "event.drop",
+          "as": "b-owner",
+          "input": { "brand": "temper", "id": "ev1" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Backwards",
+            "day": "2026-10-09",
+            "lastDay": "2026-10-08"
+          },
+          "expect": { "status": 400, "code": "BAD_DAYS" }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Too long",
+            "day": "2026-10-09",
+            "lastDay": "2027-12-01"
+          },
+          "expect": { "status": 400, "code": "BAD_DAYS" }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "No start",
+            "day": "2026-10-09",
+            "end": "20:00"
+          },
+          "expect": { "status": 400, "code": "BAD_HOURS" }
+        },
+        {
+          "call": "event.edit",
+          "input": { "brand": "casa", "id": "ev1", "start": "20:00", "end": "19:00" },
+          "expect": { "status": 400, "code": "BAD_HOURS" }
+        },
+        {
+          "call": "event.create",
+          "input": { "brand": "casa", "id": "ev2", "name": "Not a day", "day": "2026-02-31" },
+          "expect": { "status": 400 }
+        },
+        {
+          "call": "brand.state",
+          "input": { "brand": "casa" },
+          "expect": {
+            "result": { "teamEvents": [{ "id": "ev1", "name": "Wine night", "start": null }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a person makes a calendar link: only its hash is kept, a new one stops the old one, and the link opens their own feed only",
+      "steps": [
+        {
+          "call": "calendar.link",
+          "expect": { "status": 404, "code": "NOT_FOUND", "message": "no calendar link yet" }
+        },
+        {
+          "call": "calendar.link_reset",
+          "expect": { "result": { "madeAt": "2026-10-06T04:00:00.000Z" } }
+        },
+        {
+          "sql": "select length(token_hash) as n, token_hash ~ '^[0-9a-f]{64}$' as hex from brandbase.calendar_feeds where user_id = 'member'",
+          "expect": { "rows": [{ "n": 64, "hex": true }] }
+        },
+        {
+          "call": "calendar.link",
+          "expect": { "result": { "madeAt": "2026-10-06T04:00:00.000Z" } }
+        },
+        {
+          "call": "calendar.link",
+          "as": "owner",
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "sql": "update brandbase.calendar_feeds set token_hash = encode(sha256(convert_to('Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw', 'UTF8')), 'hex') where user_id = 'member'"
+        },
+        {
+          "guest": "calendar.feed_owner",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": { "result": { "person": "member" } }
+        },
+        {
+          "guest": "calendar.feed_owner",
+          "input": { "token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "this calendar link is not known"
+          }
+        },
+        {
+          "call": "calendar.feed",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": { "result": { "items": [] } }
+        },
+        {
+          "call": "calendar.feed",
+          "as": "owner",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "this calendar link is not known"
+          }
+        },
+        {
+          "sql": "select count(*) filter (where input::text like '%Fe3dQ2mVb7Lr4TzW8nYc1Hs%')::int as leaked from packs.op_calls where op like 'calendar.%'",
+          "expect": { "rows": [{ "leaked": 0 }] }
+        },
+        { "call": "calendar.link_reset", "now": "2026-10-07T04:00:00Z" },
+        {
+          "guest": "calendar.feed_owner",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "calendar.feed",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "calendar.link",
+          "expect": { "result": { "madeAt": "2026-10-07T04:00:00.000Z" } }
+        }
+      ]
+    },
+    {
+      "name": "the feed holds the shoots, both kinds of event and the scheduled and posted posts of the brands the person reaches",
+      "steps": [
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "sh1",
+            "title": "Pasta",
+            "origin": "manual",
+            "day": "2026-10-08",
+            "start": "10:00",
+            "end": "14:00",
+            "place": "Raffles City"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "as": "b-owner",
+          "input": {
+            "brand": "temper",
+            "id": "sh2",
+            "title": "Steak",
+            "origin": "manual",
+            "day": "2026-10-08"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": { "brand": "casa", "id": "ev1", "name": "Wine night", "day": "2026-10-09" }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "osteria",
+            "id": "ev2",
+            "name": "Opening",
+            "day": "2026-10-10",
+            "start": "18:00",
+            "end": "21:00"
+          }
+        },
+        {
+          "sql": "insert into brandbase.posts (id, brand_id, format, hook, day, time, channels, marked) values ('p-sched', 'casa', 'reel', 'The crust', '2026-10-12', '18:00', '{ig}', 'scheduled'), ('p-draft', 'casa', 'reel', 'Not yet', '2026-10-12', '12:00', '{ig}', null), ('p-old', 'casa', 'carousel', 'Long ago', '2026-01-02', '12:00', '{ig}', 'posted')"
+        },
+        {
+          "sql": "insert into brandbase.events (brand_id, id, name, status, starts_at, ends_at, all_day, room_name, pulled_at) values ('casa', 'm1', 'Private dinner', 'tentative', '2026-10-15T11:00:00Z', '2026-10-15T14:00:00Z', false, 'Upstairs', now())"
+        },
+        { "call": "calendar.link_reset" },
+        {
+          "sql": "update brandbase.calendar_feeds set token_hash = encode(sha256(convert_to('Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw', 'UTF8')), 'hex') where user_id = 'member'"
+        },
+        {
+          "call": "calendar.feed",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": {
+            "result": {
+              "items": [
+                {
+                  "uid": "shoot-sh1",
+                  "kind": "shoot",
+                  "brand": "casa",
+                  "brandName": "Casa Vostra",
+                  "title": "Pasta",
+                  "place": "Raffles City",
+                  "start": "2026-10-08T02:00:00.000Z",
+                  "end": "2026-10-08T06:00:00.000Z"
+                },
+                {
+                  "uid": "team-ev1",
+                  "kind": "event",
+                  "title": "Wine night",
+                  "start": null,
+                  "day": "2026-10-09",
+                  "lastDay": "2026-10-09"
+                },
+                {
+                  "uid": "team-ev2",
+                  "brand": "osteria",
+                  "start": "2026-10-10T10:00:00.000Z",
+                  "end": "2026-10-10T13:00:00.000Z",
+                  "day": null
+                },
+                {
+                  "uid": "post-p-sched",
+                  "kind": "post",
+                  "title": "Reel: The crust",
+                  "start": "2026-10-12T10:00:00.000Z"
+                },
+                {
+                  "uid": "mission-casa-m1",
+                  "title": "Private dinner (tentative)",
+                  "place": "Upstairs",
+                  "start": "2026-10-15T11:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an agent may not make a link, and a caller with no account or a deactivated one has none",
+      "steps": [
+        {
+          "call": "calendar.link_reset",
+          "as": "bot",
+          "expect": { "status": 403, "code": "PERSON_ONLY" }
+        },
+        {
+          "call": "calendar.link_reset",
+          "as": "stranger",
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "calendar.link",
+          "as": "stranger",
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "calendar.feed",
+          "as": "stranger",
+          "input": { "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw" },
+          "expect": { "status": 404, "code": "NOT_FOUND" }
+        },
+        {
+          "call": "calendar.link_reset",
+          "as": "gone",
+          "expect": { "status": 403, "code": "ACCOUNT_DEACTIVATED" }
+        }
+      ]
+    }
+  ]
+}

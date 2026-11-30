@@ -306,6 +306,18 @@ export function monthPlace(
   }
 }
 
+/** Where a date is: the month of its week's Monday, the week in that month and its column. */
+export function placeOfDate(date: string): { offset: number; week: number; day: number } {
+  const home = monthAt(0)
+  const monday = mondayOf(date)
+  const own = monthOf(monday)
+  return {
+    offset: (own.year - home.year) * 12 + own.month - home.month,
+    week: mondays(own.year, own.month).indexOf(monday),
+    day: weekdayOf(date),
+  }
+}
+
 /** The year of the brand's first post in its weeks, or this year's when none is earlier. */
 export function firstPostYear(weeks: Week[], today = todayDate()): number {
   const first = weeks

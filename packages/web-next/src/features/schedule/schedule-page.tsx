@@ -12,9 +12,11 @@ import { withShoots } from '@/features/shoot/model'
 import { useShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, MONTH_SHORT, monthOf, todayDate, weekdayOf } from '@/lib/dates'
 
+import { AllBrands, useLook } from './all-brands'
 import { setCalendarPlace, useCalendarPlace, type CalendarMode } from './calendar-view'
 import { ALL_STAGES, itemsOf } from './calendar-items'
 import { DayView } from './day-view'
+import { EventEditor } from './event-form'
 import { FailedPill, onlyFailed } from './failed-menu'
 import { MoreMenu } from './filter-menu'
 import { LookAgenda } from './look-a'
@@ -27,6 +29,7 @@ import {
   monthRows,
   monthTitle,
   monthView,
+  placeOfDate,
   todayPlace,
   weekCount,
   weeksOfMonth,
@@ -37,6 +40,7 @@ import { storyTaken } from './move-post'
 import { useBrand } from './posts-store'
 import { storiesOf } from './stories'
 import { StoryPanel } from './story-panel'
+import { useTeamEvents, withTeamEvents } from './team-events'
 import { WeekGrid } from './week-grid'
 
 const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -48,15 +52,24 @@ const WEEKDAY = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturd
  */
 export function SchedulePage() {
   const router = useRouter()
-  const { brand, weeks: plain, posts, library, byId } = useBrand()
+  const { brand, brands, weeks: plain, posts, library, byId } = useBrand()
   // This month's shoots are the ones the team planned, with their times; they open their sheet.
   const shoots = useShoots(brand.id)
-  const weeks = React.useMemo(() => withShoots(plain, shoots), [plain, shoots])
+  // The team's own events sit on the "Our events" row; one opens in the editor.
+  const teamEvents = useTeamEvents(brand.id)
+  const weeks = React.useMemo(
+    () => withTeamEvents(withShoots(plain, shoots), teamEvents),
+    [plain, shoots, teamEvents],
+  )
   // The day whose stories are open in the side panel.
   const [storyDay, setStoryDay] = React.useState<string | null>(null)
   const failed = posts.filter((p) => p.stage === 'failed')
   const place = useCalendarPlace()
   const { view, offset, week, day, stages } = place
+  // Every brand on one calendar, with more than one brand: a wide screen only, as the phone's
+  // layout (LookAgenda) shows one brand.
+  const look = useLook()
+  const all = place.all && brands.length > 1
   // "Only failed" with none left (fixed, or another brand): the calendar shows everything again.
   const noneFailed = failed.length === 0
   const failedOnly = onlyFailed(stages)
@@ -70,11 +83,11 @@ export function SchedulePage() {
     (at: number) => {
       const { year, month } = monthAt(at)
       const own = weeksOfMonth(weeks, year, month)
-      return own.length > 0
-        ? { ...monthTitle(year, month), weeks: own }
-        : monthView(brand.id, year, month)
+      if (own.length > 0) return { ...monthTitle(year, month), weeks: own }
+      const drawn = monthView(brand.id, year, month)
+      return { ...drawn, weeks: withTeamEvents(withShoots(drawn.weeks, shoots), teamEvents) }
     },
-    [weeks, brand.id],
+    [weeks, brand.id, shoots, teamEvents],
   )
   const shown = React.useMemo(() => monthOfOffset(offset), [monthOfOffset, offset])
   // The month grid starts on the 1st: it borrows the last week of the month before as its first row.
@@ -243,7 +256,7 @@ export function SchedulePage() {
             </button>
           )}
           {/* What needs someone sits with the title, as a line of text, not among the controls. */}
-          <FailedPill posts={failed} />
+          {!all && <FailedPill posts={failed} />}
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
           <div className="w-[216px]">
@@ -264,18 +277,36 @@ export function SchedulePage() {
             layers={layers}
             onStages={(s) => setCalendarPlace({ stages: s })}
             onLayers={setLayers}
+          />
+          <NewMenu
+            onPost={(format) => newPost(undefined, undefined, format)}
             shootDay={view === 'day' ? shootDay : undefined}
           />
-          <NewMenu onPost={(format) => newPost(undefined, undefined, format)} />
         </div>
       </div>
       {/* Keyed by what is shown, so each step settles in with a short rise. */}
       <div
         // Keyed by the filter too, so filtering (the Failed pill) replays the rise.
-        key={`${brand.id}-${view}-${offset}-${view === 'month' ? '' : week}-${view === 'day' ? day : ''}-${Object.values(stages).join('')}`}
+        key={`${all ? `all-${look}` : brand.id}-${view}-${offset}-${view === 'month' ? '' : week}-${view === 'day' ? day : ''}-${Object.values(stages).join('')}`}
         className="bb-swap max-md:hidden"
       >
-        {view === 'day' ? (
+        {all ? (
+          <AllBrands
+            look={look}
+            view={view}
+            rows={
+              view === 'month'
+                ? [...(rows.lead ? [rows.lead] : []), ...rows.weeks].map((w) => w.days)
+                : view === 'week'
+                  ? [shownWeek.days]
+                  : [[shownDay]]
+            }
+            stages={stages}
+            layers={layers}
+            hidden={place.hidden}
+            onOpenDay={(date) => setCalendarPlace({ view: 'day', ...placeOfDate(date) })}
+          />
+        ) : view === 'day' ? (
           <DayView
             day={shownDay}
             events={dayEvents}
@@ -304,6 +335,7 @@ export function SchedulePage() {
         )}
       </div>
       {storyPanel}
+      <EventEditor />
     </div>
   )
 }

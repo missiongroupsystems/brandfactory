@@ -204,6 +204,8 @@ export interface CalendarEvent {
   shootId?: string
   /** The company's own event (Mission Events) this is, on the core. */
   eventId?: string
+  /** The team's own event this is (`team-events.ts`): it opens in the editor. */
+  teamId?: string
 }
 
 export interface Week {

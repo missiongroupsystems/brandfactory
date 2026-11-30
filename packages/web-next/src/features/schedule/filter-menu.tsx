@@ -4,9 +4,10 @@ import * as React from 'react'
 
 import { CheckIcon } from '@/components/icons'
 import { DEFAULT_LAYERS, LAYERS, type LayerKey } from '@/data/demo'
-import { NewShootForm } from '@/features/shoot/new-shoot'
 
 import { ALL_STAGES, STAGES, type StageFilter } from './calendar-items'
+import { CalendarLink } from './calendar-link'
+import { Dialog } from './event-form'
 import { StageMark } from './stage-mark'
 
 const EYEBROW = 'px-2.5 pt-2 pb-1.5 font-mono text-[9.5px] tracking-[0.08em] text-ink-5'
@@ -16,32 +17,30 @@ const POP =
   'bb-menu absolute top-11 right-0 z-30 flex origin-top-right flex-col bg-page shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]'
 
 /**
- * Everything on the calendar that is not the new post, behind one quiet "…": a new shoot, then
- * what the calendar shows (the stages, the layers). A dot on the button says something is hidden,
- * so a filtered calendar never passes for an empty one.
+ * What the calendar shows, behind one quiet "…": the stages and the layers, then the link that
+ * puts the calendar in the person's own (Google Calendar, Lark). A dot on the button says
+ * something is hidden, so a filtered calendar never passes for an empty one.
  */
 export function MoreMenu({
   stages,
   layers,
   onStages,
   onLayers,
-  shootDay,
 }: {
   stages: StageFilter
   layers: Record<LayerKey, boolean>
   onStages: (next: StageFilter) => void
   onLayers: (next: Record<LayerKey, boolean>) => void
-  /** The day a new shoot takes, when the calendar shows one. */
-  shootDay?: string
 }) {
-  const [open, setOpen] = React.useState<'menu' | 'shoot' | null>(null)
+  const [open, setOpen] = React.useState<'menu' | 'link' | null>(null)
   const root = React.useRef<HTMLDivElement>(null)
   const hidden = STAGES.filter((s) => !stages[s.key]).length
   // Only a change from the usual layers counts as a filter.
   const filtering = hidden > 0 || LAYERS.some((l) => layers[l.key] !== DEFAULT_LAYERS[l.key])
 
+  // The menu closes on a press outside it or on Escape; the link's dialog closes itself.
   React.useEffect(() => {
-    if (!open) return
+    if (open !== 'menu') return
     function onPointer(e: PointerEvent) {
       if (!root.current?.contains(e.target as Node)) setOpen(null)
     }
@@ -73,15 +72,6 @@ export function MoreMenu({
       </button>
       {open === 'menu' && (
         <div role="menu" aria-label="More" className={`${POP} w-[224px] rounded-[12px] p-1`}>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => setOpen('shoot')}
-            className={`${ROW} text-ink`}
-          >
-            New shoot
-          </button>
-          <span aria-hidden="true" className="mx-2.5 my-1 h-px bg-line" />
           <span className={`flex items-center justify-between ${EYEBROW}`}>
             STAGES
             {hidden > 0 && (
@@ -142,17 +132,21 @@ export function MoreMenu({
               </button>
             )
           })}
+          <span aria-hidden="true" className="mx-2.5 my-1 h-px bg-line" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => setOpen('link')}
+            className={`${ROW} text-ink`}
+          >
+            Calendar link
+          </button>
         </div>
       )}
-      {open === 'shoot' && (
-        <div
-          role="dialog"
-          aria-label="New shoot"
-          className={`${POP} w-[400px] gap-3 rounded-[16px] p-4`}
-        >
-          <span className="text-[14px] font-medium">New shoot</span>
-          <NewShootForm date={shootDay} />
-        </div>
+      {open === 'link' && (
+        <Dialog title="Calendar link" onClose={() => setOpen(null)}>
+          <CalendarLink />
+        </Dialog>
       )}
     </div>
   )

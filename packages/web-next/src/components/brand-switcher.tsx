@@ -1,24 +1,35 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
 import { NewBrandForm } from '@/features/brand/new-brand-form'
 import { useConnections } from '@/features/connections/connections-store'
+import { setCalendarPlace, useCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 
 import { BrandMark } from './brand-mark'
 import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 
-/** The header pill: shows the current brand and opens a menu to switch to another. */
+/**
+ * The header pill: shows the current brand and opens a menu to switch to another. On the
+ * calendar of a wide screen it also offers every brand at once, "All brands".
+ */
 export function BrandSwitcher() {
   const { brand, brands, setBrandId, companies, addBrand } = useBrand()
+  const onCalendar = usePathname() === '/'
+  // A phone's calendar shows one brand: the row is hidden there.
+  const offerAll = onCalendar && brands.length > 1
+  const all = useCalendarPlace().all && offerAll
+  // "All brands" takes the first place in the menu; the brands follow it.
+  const lead = offerAll ? 1 : 0
   const attention = Object.values(useConnections(brand.id)).includes('attention')
   const [open, setOpen] = React.useState(false)
   const [adding, setAdding] = React.useState(false)
   // Only an owner or an admin of a company adds a brand; the item takes one place in the menu.
   const canAdd = companies.length > 0
-  const links = brands.length + (canAdd ? 1 : 0)
+  const links = lead + brands.length + (canAdd ? 1 : 0)
   const root = React.useRef<HTMLDivElement>(null)
   const trigger = React.useRef<HTMLButtonElement>(null)
   const items = React.useRef<Array<HTMLElement | null>>([])
@@ -31,14 +42,14 @@ export function BrandSwitcher() {
   React.useEffect(() => {
     if (!open) return
     // Focus the current brand, so arrows move from where the user is.
-    items.current[brands.findIndex((b) => b.id === brand.id)]?.focus()
+    items.current[all ? 0 : lead + brands.findIndex((b) => b.id === brand.id)]?.focus()
     function onPointer(e: PointerEvent) {
       if (!root.current?.contains(e.target as Node)) close(false)
     }
     window.addEventListener('pointerdown', onPointer)
     return () => window.removeEventListener('pointerdown', onPointer)
     // A brand change always closes the menu first, so it never re-runs this while open.
-  }, [open, close, brands, brand.id])
+  }, [open, close, brands, brand.id, all, lead])
 
   function onMenuKey(e: React.KeyboardEvent) {
     const list = items.current.filter((el): el is HTMLElement => el !== null)
@@ -61,7 +72,7 @@ export function BrandSwitcher() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Brand: ${brand.name}. Switch brand`}
+        aria-label={all ? 'All brands. Switch brand' : `Brand: ${brand.name}. Switch brand`}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && !open) {
@@ -71,8 +82,8 @@ export function BrandSwitcher() {
         }}
         className={`flex h-9 items-center gap-2.5 rounded-[10px] whitespace-nowrap pr-3 pl-1 text-sm font-medium transition-colors hover:bg-paper ${open ? 'bg-paper' : 'bg-surface'}`}
       >
-        <BrandMark brandId={brand.id} />
-        <span>{brand.name}</span>
+        {all ? <Stack brandIds={brands.map((b) => b.id)} /> : <BrandMark brandId={brand.id} />}
+        <span>{all ? 'All brands' : brand.name}</span>
         <span className="-ml-0.5 text-ink-4">
           <ChevronIcon open={open} />
         </span>
@@ -88,13 +99,35 @@ export function BrandSwitcher() {
           <span className="px-2.5 pt-2 pb-1.5 font-mono text-[10.5px] tracking-[0.06em] text-ink-4">
             BRANDS
           </span>
+          {offerAll && (
+            <button
+              ref={(el) => {
+                items.current[0] = el
+              }}
+              type="button"
+              role="menuitemradio"
+              aria-checked={all}
+              tabIndex={-1}
+              onClick={() => {
+                close(true)
+                setCalendarPlace({ all: true })
+              }}
+              className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface max-md:hidden"
+            >
+              <Stack brandIds={brands.map((b) => b.id)} />
+              <span className="flex-1 truncate">All brands</span>
+              <span className={`text-ink transition-opacity ${all ? 'opacity-100' : 'opacity-0'}`}>
+                <CheckIcon size={13} />
+              </span>
+            </button>
+          )}
           {brands.map((b, i) => {
-            const current = b.id === brand.id
+            const current = b.id === brand.id && !all
             return (
               <button
                 key={b.id}
                 ref={(el) => {
-                  items.current[i] = el
+                  items.current[lead + i] = el
                 }}
                 type="button"
                 role="menuitemradio"
@@ -102,7 +135,8 @@ export function BrandSwitcher() {
                 tabIndex={-1}
                 onClick={() => {
                   close(true)
-                  if (!current) setBrandId(b.id)
+                  if (all) setCalendarPlace({ all: false })
+                  if (b.id !== brand.id) setBrandId(b.id)
                 }}
                 className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface"
               >
@@ -119,7 +153,7 @@ export function BrandSwitcher() {
           {canAdd && (
             <button
               ref={(el) => {
-                items.current[brands.length] = el
+                items.current[lead + brands.length] = el
               }}
               type="button"
               role="menuitem"
@@ -173,5 +207,23 @@ export function BrandSwitcher() {
         <NewBrandForm companies={companies} onAdd={addBrand} onClose={() => setAdding(false)} />
       )}
     </div>
+  )
+}
+
+/** Up to three brands' logos, overlapping, for "All brands": the same size as one brand's. */
+function Stack({ brandIds }: { brandIds: string[] }) {
+  const shown = brandIds.slice(0, 3)
+  return (
+    <span aria-hidden="true" className="relative flex h-7 w-7 shrink-0 items-center">
+      {shown.map((id, i) => (
+        <span
+          key={id}
+          className="absolute rounded-full shadow-[0_0_0_1.5px_var(--page)]"
+          style={{ left: i * 6 - (shown.length - 1) * 3 + 3, zIndex: shown.length - i }}
+        >
+          <BrandMark brandId={id} size={18} />
+        </span>
+      ))}
+    </span>
   )
 }

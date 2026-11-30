@@ -6,6 +6,13 @@ import { BrandProvider } from '@/features/schedule/posts-store'
 
 import { NewMenu } from './new-menu'
 
+// A wide screen: the editor is a dialog.
+vi.stubGlobal('matchMedia', () => ({
+  matches: false,
+  addEventListener() {},
+  removeEventListener() {},
+}))
+
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -43,7 +50,7 @@ describe('the New menu', () => {
     expect(row('Reel')).toHaveFocus()
     fireEvent.keyDown(window, { key: 'ArrowUp' })
     fireEvent.keyDown(window, { key: 'ArrowUp' })
-    expect(row('Story')).toHaveFocus()
+    expect(row('Event')).toHaveFocus()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     expect(button).toHaveFocus()
@@ -52,7 +59,7 @@ describe('the New menu', () => {
   it('offers a post, a reel or a story, each with the accounts that post it, and starts the one picked', () => {
     const menu = open()
     const rows = within(menu).getAllByRole('menuitem')
-    expect(rows.map((r) => r.textContent)).toEqual(['Post', 'Reel', 'Story'])
+    expect(rows.map((r) => r.textContent)).toEqual(['Post', 'Reel', 'Story', 'Shoot', 'Event'])
     // In the demo every account posts; a Story goes to Instagram and Facebook, never TikTok.
     expect(rows[0]!.querySelectorAll('svg')).toHaveLength(3)
     expect(rows[2]!.querySelectorAll('svg')).toHaveLength(2)
@@ -61,12 +68,20 @@ describe('the New menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('adds a shoot on a phone, after the formats', () => {
+  it('adds a shoot or an event on a phone too, after the formats', () => {
     const menu = open(true)
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((r) => r.textContent),
-    ).toEqual(['Post', 'Reel', 'Story', 'Shoot'])
+    ).toEqual(['Post', 'Reel', 'Story', 'Shoot', 'Event'])
+  })
+
+  it('opens the new shoot in a dialog on a wide screen, under New, not under "…"', () => {
+    const menu = open()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Shoot' }))
+    const dialog = screen.getByRole('dialog', { name: 'New shoot' })
+    expect(within(dialog).getByRole('button', { name: 'Add shoot' })).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

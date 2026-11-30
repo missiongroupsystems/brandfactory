@@ -1,0 +1,12 @@
+{
+  "name": "calendar.link_reset",
+  "description": "Makes the caller's calendar feed a new secret address and answers its token, once: the address a calendar app read before stops working. Only the token's hash is kept. A person only, never an agent.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "before": ["account.exists", "account.active", "calendar.by_a_person"],
+  "returns": "one",
+  "sql": "with t as (select brandbase.new_token() as token),\nf as (\n  insert into brandbase.calendar_feeds (user_id, token_hash, created_at)\n  select brandbase.caller(), brandbase.token_hash(t.token), :now::timestamptz from t\n  on conflict (user_id) do update set token_hash = excluded.token_hash, created_at = excluded.created_at\n  returning created_at\n)\nselect jsonb_build_object('token', t.token, 'madeAt', brandbase.iso(f.created_at)) as result from t, f"
+}

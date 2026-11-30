@@ -1,0 +1,43 @@
+{
+  "name": "event.create",
+  "description": "Adds the team's own event to a brand's calendar, under the client's id: a name, its first day and, for an event over several days, its last, in the brand's zone; a start and an end time are optional (none is all day). Any member of the brand's company.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "name", "day"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "\\S"
+      },
+      "day": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "lastDay": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "start": {
+        "type": "string",
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "returns": "one",
+  "sql": "insert into brandbase.team_events as e (id, brand_id, name, day, last_day, start, \"end\", created_by)\nvalues (:id, :brand, btrim(:name), :day::date, coalesce(:lastDay::date, :day::date), :start, :end, :actor)\nreturning jsonb_build_object('id', e.id, 'name', e.name, 'day', e.day, 'lastDay', e.last_day, 'start', e.start, 'end', e.\"end\") as result"
+}

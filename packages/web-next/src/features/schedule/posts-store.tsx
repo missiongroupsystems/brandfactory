@@ -58,6 +58,9 @@ interface PostsValue {
 
 export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
   brands: Brand[]
+  /** Any brand's weeks and posts, for the calendar of all brands. */
+  weeksOf: (id: string) => Week[]
+  postsOf: (id: string) => Post[]
   setBrandId: (id: BrandId) => void
   /** The companies the person may add a brand to (an owner or an admin). Empty without the core. */
   companies: Company[]
@@ -629,6 +632,12 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       saved: (id) => savedRef.current[id],
       times: remote ? timesByBrand[brandId] : demoTimes(brandId),
       brands,
+      weeksOf: (id) =>
+        weeksByBrand[id as BrandId] ??
+        (remote || !BRANDS.some((b) => b.id === id)
+          ? openWeeks()
+          : contentFor(id as BrandId).weeks),
+      postsOf: (id) => postsByBrand[id as BrandId] ?? [],
       companies,
       addBrand,
       setBrandId,

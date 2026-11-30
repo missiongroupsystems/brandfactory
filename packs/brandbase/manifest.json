@@ -1,7 +1,7 @@
 {
   "name": "brandbase",
-  "version": "1.21.0",
-  "description": "Brand Base: a brand's posts on a calendar, sent to its social accounts. Posts and the brand's state, timed sends, what went out on Instagram and Facebook with its counts as Make reads them back, the brand's linked Pinterest (its boards) and TikTok accounts, its Instagram account and Facebook Page, linked by our own Meta app's sign-in or posted to through Make, the comments and DMs Meta's webhook brings for them, planned videos sent to the TikTok inbox, reels and posts anyone DMs to the capture account, saved to a brand's Ideas by the sender's tap, the company’s own events from Mission Events, and the company’s influencer roster, each person linked to the brands they work with and tagged with what they make content about, by the team and by a model.",
+  "version": "1.22.0",
+  "description": "Brand Base: a brand's posts on a calendar, sent to its social accounts. Posts and the brand's state, timed sends, what went out on Instagram and Facebook with its counts as Make reads them back, the brand's linked Pinterest (its boards) and TikTok accounts, its Instagram account and Facebook Page, linked by our own Meta app's sign-in or posted to through Make, the comments and DMs Meta's webhook brings for them, planned videos sent to the TikTok inbox, reels and posts anyone DMs to the capture account, saved to a brand's Ideas by the sender's tap, the company’s own events from Mission Events and the ones the team adds by hand, a private calendar feed per person for Google Calendar or Lark, and the company’s influencer roster, each person linked to the brands they work with and tagged with what they make content about, by the team and by a model.",
   "errors": {
     "posts_story_day": {
       "status": 409,
@@ -17,6 +17,21 @@
       "status": 409,
       "code": "ID_TAKEN",
       "message": "this id is taken"
+    },
+    "team_events_pkey": {
+      "status": 409,
+      "code": "ID_TAKEN",
+      "message": "this id is taken"
+    },
+    "team_events_days": {
+      "status": 400,
+      "code": "BAD_DAYS",
+      "message": "the last day is before the first, or more than a year after it"
+    },
+    "team_events_hours": {
+      "status": 400,
+      "code": "BAD_HOURS",
+      "message": "an end time needs a start time, and on one day it comes after the start"
     },
     "shoots_pkey": {
       "status": 409,
