@@ -1,6 +1,6 @@
 {
   "name": "influencer.account_save",
-  "description": "Adds an account to a person (after their others) or, for one they hold, sets its followers and engagement rate (in percent) by hand: TikTok and Xiaohongshu have no job that reads them. The stats count as set now, by a person. A handle is taken without \"@\", in lower case. An account another person of the company holds is refused (HANDLE_TAKEN). Every member of the person's company may. Answers the account as stored.",
+  "description": "Adds an account to a person (after their others) or, for one they hold, sets its followers and engagement rate (in percent) by hand: TikTok and Xiaohongshu have no job that reads them. The stats count as set now, by a person. A handle is taken without \"@\", in lower case. An account another person of the company holds is refused (HANDLE_TAKEN), and one that is no creator (NOT_A_CREATOR). Every member of the person's company may. Answers the account as stored.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -28,7 +28,7 @@
       }
     }
   },
-  "before": ["influencer.found", "influencer.account_room"],
+  "before": ["influencer.found", "influencer.account_room", "influencer.account_creator"],
   "returns": "one",
   "sql": "insert into brandbase.influencer_accounts as a (influencer_id, org_id, position, platform, handle, followers, engagement, stats_at, stats_by)\nselect i.id, i.org_id, (select min(n) from generate_series(0, 99) as n where not exists (select 1 from brandbase.influencer_accounts x where x.influencer_id = i.id and x.position = n)),\n  :platform, lower(regexp_replace(btrim(:handle::text), '^@+', '')), :followers::bigint, :engagement::numeric,\n  case when :followers::bigint is not null or :engagement::numeric is not null then :now::timestamptz end,\n  case when :followers::bigint is not null or :engagement::numeric is not null then 'manual' end\nfrom brandbase.influencers i where i.id = :id::uuid\non conflict (org_id, platform, handle) do update set\n  followers = case when :fields::jsonb ? 'followers' then excluded.followers else a.followers end,\n  engagement = case when :fields::jsonb ? 'engagement' then excluded.engagement else a.engagement end,\n  stats_at = case when :fields::jsonb ?| array['followers', 'engagement'] then :now::timestamptz else a.stats_at end,\n  stats_by = case when :fields::jsonb ?| array['followers', 'engagement'] then 'manual' else a.stats_by end\nwhere a.influencer_id = excluded.influencer_id\nreturning jsonb_build_object('id', a.influencer_id, 'platform', a.platform, 'handle', a.handle, 'followers', a.followers, 'engagement', a.engagement, 'statsAt', brandbase.iso(a.stats_at), 'statsBy', a.stats_by) as result",
   "empty": {

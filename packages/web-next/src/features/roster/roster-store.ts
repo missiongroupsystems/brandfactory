@@ -286,6 +286,7 @@ export function useNotes(person: RosterPerson): {
   const [read, setRead] = React.useState<{ id: string; notes: string } | null>(null)
   const [failedFor, setFailed] = React.useState<string | null>(null)
   const failed = failedFor === person.id
+  const again = React.useSyncExternalStore(subscribe, notesReadsSnapshot, notesReadsSnapshot)
   const [tries, setTries] = React.useState(0)
   React.useEffect(() => {
     if (!remote) return
@@ -312,7 +313,7 @@ export function useNotes(person: RosterPerson): {
     return () => {
       live = false
     }
-  }, [person.id, tries])
+  }, [person.id, tries, again])
   const retry = () => {
     setFailed(null)
     setTries((n) => n + 1)
@@ -386,6 +387,9 @@ function sendEngagement(personId: string, make: () => Promise<unknown>, undo?: (
       await make()
     } catch (err) {
       undo?.()
+      // Refused: the person's engagements are read again, so the screen shows what is stored.
+      notesReads++
+      emit()
       throw err
     } finally {
       const left = (engagementChanges.get(personId) ?? 1) - 1
@@ -394,6 +398,10 @@ function sendEngagement(personId: string, make: () => Promise<unknown>, undo?: (
     }
   })
 }
+
+/** Bumped by a refused engagement change: an open panel reads the person again. */
+let notesReads = 0
+const notesReadsSnapshot = () => notesReads
 /** The core's id for an engagement made here, by the id the screen gave it. */
 const realId = new Map<string, string>()
 const engagementsSnapshot = () => engagementsOf

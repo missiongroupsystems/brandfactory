@@ -325,6 +325,18 @@
           }
         },
         {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "instagram",
+            "handle": "@CasaVostra"
+          },
+          "expect": {
+            "status": 409,
+            "code": "NOT_A_CREATOR"
+          }
+        },
+        {
           "call": "influencer.account_drop",
           "input": {
             "id": "00000000-0000-4000-8000-00000000a002",
