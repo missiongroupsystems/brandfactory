@@ -1,7 +1,7 @@
 # Calendar for the team: phases 1 to 1
 
-Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web 2.78.0, pack
-1.22.0, migration `0032_calendar.sql` (additive).
+Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web 2.79.0, pack
+1.27.0, migration `0032_calendar.sql` (additive).
 
 ## Phase 1
 
@@ -59,7 +59,7 @@ Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web
 
 ### Review
 
-Nine passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
+Ten passes by fresh sessions, with the diff only; the tenth found nothing confirmed. Fixed: a one-day event's end before its start,
 a multi-day event with a start and no end in the feed, months the brands' runs of weeks do not
 reach, a failed load that offered a reset, the other brands not reloading on a change, a last day
 over a year out, focus into and back out of the dialogs, the token of `calendar.feed_owner` in

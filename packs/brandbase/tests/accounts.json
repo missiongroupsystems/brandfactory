@@ -160,7 +160,7 @@
       ]
     },
     {
-      "name": "refuses an account another brand holds, without naming it",
+      "name": "links one Pinterest account to two brands, each with its own row, and refuses a TikTok account another brand holds",
       "steps": [
         {
           "call": "account.link",
@@ -185,6 +185,89 @@
             "details": {}
           },
           "expect": {
+            "result": {
+              "platform": "pinterest",
+              "accountId": "pin-1",
+              "username": "shared.pins",
+              "details": {}
+            }
+          }
+        },
+        {
+          "call": "account.read",
+          "input": {
+            "brand": "casa",
+            "platform": "pinterest"
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "account.board",
+          "input": {
+            "brand": "casa",
+            "boards": ["b1"]
+          }
+        },
+        {
+          "call": "account.read",
+          "input": {
+            "brand": "temper",
+            "platform": "pinterest"
+          },
+          "as": "both",
+          "expect": {
+            "rows": [
+              {
+                "accountId": "pin-1",
+                "details": {}
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.forget",
+          "input": {
+            "brand": "casa",
+            "platform": "pinterest",
+            "accountId": "pin-1"
+          }
+        },
+        {
+          "call": "account.read",
+          "input": {
+            "brand": "temper",
+            "platform": "pinterest"
+          },
+          "as": "both",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "tiktok",
+            "accountId": "tt-1",
+            "username": "shared.tt",
+            "tokens": "sealed-tt-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "tiktok",
+            "accountId": "tt-1",
+            "username": "shared.tt",
+            "tokens": "sealed-tt-1",
+            "details": {}
+          },
+          "expect": {
             "status": 409,
             "code": "ACCOUNT_TAKEN",
             "message": "this account belongs to another brand"
@@ -194,7 +277,7 @@
           "call": "account.read",
           "input": {
             "brand": "casa",
-            "platform": "pinterest"
+            "platform": "tiktok"
           },
           "expect": {
             "length": 0

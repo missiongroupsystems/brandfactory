@@ -41,8 +41,11 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
           router.replace('/ideate?setup=pinterest')
         },
         (err: unknown) => {
-          const text = err instanceof Error && err.message ? err.message : 'That did not work.'
-          setError(text.charAt(0).toUpperCase() + text.slice(1))
+          const text = err instanceof Error && err.message ? err.message : 'That did not work'
+          // The server's words have no full stop: the page ends the sentence.
+          setError(
+            `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`,
+          )
         },
       )
   }, [code, state, router, setBrandId])

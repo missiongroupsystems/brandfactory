@@ -1,6 +1,6 @@
 # Calendar for the team: the plan
 
-Status: built on `feat/calendar-team` (web 2.78.0, pack 1.22.0, migration `0032_calendar.sql`).
+Status: built on `feat/calendar-team` (web 2.79.0, pack 1.27.0, migration `0032_calendar.sql`).
 The completion record is `calendar-team-phases-1-to-1.md` beside this file.
 
 ## Why
@@ -41,7 +41,7 @@ The client's notes on the Schedule asked for four things:
 
 ## Phase 1
 
-1. Pack 1.22.0, migration 0032: `team_events` and `calendar_feeds` with forced row rules;
+1. Pack 1.27.0, migration 0032: `team_events` and `calendar_feeds` with forced row rules;
    moves `event.create`, `event.edit`, `event.drop`, `calendar.link`, `calendar.link_reset`,
    `calendar.feed_owner` (guest) and `calendar.feed` (internal); `brand.state` answers
    `teamEvents`. Tests in `tests/calendar.json`.

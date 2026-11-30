@@ -1,6 +1,7 @@
 import { addPrincipal, setLoadout } from '@brandfactory/core/src/registry'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { boardUrl, pinterestApp } from './pinterest'
+import { NO_ANSWER_WORDS, REFUSED_WORDS } from './routes'
 import { NOW, serve } from './test-core'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -14,6 +15,13 @@ function fakePinterest() {
   const calls: string[] = []
   let refreshRefused = false
   let issued = 0
+  // When on, a new grant or refresh for an account voids the tokens issued to it before, as an
+  // OAuth server may: Pinterest's docs do not say whether it does.
+  let voidOlder = false
+  const latest: Record<string, number> = {}
+  const live = (acct: string, n: number) => !voidOlder || n >= (latest[acct] ?? 0)
+  /** The status Pinterest answers the boards read with, while set. */
+  let boardsStatus: number | null = null
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
   const BOARDS: Record<
@@ -42,9 +50,13 @@ function fakePinterest() {
       if (refresh && refreshRefused) return json({}, 400)
       // The account rides in the token, so each call below knows whose it is.
       const acct = refresh
-        ? params.get('refresh_token')!.split(':')[1]
+        ? params.get('refresh_token')!.split(':')[1]!
         : params.get('code')!.replace('code-', 'acct-')
+      if (refresh && !live(acct, +params.get('refresh_token')!.split(':')[2]!)) {
+        return json({}, 400)
+      }
       issued++
+      latest[acct] = issued
       return json({
         access_token: `access:${acct}:${issued}`,
         refresh_token: `refresh:${acct}:${issued}`,
@@ -53,9 +65,13 @@ function fakePinterest() {
       })
     }
     const auth = new Headers(init?.headers).get('authorization') ?? ''
-    const acct = /^Bearer access:([^:]+):/.exec(auth)?.[1]
-    if (!acct) return json({}, 401)
+    const bearer = /^Bearer access:([^:]+):(\d+)$/.exec(auth)
+    const acct = bearer?.[1]
+    if (!acct || !live(acct, +bearer[2]!)) return json({}, 401)
     if (url === '/user_account') return json({ id: acct, username: acct.replace('acct-', '') })
+    if (url === '/boards?page_size=250' && boardsStatus) {
+      return json({ code: 3, message: 'Authorization failed.' }, boardsStatus)
+    }
     if (url === '/boards?page_size=250') return json({ items: BOARDS[acct] })
     const read = /^\/boards\/(\d+)\/pins\?page_size=(\d+)$/.exec(url)
     if (read && failing.has(read[1]!)) return json({}, failing.get(read[1]!))
@@ -110,6 +126,9 @@ function fakePinterest() {
     pageSizes,
     failing,
     refuseRefresh: () => (refreshRefused = true),
+    voidOlderTokens: () => (voidOlder = true),
+    /** Pinterest answers the boards read with this status; null answers it again. */
+    answerBoards: (status: number | null) => (boardsStatus = status),
     /** The account deletes a board on Pinterest. */
     deleteBoard: (acct: string, id: string) => {
       BOARDS[acct] = BOARDS[acct]!.filter((b) => b.id !== id)
@@ -171,41 +190,116 @@ describe('Pinterest', () => {
     expect(other.data).toEqual({ account: null, boards: [] })
   })
 
-  it('gives each brand its own account, and refuses one account for two brands', async () => {
+  it('links one account to two brands, each with its own tokens, boards and disconnect', async () => {
     const t = await setUp()
-    await connect(t, 'casa', 'code-casa')
-    expect((await connect(t, 'temper', 'code-other', 'both')).done.status).toBe(200)
-    // Temper signs in with Casa Vostra's account: refused, and Casa Vostra keeps it.
-    const taken = (await connect(t, 'temper', 'code-casa', 'both')).done
-    expect(taken).toMatchObject({ status: 409, data: { code: 'ACCOUNT_TAKEN' } })
-    expect(taken.data.message).not.toContain('casa')
+    expect((await connect(t, 'casa', 'code-casa')).done.status).toBe(200)
+    // Temper signs in with Casa Vostra's account: both brands hold it, each in its own row.
+    const shared = (await connect(t, 'temper', 'code-casa', 'both')).done
+    expect(shared).toMatchObject({ status: 200, data: { brandId: 'temper', username: 'casa' } })
     const rows = await t.accounts()
-    expect(rows.map((r) => [r.brand_id, r.account_id]).sort()).toEqual([
+    expect(rows.map((r) => [r.brand_id, r.account_id])).toEqual([
       ['casa', 'acct-casa'],
-      ['temper', 'acct-other'],
+      ['temper', 'acct-casa'],
     ])
-    // Each brand sees only its own boards, and cannot pick another account's board.
-    const temper = await t.call('GET', '/brands/temper/pinterest', undefined, 'both')
-    expect(temper.data.boards.map((b: { id: string }) => b.id)).toEqual(['222'])
-    const foreign = await t.call('PUT', '/brands/temper/pinterest', { boardIds: ['111'] }, 'both')
-    expect(foreign.status).toBe(404)
+    // Each row holds the tokens of its own sign-in, sealed to its own brand.
+    const [casa, temper] = rows
+    expect(casa!.tokens).not.toBe(temper!.tokens)
+    expect(t.pinterest.app.openTokens(casa!.tokens, 'pinterest:casa:acct-casa').access).toBe(
+      'access:acct-casa:1',
+    )
+    expect(t.pinterest.app.openTokens(temper!.tokens, 'pinterest:temper:acct-casa').access).toBe(
+      'access:acct-casa:2',
+    )
+    expect(() => t.pinterest.app.openTokens(temper!.tokens, 'pinterest:casa:acct-casa')).toThrow()
+
+    // Each brand picks its own boards.
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['111'] })
+    await t.call('PUT', '/brands/temper/pinterest', { boardIds: ['112'] }, 'both')
+    const picked = async (brand: string, token: string) =>
+      (await t.call('GET', `/brands/${brand}/pinterest`, undefined, token)).data.boards
+        .filter((b: { picked: boolean }) => b.picked)
+        .map((b: { id: string }) => b.id)
+    expect(await picked('casa', 'member')).toEqual(['111'])
+    expect(await picked('temper', 'both')).toEqual(['112'])
+
+    // A disconnect on one brand leaves the other brand's account and boards.
+    expect((await t.call('DELETE', '/brands/casa/pinterest')).status).toBe(204)
+    expect((await t.accounts()).map((r) => r.brand_id)).toEqual(['temper'])
+    expect(await picked('temper', 'both')).toEqual(['112'])
   })
 
-  it('refuses the second of two brands finishing with the same account at the same moment', async () => {
+  it('finishes two brands with the same account at the same moment', async () => {
     const t = await setUp()
     const start = async (brand: string) => {
       const started = await t.call('POST', `/brands/${brand}/pinterest/connect`, {}, 'both')
       return new URL(started.data.url).searchParams.get('state')!
     }
     const [casa, temper] = [await start('casa'), await start('temper')]
-    // Both pass the check before either writes: the unique index decides, and the loser is told.
     const results = await Promise.all([
       t.call('POST', '/pinterest/callback', { code: 'code-casa', state: casa }, 'both'),
       t.call('POST', '/pinterest/callback', { code: 'code-casa', state: temper }, 'both'),
     ])
-    expect(results.map((r) => r.status).sort()).toEqual([200, 409])
-    expect(results.find((r) => r.status === 409)!.data.code).toBe('ACCOUNT_TAKEN')
-    expect(await t.accounts()).toHaveLength(1)
+    expect(results.map((r) => r.status)).toEqual([200, 200])
+    expect(await t.accounts()).toHaveLength(2)
+  })
+
+  it("asks only the brand whose tokens died to connect again, if a new sign-in voids another brand's tokens", async () => {
+    const t = await setUp()
+    // Pinterest's docs do not say if a new grant voids the older one: here it does.
+    t.pinterest.voidOlderTokens()
+    await connect(t, 'casa', 'code-casa')
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['111'] })
+    await connect(t, 'temper', 'code-casa', 'both')
+    // Casa Vostra's tokens are dead: it is asked to connect again, and keeps its row and boards.
+    const casa = await t.call('GET', '/brands/casa/pinterest')
+    expect(casa).toMatchObject({ status: 409, data: { code: 'PINTEREST_RECONNECT' } })
+    const pins = await t.call('GET', '/brands/casa/pinterest/pins')
+    expect(pins).toMatchObject({ status: 409, data: { code: 'PINTEREST_RECONNECT' } })
+    // Temper is untouched: it reads its boards, and its row is the same.
+    const before = await t.accounts()
+    const temper = await t.call('GET', '/brands/temper/pinterest', undefined, 'both')
+    expect(temper.status).toBe(200)
+    expect(await t.accounts()).toEqual(before)
+
+    // A refresh Pinterest refuses for one brand also stays with that brand.
+    t.setNow(new Date(NOW.getTime() + 29.5 * DAY))
+    const again = await t.call('GET', '/brands/casa/pinterest')
+    expect(again).toMatchObject({ status: 409, data: { code: 'PINTEREST_RECONNECT' } })
+    expect((await t.call('GET', '/brands/temper/pinterest', undefined, 'both')).status).toBe(200)
+    const [casaRow] = (await t.accounts()).filter((r) => r.brand_id === 'casa')
+    expect(casaRow!.details).toEqual({ boards: ['111'] })
+  })
+
+  it("says Pinterest refused the account when it answers 403, as production's boards read did", async () => {
+    const t = await setUp()
+    await connect(t, 'casa', 'code-casa')
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['111'] })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    // Production, 30 Nov: `GET /v5/boards` answered 403 for one brand's account.
+    t.pinterest.answerBoards(403)
+    const setup = await t.call('GET', '/brands/casa/pinterest')
+    expect(setup).toEqual({
+      status: 502,
+      data: { code: 'PINTEREST_REFUSED', message: REFUSED_WORDS },
+    })
+    const pins = await t.call('GET', '/brands/casa/pinterest/pins')
+    expect(pins.data.code).toBe('PINTEREST_REFUSED')
+    // The log keeps Pinterest's own code and words, so the cause shows without a guess.
+    expect(String(logged.mock.calls[0]![0])).toContain(
+      'Pinterest /boards: HTTP 403, code 3: Authorization failed.',
+    )
+    // The account and its boards stay: a new sign-in or Pinterest's change can fix it.
+    expect((await t.accounts())[0]!.details).toEqual({ boards: ['111'] })
+
+    // Any other failure says to try again in a few minutes.
+    t.pinterest.answerBoards(500)
+    expect(await t.call('GET', '/brands/casa/pinterest')).toEqual({
+      status: 502,
+      data: { code: 'PLATFORM', message: NO_ANSWER_WORDS },
+    })
+    t.pinterest.answerBoards(null)
+    expect((await t.call('GET', '/brands/casa/pinterest')).status).toBe(200)
+    logged.mockRestore()
   })
 
   it('refuses a sign-in finished by someone who lost the brand meanwhile', async () => {
