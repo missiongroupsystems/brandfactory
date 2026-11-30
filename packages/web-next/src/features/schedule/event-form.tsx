@@ -31,7 +31,12 @@ const TIMES = Array.from(
   { length: 48 },
   (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
 )
-const hourAfter = (t: string) => TIMES[Math.min(TIMES.indexOf(t) + 2, TIMES.length - 1)]!
+/** An hour after a time, "HH:MM", at most 23:59: on any minute, not only the half hours. */
+function hourAfter(t: string): string {
+  const [h, m] = t.split(':').map(Number) as [number, number]
+  const at = Math.min(h * 60 + m + 60, 23 * 60 + 59)
+  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+}
 
 /**
  * The editor of the team's own events, mounted once on the calendar: "+ New" opens it empty, an
@@ -286,11 +291,13 @@ export function EventForm({
                 className={SELECT}
               >
                 <option value="">No end</option>
-                {TIMES.filter(
-                  (t) => t > draft.start! || (several && draft.lastDay > draft.day),
-                ).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
+                {/* The end the event has, even off the half hours, is among the choices. */}
+                {[...new Set([...TIMES, ...(draft.end ? [draft.end] : [])])]
+                  .sort()
+                  .filter((t) => t > draft.start! || (several && draft.lastDay > draft.day))
+                  .map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
               </select>
             </>
           )}

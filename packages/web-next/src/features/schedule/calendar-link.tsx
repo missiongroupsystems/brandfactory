@@ -57,7 +57,8 @@ type Link =
   /** Made on another device (or before this browser kept it): only a new one shows. */
   | { state: 'elsewhere' }
   | { state: 'shown'; url: string }
-  | { state: 'failed'; message: string }
+  /** A load that failed tries the load again; a link that was not made tries to make it. */
+  | { state: 'failed'; message: string; retry: 'load' | 'make' }
 
 async function current(): Promise<Link> {
   if (!remote) {
@@ -72,7 +73,7 @@ async function current(): Promise<Link> {
       : { state: 'elsewhere' }
   } catch (err) {
     if (err instanceof RemoteError && err.status === 404) return { state: 'none' }
-    return { state: 'failed', message: 'The calendar link did not load.' }
+    return { state: 'failed', message: 'The calendar link did not load.', retry: 'load' }
   }
 }
 
@@ -84,7 +85,7 @@ async function makeNew(): Promise<Link> {
     keep({ who: sessionEmail(), ...made })
     return { state: 'shown', url: feedUrl(made.token) }
   } catch {
-    return { state: 'failed', message: 'No link was made. Try again.' }
+    return { state: 'failed', message: 'No link was made.', retry: 'make' }
   }
 }
 
@@ -136,10 +137,15 @@ export function CalendarLink() {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void renew()}
+            // A load that failed never makes a new link: that would stop one in use, unasked.
+            onClick={() =>
+              link.retry === 'make'
+                ? void renew()
+                : void (setLink({ state: 'loading' }), current().then(setLink))
+            }
             className={`${PRIMARY} self-start`}
           >
-            Make new link
+            Try again
           </button>
         </>
       )}

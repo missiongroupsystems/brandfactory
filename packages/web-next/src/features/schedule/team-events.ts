@@ -119,9 +119,11 @@ export function addTeamEvent(brandId: string, fields: TeamEventFields): string {
 }
 
 /** Changes an event; only what differs goes to the server. */
-export function editTeamEvent(brandId: string, id: string, fields: TeamEventFields) {
+export function editTeamEvent(brandId: string, id: string, given: TeamEventFields) {
   const before = (state[brandId] ?? []).find((e) => e.id === id)
   if (!before) return
+  // As the server keeps it: no end without a start.
+  const fields = { ...given, end: given.start ? given.end : null }
   const changed = (Object.keys(fields) as Array<keyof TeamEventFields>).filter(
     (k) => fields[k] !== before[k],
   )
