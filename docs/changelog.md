@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.23.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it. Two layouts behind `?look=a|b`. __TESTS__
+- **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.23.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it. Two layouts behind `?look=a|b`. 1967 tests by count: 1667 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
 - **2.76.2** — 2026-11-24 — `feat/creators-list`: the Creators page is a list at every width (look A's rows; the cards are gone), with followers and brands in their own columns on a wide screen. The status filter opens on Active; saved collaborators count as active. No pack or server change. 883 web tests pass.
 - **2.76.1** — 2026-11-24 — `fix/creators-all-open`: every card and row on the Creators page opens the sidebar. A saved collaborator no one on the roster holds opened an in-place name field instead, so some cards seemed not to work; its name is now edited in its sidebar, which also shows its Instagram account and the brands that saved it. The status filter and the sidebar offer Active and Past only; a prospect from the old roster counts as active, its stored status unchanged. The brand logos on cards and rows are larger (20 and 18 px). A sort, by name or by followers. Each account in the sidebar is a link card to the creator's page on its platform. No pack or server change. 882 web tests pass.
@@ -176,7 +176,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   the main one) is the default; look B (the main one large) is at `?look=b`.
 - **Release.** Production `release` 1.23.0, then `deploy`. No loadout change for the screens.
 - **Docs.** `docs/completions/brand-edit-phases-1-to-1.md`, with its plan.
-- **Tests:** __TESTS__
+- **Tests:** 1967 tests by count: 1667 pass, 300 skipped without a Postgres server (CI, with the web build).
 
 ## 2.77.0 — 2026-11-24
 
