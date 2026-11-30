@@ -118,6 +118,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
   const router = useRouter()
   const { brands, byId, setBrandId } = useBrand()
   const shoots = useAllShoots()
+  const team = useAllTeamEvents()
   const weeks = useBrandWeeks(brands, dates)
   return React.useMemo(() => {
     const items = new Map<string, Item[]>()
@@ -141,7 +142,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
           )
         }
         const list: Item[] = []
-        for (const e of here.events) {
+        for (const [n, e] of here.events.entries()) {
           if (!layers[e.layer] || (e.layer !== 'ours' && e.layer !== 'shoot')) continue
           if (e.shootId) {
             const s = (shoots[b.id] ?? []).find((x) => x.id === e.shootId)
@@ -155,11 +156,14 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
             })
           } else {
             const teamId = e.teamId
+            const own = teamId ? (team[b.id] ?? []).find((x) => x.id === teamId) : undefined
             list.push({
-              key: `event-${teamId ?? e.eventId ?? e.text}`,
+              key: `event-${teamId ?? e.eventId ?? `${n}-${e.text}`}`,
               brandId: b.id,
               kind: 'event',
-              title: e.text,
+              // The team's event sorts by its start, which then leads the line, not its name.
+              ...(own?.start && { time: own.start }),
+              title: own ? own.name : e.text,
               ...(teamId && { open: () => openTeamEvent({ brandId: b.id, id: teamId }) }),
             })
           }
@@ -177,9 +181,9 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
             open: open(b.id, `/post/${p.id}`),
           })
         }
-        for (const idea of day.ideas) {
+        for (const [n, idea] of day.ideas.entries()) {
           list.push({
-            key: `idea-${idea.hook}`,
+            key: `idea-${n}-${idea.hook}`,
             brandId: b.id,
             kind: 'idea',
             title: idea.hook,
@@ -205,7 +209,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
       )
     }
     return { items, shared }
-  }, [brands, weeks, dates, stages, layers, byId, shoots, router, setBrandId])
+  }, [brands, weeks, dates, stages, layers, byId, shoots, team, router, setBrandId])
 }
 
 const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
@@ -370,7 +374,7 @@ function SharedEvents({ events, className = '' }: { events: CalendarEvent[]; cla
     <span className={`flex min-w-0 flex-col gap-0.5 ${className}`}>
       {events.map((e) => (
         <span
-          key={e.text}
+          key={`${e.layer}-${e.text}`}
           title={e.text}
           className="truncate rounded-[4px] px-1.5 py-[3px] text-[10.5px] leading-none font-medium"
           style={{ background: `var(--layer-${e.layer})`, color: `var(--layer-${e.layer}-ink)` }}

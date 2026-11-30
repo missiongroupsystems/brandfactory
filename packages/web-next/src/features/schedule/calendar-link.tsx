@@ -130,7 +130,19 @@ export function CalendarLink() {
         posts for all your brands.
       </p>
       {link.state === 'loading' && <span className="h-9" />}
-      {link.state === 'failed' && <p className="text-fail-ink">{link.message}</p>}
+      {link.state === 'failed' && (
+        <>
+          <p className="text-fail-ink">{link.message}</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void renew()}
+            className={`${PRIMARY} self-start`}
+          >
+            Make new link
+          </button>
+        </>
+      )}
       {link.state === 'shown' && (
         <div className="flex items-center gap-2">
           <input

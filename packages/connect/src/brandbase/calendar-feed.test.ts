@@ -64,6 +64,8 @@ const item = (over: Partial<FeedItem>): FeedItem => ({
 describe('the iCalendar text', () => {
   it('escapes text and folds long lines without cutting a character', () => {
     expect(escapeText('a\\b; c, d\ne')).toBe('a\\\\b\\; c\\, d\\ne')
+    // Control characters the format does not allow go; a tab stays.
+    expect(escapeText('bell\u0007 nul\u0000 del\u007f\ttab')).toBe('bell nul del\ttab')
     const long = `SUMMARY:${'é'.repeat(80)}`
     const folded = fold(long)
     for (const line of folded.split('\r\n')) {

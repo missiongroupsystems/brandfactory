@@ -26,13 +26,20 @@ const KIND: Record<FeedItem['kind'], string> = { shoot: 'Shoot', event: 'Event',
 const POST_MS = 30 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 
-/** Text as a property value holds it: backslash, semicolon, comma and line breaks escaped. */
+/**
+ * Text as a property value holds it: backslash, semicolon, comma and line breaks escaped, and
+ * the other control characters, which the format does not allow, left out.
+ */
 export function escapeText(text: string): string {
-  return text
-    .replace(/\\/g, '\\\\')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,')
-    .replace(/\r\n|\r|\n/g, '\\n')
+  return (
+    text
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .replace(/\\/g, '\\\\')
+      .replace(/;/g, '\\;')
+      .replace(/,/g, '\\,')
+      .replace(/\r\n|\r|\n/g, '\\n')
+  )
 }
 
 /**
