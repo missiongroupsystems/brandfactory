@@ -61,7 +61,7 @@ describe('the SVG sized for its canvas', () => {
     )
   })
 
-  it('sizes an SVG with no size at all, and keeps a value with a ">" or a quote whole', () => {
+  it('puts a size on a root that has none, and keeps a value with a ">" or a quote whole', () => {
     expect(sizedSvg('<svg><g/></svg>', 1024, 1024)).toBe(
       '<svg width="1024" height="1024"><g/></svg>',
     )
@@ -149,12 +149,19 @@ describe('storing an SVG logo', () => {
     expect(await seen.text).toBe(svg)
   })
 
-  it('draws an SVG with no shape it can read (a size in %) as the browser sizes it', async () => {
-    const seen = browser([100, 40])
-    const svg = '<svg width="100%" height="100%"><path d="M0 0h100v40H0z"/></svg>'
-    await storable(new File([svg], 'pct.svg', { type: 'image/svg+xml' }))
-    expect(seen.canvas).toEqual([1024, 410])
-    expect(await seen.text).toBe(svg)
+  it('draws an SVG with no shape it can read (% or no size) as the browser sizes it', async () => {
+    // Chromium, Firefox and WebKit each give such an SVG 300 x 150.
+    for (const svg of [
+      '<svg width="100%" height="100%"><path d="M0 0h100v40H0z"/></svg>',
+      '<svg><path d="M0 0h100v40H0z"/></svg>',
+    ]) {
+      const seen = browser([300, 150])
+      await storable(new File([svg], 'odd.svg', { type: 'image/svg+xml' }))
+      expect(seen.canvas).toEqual([1024, 512])
+      expect(await seen.text).toBe(svg)
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
   })
 
   it('keeps any other image as it is', async () => {

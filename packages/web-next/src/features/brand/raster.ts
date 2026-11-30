@@ -90,9 +90,9 @@ const quote = (v: string) => `"${v.replace(/&(?![#\w]+;)/g, '&amp;').replace(/"/
 
 /**
  * The SVG with its root's width and height set to the canvas's, so every browser draws it at that
- * size, sharp and whole (an SVG with no size may draw as nothing in Firefox, and one whose size
- * differs from its viewBox would be squashed). With no viewBox, its own size in px becomes one, so
- * the drawing scales. A file with no `<svg>` root comes back as it is.
+ * size, sharp and whole, where its shape is known (a size that differs from its viewBox would be
+ * squashed). With no viewBox, its own size in px becomes one, so the drawing scales. A file with
+ * no `<svg>` root comes back as it is. `storable` calls it only for an SVG whose shape it reads.
  */
 export function sizedSvg(text: string, width: number, height: number): string {
   const root = rootOf(text)
@@ -120,7 +120,8 @@ export async function storable(file: File): Promise<File> {
   const text = await file.text()
   const shape = svgShape(text)
   const size = rasterSize(shape ?? 1)
-  // An SVG whose shape the page cannot read is drawn as the browser sizes it, in that shape.
+  // An SVG whose shape the page cannot read (no viewBox, and no size, or one in %) is drawn as
+  // the browser sizes it (300 x 150 in Chromium, Firefox and WebKit), its drawing at its own units.
   const url = URL.createObjectURL(
     new Blob([shape === null ? text : sizedSvg(text, size.width, size.height)], {
       type: 'image/svg+xml',

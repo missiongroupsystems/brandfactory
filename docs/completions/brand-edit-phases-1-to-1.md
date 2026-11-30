@@ -158,7 +158,10 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 
 ### Known limits
 
-- An SVG logo is kept as a PNG (1024 px on its longest side), not as the vector file.
+- An SVG logo is kept as a PNG (1024 px on its longest side), not as the vector file. An SVG with
+  no viewBox and no fixed size (none, or one in %) has no scale of its own: it is drawn at its own
+  units in the browser's 300 x 150 box, small in the corner in Chromium and Firefox, larger in
+  WebKit. Checked in all three; none comes out blank.
 
 - The phone previews of a post show the main logo as the platforms do, cut to a circle.
 - A removed logo’s stored file stays in storage.
