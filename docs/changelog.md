@@ -7,6 +7,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it. Two layouts behind `?look=a|b`. 1967 tests by count: 1667 pass, 300 skipped without a Postgres server (CI, with the web build).
+- **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
 - **2.76.2** — 2026-11-24 — `feat/creators-list`: the Creators page is a list at every width (look A's rows; the cards are gone), with followers and brands in their own columns on a wide screen. The status filter opens on Active; saved collaborators count as active. No pack or server change. 883 web tests pass.
 - **2.76.1** — 2026-11-24 — `fix/creators-all-open`: every card and row on the Creators page opens the sidebar. A saved collaborator no one on the roster holds opened an in-place name field instead, so some cards seemed not to work; its name is now edited in its sidebar, which also shows its Instagram account and the brands that saved it. The status filter and the sidebar offer Active and Past only; a prospect from the old roster counts as active, its stored status unchanged. The brand logos on cards and rows are larger (20 and 18 px). A sort, by name or by followers. Each account in the sidebar is a link card to the creator's page on its platform. No pack or server change. 882 web tests pass.
@@ -177,6 +178,33 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Release.** Production `release` 1.26.0, then `deploy`. No loadout change for the screens.
 - **Docs.** `docs/completions/brand-edit-phases-1-to-1.md`, with its plan.
 - **Tests:** 1967 tests by count: 1667 pass, 300 skipped without a Postgres server (CI, with the web build).
+
+## 2.78.0 — 2026-11-30
+
+- **Why.** A client could not connect Pinterest. The company keeps one Pinterest account for
+  several brands, and the pack allowed it on one brand only ("This Pinterest account belongs to
+  another brand"). The Production task `pinterest` found that one brand's setup answers 502
+  because Pinterest answers its boards read with a 403, which the picker showed as "Pinterest did
+  not answer" with no way on.
+- **Pack 1.25.0.** Migration `0035_pinterest_shared.sql`: the unique constraint on
+  `(platform, account_id)` becomes a partial unique index of the same name that leaves Pinterest
+  out. Each brand keeps its own row, sealed tokens, boards and disconnect.
+- **Server.** A 403 from Pinterest answers 502 `PINTEREST_REFUSED` ("Pinterest refused access to
+  this account. Connect Pinterest again. If it still fails, tell the Brand Base team"); any other
+  failure says "Pinterest did not answer. Try again in a few minutes". The log keeps Pinterest's
+  code and words, never a token. A dead token asks only its own brand to connect again, so a
+  shared account is safe whether or not Pinterest voids an older grant's tokens.
+- **Web.** The board picker's failed first read shows the reason, Try again and Connect Pinterest
+  again, and stays while the sign-in starts. The return page ends the server's words with a full
+  stop.
+- **Release.** Production `release` 1.25.0, then `deploy`, then the task `pinterest` to read
+  Pinterest's code for the refused account.
+- **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 are held by branches not yet
+  merged (`feat/brand-edit` holds 0033 and 1.23.0). The core applies each migration not yet
+  recorded, by name, so a gap is safe; 0035 touches only `brandbase.accounts`, so it gives the
+  same result before or after them. Renumber the pack version if this merges first.
+- **Docs.** `docs/completions/pinterest-shared-phases-1-to-1.md`, with its plan.
+- **Tests:** 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 
 ## 2.77.0 — 2026-11-24
 

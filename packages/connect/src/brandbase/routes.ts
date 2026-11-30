@@ -21,7 +21,7 @@ import { metaCollabRoutes } from './meta-collabs'
 import { metaInsightsRoutes } from './meta-insights'
 import { metaRoutes } from './meta-routes'
 import { type MetaHooks, metaWebhookRoutes } from './meta-webhooks'
-import { type PinterestApp, PinterestReconnect } from './pinterest'
+import { type PinterestApp, PinterestReconnect, PinterestRefused } from './pinterest'
 import { type MakeReadings, readingsRoutes } from './readings'
 import { rosterPictureRoutes } from './roster-pictures'
 import { type TikTokApp } from './tiktok'
@@ -48,19 +48,29 @@ export interface Platforms {
 const reconnect = () =>
   new Refused(409, 'PINTEREST_RECONNECT', 'the Pinterest account needs connecting again')
 
+/** What the person reads when Pinterest refuses the account's data, and what to do. */
+export const REFUSED_WORDS =
+  'Pinterest refused access to this account. Connect Pinterest again. If it still fails, tell the Brand Base team'
+/** What the person reads when Pinterest fails, and what to do. */
+export const NO_ANSWER_WORDS = 'Pinterest did not answer. Try again in a few minutes'
+
 function appOf(app: PinterestApp | undefined): PinterestApp {
   if (!app) throw new Refused(503, 'PLATFORM_OFF', 'Pinterest is not set up')
   return app
 }
 
-/** A call to Pinterest; a dead token says to reconnect. */
+/**
+ * A call to Pinterest; a dead token says to reconnect. The log keeps Pinterest's status and its
+ * own error code and words, never a token.
+ */
 async function ask<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call()
   } catch (err) {
     if (err instanceof PinterestReconnect) throw reconnect()
     console.error(err)
-    throw new Refused(502, 'PLATFORM', 'Pinterest did not answer')
+    if (err instanceof PinterestRefused) throw new Refused(502, 'PINTEREST_REFUSED', REFUSED_WORDS)
+    throw new Refused(502, 'PLATFORM', NO_ANSWER_WORDS)
   }
 }
 
@@ -206,7 +216,8 @@ export function accountRoutes(
         // The person may have lost the brand in the ten minutes.
         await readAccount(core, who(c), brand, 'pinterest')
         const got = await ask(() => pinterest.exchange(code, now()))
-        // Another brand's account is refused, never moved; the same account keeps its board.
+        // An account other brands hold joins this brand in its own row, with its own tokens (0035);
+        // the same account keeps its boards, another starts clean.
         await linkAccount(core, who(c), brand, 'pinterest', {
           accountId: got.accountId,
           username: got.username,

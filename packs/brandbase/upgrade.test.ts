@@ -522,6 +522,57 @@ describe('migration 0025 on a database with 0024', () => {
 })
 
 /**
+ * Migration 0035 on a 1.21.0 database with accounts: the rows stay, one Pinterest account may then
+ * join a second brand, and an Instagram, Facebook or TikTok account still belongs to one brand,
+ * under the same constraint name the manifest maps to ACCOUNT_TAKEN.
+ */
+describe('migration 0035 on a 1.21.0 database', () => {
+  it('keeps the accounts, lets a Pinterest account join a second brand, and no other', async () => {
+    const db = openPglite()
+    try {
+      await migrateCore(db)
+      await applyPackMigrations(
+        db,
+        'brandbase',
+        content.migrations.filter((m) => m.name < '0035'),
+      )
+      await db.exec(`
+        insert into brandbase.organizations (id, name) values ('co', 'Co');
+        insert into brandbase.brands (id, name, handle, org_id) values
+          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co');
+        insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values
+          ('one', 'pinterest', 'p1', 'one.pins', 'sealed', '{"boards": ["b1"]}', 'u'),
+          ('one', 'tiktok', 't1', 'one.tt', 'sealed', '{}', 'u');
+      `)
+      await applyPackMigrations(db, 'brandbase', content.migrations)
+      expect(
+        await db.query(
+          'select brand_id, platform, account_id, details from brandbase.accounts order by platform',
+        ),
+      ).toEqual([
+        { brand_id: 'one', platform: 'pinterest', account_id: 'p1', details: { boards: ['b1'] } },
+        { brand_id: 'one', platform: 'tiktok', account_id: 't1', details: {} },
+      ])
+      await db.exec(`insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by)
+        values ('two', 'pinterest', 'p1', 'one.pins', 'sealed-two', '{}', 'u')`)
+      const taken = await db
+        .exec(
+          `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by)
+             values ('two', 'tiktok', 't1', 'one.tt', 'sealed-two', '{}', 'u')`,
+        )
+        .then(
+          () => null,
+          (err: { constraint?: string; message: string }) => err.constraint ?? err.message,
+        )
+      expect(taken).toBe('accounts_platform_account')
+      expect(await everyTableHasRowRules(db)).toEqual([])
+    } finally {
+      await db.close()
+    }
+  })
+})
+
+/**
  * Migration 0033 on a 1.21.0 database: each kit's logo becomes its first logo, under the id
  * "logo", and stays its main logo, whatever its address; a kit with no logo keeps none. It can run
  * again.
