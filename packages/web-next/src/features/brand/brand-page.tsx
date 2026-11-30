@@ -112,11 +112,12 @@ function LineField() {
   const [line, setText] = React.useState(brand.line)
   const field = React.useRef<HTMLTextAreaElement>(null)
   const cancelled = React.useRef(false)
-  // A line saved elsewhere (a reload after a refusal) shows while the field is not in use.
+  const [editing, setEditing] = React.useState(false)
+  // A line saved elsewhere (a reload after a refusal) shows once the field is not in use.
   const [saved, setSaved] = React.useState(brand.line)
   if (saved !== brand.line) {
     setSaved(brand.line)
-    setText(brand.line)
+    if (!editing) setText(brand.line)
   }
   // The field grows with what it holds, so a long line wraps as the page's text does.
   React.useLayoutEffect(() => {
@@ -134,7 +135,9 @@ function LineField() {
       aria-label="Brand line"
       placeholder="One line about the brand"
       onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ' '))}
+      onFocus={() => setEditing(true)}
       onBlur={() => {
+        setEditing(false)
         if (cancelled.current) {
           cancelled.current = false
           setText(brand.line)
@@ -145,7 +148,8 @@ function LineField() {
         if (next !== brand.line) setLine(brand.id, next)
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        // Enter while an input method composes a word picks the word, not the save.
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
           e.preventDefault()
           e.currentTarget.blur()
         } else if (e.key === 'Escape') {
@@ -181,6 +185,8 @@ function LogoSection() {
   const kit = useBrandKit(brand.id)
   const look = useLook()
   const input = React.useRef<HTMLInputElement>(null)
+  const uploadButton = React.useRef<HTMLButtonElement>(null)
+  const focusUpload = () => uploadButton.current?.focus()
 
   function add(list: FileList | null) {
     const files = Array.from(list ?? [])
@@ -197,7 +203,12 @@ function LogoSection() {
       label="Logos"
       action={
         <span className="flex items-center">
-          <button type="button" onClick={() => input.current?.click()} className={`${QUIET} -mr-3`}>
+          <button
+            ref={uploadButton}
+            type="button"
+            onClick={() => input.current?.click()}
+            className={`${QUIET} -mr-3`}
+          >
             Upload
           </button>
           <input
@@ -234,18 +245,18 @@ function LogoSection() {
           <ul className="flex flex-wrap gap-3">
             {kit.logos.map((l) => (
               <li key={l.id}>
-                <LogoTile logo={l} main={l === main} size={120} ring />
+                <LogoTile logo={l} main={l === main} size={120} ring onRemoved={focusUpload} />
               </li>
             ))}
           </ul>
         ) : (
           <div className="flex items-start gap-5">
-            {main && <LogoTile logo={main} main size={152} />}
+            {main && <LogoTile logo={main} main size={152} onRemoved={focusUpload} />}
             {others.length > 0 && (
               <ul className="flex flex-wrap gap-2.5">
                 {others.map((l) => (
                   <li key={l.id}>
-                    <LogoTile logo={l} main={false} size={72} />
+                    <LogoTile logo={l} main={false} size={72} onRemoved={focusUpload} />
                   </li>
                 ))}
               </ul>
@@ -266,11 +277,14 @@ function LogoTile({
   main,
   size,
   ring = false,
+  onRemoved,
 }: {
   logo: KitLogo
   main: boolean
   size: number
   ring?: boolean
+  /** After a removal: the tile and its menu go, so the focus goes elsewhere. */
+  onRemoved: () => void
 }) {
   const { brand } = useBrand()
   const rising = isUploading(logo.id)
@@ -283,10 +297,20 @@ function LogoTile({
         const a = document.createElement('a')
         a.href = logo.src
         a.download = logo.name ?? `${brand.id}-logo.png`
+        // A file on another host cannot be saved by `download`: it opens in a new tab instead.
+        a.target = '_blank'
+        a.rel = 'noopener'
         a.click()
       },
     },
-    { label: 'Remove', act: () => dropLogo(brand.id, logo.id), danger: true },
+    {
+      label: 'Remove',
+      act: () => {
+        dropLogo(brand.id, logo.id)
+        onRemoved()
+      },
+      danger: true,
+    },
   ]
   return (
     <figure

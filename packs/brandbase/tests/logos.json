@@ -436,7 +436,7 @@
       ]
     },
     {
-      "name": "keeps only an uploaded file's address: no blob:, no other site's path, no script",
+      "name": "keeps only a file's own address: no blob:, data: or script, and no path that starts another host",
       "steps": [
         {
           "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
@@ -460,6 +460,19 @@
             "brand": "casa",
             "id": "x",
             "src": "//evil.example/x.png",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "/\\evil.example/x.png",
             "name": null
           },
           "expect": {

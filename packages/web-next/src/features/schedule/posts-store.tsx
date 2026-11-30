@@ -686,7 +686,8 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
 
 /** A brand's line as the pack saves it: single spaces, none at either end, at most 120 characters. */
 export function lineOf(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim().slice(0, 120)
+  // Whole characters: a cut through an emoji would leave half of it, which Postgres refuses.
+  return Array.from(raw.replace(/\s+/g, ' ').trim()).slice(0, 120).join('').trim()
 }
 
 /** Everything on screen that depends on the brand: identity, calendar, ideas, media, posts. */

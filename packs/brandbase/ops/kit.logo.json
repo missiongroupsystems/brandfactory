@@ -14,7 +14,7 @@
         "type": "string",
         "minLength": 2,
         "maxLength": 2048,
-        "pattern": "^(https?://|/[^/])"
+        "pattern": "^(https?://|/(?![/\\\\]))"
       },
       "name": {
         "type": ["string", "null"],
@@ -24,5 +24,5 @@
   },
   "before": ["brand.reachable", "kit.found"],
   "returns": "one",
-  "sql": "with e as (\n  select jsonb_build_object('id', coalesce(k.logo ->> 'id', 'logo'), 'src', :src::text, 'name', :name::text) as logo,\n    brandbase.logo_held(k.logos, k.logo ->> 'id') as held\n  from brandbase.brand_kits k where k.brand_id = :brand\n),\nkit as (\n  update brandbase.brand_kits k set\n    logo = e.logo,\n    logos = case when e.held\n      then (select jsonb_agg(case when l ->> 'id' = e.logo ->> 'id' then e.logo else l end order by n) from jsonb_array_elements(k.logos) with ordinality t(l, n))\n      else brandbase.logos_less(k.logos, e.logo ->> 'id') || jsonb_build_array(e.logo) end,\n    version = k.version + 1, updated_at = now()\n  from e where k.brand_id = :brand\n  returning k.*\n)\nselect brandbase.camel(to_jsonb(kit)) || jsonb_build_object('updatedAt', brandbase.iso(kit.updated_at)) as result from kit"
+  "sql": "with e as (\n  select jsonb_build_object('id', coalesce(k.logo ->> 'id', 'logo'), 'src', :src::text, 'name', :name::text) as logo,\n    brandbase.logo_held(k.logos, k.logo ->> 'id') as held\n  from brandbase.brand_kits k where k.brand_id = :brand\n),\nkit as (\n  update brandbase.brand_kits k set\n    logo = e.logo,\n    logos = case when e.held\n      then coalesce((select jsonb_agg(case when l ->> 'id' = e.logo ->> 'id' then e.logo else l end order by n) from jsonb_array_elements(k.logos) with ordinality t(l, n)), jsonb_build_array(e.logo))\n      else brandbase.logos_less(k.logos, e.logo ->> 'id') || jsonb_build_array(e.logo) end,\n    version = k.version + 1, updated_at = now()\n  from e where k.brand_id = :brand\n  returning k.*\n)\nselect brandbase.camel(to_jsonb(kit)) || jsonb_build_object('updatedAt', brandbase.iso(kit.updated_at)) as result from kit"
 }
