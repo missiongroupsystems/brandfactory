@@ -15,7 +15,8 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => resetBrandKit())
 
 // A brand made on the core starts with no logo: its kit says `src: null`.
-const noLogo = () => editKit('casa-vostra', (k) => ({ ...k, logo: { src: null, name: null } }))
+const noLogo = () =>
+  editKit('casa-vostra', (k) => ({ ...k, logo: { src: null, name: null }, logos: [] }))
 
 describe('a brand with no logo yet', () => {
   it('shows its initials in the switcher instead of a broken image', () => {
@@ -37,9 +38,9 @@ describe('a brand with no logo yet', () => {
         <BrandPage />
       </BrandProvider>,
     )
-    const logo = within(screen.getByRole('region', { name: 'Logo' }))
+    const logo = within(screen.getByRole('region', { name: 'Logos' }))
     expect(logo.getByRole('button', { name: 'Upload' })).toBeInTheDocument()
-    expect(logo.queryByRole('link', { name: 'Download' })).toBeNull()
+    expect(logo.queryByRole('button', { name: /^More for/ })).toBeNull()
     expect(logo.getByRole('img', { name: 'Casa Vostra logo' })).toHaveTextContent('CV')
   })
 })

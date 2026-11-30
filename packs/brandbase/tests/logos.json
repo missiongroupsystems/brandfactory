@@ -1,0 +1,976 @@
+{
+  "name": "logos",
+  "now": "2026-11-30T04:00:00Z",
+  "as": "member",
+  "cases": [
+    {
+      "name": "keeps several logos in the order they come, the first as the main logo, for every member of the company",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l1",
+            "src": "/media/l1.png",
+            "name": "l1.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                }
+              ],
+              "version": 2
+            }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/l2.png",
+            "name": "l2.png"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l2",
+                  "src": "/media/l2.png",
+                  "name": "l2.png"
+                }
+              ],
+              "version": 3
+            }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l3",
+            "src": "/media/l3.png",
+            "name": "l3.png"
+          },
+          "as": "both",
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l2",
+                  "src": "/media/l2.png",
+                  "name": "l2.png"
+                },
+                {
+                  "id": "l3",
+                  "src": "/media/l3.png",
+                  "name": "l3.png"
+                }
+              ],
+              "version": 4
+            }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/l2.png",
+            "name": "l2.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l2",
+                  "src": "/media/l2.png",
+                  "name": "l2.png"
+                },
+                {
+                  "id": "l3",
+                  "src": "/media/l3.png",
+                  "name": "l3.png"
+                }
+              ],
+              "version": 4
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "kit": {
+                "logo": {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                "logos": [
+                  {
+                    "id": "l1",
+                    "src": "/media/l1.png",
+                    "name": "l1.png"
+                  },
+                  {
+                    "id": "l2",
+                    "src": "/media/l2.png",
+                    "name": "l2.png"
+                  },
+                  {
+                    "id": "l3",
+                    "src": "/media/l3.png",
+                    "name": "l3.png"
+                  }
+                ]
+              }
+            }
+          },
+          "as": "owner"
+        }
+      ]
+    },
+    {
+      "name": "makes another logo the main logo, and says so for a logo the brand does not have",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l1",
+            "src": "/media/l1.png",
+            "name": "l1.png"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/l2.png",
+            "name": "l2.png"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "input": {
+            "brand": "casa",
+            "id": "l2"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l2",
+                "src": "/media/l2.png",
+                "name": "l2.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l2",
+                  "src": "/media/l2.png",
+                  "name": "l2.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "as": "owner",
+          "input": {
+            "brand": "casa",
+            "id": "nope"
+          },
+          "expect": {
+            "status": 404,
+            "message": "logo not found"
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "kit": {
+                "logo": {
+                  "id": "l2",
+                  "src": "/media/l2.png",
+                  "name": "l2.png"
+                },
+                "logos": [
+                  {
+                    "id": "l1",
+                    "src": "/media/l1.png",
+                    "name": "l1.png"
+                  },
+                  {
+                    "id": "l2",
+                    "src": "/media/l2.png",
+                    "name": "l2.png"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "removes a logo; the main one hands over to the first of the others, and the last leaves none",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l1",
+            "src": "/media/l1.png",
+            "name": "l1.png"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/l2.png",
+            "name": "l2.png"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l3",
+            "src": "/media/l3.png",
+            "name": "l3.png"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "input": {
+            "brand": "casa",
+            "id": "l2"
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "input": {
+            "brand": "casa",
+            "id": "l2"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l3",
+                  "src": "/media/l3.png",
+                  "name": "l3.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "input": {
+            "brand": "casa",
+            "id": "l2"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                {
+                  "id": "l3",
+                  "src": "/media/l3.png",
+                  "name": "l3.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "input": {
+            "brand": "casa",
+            "id": "l3"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l1",
+                "src": "/media/l1.png",
+                "name": "l1.png"
+              },
+              "logos": [
+                {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "as": "owner",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "src": null,
+                "name": null
+              },
+              "logos": []
+            }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l4",
+            "src": "/media/l4.png",
+            "name": "l4.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l4",
+                "src": "/media/l4.png",
+                "name": "l4.png"
+              },
+              "logos": [
+                {
+                  "id": "l4",
+                  "src": "/media/l4.png",
+                  "name": "l4.png"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps only an uploaded file's address: no blob:, no other site's path, no script",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "blob:http://x/1",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "//evil.example/x.png",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "javascript:alert(1)",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "data:image/png;base64,AAAA",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo",
+          "input": {
+            "brand": "casa",
+            "src": "javascript:alert(1)",
+            "name": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x",
+            "src": "https://files.example/x.png#photo",
+            "name": null
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "x",
+                "src": "https://files.example/x.png#photo",
+                "name": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps at most 20 logos, and a logo it keeps already still answers",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "sql": "update brandbase.brand_kits set logos = (select jsonb_agg(jsonb_build_object('id', 'x' || n, 'src', '/x' || n || '.png', 'name', null) order by n) from generate_series(1, 20) n), logo = '{\"id\": \"x1\", \"src\": \"/x1.png\", \"name\": null}' where brand_id = 'casa'"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l21",
+            "src": "/media/l21.png",
+            "name": "l21.png"
+          },
+          "expect": {
+            "status": 409,
+            "code": "TOO_MANY_LOGOS",
+            "message": "a brand keeps at most 20 logos"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "x2",
+            "src": "/x2.png",
+            "name": null
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "x1"
+              }
+            }
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "input": {
+            "brand": "casa",
+            "id": "x20"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l21",
+            "src": "/media/l21.png",
+            "name": "l21.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "x1"
+              }
+            }
+          }
+        },
+        {
+          "sql": "select jsonb_array_length(logos) as n, logos -> 19 ->> 'id' as last from brandbase.brand_kits where brand_id = 'casa'",
+          "expect": {
+            "rows": [
+              {
+                "n": 20,
+                "last": "l21"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "replaces the main logo in its place, and gives a brand with none its first",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo",
+          "input": {
+            "brand": "casa",
+            "src": "/media/first.png",
+            "name": "first.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "logo",
+                "src": "/media/first.png",
+                "name": "first.png"
+              },
+              "logos": [
+                {
+                  "id": "logo",
+                  "src": "/media/first.png",
+                  "name": "first.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l2",
+            "src": "/media/l2.png",
+            "name": "l2.png"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "input": {
+            "brand": "casa",
+            "id": "l2"
+          }
+        },
+        {
+          "call": "kit.logo",
+          "input": {
+            "brand": "casa",
+            "src": "/media/new.png",
+            "name": "new.png"
+          },
+          "expect": {
+            "result": {
+              "logo": {
+                "id": "l2",
+                "src": "/media/new.png",
+                "name": "new.png"
+              },
+              "logos": [
+                {
+                  "id": "logo",
+                  "src": "/media/first.png",
+                  "name": "first.png"
+                },
+                {
+                  "id": "l2",
+                  "src": "/media/new.png",
+                  "name": "new.png"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lets no one outside the brand's company add, pick or remove its logos",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"\", \"words\": [], \"examples\": []}', '[]', '{\"src\": null, \"name\": null}')"
+        },
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l1",
+            "src": "/media/l1.png",
+            "name": "l1.png"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "id": "l9",
+            "src": "/media/l9.png",
+            "name": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.logo_add",
+          "as": "loner",
+          "input": {
+            "brand": "casa",
+            "id": "l9",
+            "src": "/media/l9.png",
+            "name": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "as": "loner",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "as": "loner",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "kit": {
+                "logo": {
+                  "id": "l1",
+                  "src": "/media/l1.png",
+                  "name": "l1.png"
+                },
+                "logos": [
+                  {
+                    "id": "l1",
+                    "src": "/media/l1.png",
+                    "name": "l1.png"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "says so for a brand with no kit yet",
+      "steps": [
+        {
+          "call": "kit.logo_add",
+          "input": {
+            "brand": "casa",
+            "id": "l1",
+            "src": "/media/l1.png",
+            "name": null
+          },
+          "expect": {
+            "status": 404,
+            "message": "this brand has no kit yet"
+          }
+        },
+        {
+          "call": "kit.logo_main",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "message": "this brand has no kit yet"
+          }
+        },
+        {
+          "call": "kit.logo_drop",
+          "input": {
+            "brand": "casa",
+            "id": "l1"
+          },
+          "expect": {
+            "status": 404,
+            "message": "this brand has no kit yet"
+          }
+        }
+      ]
+    },
+    {
+      "name": "saves the brand's line with single spaces, for every member of its company, and a blank one too",
+      "steps": [
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
+            "line": "  Gourmet   Italian, by hand  "
+          },
+          "expect": {
+            "result": {
+              "id": "casa",
+              "line": "Gourmet Italian, by hand"
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "as": "owner",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "brand": {
+                "line": "Gourmet Italian, by hand"
+              }
+            }
+          }
+        },
+        {
+          "call": "brand.line",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "line": ""
+          },
+          "expect": {
+            "result": {
+              "line": ""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses an overlong line or one with a line break",
+      "steps": [
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
+            "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
+            "line": "one\ntwo"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
+            "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          },
+          "expect": {
+            "result": {
+              "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "lets no one outside the brand's company change its line",
+      "steps": [
+        {
+          "call": "brand.line",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "line": "Not ours"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "brand.line",
+          "as": "loner",
+          "input": {
+            "brand": "casa",
+            "line": "Not ours"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "brand.line",
+          "as": "member",
+          "input": {
+            "brand": "temper",
+            "line": "Not ours"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "select line from brandbase.brands where id in ('casa', 'temper') order by id",
+          "expect": {
+            "rows": [
+              {
+                "line": ""
+              },
+              {
+                "line": ""
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -520,3 +520,45 @@ describe('migration 0025 on a database with 0024', () => {
     }
   })
 })
+
+/**
+ * Migration 0033 on a 1.21.0 database: each kit's logo becomes its first logo, under the id
+ * "logo", and stays its main logo; a kit with no logo keeps none. It can run again.
+ */
+describe('migration 0033 on a 1.21.0 database', () => {
+  it("makes each kit's logo its first and main logo, and changes nothing the second time", async () => {
+    const db = openPglite()
+    try {
+      await migrateCore(db)
+      await applyPackMigrations(
+        db,
+        'brandbase',
+        content.migrations.filter((m) => m.name < '0033'),
+      )
+      await db.exec(`
+        insert into brandbase.organizations (id, name) values ('co', 'Co');
+        insert into brandbase.brands (id, name, handle, org_id) values
+          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co');
+        insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values
+          ('one', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": "/logos/one.png", "name": null}'),
+          ('two', 'co', '{"summary": "", "words": [], "examples": []}', '[]', '{"src": null, "name": null}');
+      `)
+      await applyPackMigrations(db, 'brandbase', content.migrations)
+      const kits = () =>
+        db.query('select brand_id, logo, logos from brandbase.brand_kits order by brand_id')
+      const one = { id: 'logo', src: '/logos/one.png', name: null }
+      const after = [
+        { brand_id: 'one', logo: one, logos: [one] },
+        { brand_id: 'two', logo: { src: null, name: null }, logos: [] },
+      ]
+      expect(await kits()).toEqual(after)
+      expect(await everyTableHasRowRules(db)).toEqual([])
+
+      await db.exec(content.migrations.find((m) => m.name.startsWith('0033'))!.sql)
+      expect(await kits()).toEqual(after)
+      expect(await everyTableHasRowRules(db)).toEqual([])
+    } finally {
+      await db.close()
+    }
+  })
+})

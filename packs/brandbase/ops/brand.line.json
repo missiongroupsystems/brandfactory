@@ -1,0 +1,23 @@
+{
+  "name": "brand.line",
+  "description": "The brand's line: the one sentence its page shows under its name, saved with single spaces and no space at either end. Every member of the brand's company edits it. A blank line leaves the brand with none.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "line"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "line": {
+        "type": "string",
+        "maxLength": 120,
+        "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "returns": "one",
+  "sql": "update brandbase.brands b set line = regexp_replace(btrim(:line::text), '\\s+', ' ', 'g') where b.id = :brand returning brandbase.camel(to_jsonb(b)) || jsonb_build_object('createdAt', brandbase.iso(b.created_at)) as result"
+}

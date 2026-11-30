@@ -216,6 +216,28 @@ const ROUTES: Route[] = [
     /^\/brands\/([^/]+)\/kit\/logo$/,
     ([b], body) => ({ op: 'kit.logo', input: { ...body, brand: b } }),
   ],
+  // The brand's logos: one added after an upload, one made the main logo, one removed.
+  [
+    'POST',
+    /^\/brands\/([^/]+)\/kit\/logos$/,
+    ([b], body) => ({ op: 'kit.logo_add', input: { ...body, brand: b } }),
+  ],
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/kit\/logos\/([^/]+)\/main$/,
+    ([b, id]) => ({ op: 'kit.logo_main', input: { brand: b, id } }),
+  ],
+  [
+    'DELETE',
+    /^\/brands\/([^/]+)\/kit\/logos\/([^/]+)$/,
+    ([b, id]) => ({ op: 'kit.logo_drop', input: { brand: b, id } }),
+  ],
+  // The line under the brand's name on its page.
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/line$/,
+    ([b], body) => ({ op: 'brand.line', input: { ...body, brand: b } }),
+  ],
   [
     'POST',
     /^\/brands\/([^/]+)\/kit\/files$/,
