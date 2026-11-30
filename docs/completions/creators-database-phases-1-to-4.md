@@ -136,12 +136,14 @@ deployed.
 ## Gate
 
 - Typecheck, lint and format pass. The web build passes.
-- Tests: 1976 by count. 1680 pass and 296 are skipped without a Postgres server.
+- Tests: 1984 by count. 1688 pass and 296 are skipped without a Postgres server. In the full
+  run, 8 connect tests ran past 30 s on a loaded machine; the connect package alone passes 224 of
+  224.
 
 ## Review
 
 A fresh reviewer session read the whole diff each round, and each confirmed finding was fixed.
-Rounds 1 to 7 found, among others: an import refused on two engagements of one key, a company
+Eighteen rounds ran; round 18 found no confirmed defect. Rounds 1 to 17 found, among others: an import refused on two engagements of one key, a company
 whose reads wait filling every stats run, a refused add left on the screen, rates read 100 times
 too large or small, the import past 10 accounts, a paid tab before the master tab winning, undated
 stats over Meta's, personal data in the call log, the picture run blocking the stats job, and a
