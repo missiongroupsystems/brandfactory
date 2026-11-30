@@ -179,7 +179,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   format do the same, and its source line wraps to two lines at most.
 - **Creators.** The engagement form's Brand menu draws the app's own chevron (it showed the
   system's grey box on iOS). On a phone each filter is as wide as its text (`field-sizing`), so
-  "Any niche" no longer fills the row and pushes the next filter off screen.
+  "Any niche" no longer fills the row and pushes the next filter off screen
+  (Chromium, and WebKit as Playwright runs it; a browser without `field-sizing` keeps the old
+  width).
 - **Brand page.** The main-logo ring shows only beside another logo.
 - **Schedule.** The all-brands day view's events are as wide as their name, not the whole list;
   a long calendar link ends in an ellipsis; the event form's Delete lines up with its fields.
