@@ -60,7 +60,6 @@ describe('the shape of a logo in its coin', () => {
     fireEvent.load(img)
     return { img, unmount }
   }
-  const settle = () => new Promise((r) => setTimeout(r, 30))
   const svg = (box: string) =>
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(box))
 
@@ -71,8 +70,8 @@ describe('the shape of a logo in its coin', () => {
       [400, 1200, true],
     ] as const) {
       const { img, unmount } = await coinAfterLoad(w, h, `/logos/${w}x${h}.png`)
-      // The load is handed on after the image decodes; the wide case shows that it was.
-      await settle()
+      // The load is handed on after the image decodes; the shape is read then.
+      await waitFor(() => expect(img).toHaveAttribute('data-shape', whole ? 'whole' : 'fill'))
       expect(img).toHaveClass(whole ? 'object-contain' : 'object-cover')
       expect(img).not.toHaveClass(whole ? 'object-cover' : 'object-contain')
       unmount()
@@ -91,8 +90,8 @@ describe('the shape of a logo in its coin', () => {
   it('reads the <svg> viewBox of an SVG at the default 300 x 150, not a symbol inside it', async () => {
     const square = svg('<svg viewBox="0 0 100 100"><symbol viewBox="0 0 300 100"/></svg>')
     const a = await coinAfterLoad(300, 150, '/logos/mark.svg')
-    await waitFor(() => expect(square).toHaveBeenCalledWith('/logos/mark.svg'))
-    await settle()
+    await waitFor(() => expect(a.img).toHaveAttribute('data-shape', 'fill'))
+    expect(square).toHaveBeenCalledWith('/logos/mark.svg')
     expect(a.img).toHaveClass('object-cover')
     a.unmount()
     square.mockRestore()
@@ -103,6 +102,23 @@ describe('the shape of a logo in its coin', () => {
     expect(wide).toHaveBeenCalledWith('/logos/word.svg')
     b.unmount()
     wide.mockRestore()
+  })
+
+  it('reads the browser’s copy of an upload by its type, and an SVG that reports no size', async () => {
+    const read = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response('<svg viewBox="0 0 64 64"></svg>', {
+          headers: { 'content-type': 'image/svg+xml' },
+        }),
+    )
+    const a = await coinAfterLoad(300, 150, 'blob:http://localhost/1')
+    await waitFor(() => expect(a.img).toHaveAttribute('data-shape', 'fill'))
+    a.unmount()
+    const b = await coinAfterLoad(0, 0, '/logos/zero.svg')
+    await waitFor(() => expect(b.img).toHaveAttribute('data-shape', 'fill'))
+    expect(read).toHaveBeenCalledTimes(2)
+    b.unmount()
+    read.mockRestore()
   })
 
   it('never fetches an SVG on another host, and shows it whole', async () => {
