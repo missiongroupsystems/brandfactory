@@ -1,0 +1,7 @@
+{
+  "id": "influencer.sheet_creator",
+  "sql": "select not exists (select 1 from jsonb_array_elements(:accounts::jsonb) as e(v) where brandbase.not_creator(:org::text, e.v ->> 'platform', lower(regexp_replace(btrim(e.v ->> 'handle'), '^@+', '')))) as ok",
+  "status": 409,
+  "code": "NOT_A_CREATOR",
+  "message": "one of the accounts is marked not a creator, or is the company’s own"
+}

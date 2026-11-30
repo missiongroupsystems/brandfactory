@@ -1,0 +1,18 @@
+{
+  "name": "influencer.engagement_drop",
+  "description": "Removes an engagement (by its own id). Every member of the company may. Answers its id.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    }
+  },
+  "before": ["influencer.engagement_found"],
+  "returns": "one",
+  "sql": "delete from brandbase.influencer_engagements e where e.id = :id::uuid\nreturning jsonb_build_object('id', e.id) as result"
+}

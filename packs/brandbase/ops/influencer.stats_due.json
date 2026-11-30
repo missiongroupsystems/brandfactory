@@ -1,0 +1,20 @@
+{
+  "name": "influencer.stats_due",
+  "description": "The Instagram accounts on the roster the server's stats job (packages/connect, creator-stats.ts) reads next, at most limit, oldest stats first: each with the person's id, their company and the handle, whose followers and engagement rate were never set or not for 30 days, and that the job has not tried for 7 days. An account that is no creator is left out. Internal.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["limit"],
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    }
+  },
+  "before": ["account.exists", "account.active"],
+  "internal": true,
+  "returns": "many",
+  "sql": "select jsonb_build_object('id', a.influencer_id, 'orgId', a.org_id, 'handle', a.handle) as result\nfrom brandbase.influencer_accounts a\nwhere a.platform = 'instagram' and a.handle ~ '^[a-z0-9._]{1,30}$'\n  and (a.stats_at is null or a.stats_at < :now::timestamptz - interval '30 days')\n  and (a.stats_tried_at is null or a.stats_tried_at < :now::timestamptz - interval '7 days')\n  and not brandbase.influencer_hidden(a.influencer_id)\norder by a.stats_at nulls first, a.stats_tried_at nulls first, a.org_id, a.handle\nlimit :limit::int"
+}

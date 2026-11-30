@@ -1,0 +1,35 @@
+{
+  "name": "influencer.stats_set",
+  "description": "Records one try of the stats job for an Instagram account on the roster: found, its followers and engagement rate (in percent: the recent posts' likes and comments over the followers), set now by Meta; not found, only the try, so it waits 7 days. Internal.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "handle", "found"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^[a-z0-9._]{1,30}$"
+      },
+      "found": {
+        "type": "boolean"
+      },
+      "followers": {
+        "type": ["integer", "null"],
+        "minimum": 0
+      },
+      "engagement": {
+        "type": ["number", "null"],
+        "minimum": 0,
+        "maximum": 999
+      }
+    }
+  },
+  "before": ["influencer.account_found"],
+  "internal": true,
+  "returns": "one",
+  "sql": "update brandbase.influencer_accounts a set\n  followers = case when :found::boolean then coalesce(:followers::bigint, a.followers) else a.followers end,\n  engagement = case when :found::boolean then :engagement::numeric else a.engagement end,\n  stats_at = case when :found::boolean then :now::timestamptz else a.stats_at end,\n  stats_by = case when :found::boolean then 'meta' else a.stats_by end,\n  stats_tried_at = :now::timestamptz\nwhere a.influencer_id = :id::uuid and a.platform = 'instagram' and a.handle = :handle\nreturning jsonb_build_object('handle', a.handle, 'followers', a.followers, 'engagement', a.engagement, 'statsAt', brandbase.iso(a.stats_at)) as result"
+}

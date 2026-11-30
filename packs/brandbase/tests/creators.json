@@ -1,0 +1,1199 @@
+{
+  "name": "creators",
+  "now": "2026-11-30T04:00:00Z",
+  "as": "member",
+  "agents": {
+    "member-agent": "member"
+  },
+  "cases": [
+    {
+      "name": "a member sets a creator's sheet fields, and the list and the read answer them",
+      "steps": [
+        {
+          "call": "influencer.edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "categories": ["food-cooking", "parenting"],
+            "paid_before": true,
+            "rate": " $500 E&F voucher ",
+            "performance": "strong",
+            "country": "Singapore"
+          },
+          "expect": {
+            "result": {
+              "categories": ["food-cooking", "parenting"],
+              "paidBefore": true,
+              "rate": "$500 E&F voucher",
+              "performance": "strong",
+              "country": "Singapore",
+              "notes": "Cooks at home."
+            }
+          }
+        },
+        {
+          "call": "influencer.edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "rate": "",
+            "performance": null
+          },
+          "expect": {
+            "result": {
+              "rate": null,
+              "performance": null,
+              "paidBefore": true
+            }
+          }
+        },
+        {
+          "call": "influencer.edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "categories": ["cooking"]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "influencer.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "name": "Ana Lee",
+                "categories": ["food-cooking", "parenting"],
+                "hidden": false,
+                "accounts": [
+                  {
+                    "handle": "ana.cooks",
+                    "statsAt": null,
+                    "statsBy": null
+                  },
+                  {
+                    "platform": "tiktok"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "notes": "Cooks at home.",
+              "engagements": [],
+              "country": "Singapore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a creator's personal data is for the company's people only: never in the list, never for an agent",
+      "steps": [
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-00000000a001",
+              "email": null,
+              "phone": null,
+              "address": null,
+              "dietary": null
+            }
+          }
+        },
+        {
+          "call": "influencer.contact_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "email": " ana@example.com ",
+            "phone": "+65 9000 0000",
+            "dietary": "No pork"
+          },
+          "expect": {
+            "result": {
+              "email": "ana@example.com",
+              "phone": "+65 9000 0000",
+              "address": null,
+              "dietary": "No pork"
+            }
+          }
+        },
+        {
+          "call": "influencer.contact_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "phone": "",
+            "address": "1 Road"
+          },
+          "expect": {
+            "result": {
+              "email": "ana@example.com",
+              "phone": null,
+              "address": "1 Road",
+              "dietary": "No pork"
+            }
+          }
+        },
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "email": "ana@example.com",
+              "address": "1 Road"
+            }
+          }
+        },
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "as": "member-agent",
+          "expect": {
+            "status": 403,
+            "code": "PERSON_ONLY"
+          }
+        },
+        {
+          "call": "influencer.contact_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "email": "x@example.com"
+          },
+          "as": "member-agent",
+          "expect": {
+            "status": 403,
+            "code": "PERSON_ONLY"
+          }
+        },
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000b001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "as": "b-owner",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.influencer_contacts where email = 'ana@example.com'",
+          "expect": {
+            "rows": [
+              {
+                "n": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a member adds an account with stats by hand, sets them, and removes it; a handle another person holds is refused",
+      "steps": [
+        {
+          "sql": "insert into brandbase.influencers (id, org_id, slug, name) values ('00000000-0000-4000-8000-00000000a002', 'co-a', 'anna-two', 'Anna Two')"
+        },
+        {
+          "sql": "insert into brandbase.influencer_accounts (influencer_id, org_id, position, platform, handle) values ('00000000-0000-4000-8000-00000000a002', 'co-a', 0, 'xiaohongshu', 'anna.xhs')"
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "xiaohongshu",
+            "handle": "@Ana.Red",
+            "followers": 5100,
+            "engagement": 3.25
+          },
+          "expect": {
+            "result": {
+              "platform": "xiaohongshu",
+              "handle": "ana.red",
+              "followers": 5100,
+              "engagement": 3.25,
+              "statsAt": "2026-11-30T04:00:00.000Z",
+              "statsBy": "manual"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "tiktok",
+            "handle": "ana.cooks",
+            "engagement": 7.5
+          },
+          "expect": {
+            "result": {
+              "handle": "ana.cooks",
+              "followers": 3400,
+              "engagement": 7.5,
+              "statsBy": "manual"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "xiaohongshu",
+            "handle": "anna.xhs",
+            "followers": 1
+          },
+          "expect": {
+            "status": 409,
+            "code": "HANDLE_TAKEN"
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "accounts": [
+                {
+                  "handle": "ana.cooks",
+                  "platform": "instagram"
+                },
+                {
+                  "platform": "tiktok",
+                  "engagement": 7.5
+                },
+                {
+                  "platform": "xiaohongshu",
+                  "handle": "ana.red",
+                  "followers": 5100
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "influencer.account_drop",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "xiaohongshu",
+            "handle": "ana.red"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana.red"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_drop",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "xiaohongshu",
+            "handle": "ana.red"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000b001",
+            "platform": "tiktok",
+            "handle": "ben"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a member records a creator's engagements and invitations, which link the brand, and edits and removes them",
+      "steps": [
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "casa",
+            "name": "PR kit seeding",
+            "kinds": ["gifting"],
+            "date": "2026-09-10",
+            "rsvp": "backup"
+          },
+          "expect": {
+            "result": {
+              "person": "00000000-0000-4000-8000-00000000a001",
+              "brand": "casa",
+              "name": "PR kit seeding",
+              "kinds": ["gifting"],
+              "date": "2026-09-10",
+              "rsvp": "backup",
+              "links": [],
+              "approved": null
+            }
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "osteria",
+            "name": "Launch dinner",
+            "kinds": ["event", "tasting"],
+            "date": "2026-11-06",
+            "rsvp": "accepted",
+            "fee": "$500 E&F voucher",
+            "approved": true,
+            "links": ["https://www.instagram.com/p/abc/"],
+            "performance": "strong"
+          },
+          "expect": {
+            "result": {
+              "rsvp": "accepted",
+              "fee": "$500 E&F voucher",
+              "links": ["https://www.instagram.com/p/abc/"]
+            }
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "name": "Undated"
+          },
+          "expect": {
+            "result": {
+              "brand": null,
+              "date": null,
+              "kinds": [],
+              "rsvp": null
+            }
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "temper"
+          },
+          "expect": {
+            "status": 409,
+            "code": "BRAND_ELSEWHERE"
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "links": ["javascript:alert(1)"]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "rsvp": "maybe"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000b001",
+            "name": "x"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa", "osteria"],
+              "engagements": [
+                {
+                  "name": "Launch dinner"
+                },
+                {
+                  "name": "PR kit seeding"
+                },
+                {
+                  "name": "Undated"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "name": "Ana Lee",
+                "brands": ["casa", "osteria"]
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select id from brandbase.influencer_engagements where name = 'PR kit seeding'",
+          "expect": {
+            "rows": [{}]
+          }
+        },
+        {
+          "sql": "update brandbase.influencer_engagements set id = '00000000-0000-4000-8000-0000000e0001' where name = 'PR kit seeding'"
+        },
+        {
+          "call": "influencer.engagement_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-0000000e0001",
+            "rsvp": "attended",
+            "brand": null
+          },
+          "expect": {
+            "result": {
+              "name": "PR kit seeding",
+              "rsvp": "attended",
+              "brand": null,
+              "date": "2026-09-10"
+            }
+          }
+        },
+        {
+          "call": "influencer.engagement_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-0000000e0001",
+            "brand": "temper"
+          },
+          "expect": {
+            "status": 409,
+            "code": "BRAND_ELSEWHERE"
+          }
+        },
+        {
+          "call": "influencer.engagement_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-0000000e0001",
+            "rsvp": "declined"
+          },
+          "as": "b-owner",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.engagement_drop",
+          "input": {
+            "id": "00000000-0000-4000-8000-0000000e0001"
+          },
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-0000000e0001"
+            }
+          }
+        },
+        {
+          "call": "influencer.engagement_drop",
+          "input": {
+            "id": "00000000-0000-4000-8000-0000000e0001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "delete from brandbase.brands where id = 'osteria'"
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "brands": [],
+              "engagements": [
+                {
+                  "name": "Launch dinner",
+                  "brand": null
+                },
+                {
+                  "name": "Undated"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an account marked not a creator hides its person, and the company's own accounts count as marked",
+      "steps": [
+        {
+          "call": "influencer.hidden_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "orgId": "co-a",
+                "platform": "instagram",
+                "handle": "casavostra",
+                "own": true
+              },
+              {
+                "orgId": "co-a",
+                "platform": "instagram",
+                "handle": "osteria",
+                "own": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.not_creator",
+          "input": {
+            "org": "co-a",
+            "platform": "instagram",
+            "handle": "@Ana.Cooks",
+            "hidden": true
+          },
+          "expect": {
+            "result": {
+              "orgId": "co-a",
+              "handle": "ana.cooks",
+              "hidden": true
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "name": "Ana Lee",
+                "hidden": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.hidden_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "handle": "ana.cooks",
+                "own": false
+              },
+              {
+                "handle": "casavostra",
+                "own": true
+              },
+              {
+                "handle": "osteria",
+                "own": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.import",
+          "input": {
+            "org": "co-a",
+            "slug": "ana-again",
+            "name": "Ana Again",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "ana.cooks"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 409,
+            "code": "NOT_A_CREATOR"
+          }
+        },
+        {
+          "call": "influencer.not_creator",
+          "input": {
+            "org": "co-a",
+            "platform": "instagram",
+            "handle": "ana.cooks",
+            "hidden": false
+          },
+          "expect": {
+            "result": {
+              "hidden": false
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "name": "Ana Lee",
+                "hidden": false
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.not_creator",
+          "input": {
+            "org": "co-a",
+            "platform": "instagram",
+            "handle": "casavostra",
+            "hidden": false
+          },
+          "expect": {
+            "result": {
+              "hidden": true
+            }
+          }
+        },
+        {
+          "call": "influencer.not_creator",
+          "input": {
+            "org": "co-b",
+            "platform": "instagram",
+            "handle": "bentan",
+            "hidden": true
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.not_creators",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an owner imports a sheet row: a new creator, then the same row again writes over it, by its accounts and keys",
+      "steps": [
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Chloé Tan",
+            "sheet_id": "KOL-7",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "@ChloeEats",
+                "followers": 41000,
+                "engagement": 2.4
+              },
+              {
+                "platform": "xiaohongshu",
+                "handle": "chloe.xhs",
+                "followers": 900
+              }
+            ],
+            "stats_at": "2026-10-01",
+            "categories": ["food-recommendations", "dink"],
+            "brands": ["casa"],
+            "paid_before": false,
+            "rate": "Barter",
+            "performance": "average",
+            "notes": "Prefers weekends.",
+            "email": "chloe@example.com",
+            "dietary": "Vegetarian",
+            "engagements": [
+              {
+                "key": "paid-1",
+                "brand": "osteria",
+                "kinds": ["paid"],
+                "date": "2026-08-01",
+                "fee": "$300",
+                "approved": true
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": true,
+              "accounts": 2,
+              "brands": 1,
+              "engagements": 1,
+              "contact": true
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "name": "Ana Lee"
+              },
+              {
+                "name": "Chloé Tan",
+                "slug": "chloe-tan",
+                "status": "active",
+                "sheetId": "KOL-7",
+                "categories": ["food-recommendations", "dink"],
+                "brands": ["casa", "osteria"],
+                "accounts": [
+                  {
+                    "handle": "chloeeats",
+                    "followers": 41000,
+                    "engagement": 2.4,
+                    "statsAt": "2026-10-01T00:00:00.000Z",
+                    "statsBy": "sheet"
+                  },
+                  {
+                    "handle": "chloe.xhs",
+                    "followers": 900
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Chloe Tan",
+            "accounts": [
+              {
+                "platform": "xiaohongshu",
+                "handle": "chloe.xhs",
+                "followers": 1200
+              }
+            ],
+            "stats_at": "2026-11-01",
+            "notes": "Prefers weekends.",
+            "performance": null,
+            "engagements": [
+              {
+                "key": "paid-1",
+                "brand": "osteria",
+                "kinds": ["paid"],
+                "date": "2026-08-01",
+                "fee": "$350",
+                "approved": true
+              },
+              {
+                "key": "event-1",
+                "name": "Invited for 6 Nov",
+                "kinds": ["event"],
+                "date": "2026-11-06",
+                "rsvp": "accepted"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": false,
+              "accounts": 1,
+              "brands": 0,
+              "engagements": 2,
+              "contact": false
+            }
+          }
+        },
+        {
+          "sql": "select i.name, i.performance, i.notes, (select count(*)::int from brandbase.influencer_engagements e where e.influencer_id = i.id) as engagements, (select fee from brandbase.influencer_engagements e where e.influencer_id = i.id and e.sheet_key = 'paid-1') as fee, (select followers::int from brandbase.influencer_accounts a where a.influencer_id = i.id and a.handle = 'chloe.xhs') as xhs from brandbase.influencers i where i.slug = 'chloe-tan'",
+          "expect": {
+            "rows": [
+              {
+                "name": "Chloé Tan",
+                "performance": "average",
+                "notes": "Prefers weekends.",
+                "engagements": 2,
+                "fee": "$350",
+                "xhs": 1200
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Ana Lee",
+            "sheet_id": "KOL-1",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "ana.cooks"
+              }
+            ],
+            "notes": "Sheet note."
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-00000000a001",
+              "made": false
+            }
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "notes": "Cooks at home.\n\nSheet note.",
+              "sheetId": "KOL-1"
+            }
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Someone",
+            "accounts": [],
+            "sheet_id": "KOL-1",
+            "country": "Malaysia"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-00000000a001",
+              "made": false
+            }
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Chloe Tan",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "other.chloe"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": true
+            }
+          }
+        },
+        {
+          "sql": "select slug from brandbase.influencers where slug like 'chloe-tan%' order by slug",
+          "expect": {
+            "rows": [
+              {
+                "slug": "chloe-tan"
+              },
+              {
+                "slug": "chloe-tan-1"
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Casa",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "casavostra"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 409,
+            "code": "NOT_A_CREATOR"
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "X",
+            "accounts": [],
+            "brands": ["temper"]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 409,
+            "code": "BRAND_ELSEWHERE"
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "X",
+            "accounts": [],
+            "engagements": [
+              {
+                "key": "k",
+                "brand": "temper"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 409,
+            "code": "BRAND_ELSEWHERE"
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "X",
+            "accounts": []
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-b",
+            "name": "X",
+            "accounts": []
+          },
+          "as": "owner",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.contact_read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "email": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the stats job's reads: due Instagram accounts, oldest first, a read recorded, a miss waits a week",
+      "steps": [
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "00000000-0000-4000-8000-00000000a001",
+                "orgId": "co-a",
+                "handle": "ana.cooks"
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "as": "b-owner",
+          "expect": {
+            "result": [
+              {
+                "handle": "bentan"
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.stats_set",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "handle": "ana.cooks",
+            "found": true,
+            "followers": 12500,
+            "engagement": 4.17
+          },
+          "expect": {
+            "result": {
+              "followers": 12500,
+              "engagement": 4.17,
+              "statsAt": "2026-11-30T04:00:00.000Z"
+            }
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "now": "2026-12-29T04:00:00Z",
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "now": "2027-01-01T04:00:00Z",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "influencer.stats_set",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "handle": "ana.cooks",
+            "found": false
+          },
+          "now": "2027-01-01T04:00:00Z",
+          "expect": {
+            "result": {
+              "followers": 12500,
+              "statsAt": "2026-11-30T04:00:00.000Z"
+            }
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "now": "2027-01-05T04:00:00Z",
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "now": "2027-01-09T04:00:00Z",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "influencer.not_creator",
+          "input": {
+            "org": "co-a",
+            "platform": "tiktok",
+            "handle": "ana.cooks",
+            "hidden": true
+          },
+          "expect": {
+            "result": {
+              "hidden": true
+            }
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 10
+          },
+          "now": "2027-01-09T04:00:00Z",
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "influencer.stats_set",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000b001",
+            "handle": "bentan",
+            "found": true,
+            "followers": 1
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    }
+  ]
+}

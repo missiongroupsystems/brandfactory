@@ -1,0 +1,7 @@
+{
+  "id": "influencer.sheet_brands",
+  "sql": "select not exists (select 1 from (select b.v from jsonb_array_elements_text(coalesce(:brands::jsonb, '[]'::jsonb)) as b(v) union select e.v ->> 'brand' from jsonb_array_elements(coalesce(:engagements::jsonb, '[]'::jsonb)) as e(v) where e.v ->> 'brand' is not null) x where not exists (select 1 from brandbase.brands b where b.id = x.v and b.org_id = :org::text)) as ok",
+  "status": 409,
+  "code": "BRAND_ELSEWHERE",
+  "message": "a brand of the row belongs to another company"
+}

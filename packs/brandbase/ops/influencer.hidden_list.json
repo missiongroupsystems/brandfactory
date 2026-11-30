@@ -1,0 +1,12 @@
+{
+  "name": "influencer.hidden_list",
+  "description": "Every account of the caller's companies that is no creator: marked so by the team (by: who, at: when), or one of the company's own (own true). The Creators page hides them.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "before": ["account.exists", "account.active"],
+  "returns": "many",
+  "sql": "select jsonb_build_object('orgId', s.org_id, 'platform', s.platform, 'handle', s.handle, 'own', bool_or(s.own)) as result\nfrom (\n  select n.org_id, n.platform, n.handle, false as own from brandbase.not_creators n\n  union all\n  select o.org_id, o.platform, o.handle, true from brandbase.own_handles() o\n) s\ngroup by s.org_id, s.platform, s.handle\norder by s.org_id, s.platform, s.handle"
+}

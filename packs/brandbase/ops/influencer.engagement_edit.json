@@ -1,0 +1,64 @@
+{
+  "name": "influencer.engagement_edit",
+  "description": "Changes an engagement (by its own id): any field of influencer.engagement_add; a field left out stays. Every member of the company may. Answers the engagement.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "brand": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "name": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "kinds": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 5,
+        "items": {
+          "enum": ["event", "gifting", "tasting", "paid", "other"]
+        }
+      },
+      "date": {
+        "type": ["string", "null"],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "rsvp": {
+        "enum": ["invited", "accepted", "declined", "backup", "attended", null]
+      },
+      "fee": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "approved": {
+        "type": ["boolean", "null"]
+      },
+      "links": {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https://\\S+$"
+        }
+      },
+      "performance": {
+        "enum": ["strong", "average", "weak", null]
+      },
+      "notes": {
+        "type": ["string", "null"],
+        "maxLength": 2000
+      }
+    }
+  },
+  "before": ["influencer.engagement_found", "influencer.engagement_brand_kept"],
+  "returns": "one",
+  "sql": "update brandbase.influencer_engagements e set\n  brand_id = case when :fields::jsonb ? 'brand' then :brand::text else e.brand_id end,\n  name = case when :fields::jsonb ? 'name' then coalesce(btrim(:name::text), '') else e.name end,\n  kinds = case when :fields::jsonb ? 'kinds' then coalesce(array(select jsonb_array_elements_text(:kinds::jsonb)), '{}') else e.kinds end,\n  on_date = case when :fields::jsonb ? 'date' then :date::date else e.on_date end,\n  rsvp = case when :fields::jsonb ? 'rsvp' then :rsvp::text else e.rsvp end,\n  fee = case when :fields::jsonb ? 'fee' then nullif(btrim(:fee::text), '') else e.fee end,\n  approved = case when :fields::jsonb ? 'approved' then :approved::boolean else e.approved end,\n  links = case when :fields::jsonb ? 'links' then coalesce(array(select jsonb_array_elements_text(:links::jsonb)), '{}') else e.links end,\n  performance = case when :fields::jsonb ? 'performance' then :performance::text else e.performance end,\n  notes = case when :fields::jsonb ? 'notes' then coalesce(:notes::text, '') else e.notes end,\n  updated_at = :now::timestamptz\nwhere e.id = :id::uuid\nreturning jsonb_build_object('id', e.id, 'person', e.influencer_id, 'brand', e.brand_id, 'name', e.name, 'kinds', to_jsonb(e.kinds), 'date', e.on_date::text, 'rsvp', e.rsvp, 'fee', e.fee, 'approved', e.approved, 'links', to_jsonb(e.links), 'performance', e.performance, 'notes', e.notes) as result"
+}
