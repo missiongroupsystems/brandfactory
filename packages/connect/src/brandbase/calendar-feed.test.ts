@@ -192,6 +192,19 @@ describe('GET /calendar/<token>.ics', () => {
     expect((await app.request(`/calendar/${again.data.token}.ics`)).status).toBe(200)
   })
 
+  it("counts reads per feed, so one calendar server reading many feeds never runs out of another's", async () => {
+    const { app, op } = await setup()
+    const a = (await op('calendar.link_reset', {})).data.token!
+    const b = (await op('calendar.link_reset', {}, 'owner')).data.token!
+    const from = { headers: { 'fly-client-ip': '66.249.0.1' } }
+    for (let i = 0; i < 30; i++) {
+      expect((await app.request(`/calendar/${a}.ics`, from)).status).toBe(200)
+    }
+    // Feed A has had its minute's reads; feed B, from the same server, has all of its own.
+    expect((await app.request(`/calendar/${a}.ics`, from)).status).toBe(429)
+    expect((await app.request(`/calendar/${b}.ics`, from)).status).toBe(200)
+  })
+
   it('answers 404 for a token that opens nothing, one too short, and a person who lost their access', async () => {
     const { app, op, db } = await setup()
     expect((await app.request(`/calendar/${'x'.repeat(43)}.ics`)).status).toBe(404)

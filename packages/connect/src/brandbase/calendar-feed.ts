@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Refused } from '@brandfactory/core/src/errors'
 import { callGuest } from '@brandfactory/core/src/guest'
 import { call, type CoreDeps } from '@brandfactory/core/src/run'
@@ -21,8 +22,10 @@ export function calendarFeedRoutes(core: CoreDeps) {
     if (!token) return c.text('Not found', 404)
     try {
       const owner = (await callGuest(core, {
-        // The address is Fly's, which a client cannot set, as for every guest move.
-        address: c.req.header('fly-client-ip') ?? 'direct',
+        // Counted per feed, not per address: Google Calendar and Lark read every feed from a few
+        // shared servers, which would spend one address's guest allowance (and share links'
+        // with it). A token is 256 random bits, so a count per feed leaves no guess in reach.
+        address: `calendar:${createHash('sha256').update(token).digest('hex').slice(0, 32)}`,
         pack: PACK,
         op: 'calendar.feed_owner',
         input: { token },

@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.78.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; three looks behind `?look=`, grid by default), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.22.0, migration `0032_calendar.sql`, additive). 1965 tests by count: 1671 pass, 294 skipped without a Postgres server.
+- **2.78.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; three looks behind `?look=`, grid by default), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.22.0, migration `0032_calendar.sql`, additive). 1966 tests by count: 1672 pass, 294 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
 - **2.76.2** — 2026-11-24 — `feat/creators-list`: the Creators page is a list at every width (look A's rows; the cards are gone), with followers and brands in their own columns on a wide screen. The status filter opens on Active; saved collaborators count as active. No pack or server change. 883 web tests pass.
 - **2.76.1** — 2026-11-24 — `fix/creators-all-open`: every card and row on the Creators page opens the sidebar. A saved collaborator no one on the roster holds opened an in-place name field instead, so some cards seemed not to work; its name is now edited in its sidebar, which also shows its Instagram account and the brands that saved it. The status filter and the sidebar offer Active and Past only; a prospect from the old roster counts as active, its stored status unchanged. The brand logos on cards and rows are larger (20 and 18 px). A sort, by name or by followers. Each account in the sidebar is a link card to the creator's page on its platform. No pack or server change. 882 web tests pass.
@@ -186,14 +186,14 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **New.** "+ New" lists Post, Reel, Story, Shoot and Event; "…" no longer holds New shoot.
 - **Checked** with Playwright in Chromium at 1440 px on the static demo, step by step; the feed
   parsed with `ical.js` and `node-ical` from a test core over HTTP.
-- **Review.** Six adversarial passes, each by a fresh session; every confirmed finding is fixed
+- **Review.** Seven adversarial passes, each by a fresh session; every confirmed finding is fixed
   with a test where one fits (the hours of a one-day event, a multi-day feed end, months off the
   run, a failed load never resetting the link, every brand reloaded on a change, focus, the
-  token kept out of the log and out of the browser after sign-out).
+  token kept out of the log and out of the browser after sign-out, reads counted per feed).
 - **Release.** Production `release` 1.22.0 (people's loadouts follow it; no agent move is new),
   then `deploy` for the `/calendar` route. No new setting.
 - **Docs.** `docs/completions/calendar-team-phases-1-to-1.md`, with its plan.
-- **Tests:** 1965 tests by count: 1671 pass, 294 skipped without a Postgres server.
+- **Tests:** 1966 tests by count: 1672 pass, 294 skipped without a Postgres server.
 
 ## 2.77.0 — 2026-11-24
 
