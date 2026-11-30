@@ -125,6 +125,21 @@ describe('the inbox', () => {
       expect(screen.queryByRole('article')).toBeNull()
     })
 
+    it('forgets a message the person opened once they go back from it', () => {
+      // The first message, opened and closed on a phone, then opened by the desktop by itself.
+      phone = true
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Rachel Tan/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Inbox$|Back/ }))
+      act(() => {
+        phone = false
+        listeners.forEach((cb) => cb())
+      })
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      turnPhone()
+      expect(screen.queryByRole('article')).toBeNull()
+    })
+
     it('keeps a message the person opened (a tablet turned, a window made narrow)', () => {
       page()
       fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
