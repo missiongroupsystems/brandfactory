@@ -237,7 +237,11 @@ export function handleOf(raw: string): string | null {
     /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|tiktok\.com|xiaohongshu\.com\/user\/profile)\/@?([^/?#\s]+)/i.exec(
       t,
     )
-  if (url) t = url[1]!
+  if (url) {
+    // A post's or a reel's address names no account.
+    if (/^(p|reel|reels|tv|stories|explore|video)$/i.test(url[1]!)) return null
+    t = url[1]!
+  }
   t = t.replace(/^@+/, '').trim().toLowerCase()
   return /^[^\s@/?#]{1,100}$/.test(t) ? t : null
 }
@@ -415,7 +419,7 @@ export function creatorsOf(
       const statsAt = dateOf(get('statsAt'))
       if (get('statsAt') && !statsAt) problems.push(`no date “${get('statsAt')}”`)
       Object.assign(row, {
-        sheet_id: get('id') || null,
+        sheet_id: get('id').slice(0, 60) || null,
         stats_at: statsAt,
         categories: cats.length ? [...new Set(cats)] : null,
         brands: brandIds.length ? [...new Set(brandIds)] : null,
@@ -510,7 +514,11 @@ function merge(had: SheetCreator, c: SheetCreator) {
       (a) => !main.row.accounts.some((m) => m.platform === a.platform && m.handle === a.handle),
     ),
   ].slice(0, 10)
-  const engagements = uniqueKeys([...(had.row.engagements ?? []), ...(c.row.engagements ?? [])])
+  // The core takes at most 50 engagements a row.
+  const engagements = uniqueKeys([
+    ...(had.row.engagements ?? []),
+    ...(c.row.engagements ?? []),
+  ]).slice(0, 50)
   had.row = { ...stripEmpty(other.row), ...stripEmpty(main.row), accounts, engagements }
   had.where = main.where
   had.layout = main.layout

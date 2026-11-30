@@ -84,6 +84,9 @@ describe('the KOL sheet', () => {
     expect(
       ['@Clara', 'https://www.instagram.com/ben.tan/?hl=en', 'n/a', 'two words'].map(handleOf),
     ).toEqual(['clara', 'ben.tan', null, null])
+    // A post's address names no account.
+    expect(handleOf('https://www.instagram.com/p/ABC123/')).toBeNull()
+    expect(handleOf('https://www.tiktok.com/@amy/video/1')).toBe('amy')
     expect(['CV', 'casa vostra', 'CRL', 'MTN'].map((b) => brandOf(b, BRANDS))).toEqual([
       'casa-vostra',
       'casa-vostra',
