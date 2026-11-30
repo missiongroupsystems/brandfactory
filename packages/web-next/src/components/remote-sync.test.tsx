@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const remote = vi.hoisted(() => ({
@@ -155,6 +155,9 @@ describe('RemoteSync', () => {
     nav.path = '/inbox'
     render(tree())
     await screen.findByText('the app')
+    // The change signal starts in an effect after the app shows: wait for it before the clock
+    // stops, or a slow machine never runs that effect.
+    await waitFor(() => expect(live.opts).not.toBeNull())
     vi.useFakeTimers()
     expect(live.opts).not.toBeNull()
     act(() => {
@@ -182,6 +185,9 @@ describe('RemoteSync', () => {
     setCalendarPlace({ all: true })
     render(tree())
     await screen.findByText('the app')
+    // The change signal starts in an effect after the app shows: wait for it before the clock
+    // stops, or a slow machine never runs that effect.
+    await waitFor(() => expect(live.opts).not.toBeNull())
     vi.useFakeTimers()
     act(() => live.opts!.onChanged())
     act(() => {
@@ -195,6 +201,9 @@ describe('RemoteSync', () => {
     nav.path = '/inbox'
     render(tree())
     await screen.findByText('the app')
+    // The change signal starts in an effect after the app shows: wait for it before the clock
+    // stops, or a slow machine never runs that effect.
+    await waitFor(() => expect(live.opts).not.toBeNull())
     vi.useFakeTimers()
     act(() => {
       vi.advanceTimersByTime(10_000)
@@ -220,6 +229,9 @@ describe('RemoteSync', () => {
     nav.path = '/ideate'
     const { unmount } = render(tree())
     await screen.findByText('the app')
+    // The change signal starts in an effect after the app shows: wait for it before the clock
+    // stops, or a slow machine never runs that effect.
+    await waitFor(() => expect(live.opts).not.toBeNull())
     vi.useFakeTimers()
     act(() => {
       live.opts!.onLive!(false)
@@ -240,6 +252,7 @@ describe('RemoteSync', () => {
       </RemoteSync>,
     )
     const field = await screen.findByLabelText('Idea')
+    await waitFor(() => expect(live.opts).not.toBeNull())
     vi.useFakeTimers()
     act(() => {
       field.focus()
