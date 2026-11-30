@@ -1,0 +1,37 @@
+{
+  "name": "kit.logo_add",
+  "description": "Keeps one more logo file in the brand's kit, after its others, under the client's id: an uploaded file's address, never a blob: URL. A brand with no main logo gets this one as its main logo. The same id again with the same address changes nothing; with another address it is refused. A brand keeps at most 20 logos.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "src", "name"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "src": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 2048,
+        "pattern": "^(?![\\s\\S]*[\\u0000-\\u001f\\u007f])(https?://|/(?![/\\\\]))"
+      },
+      "name": {
+        "type": ["string", "null"],
+        "maxLength": 300
+      }
+    }
+  },
+  "before": ["brand.reachable", "kit.found", "kit.logo_id_free"],
+  "returns": "one",
+  "empty": {
+    "status": 409,
+    "code": "TOO_MANY_LOGOS",
+    "message": "a brand keeps at most 20 logos"
+  },
+  "sql": "with e as (select jsonb_build_object('id', :id::text, 'src', :src::text, 'name', :name::text) as logo),\nkit as (\n  update brandbase.brand_kits k set\n    logos = case when brandbase.logo_held(k.logos, :id) then k.logos else k.logos || jsonb_build_array(e.logo) end,\n    logo = case when k.logo ->> 'src' is null then e.logo else k.logo end,\n    version = k.version + case when brandbase.logo_held(k.logos, :id) then 0 else 1 end,\n    updated_at = case when brandbase.logo_held(k.logos, :id) then k.updated_at else now() end\n  from e\n  where k.brand_id = :brand and (brandbase.logo_held(k.logos, :id) or jsonb_array_length(k.logos) < 20)\n  returning k.*\n)\nselect brandbase.camel(to_jsonb(kit)) || jsonb_build_object('updatedAt', brandbase.iso(kit.updated_at)) as result from kit"
+}

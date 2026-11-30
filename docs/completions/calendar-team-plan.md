@@ -1,6 +1,6 @@
 # Calendar for the team: the plan
 
-Status: built on `feat/calendar-team` (web 2.79.0, pack 1.27.0, migration `0032_calendar.sql`).
+Status: built on `feat/calendar-team` (web 2.80.0, pack 1.27.0, migration `0032_calendar.sql`).
 The completion record is `calendar-team-phases-1-to-1.md` beside this file.
 
 ## Why

@@ -69,6 +69,8 @@ export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
    * with the refusal.
    */
   addBrand: (input: NewBrand) => Promise<string>
+  /** Saves the line under a brand's name, with single spaces and no space at either end. */
+  setLine: (id: BrandId, line: string) => void
   /**
    * Puts an idea on the current brand's calendar and returns the day in words ("Tue 20 Oct"),
    * or null when no day ahead is free. The ideas page calls it; the calendar then shows the
@@ -265,6 +267,15 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       setPostsByBrand((all) => ({ ...all, [id]: posts }))
       setWeeksByBrand((all) => ({ ...all, [id]: weeks }))
       setTimesByBrand((all) => ({ ...all, [id]: postingTimes(state.posts) }))
+      // The brand's line as stored, so a refused edit shows the line the server keeps.
+      const line = (state.brand as { line?: unknown } | undefined)?.line
+      if (typeof line === 'string') {
+        setBrands((all) =>
+          all.some((b) => b.id === id && b.line !== line)
+            ? all.map((b) => (b.id === id ? { ...b, line } : b))
+            : all,
+        )
+      }
     })
   }, [])
 
@@ -310,6 +321,12 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     },
     [setBrandId],
   )
+
+  const setLine = React.useCallback((id: BrandId, raw: string) => {
+    const line = lineOf(raw)
+    setBrands((all) => all.map((b) => (b.id === id ? { ...b, line } : b)))
+    push(id, () => request('PUT', `/brands/${id}/line`, { line }))
+  }, [])
 
   // A dragged tile carries its post to the new day, and the post's slot follows, so the composer
   // opened afterwards shows the day the tile is on. The time of day stays.
@@ -640,6 +657,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       postsOf: (id) => postsByBrand[id as BrandId] ?? [],
       companies,
       addBrand,
+      setLine,
       setBrandId,
       setStage,
       byId: (id) =>
@@ -667,11 +685,28 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     brands,
     companies,
     addBrand,
+    setLine,
     setBrandId,
     setStage,
   ])
 
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
+}
+
+/** A brand's line as the pack saves it: single spaces, none at either end, at most 120 characters. */
+export function lineOf(raw: string): string {
+  // Whole characters: a cut through an emoji would leave half of it, which Postgres refuses.
+  // No control character or line separator: the pack refuses them.
+  return Array.from(
+    raw
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
+    .slice(0, 120)
+    .join('')
+    .trim()
 }
 
 /** Everything on screen that depends on the brand: identity, calendar, ideas, media, posts. */

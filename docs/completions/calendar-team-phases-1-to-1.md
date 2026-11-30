@@ -1,6 +1,6 @@
 # Calendar for the team: phases 1 to 1
 
-Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web 2.79.0, pack
+Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web 2.80.0, pack
 1.27.0, migration `0032_calendar.sql` (additive).
 
 ## Phase 1

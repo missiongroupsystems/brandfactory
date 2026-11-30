@@ -1,0 +1,27 @@
+{
+  "name": "kit.logo_main",
+  "description": "Makes one of the brand's logos its main logo, the one every screen shows.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "kit.found", "kit.logo_found"],
+  "returns": "one",
+  "sql": "update brandbase.brand_kits k set logo = (select l from jsonb_array_elements(k.logos) l where l ->> 'id' = :id limit 1), version = k.version + 1, updated_at = now() where k.brand_id = :brand and brandbase.logo_held(k.logos, :id) returning brandbase.camel(to_jsonb(k)) || jsonb_build_object('updatedAt', brandbase.iso(k.updated_at)) as result",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "logo not found"
+  }
+}
