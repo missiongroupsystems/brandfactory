@@ -852,13 +852,9 @@ function PersonBody({
     </div>
   )
   const linked = theirs.filter((b) => person.brands.includes(b.id))
-  const brandsPart = (
+  const brandsPart = linked.length > 0 && (
     <Section title="Brands">
-      {linked.length === 0 ? (
-        <span className="text-[13.5px] text-ink-4">
-          Linked by an engagement, or a post that tags them.
-        </span>
-      ) : (
+      {
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {linked.map((b) => (
             <span key={b.id} className="flex items-center gap-2">
@@ -867,7 +863,7 @@ function PersonBody({
             </span>
           ))}
         </div>
-      )}
+      }
     </Section>
   )
   const profile = (

@@ -105,7 +105,7 @@ describe('the Creators page in the demo', () => {
     expect(within(panel).queryByRole('checkbox')).toBeNull()
   })
 
-  it('says how a person gets linked when no brand is yet', () => {
+  it('shows no empty section or field: no brands, and the empty details behind one line', () => {
     render(
       <BrandProvider>
         <RosterPage />
@@ -113,9 +113,11 @@ describe('the Creators page in the demo', () => {
     )
     fireEvent.click(screen.getByText('Aiko Tan'))
     const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
-    expect(
-      within(panel).getByText(/Linked by an engagement, or a post that tags them/),
-    ).toBeInTheDocument()
+    expect(within(panel).queryByRole('heading', { name: 'Brands' })).toBeNull()
+    expect(within(panel).queryByRole('textbox', { name: 'Country' })).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add details' }))
+    expect(within(panel).getByRole('textbox', { name: 'Country' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Add details' })).toBeNull()
   })
 
   it('sets a person’s status from the panel', () => {

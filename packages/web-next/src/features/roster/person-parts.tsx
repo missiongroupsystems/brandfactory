@@ -308,47 +308,82 @@ const YES_NO = [
   { value: 'no', label: 'No' },
 ] as const
 
+/**
+ * The sheet's fields that hold a value; the empty ones wait behind one quiet "Add details",
+ * which shows them all (and they stay while the panel shows this person).
+ */
 export function Details({ person }: { person: RosterPerson }) {
   const paid = person.paidBefore == null ? null : person.paidBefore ? 'yes' : 'no'
+  const [all, setAll] = React.useState(false)
+  const shown = {
+    paid: all || paid !== null,
+    rate: all || !!person.rate,
+    performance: all || !!person.performance,
+    country: all || !!person.country,
+  }
+  const hidden = Object.values(shown).some((v) => !v)
   return (
     <div className="flex flex-col gap-1">
-      <Row label="Paid before">
-        <Choice
-          label="Paid collab before"
-          options={YES_NO}
-          value={paid}
-          onChange={(v) => editPerson(person.id, { paidBefore: v === null ? null : v === 'yes' })}
-        />
-      </Row>
-      <Row label="Fee or barter">
-        <TextField
-          label="Fee or barter value"
-          value={person.rate ?? null}
-          placeholder="$500, dinner for two…"
-          maxLength={200}
-          onSave={(v) => editPerson(person.id, { rate: v || null })}
-          className="-mx-2 w-[calc(100%+16px)]"
-        />
-      </Row>
-      <Row label="Performance">
-        <Choice
-          label="Performance"
-          options={PERFORMANCES}
-          value={person.performance ?? null}
-          onChange={(v) => editPerson(person.id, { performance: v })}
-        />
-      </Row>
-      <Row label="Country">
-        <TextField
-          label="Country"
-          value={person.country ?? null}
-          placeholder="Add"
-          maxLength={60}
-          onSave={(v) => editPerson(person.id, { country: v || null })}
-          className="-mx-2 w-[calc(100%+16px)]"
-        />
-      </Row>
+      {shown.paid && (
+        <Row label="Paid before">
+          <Choice
+            label="Paid collab before"
+            options={YES_NO}
+            value={paid}
+            onChange={(v) => editPerson(person.id, { paidBefore: v === null ? null : v === 'yes' })}
+          />
+        </Row>
+      )}
+      {shown.rate && (
+        <Row label="Fee or barter">
+          <TextField
+            label="Fee or barter value"
+            value={person.rate ?? null}
+            placeholder="$500, dinner for two…"
+            maxLength={200}
+            onSave={(v) => editPerson(person.id, { rate: v || null })}
+            className="-mx-2 w-[calc(100%+16px)]"
+          />
+        </Row>
+      )}
+      {shown.performance && (
+        <Row label="Performance">
+          <Choice
+            label="Performance"
+            options={PERFORMANCES}
+            value={person.performance ?? null}
+            onChange={(v) => editPerson(person.id, { performance: v })}
+          />
+        </Row>
+      )}
+      {shown.country && (
+        <Row label="Country">
+          <TextField
+            label="Country"
+            value={person.country ?? null}
+            placeholder="Singapore"
+            maxLength={60}
+            onSave={(v) => editPerson(person.id, { country: v || null })}
+            className="-mx-2 w-[calc(100%+16px)]"
+          />
+        </Row>
+      )}
+      {hidden && <MoreButton onClick={() => setAll(true)}>Add details</MoreButton>}
     </div>
+  )
+}
+
+/** A quiet line that shows the empty fields of a section. */
+function MoreButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-8 items-center gap-1.5 self-start text-[13px] text-ink-4 transition-colors hover:text-ink"
+    >
+      <PlusIcon size={10} />
+      {children}
+    </button>
   )
 }
 
@@ -842,6 +877,7 @@ function Links({
  */
 export function ContactFields({ person }: { person: RosterPerson }) {
   const { contact, failed, retry, version } = useContact(person)
+  const [all, setAll] = React.useState(false)
   const save = (field: keyof Contact) => (v: string) =>
     saveContact(person.id, { [field]: v || null })
   return (
@@ -869,48 +905,61 @@ export function ContactFields({ person }: { person: RosterPerson }) {
       ) : (
         // A refused save reads the contact again; fresh fields show what is stored.
         <div key={version} className="flex flex-col gap-1">
-          <Row label="Email">
-            <TextField
-              label="Email"
-              type="email"
-              value={contact.email}
-              maxLength={200}
-              placeholder="name@example.com"
-              onSave={save('email')}
-              className="-mx-2 w-[calc(100%+16px)]"
-            />
-          </Row>
-          <Row label="Phone">
-            <TextField
-              label="Phone"
-              type="tel"
-              value={contact.phone}
-              maxLength={60}
-              placeholder="+65"
-              onSave={save('phone')}
-              className="-mx-2 w-[calc(100%+16px)]"
-            />
-          </Row>
-          <Row label="Address">
-            <TextField
-              label="Address"
-              value={contact.address}
-              maxLength={500}
-              placeholder="Street, postcode"
-              onSave={save('address')}
-              className="-mx-2 w-[calc(100%+16px)]"
-            />
-          </Row>
-          <Row label="Dietary">
-            <TextField
-              label="Dietary restrictions"
-              value={contact.dietary}
-              maxLength={500}
-              placeholder="None"
-              onSave={save('dietary')}
-              className="-mx-2 w-[calc(100%+16px)]"
-            />
-          </Row>
+          {(all || !!contact.email) && (
+            <Row label="Email">
+              <TextField
+                label="Email"
+                type="email"
+                value={contact.email}
+                maxLength={200}
+                placeholder="name@example.com"
+                onSave={save('email')}
+                className="-mx-2 w-[calc(100%+16px)]"
+              />
+            </Row>
+          )}
+          {(all || !!contact.phone) && (
+            <Row label="Phone">
+              <TextField
+                label="Phone"
+                type="tel"
+                value={contact.phone}
+                maxLength={60}
+                placeholder="+65"
+                onSave={save('phone')}
+                className="-mx-2 w-[calc(100%+16px)]"
+              />
+            </Row>
+          )}
+          {(all || !!contact.address) && (
+            <Row label="Address">
+              <TextField
+                label="Address"
+                value={contact.address}
+                maxLength={500}
+                placeholder="Street, postcode"
+                onSave={save('address')}
+                className="-mx-2 w-[calc(100%+16px)]"
+              />
+            </Row>
+          )}
+          {(all || !!contact.dietary) && (
+            <Row label="Dietary">
+              <TextField
+                label="Dietary restrictions"
+                value={contact.dietary}
+                maxLength={500}
+                placeholder="None"
+                onSave={save('dietary')}
+                className="-mx-2 w-[calc(100%+16px)]"
+              />
+            </Row>
+          )}
+          {!all && Object.values(contact).some((v) => !v) && (
+            <MoreButton onClick={() => setAll(true)}>
+              {Object.values(contact).some(Boolean) ? 'Add contact details' : 'Add contact'}
+            </MoreButton>
+          )}
         </div>
       )}
     </Section>
