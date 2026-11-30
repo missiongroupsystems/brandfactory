@@ -109,6 +109,22 @@ describe('the inbox', () => {
       expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
     })
 
+    it('closes a message the desktop opened by itself after one the person opened', () => {
+      // A phone, the person opens a message and goes back; the screen widens, the desktop
+      // opens the first message by itself; the screen narrows again: the list comes back.
+      phone = true
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Inbox$|Back/ }))
+      act(() => {
+        phone = false
+        listeners.forEach((cb) => cb())
+      })
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      turnPhone()
+      expect(screen.queryByRole('article')).toBeNull()
+    })
+
     it('keeps a message the person opened (a tablet turned, a window made narrow)', () => {
       page()
       fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))

@@ -480,7 +480,7 @@ function DayList({
       className={`mx-auto flex max-w-[760px] flex-col gap-1 border-t border-(--cal-line) pt-4 ${day?.past ? 'opacity-60' : ''}`}
     >
       {/* Each event as wide as its name: a day's list has no columns for a bar to span. */}
-      <SharedEvents events={events} className="max-w-[320px] self-start pb-1" />
+      <SharedEvents events={events} className="max-w-[320px] items-start self-start pb-1" />
       {list.map((item) => (
         <ItemLine
           key={`${item.brandId}-${item.key}`}

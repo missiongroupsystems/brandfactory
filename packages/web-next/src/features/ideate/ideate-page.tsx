@@ -392,7 +392,10 @@ function IdeaView({
         <span className="flex flex-col gap-1.5 px-0.5">
           <span className={HOOK}>{card.hook}</span>
           {source && (
-            <span className="text-[12px] leading-[1.35]" style={{ color: source.colour }}>
+            <span
+              className="line-clamp-2 text-[12px] leading-[1.35]"
+              style={{ color: source.colour }}
+            >
               {source.text}
             </span>
           )}
