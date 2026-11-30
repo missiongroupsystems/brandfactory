@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 1984 tests by count: 1688 pass, 296 skipped without a Postgres server.
+- **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 2035 tests by count: 1728 pass, 307 skipped without a Postgres server.
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
@@ -191,7 +191,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   principal adds `influencer.stats_due influencer.stats_set`. No new secret.
 - **Docs.** `docs/completions/creators-database-phases-1-to-4.md`, with its proposal and plan in
   `docs/executing/`.
-- **Tests:** 1984 tests by count: 1688 pass, 296 skipped without a Postgres server.
+- **Tests:** 2035 tests by count: 1728 pass, 307 skipped without a Postgres server.
 
 ## 2.79.0 — 2026-11-30
 

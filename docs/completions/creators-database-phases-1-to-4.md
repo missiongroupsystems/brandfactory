@@ -142,9 +142,8 @@ deployed.
 ## Gate
 
 - Typecheck, lint and format pass. The web build passes.
-- Tests: 1984 by count. 1688 pass and 296 are skipped without a Postgres server. In the full
-  run, 8 connect tests ran past 30 s on a loaded machine; the connect package alone passes 224 of
-  224.
+- Tests: 2035 by count. 1728 pass and 307 are skipped without a Postgres server (164 files,
+  with a 120 s test timeout on a loaded machine).
 
 ## Review
 
