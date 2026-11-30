@@ -10,7 +10,8 @@ export const RASTER_SIDE = 1024
 /** The SVG's own `<svg>` start tag, after any comment (a comment may hold an `<svg` of its own). */
 function rootTag(text: string): { tag: string; at: number; plain: string } | null {
   const plain = text.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
-  const m = /<svg\b[^>]*>/i.exec(plain)
+  // The tag ends at the first `>` outside a quoted value; `<svg:svg` is another element's name.
+  const m = /<svg(?=[\s>/])(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*\s*\/?>/i.exec(plain)
   return m ? { tag: m[0], at: m.index, plain } : null
 }
 
@@ -47,10 +48,17 @@ export function rasterSize(ratio: number): { width: number; height: number } {
 export function sizedSvg(text: string, width: number, height: number): string {
   const root = rootTag(text)
   if (!root) return text
+  // With no viewBox, its size in px is its viewBox, so the drawing scales to the canvas.
+  const own = (name: string) =>
+    /^\s*([\d.]+)\s*(px)?\s*$/i.exec(attr(name).exec(root.tag)?.[2] ?? '')
+  const ow = Number(own('width')?.[1])
+  const oh = Number(own('height')?.[1])
+  const box =
+    attr('viewBox').test(root.tag) || !(ow > 0 && oh > 0) ? '' : ` viewBox="0 0 ${ow} ${oh}"`
   const sized = root.tag
     .replace(new RegExp(`\\s*${attr('width').source}`, 'gi'), '')
     .replace(new RegExp(`\\s*${attr('height').source}`, 'gi'), '')
-    .replace(/^<svg\b/i, `<svg width="${width}" height="${height}"`)
+    .replace(/^<svg/i, `<svg width="${width}" height="${height}"${box}`)
   return text.slice(0, root.at) + sized + text.slice(root.at + root.tag.length)
 }
 
@@ -58,15 +66,22 @@ export function sizedSvg(text: string, width: number, height: number): string {
 export async function storable(file: File): Promise<File> {
   if (file.type !== 'image/svg+xml') return file
   const text = await file.text()
-  const { width, height } = rasterSize(svgShape(text) ?? 1)
+  const shape = svgShape(text)
+  const size = rasterSize(shape ?? 1)
+  // A root the page cannot read is drawn as the browser sizes it, in that shape.
   const url = URL.createObjectURL(
-    new Blob([sizedSvg(text, width, height)], { type: 'image/svg+xml' }),
+    new Blob([shape === null ? text : sizedSvg(text, size.width, size.height)], {
+      type: 'image/svg+xml',
+    }),
   )
   try {
     const img = new Image()
     img.decoding = 'async'
     img.src = url
     await img.decode()
+    const natural = img.naturalWidth > 0 && img.naturalHeight > 0
+    const { width, height } =
+      shape === null && natural ? rasterSize(img.naturalWidth / img.naturalHeight) : size
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height

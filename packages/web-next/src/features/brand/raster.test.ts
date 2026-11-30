@@ -28,7 +28,7 @@ describe('an SVG logo kept as a PNG', () => {
     })
   })
 
-  it('draws at the canvas size, so a size that differs from the viewBox never squashes it', () => {
+  it('sets the root size to the canvas size, the viewBox kept as it is', () => {
     const svg = '<!-- <svg> --><svg width="100" height="100" viewBox="0 0 300 100"><g/></svg>'
     const { width, height } = rasterSize(svgShape(svg)!)
     expect([width, height]).toEqual([1024, 341])
@@ -41,6 +41,27 @@ describe('an SVG logo kept as a PNG', () => {
     expect(sizedSvg('<svg stroke-width="2" viewBox="0 0 1 1">', 8, 8)).toBe(
       '<svg width="8" height="8" stroke-width="2" viewBox="0 0 1 1">',
     )
+  })
+
+  it('gives an SVG with only a width and a height its size as its viewBox, so it scales', () => {
+    expect(sizedSvg('<svg width="300" height="100px"><g/></svg>', 1024, 341)).toBe(
+      '<svg width="1024" height="341" viewBox="0 0 300 100"><g/></svg>',
+    )
+    // A size in another unit says nothing in px: no viewBox is made up.
+    expect(sizedSvg('<svg width="3cm" height="1cm">', 1024, 341)).toBe(
+      '<svg width="1024" height="341">',
+    )
+  })
+
+  it('reads a root tag whose value holds a ">", and never a prefixed <svg:svg>', () => {
+    const svg = '<svg aria-label="a>b" width="10" height="5" viewBox="0 0 10 5"><g/></svg>'
+    expect(svgShape(svg)).toBe(2)
+    expect(sizedSvg(svg, 1024, 512)).toBe(
+      '<svg width="1024" height="512" aria-label="a>b" viewBox="0 0 10 5"><g/></svg>',
+    )
+    const prefixed = '<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="300" height="100"/>'
+    expect(svgShape(prefixed)).toBeNull()
+    expect(sizedSvg(prefixed, 1024, 1024)).toBe(prefixed)
   })
 
   it('keeps any other image as it is', async () => {

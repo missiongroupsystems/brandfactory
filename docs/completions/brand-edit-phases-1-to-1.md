@@ -146,8 +146,10 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     stored as a PNG. Its drawing: `width` never matches `stroke-width`, a comment's `<svg` is
     skipped, an extreme shape keeps a side of 1 px, and the SVG is drawn with its width and
     height set to the canvas, so it is never squashed and draws in Firefox and Safari. Checked in
-    Chromium, Firefox and WebKit with an SVG that has only a viewBox: each gives a 1024 x 341 PNG
-    that matches the SVG.
+    Chromium, Firefox and WebKit with three SVGs (only a viewBox; only a width and a height; a
+    size that differs from its viewBox): each gives a 1024 x 341 PNG of the whole drawing. An SVG
+    with only a size in px gets that size as its viewBox, so it scales; a root tag is read past a
+    ">" inside a quoted value; a prefixed `<svg:svg>` is drawn in the shape the browser gives it.
 
 ### Known limits
 
