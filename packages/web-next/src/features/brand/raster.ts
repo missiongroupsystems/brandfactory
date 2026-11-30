@@ -37,8 +37,8 @@ function rootOf(text: string): Root | null {
   return { at, end: at + tag[0].length, attrs, empty: tag[2] === '/' }
 }
 
-const get = (root: Root, name: string) =>
-  root.attrs.find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1]
+/** An attribute's value; SVG names are case-sensitive, so `viewbox` is not `viewBox`. */
+const get = (root: Root, name: string) => root.attrs.find(([n]) => n === name)?.[1]
 
 /** CSS px in one of each absolute unit; a size in %, em or ex says nothing on its own. */
 const PX: Record<string, number> = {
@@ -99,9 +99,11 @@ export function sizedSvg(text: string, width: number, height: number): string {
   if (!root) return text
   const ow = px(get(root, 'width'))
   const oh = px(get(root, 'height'))
-  const rest = root.attrs.filter(([n]) => !/^(width|height)$/i.test(n))
+  // A viewBox made from the size takes the place of one that says nothing.
   const box: Array<[string, string]> =
     !boxOf(root) && ow && oh ? [['viewBox', `0 0 ${ow} ${oh}`]] : []
+  const dropped = box.length > 0 ? ['width', 'height', 'viewBox'] : ['width', 'height']
+  const rest = root.attrs.filter(([n]) => !dropped.includes(n))
   const attrs: Array<[string, string]> = [
     ['width', String(width)],
     ['height', String(height)],
@@ -116,20 +118,22 @@ export function sizedSvg(text: string, width: number, height: number): string {
 export async function storable(file: File): Promise<File> {
   if (file.type !== 'image/svg+xml') return file
   const text = await file.text()
-  const root = rootOf(text) !== null
-  const size = rasterSize(svgShape(text) ?? 1)
+  const shape = svgShape(text)
+  const size = rasterSize(shape ?? 1)
+  // An SVG whose shape the page cannot read is drawn as the browser sizes it, in that shape.
   const url = URL.createObjectURL(
-    new Blob([sizedSvg(text, size.width, size.height)], { type: 'image/svg+xml' }),
+    new Blob([shape === null ? text : sizedSvg(text, size.width, size.height)], {
+      type: 'image/svg+xml',
+    }),
   )
   try {
     const img = new Image()
     img.decoding = 'async'
     img.src = url
     await img.decode()
-    // A file with no `<svg>` root the page can read is drawn in the shape the browser gives it.
     const natural = img.naturalWidth > 0 && img.naturalHeight > 0
     const { width, height } =
-      !root && natural ? rasterSize(img.naturalWidth / img.naturalHeight) : size
+      shape === null && natural ? rasterSize(img.naturalWidth / img.naturalHeight) : size
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height

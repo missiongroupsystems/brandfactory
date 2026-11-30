@@ -152,7 +152,9 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     ">" inside a quoted value; a prefixed `<svg:svg>` is drawn in the shape the browser gives it. Then the root is the
     first element after the prolog, its attributes are parsed as pairs (a name inside another
     value is never read), and a size in cm, mm, in, pt or pc counts in px; a size in %, em or
-    ex gives no shape. Checked again in the three browsers, with a fourth SVG sized in cm.
+    ex gives no shape, and such an SVG is drawn as the browser sizes it. `viewBox` is read by its
+    exact name and never written twice. Checked again in the three browsers, with a fourth SVG
+    sized in cm.
 
 ### Known limits
 

@@ -70,6 +70,13 @@ describe('the SVG sized for its canvas', () => {
     )
   })
 
+  it('reads viewBox by its exact name, and never writes it twice', () => {
+    expect(svgShape('<svg viewbox="0 0 300 100" width="100" height="100">')).toBe(1)
+    expect(sizedSvg('<svg viewBox="" width="300" height="100">', 1024, 341)).toBe(
+      '<svg width="1024" height="341" viewBox="0 0 300 100">',
+    )
+  })
+
   it('leaves a file with no <svg> root as it is', () => {
     const prefixed = '<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="300" height="100"/>'
     expect(sizedSvg(prefixed, 1024, 1024)).toBe(prefixed)
@@ -77,9 +84,13 @@ describe('the SVG sized for its canvas', () => {
 })
 
 describe('storing an SVG logo', () => {
+  // jsdom has no object URLs: the tests put stand-ins in and take them out again.
+  const { createObjectURL, revokeObjectURL } = URL
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+    URL.createObjectURL = createObjectURL
+    URL.revokeObjectURL = revokeObjectURL
   })
 
   /** A browser whose image has this natural size; answers what was drawn, and on what canvas. */
@@ -95,7 +106,6 @@ describe('storing an SVG logo', () => {
         decode = async () => undefined
       },
     )
-    // jsdom has no object URLs: stand-ins that keep the text drawn.
     URL.createObjectURL = (b: Blob) => {
       seen.text = b.text()
       return 'blob:x'
@@ -136,6 +146,14 @@ describe('storing an SVG logo', () => {
     const svg = '<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="4" height="1"/>'
     await storable(new File([svg], 'odd.svg', { type: 'image/svg+xml' }))
     expect(seen.canvas).toEqual([1024, 256])
+    expect(await seen.text).toBe(svg)
+  })
+
+  it('draws an SVG with no shape it can read (a size in %) as the browser sizes it', async () => {
+    const seen = browser([100, 40])
+    const svg = '<svg width="100%" height="100%"><path d="M0 0h100v40H0z"/></svg>'
+    await storable(new File([svg], 'pct.svg', { type: 'image/svg+xml' }))
+    expect(seen.canvas).toEqual([1024, 410])
     expect(await seen.text).toBe(svg)
   })
 
