@@ -51,7 +51,8 @@ deployed.
 - `influencer.sheet_row`: one creator of the sheet, for the import. Owners and admins, a person
   only. It finds the person by any of the row's accounts, else the sheet's ID, else adds them
   (status active, a free slug). A field the row gives is written; one left out stays. Accounts are
-  added or their stats written (as of `stats_at`, never older than the stored stats); brands are
+  added or their stats written (as of `stats_at`, never over newer stats; a row with no date only
+  fills empty stats; at most 10 accounts a person); brands are
   linked for good; contact details are written; the row's notes are added after the team's,
   once; engagements are written by key. A row one of whose accounts is no creator is refused (409
   `NOT_A_CREATOR`).
@@ -70,18 +71,20 @@ deployed.
 
 - `creator-stats.ts`, started in `host.ts` when Meta is set up and a principal exists
   (`STATS_AS`, else `TAGS_AS`, else `META_WEBHOOK_AS`; `CREATOR_STATS=off` stops it). The first
-  run is two minutes after the start, then one an hour: at most 25 accounts due, 3 s apart. An
-  account is due when its stats were never set or not for 30 days, and the job has not tried it for
-  7 days.
+  run is two minutes after the start, then one an hour: at most 25 accounts due, 3 s apart, the
+  companies in turn. An account is due when its stats were never set or not for 30 days, and the
+  job has not tried it for 7 days.
 - One Business Discovery call each: `followers_count` and the last 12 posts' `like_count` and
   `comments_count`, from an Instagram account of the creator's own company linked through our Meta
   app. ER = mean (likes + comments) over posts whose likes Meta shows, over followers, in percent.
 - `discovery.ts` counts every job's Business Discovery calls per reader account, in the process.
-  The stats job takes at most 40 calls an hour of each (Meta allows about 200, shared with the
-  Inbox and the Feed). At Meta's rate limit every job on that account (pictures, tag bios, stats)
-  waits an hour. The picture run and the tag job now count their calls and keep the pause too.
-- A company with no reader, Meta's "not found", and a failure for a moment count as a try (7
-  days). A sign-in to renew and the rate limit leave the accounts due. The log has counts only.
+  The stats job makes at most 40 calls of its own an hour through each (Meta allows about 200,
+  shared with the Inbox and the Feed). At Meta's rate limit every job on that account (pictures,
+  tag bios, stats) waits an hour; at Meta's application limit (code 4) every account waits. The
+  picture run and the tag job now count their calls and keep the pause too.
+- A company with no reader, a sign-in to renew, Meta's "not found", and a failure for a moment
+  count as a try (7 days). A rate limit and the job's share leave the accounts due. A read with
+  no rate (hidden likes) keeps the rate known. The log has counts only.
 
 ## Phase 3: the page
 
@@ -115,7 +118,9 @@ deployed.
   paid row is an engagement keyed by its brand, date, fee and link.
 - The preview says, by handle: new, update (with what changes), no change, or not a creator (left
   out). Apply sends the rows one after the other and loads the roster again; a refusal is listed by
-  name. `xlsx.ts` reads an XLSX with the browser's own `DecompressionStream`, no library.
+  name. `xlsx.ts` reads an XLSX with the browser's own `DecompressionStream`, no library; a cell
+  formatted as a percent reads as "2.4%". A master row's fields win over a paid row's in either
+  tab order; engagements of one key in a row get `-2`, `-3`.
 
 ## Checked
 
@@ -147,3 +152,6 @@ See the changelog entry for 2.78.0.
 - The import writes a row's fields over the stored ones (empty cells leave them); the creator's
   name in the app stays. A live Google Sheet link is out of scope.
 - The tag job still tags from the old `category`, not from `categories`.
+- A paid row's engagement is keyed by its brand, date, fee and first link: a row corrected in the
+  sheet comes in as a second engagement, and the team removes the old one.
+- An ER typed as a plain fraction (0.024 with no percent format) reads as 0.02%.

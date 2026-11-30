@@ -229,7 +229,11 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
             {company && (
               <button
                 type="button"
-                onClick={() => setImporting(true)}
+                onClick={() => {
+                  // A panel opened after the import reads the person again.
+                  if (open) closePerson()
+                  setImporting(true)
+                }}
                 className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 Import sheet

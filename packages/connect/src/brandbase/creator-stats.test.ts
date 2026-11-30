@@ -188,7 +188,8 @@ describe('the creator stats job', () => {
     )
     t.counter.pause(IG)
     t.answers.set('bentan', { followers: 800, media: [] })
-    expect(await t.job.once()).toEqual(expect.objectContaining({ read: 1, later: 2 }))
+    // The companies take turns: A's first account waits, B's is read.
+    expect(await t.job.once()).toEqual(expect.objectContaining({ read: 1, later: 1 }))
     expect(t.asked).toEqual(['bentan'])
   })
 

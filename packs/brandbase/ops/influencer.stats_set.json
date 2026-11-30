@@ -1,6 +1,6 @@
 {
   "name": "influencer.stats_set",
-  "description": "Records one try of the stats job for an Instagram account on the roster: found, its followers and engagement rate (in percent: the recent posts' likes and comments over the followers), set now by Meta; not found, only the try, so it waits 7 days. Internal.",
+  "description": "Records one try of the stats job for an Instagram account on the roster: found, its followers and engagement rate (in percent: the recent posts' likes and comments over the followers; none, as with hidden likes, keeps the one known), set now by Meta; not found, only the try, so it waits 7 days. Internal.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -31,5 +31,5 @@
   "before": ["influencer.account_found"],
   "internal": true,
   "returns": "one",
-  "sql": "update brandbase.influencer_accounts a set\n  followers = case when :found::boolean then coalesce(:followers::bigint, a.followers) else a.followers end,\n  engagement = case when :found::boolean then :engagement::numeric else a.engagement end,\n  stats_at = case when :found::boolean then :now::timestamptz else a.stats_at end,\n  stats_by = case when :found::boolean then 'meta' else a.stats_by end,\n  stats_tried_at = :now::timestamptz\nwhere a.influencer_id = :id::uuid and a.platform = 'instagram' and a.handle = :handle\nreturning jsonb_build_object('handle', a.handle, 'followers', a.followers, 'engagement', a.engagement, 'statsAt', brandbase.iso(a.stats_at)) as result"
+  "sql": "update brandbase.influencer_accounts a set\n  followers = case when :found::boolean then coalesce(:followers::bigint, a.followers) else a.followers end,\n  engagement = case when :found::boolean then coalesce(:engagement::numeric, a.engagement) else a.engagement end,\n  stats_at = case when :found::boolean then :now::timestamptz else a.stats_at end,\n  stats_by = case when :found::boolean then 'meta' else a.stats_by end,\n  stats_tried_at = :now::timestamptz\nwhere a.influencer_id = :id::uuid and a.platform = 'instagram' and a.handle = :handle\nreturning jsonb_build_object('handle', a.handle, 'followers', a.followers, 'engagement', a.engagement, 'statsAt', brandbase.iso(a.stats_at)) as result"
 }

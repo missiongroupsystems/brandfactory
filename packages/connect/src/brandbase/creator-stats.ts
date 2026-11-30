@@ -121,6 +121,8 @@ export function creatorStats(
     const from = await readersOf(move, meta, new Set(due.map((d) => d.orgId)))
     /** Companies whose reads wait for the next run: a rate limit, the share, a sign-in. */
     const waiting = new Set<string>()
+    /** Companies whose reader's sign-in must be renewed: none of their accounts is read. */
+    const signedOut = new Set<string>()
     let called = false
     let worked = 0
     for (const d of due) {
@@ -133,6 +135,11 @@ export function creatorStats(
         continue
       }
       if (!USERNAME.test(d.handle)) continue
+      if (signedOut.has(d.orgId)) {
+        await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false })
+        counts.later++
+        continue
+      }
       if (waiting.has(d.orgId) || !calls.take(reader.igId, share, 'stats')) {
         waiting.add(d.orgId)
         counts.later++
@@ -165,8 +172,8 @@ export function creatorStats(
         else counts.read++
       } catch (err) {
         if (err instanceof MetaReconnect) {
-          // The sign-in must be renewed, which may take days: this account waits its 7 days.
-          waiting.add(d.orgId)
+          // The sign-in must be renewed, which may take days: the company's accounts wait 7 days.
+          signedOut.add(d.orgId)
           counts.later++
           await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false }).catch(
             () => undefined,

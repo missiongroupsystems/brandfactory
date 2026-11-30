@@ -1444,6 +1444,26 @@
           }
         },
         {
+          "call": "influencer.stats_set",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "handle": "ana.cooks",
+            "found": true,
+            "followers": 13000,
+            "engagement": null
+          },
+          "now": "2027-01-09T04:00:00Z",
+          "expect": {
+            "result": {
+              "followers": 13000,
+              "engagement": 4.17
+            }
+          }
+        },
+        {
+          "sql": "update brandbase.influencer_accounts set stats_at = null, stats_tried_at = null where handle = 'ana.cooks' and platform = 'instagram'"
+        },
+        {
           "call": "influencer.not_creator",
           "input": {
             "org": "co-a",
