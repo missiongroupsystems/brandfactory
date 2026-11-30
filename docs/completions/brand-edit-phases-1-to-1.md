@@ -140,6 +140,14 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     once (`kit.found` locks the kit first, so the second sees the first and is refused), spaces
     outside ASCII that the pack may keep from a caller other than the page, and the two looks
     that waited for the owner's pick (look A since, the other gone).
+14. After look A: fresh reviews of the later commits. The pulse showed (dim and pulse on two
+    elements); the "+" tile went; the coin's shape tests prove the load ran (`data-shape`); an
+    SVG at 300 x 150 is read only from this app, by its own `<svg>` tag, once; an uploaded SVG is
+    stored as a PNG. Its drawing: `width` never matches `stroke-width`, a comment's `<svg` is
+    skipped, an extreme shape keeps a side of 1 px, and the SVG is drawn with its width and
+    height set to the canvas, so it is never squashed and draws in Firefox and Safari. Checked in
+    Chromium, Firefox and WebKit with an SVG that has only a viewBox: each gives a 1024 x 341 PNG
+    that matches the SVG.
 
 ### Known limits
 

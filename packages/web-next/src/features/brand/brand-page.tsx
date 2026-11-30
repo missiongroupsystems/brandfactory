@@ -19,6 +19,7 @@ import {
   isUploading,
   type KitLogo,
   makeMainLogo,
+  MAX_LOGO_BYTES,
   newFileId,
   useBrandFiles,
   useBrandKit,
@@ -215,7 +216,8 @@ function LogoSection() {
     if (!remote || !picked.some((f) => f.type === 'image/svg+xml')) return keep(picked)
     void Promise.all(
       picked.map((f) =>
-        storable(f).catch(() => {
+        // A file past the size limit is never drawn: the store refuses it with its own line.
+        (f.size > MAX_LOGO_BYTES ? Promise.resolve(f) : storable(f)).catch(() => {
           report(`${f.name} could not be read. Upload it as a PNG.`)
           return null
         }),

@@ -7,26 +7,61 @@
 /** The longest side of the PNG made from an SVG. */
 export const RASTER_SIDE = 1024
 
+/** The SVG's own `<svg>` start tag, after any comment (a comment may hold an `<svg` of its own). */
+function rootTag(text: string): { tag: string; at: number; plain: string } | null {
+  const plain = text.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
+  const m = /<svg\b[^>]*>/i.exec(plain)
+  return m ? { tag: m[0], at: m.index, plain } : null
+}
+
+/** An attribute of a tag, matched whole: `width` never matches `stroke-width` or `data-width`. */
+const attr = (name: string) => new RegExp(`(?<![\\w-])${name}\\s*=\\s*(["'])([^"']*)\\1`, 'i')
+
 /** The width over the height of an SVG from its own `<svg>` tag: its viewBox, else its size. */
 export function svgShape(text: string): number | null {
-  const tag = /<svg\b[^>]*>/i.exec(text)?.[0] ?? ''
-  const box = /\bviewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(
-    tag,
-  )
-  const size = (name: string) =>
-    Number(new RegExp(`\\b${name}\\s*=\\s*["']\\s*([\\d.]+)`, 'i').exec(tag)?.[1])
-  const w = Number(box?.[1]) || size('width')
-  const h = Number(box?.[2]) || size('height')
+  const tag = rootTag(text)?.tag ?? ''
+  const box =
+    attr('viewBox')
+      .exec(tag)?.[2]
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number) ?? []
+  const size = (name: string) => parseFloat(attr(name).exec(tag)?.[2] ?? '')
+  const w = box.length === 4 && box[2]! > 0 ? box[2]! : size('width')
+  const h = box.length === 4 && box[3]! > 0 ? box[3]! : size('height')
   return w > 0 && h > 0 ? w / h : null
+}
+
+/** The PNG's size for an SVG of this shape: 1024 on its longest side, never under 1 on the other. */
+export function rasterSize(ratio: number): { width: number; height: number } {
+  return ratio >= 1
+    ? { width: RASTER_SIDE, height: Math.max(1, Math.round(RASTER_SIDE / ratio)) }
+    : { width: Math.max(1, Math.round(RASTER_SIDE * ratio)), height: RASTER_SIDE }
+}
+
+/**
+ * The SVG with its own width and height set to the canvas's, so every browser draws it at that
+ * size, sharp and with its viewBox kept whole (an SVG with no size may draw as nothing in Firefox,
+ * and one whose size differs from its viewBox would be squashed).
+ */
+export function sizedSvg(text: string, width: number, height: number): string {
+  const root = rootTag(text)
+  if (!root) return text
+  const sized = root.tag
+    .replace(new RegExp(`\\s*${attr('width').source}`, 'gi'), '')
+    .replace(new RegExp(`\\s*${attr('height').source}`, 'gi'), '')
+    .replace(/^<svg\b/i, `<svg width="${width}" height="${height}"`)
+  return text.slice(0, root.at) + sized + text.slice(root.at + root.tag.length)
 }
 
 /** The file as it should be stored: an SVG becomes a PNG of the same shape; any other is kept. */
 export async function storable(file: File): Promise<File> {
   if (file.type !== 'image/svg+xml') return file
-  const ratio = svgShape(await file.text()) ?? 1
-  const width = Math.round(ratio >= 1 ? RASTER_SIDE : RASTER_SIDE * ratio)
-  const height = Math.round(ratio >= 1 ? RASTER_SIDE / ratio : RASTER_SIDE)
-  const url = URL.createObjectURL(file)
+  const text = await file.text()
+  const { width, height } = rasterSize(svgShape(text) ?? 1)
+  const url = URL.createObjectURL(
+    new Blob([sizedSvg(text, width, height)], { type: 'image/svg+xml' }),
+  )
   try {
     const img = new Image()
     img.decoding = 'async'
