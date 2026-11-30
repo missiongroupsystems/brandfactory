@@ -200,7 +200,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   stop.
 - **Release.** Production `release` 1.25.0, then `deploy`, then the task `pinterest` to read
   Pinterest's code for the refused account.
-- **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 are held by branches not yet
+- **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 (and 1.26.0) are held by branches not yet
   merged (`feat/brand-edit` holds 0033 and 1.26.0). The core applies each migration not yet
   recorded, by name, so a gap is safe; 0035 touches only `brandbase.accounts`, so it gives the
   same result before or after them. Renumber the pack version if this merges first.

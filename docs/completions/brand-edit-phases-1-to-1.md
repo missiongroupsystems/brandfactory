@@ -46,9 +46,10 @@ migration `0033_brand_logos.sql`.
     uploading is dimmed and pulses softly (not with reduced motion).
   - A wide or tall main logo, such as a wordmark, shows whole on white in the round brand coins
     (the switcher, the share page, the posted page), where it was cut at the sides; a square
-    logo fills the coin as before (`BrandLogo` reads the image's shape once it loads; an SVG that
-    reports the browser's default 300 x 150 is measured by its viewBox, and keeps the fill when
-    that cannot be read).
+    logo fills the coin as before (`BrandLogo` reads the image's shape once it loads). An SVG that
+    reports the browser's default 300 x 150 is measured by the viewBox on its `<svg>` tag, read
+    once per address and only from this app, the browser's copy or SVG data; one that cannot be
+    read, such as an SVG on another host, is shown whole.
   - The new-brand form puts its logo on the kit through `kit.logo`, as before.
   - Routes `POST /brands/:id/kit/logos`, `PUT /brands/:id/kit/logos/:logo/main`,
     `DELETE /brands/:id/kit/logos/:logo`, `PUT /brands/:id/line`. Bubbles draws a logo card for the

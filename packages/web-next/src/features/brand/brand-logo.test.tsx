@@ -46,8 +46,9 @@ describe('a brand with no logo yet', () => {
 })
 
 describe('the shape of a logo in its coin', () => {
-  /** The switcher's coin for Casa Vostra, after its image loads at this natural size. */
-  async function coinAfterLoad(w: number, h: number) {
+  /** Casa Vostra's coin in the switcher, after its image loads at this natural size. */
+  async function coinAfterLoad(w: number, h: number, src?: string) {
+    if (src) editKit('casa-vostra', (k) => ({ ...k, logo: { id: 'logo', src, name: null } }))
     const { container, unmount } = render(
       <BrandProvider>
         <BrandSwitcher />
@@ -57,40 +58,59 @@ describe('the shape of a logo in its coin', () => {
     Object.defineProperty(img, 'naturalWidth', { value: w, configurable: true })
     Object.defineProperty(img, 'naturalHeight', { value: h, configurable: true })
     fireEvent.load(img)
-    // next/image hands the load on after the image decodes: wait for that turn.
-    await new Promise((r) => setTimeout(r, 20))
     return { img, unmount }
   }
+  const settle = () => new Promise((r) => setTimeout(r, 30))
+  const svg = (box: string) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(box))
 
-  it('keeps the caller’s fill for a square logo', async () => {
-    const { img, unmount } = await coinAfterLoad(400, 400)
-    expect(img).toHaveClass('object-cover')
-    expect(img).not.toHaveClass('object-contain')
-    unmount()
+  it('keeps the caller’s fill for a square logo, and contains a wide or a tall one', async () => {
+    for (const [w, h, whole] of [
+      [400, 400, false],
+      [1200, 400, true],
+      [400, 1200, true],
+    ] as const) {
+      const { img, unmount } = await coinAfterLoad(w, h, `/logos/${w}x${h}.png`)
+      // The load is handed on after the image decodes; the wide case shows that it was.
+      await settle()
+      expect(img).toHaveClass(whole ? 'object-contain' : 'object-cover')
+      expect(img).not.toHaveClass(whole ? 'object-cover' : 'object-contain')
+      unmount()
+    }
   })
 
-  it('shows a wide logo whole on white', async () => {
-    const { img, unmount } = await coinAfterLoad(1200, 400)
+  it('contains a PNG that is 300 x 150, with no read of the file', async () => {
+    const read = svg('')
+    const { img, unmount } = await coinAfterLoad(300, 150, '/logos/word.png')
     await waitFor(() => expect(img).toHaveClass('object-contain'))
-    expect(img).toHaveClass('bg-white')
-    expect(img).not.toHaveClass('object-cover')
+    expect(read).not.toHaveBeenCalled()
     unmount()
+    read.mockRestore()
   })
 
-  it('reads the viewBox of an SVG that reports the default 300 x 150', async () => {
-    const svg = (box: string) =>
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(`<svg viewBox="${box}"></svg>`))
-    const square = svg('0 0 100 100')
-    const a = await coinAfterLoad(300, 150)
-    await new Promise((r) => setTimeout(r, 20))
+  it('reads the <svg> viewBox of an SVG at the default 300 x 150, not a symbol inside it', async () => {
+    const square = svg('<svg viewBox="0 0 100 100"><symbol viewBox="0 0 300 100"/></svg>')
+    const a = await coinAfterLoad(300, 150, '/logos/mark.svg')
+    await waitFor(() => expect(square).toHaveBeenCalledWith('/logos/mark.svg'))
+    await settle()
     expect(a.img).toHaveClass('object-cover')
     a.unmount()
     square.mockRestore()
 
-    const wide = svg('0 0 300 100')
-    const b = await coinAfterLoad(300, 150)
+    const wide = svg('<svg viewBox="0 0 300 100"></svg>')
+    const b = await coinAfterLoad(300, 150, '/logos/word.svg')
     await waitFor(() => expect(b.img).toHaveClass('object-contain'))
+    expect(wide).toHaveBeenCalledWith('/logos/word.svg')
     b.unmount()
     wide.mockRestore()
+  })
+
+  it('never fetches an SVG on another host, and shows it whole', async () => {
+    const read = svg('<svg viewBox="0 0 100 100"></svg>')
+    const { img, unmount } = await coinAfterLoad(300, 150, 'https://cdn.example/mark.svg')
+    await waitFor(() => expect(img).toHaveClass('object-contain'))
+    expect(read).not.toHaveBeenCalled()
+    unmount()
+    read.mockRestore()
   })
 })
