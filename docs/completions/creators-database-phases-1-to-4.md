@@ -22,7 +22,8 @@ deployed.
   move answers it, so the tag job's model never gets it. The moves that write it mark those
   fields `secret`, so the call log keeps none of them.
 - `influencer_engagements`: one engagement or invitation of a creator (two keys on the brand: one
-  sets it null when the brand goes, on any Postgres; one holds it to the creator's company): `name`, `kinds` (event,
+  sets it null when the brand goes, on any Postgres; one, checked at commit, holds it to the
+  creator's company): `name`, `kinds` (event,
   gifting, tasting, paid, other), `on_date`, `brand_id` (the creator's company's; a brand that goes
   leaves the record with no brand), `rsvp` (invited, accepted, declined, backup, attended), `fee`,
   `approved`, `links` (https only, at most 10), `performance`, `notes`, and `sheet_key` (the
@@ -148,7 +149,7 @@ deployed.
 ## Review
 
 A fresh reviewer session read the whole diff each round, and each confirmed finding was fixed.
-Eighteen rounds ran; round 18 found no confirmed defect. Rounds 1 to 17 found, among others: an import refused on two engagements of one key, a company
+Nineteen rounds ran. Round 18 found no confirmed defect; round 19, on the last changes, found a brand delete that could fail in one key order (the company key is now checked at commit) and a missing "Performance" title. Rounds 1 to 17 found, among others: an import refused on two engagements of one key, a company
 whose reads wait filling every stats run, a refused add left on the screen, rates read 100 times
 too large or small, the import past 10 accounts, a paid tab before the master tab winning, undated
 stats over Meta's, personal data in the call log, the picture run blocking the stats job, and a

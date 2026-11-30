@@ -104,12 +104,13 @@ CREATE TABLE brandbase.influencer_engagements (
   CONSTRAINT influencer_engagements_sheet UNIQUE (influencer_id, sheet_key),
   CONSTRAINT influencer_engagements_person FOREIGN KEY (influencer_id, org_id)
     REFERENCES brandbase.influencers (id, org_id) ON UPDATE CASCADE ON DELETE CASCADE,
-  -- A brand that goes sets brand_id null (this key, made first, acts first); the second key holds
-  -- the brand to the creator's company. Two keys, as a column list on SET NULL needs Postgres 15.
+  -- A brand that goes sets brand_id null; the second key holds the brand to the creator's company
+  -- and is checked at commit, after the null is set, whatever order the keys act in (a dump and
+  -- restore makes them in name order). Two keys, as a column list on SET NULL needs Postgres 15.
   CONSTRAINT influencer_engagements_brand_gone FOREIGN KEY (brand_id)
     REFERENCES brandbase.brands (id) ON UPDATE CASCADE ON DELETE SET NULL,
   CONSTRAINT influencer_engagements_brand FOREIGN KEY (brand_id, org_id)
-    REFERENCES brandbase.brands (id, org_id)
+    REFERENCES brandbase.brands (id, org_id) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX influencer_engagements_person ON brandbase.influencer_engagements (influencer_id);
 CREATE INDEX influencer_engagements_brand ON brandbase.influencer_engagements (brand_id);

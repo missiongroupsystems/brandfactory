@@ -796,6 +796,7 @@ function EngagementForm({
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
+        <span className={LABEL}>Performance</span>
         <Choice
           label="Performance of the engagement"
           options={PERFORMANCES}
