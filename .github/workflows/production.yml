@@ -11,6 +11,8 @@ name: Production
 #            `inbox.meta_receive` (the webhook's principal, META_WEBHOOK_AS); prints a count only
 #   meta     read only: the names of the server's secrets that Meta needs (never a value), and
 #            the last hour of the server's log lines about Meta's webhooks and Pinterest (counts, no one's words)
+#   pinterest  read only: as the release person, each brand's Pinterest setup read through the
+#            server (brand, HTTP status and error code only), then the server's Pinterest log lines
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -28,7 +30,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [check, release, deploy, meta, agent-loadout, roster-pictures]
+        options: [check, release, deploy, meta, pinterest, agent-loadout, roster-pictures]
       version:
         description: The pack version to release (release only), e.g. 1.16.0
         required: false
@@ -199,7 +201,7 @@ jobs:
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
-        if: inputs.task == 'deploy' || inputs.task == 'meta'
+        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an
       # object and a count, or an account id, never a message.
@@ -213,6 +215,38 @@ jobs:
           flyctl secrets list -a brandfactory --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const x of JSON.parse(s))console.log(" ", x.Name ?? x.name)})'
           echo "Meta and Pinterest lines in the server log:"
           flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|pinterest" | tail -n 120 || echo "  none"
+
+      # Read only, as the app reads it: the server may refresh a token that is due, as a page view
+      # does. It prints the brand, the status and the error code, never a token, board or pin.
+      - name: Pinterest
+        if: inputs.task == 'pinterest'
+        working-directory: packages/core
+        env:
+          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
+          unset CORE_PASSWORD
+          node -e '
+          const token = JSON.parse(require("fs").readFileSync(require("os").homedir() + "/.config/brandbase-core/session.json", "utf8")).token
+          const headers = { authorization: "Bearer " + token, "content-type": "application/json" }
+          const base = "https://brandfactory.fly.dev"
+          ;(async () => {
+            const res = await fetch(base + "/ops/brandbase/brand.list", { method: "POST", headers, body: "{}" })
+            if (!res.ok) throw new Error("brand.list answered " + res.status)
+            const rows = []
+            for (const b of await res.json()) {
+              const r = await fetch(base + "/brands/" + encodeURIComponent(b.id) + "/pinterest", { headers })
+              const body = await r.json().catch(() => ({}))
+              rows.push({ brand: b.id, status: r.status, code: r.ok ? (body.account ? "linked" : "none") : String(body.code ?? "") })
+            }
+            console.table(rows)
+          })().catch((e) => { console.error(e.message); process.exit(1) })'
+          sleep 5
+          echo "Pinterest lines in the server log:"
+          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i pinterest | tail -n 60 || echo "  none"
 
       - name: Deploy
         if: inputs.task == 'deploy'
