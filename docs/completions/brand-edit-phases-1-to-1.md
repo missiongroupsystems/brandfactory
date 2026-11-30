@@ -126,6 +126,10 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
 12. Round 12: the field took 119 characters, not 120, and refused a long paste into a full
     field, now 120 fit and a paste is cut at 120. The plan went straight to `docs/completions/`
     with the code, on one branch, and not through `docs/executing/` first.
+13. Round 13: no new defect. It named the stuck upload (a known limit), two adds of one id at
+    once (`kit.found` locks the kit first, so the second sees the first and is refused), spaces
+    outside ASCII that the pack may keep from a caller other than the page, and the two looks
+    that wait for the owner's pick.
 
 ### Known limits
 
