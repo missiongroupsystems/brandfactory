@@ -72,7 +72,9 @@ export const isSvg = (src: string) =>
 
 /**
  * An address the page may read to learn an SVG's shape: a path of this app, the browser's own
- * copy, SVG data, or a file the core keeps. Another host's file is never fetched from the page.
+ * copy, SVG data, or a file the core keeps (its files are served under the core's address, and
+ * its CORS list must name this site, or the read fails and the logo shows whole). Another host's
+ * file is never fetched from the page.
  */
 function readable(src: string): boolean {
   if (/^(blob:|data:)/i.test(src) || /^\/(?![/\\])/.test(src)) return true
@@ -95,8 +97,14 @@ export function svgRatio(src: string): Promise<number | null> {
   if (!known) {
     known = fetch(src)
       .then(async (r) => {
+        // A failed answer is not kept: the next coin asks again.
+        if (!r.ok) throw new Error(`logo ${r.status}`)
         const type = r.headers.get('content-type') ?? ''
-        if (!isSvg(src) && !type.includes('svg')) return null
+        if (!isSvg(src) && !type.includes('svg')) {
+          // Not an SVG: the body is never read.
+          void r.body?.cancel().catch(() => undefined)
+          return null
+        }
         const tag = /<svg\b[^>]*>/i.exec(await r.text())?.[0] ?? ''
         const box =
           /\bviewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i.exec(tag)
@@ -154,6 +162,8 @@ function LogoImage({
         // which never cuts it; a size-less image that is not an SVG keeps the caller's fill.
         const unsized = !(w > 0 && h > 0)
         if (unsized || (w === 300 && h === 150 && !RASTER.test(src))) {
+          // Whole while the shape is read, so nothing is cut for a moment.
+          if (isSvg(src) || !unsized) set(true)
           void svgRatio(src).then((r) =>
             set(r !== null ? far(r) : unsized ? isSvg(src) : far(w / h)),
           )
