@@ -45,7 +45,7 @@ deployed.
 - `influencer.contact_read`, `influencer.contact_edit`: a person of the company, never an agent.
 - `influencer.account_save` (add an account, or set its followers and ER by hand; 409
   `HANDLE_TAKEN` for another person's handle, 409 `TOO_MANY_ACCOUNTS` past 10) and
-  `influencer.account_drop`.
+  `influencer.account_drop` (never the last account: 409 `LAST_ACCOUNT`).
 - `influencer.engagement_add`, `influencer.engagement_edit`, `influencer.engagement_drop`. A brand
   of another company is refused (409 `BRAND_ELSEWHERE`).
 - `influencer.not_creator` (mark or take back; any member) and `influencer.hidden_list`.

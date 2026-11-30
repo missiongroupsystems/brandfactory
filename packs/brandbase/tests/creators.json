@@ -325,6 +325,18 @@
           }
         },
         {
+          "call": "influencer.account_drop",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a002",
+            "platform": "xiaohongshu",
+            "handle": "anna.xhs"
+          },
+          "expect": {
+            "status": 409,
+            "code": "LAST_ACCOUNT"
+          }
+        },
+        {
           "call": "influencer.read",
           "input": {
             "id": "00000000-0000-4000-8000-00000000a001"
@@ -500,6 +512,18 @@
           "expect": {
             "status": 409,
             "code": "TOO_MANY_ACCOUNTS"
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "xiaohongshu",
+            "handle": "anna.xhs"
+          },
+          "expect": {
+            "status": 409,
+            "code": "HANDLE_TAKEN"
           }
         },
         {

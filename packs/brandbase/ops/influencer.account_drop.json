@@ -1,6 +1,6 @@
 {
   "name": "influencer.account_drop",
-  "description": "Removes one of a person's accounts. Every member of the person's company may. Answers the handle removed.",
+  "description": "Removes one of a person's accounts, never the last (LAST_ACCOUNT). Every member of the person's company may. Answers the handle removed.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -19,7 +19,7 @@
       }
     }
   },
-  "before": ["influencer.found"],
+  "before": ["influencer.found", "influencer.account_kept"],
   "returns": "one",
   "sql": "delete from brandbase.influencer_accounts a\nwhere a.influencer_id = :id::uuid and a.platform = :platform and a.handle = lower(regexp_replace(btrim(:handle::text), '^@+', ''))\nreturning jsonb_build_object('id', a.influencer_id, 'platform', a.platform, 'handle', a.handle) as result",
   "empty": {

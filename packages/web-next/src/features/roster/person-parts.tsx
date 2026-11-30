@@ -492,14 +492,19 @@ function AccountFields({ person, account }: { person: RosterPerson; account: Ros
         />
         %
       </label>
-      <button
-        type="button"
-        aria-label={`Remove @${account.handle}`}
-        onClick={() => dropAccount(person.id, account.platform, account.handle)}
-        className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-page hover:text-ink"
-      >
-        <CloseIcon size={8} />
-      </button>
+      {/* A creator keeps one account at least. */}
+      {person.accounts.length > 1 ? (
+        <button
+          type="button"
+          aria-label={`Remove @${account.handle}`}
+          onClick={() => dropAccount(person.id, account.platform, account.handle)}
+          className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-page hover:text-ink"
+        >
+          <CloseIcon size={8} />
+        </button>
+      ) : (
+        <span aria-hidden="true" className="size-7 shrink-0" />
+      )}
     </div>
   )
 }
