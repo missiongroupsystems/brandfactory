@@ -1078,6 +1078,75 @@
           }
         },
         {
+          "sql": "update brandbase.influencer_engagements set fee = 'Dinner', on_date = '2026-11-07' where sheet_key = 'event-1'"
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Chloe Tan",
+            "accounts": [
+              {
+                "platform": "instagram",
+                "handle": "chloeeats"
+              }
+            ],
+            "engagements": [
+              {
+                "key": "event-1",
+                "name": "Invited for 6 Nov"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": false,
+              "engagements": 1
+            }
+          }
+        },
+        {
+          "sql": "select fee, on_date::text as day, rsvp from brandbase.influencer_engagements where sheet_key = 'event-1'",
+          "expect": {
+            "rows": [
+              {
+                "fee": "Dinner",
+                "day": "2026-11-07",
+                "rsvp": "accepted"
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "No Handle",
+            "accounts": []
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": true
+            }
+          }
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": " no handle ",
+            "accounts": []
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": false
+            }
+          }
+        },
+        {
           "call": "influencer.sheet_row",
           "input": {
             "org": "co-a",

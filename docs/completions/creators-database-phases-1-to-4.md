@@ -49,14 +49,16 @@ deployed.
   of another company is refused (409 `BRAND_ELSEWHERE`).
 - `influencer.not_creator` (mark or take back; any member) and `influencer.hidden_list`.
 - `influencer.sheet_row`: one creator of the sheet, for the import. Owners and admins, a person
-  only. It finds the person by any of the row's accounts, else the sheet's ID, else adds them
+  only. It finds the person by any of the row's accounts, else the sheet's ID, else (a row with
+  neither) the same name, else adds them
   (status active, a free slug). A field the row gives is written; one left out stays. Accounts are
   added or their stats written (as of `stats_at`, never over newer stats; a row with no date only
   fills empty stats; at most 10 accounts a person); brands are
   linked for good; contact details are written; the row's notes are added after the team's,
-  once; engagements are written by key. A row one of whose accounts is no creator is refused (409
+  once; engagements are written by key, and what a row leaves empty stays as the team set it. A row one of whose accounts is no creator is refused (409
   `NOT_A_CREATOR`).
-- Internal, for the stats job: `influencer.stats_due` and `influencer.stats_set`.
+- Internal, for the stats job: `influencer.stats_due` and `influencer.stats_set`. The picture
+  run's follower count now counts as the account's stats (`influencer.picture_set`).
 - `influencer.import` (the old script's move) refuses an account that is no creator, so it never
   adds one again. `influencer.tag_due` and `influencer.picture_due` leave such accounts out.
 

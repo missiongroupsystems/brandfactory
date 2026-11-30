@@ -535,7 +535,12 @@ export function previewOf(
             p.accounts.some((a) => a.platform === g.platform && a.handle === g.handle),
           ),
         )
-        .find(Boolean) ?? (row.sheet_id ? ours.find((p) => p.sheetId === row.sheet_id) : undefined)
+        .find(Boolean) ??
+      (row.sheet_id
+        ? ours.find((p) => p.sheetId === row.sheet_id)
+        : row.accounts.length === 0
+          ? ours.find((p) => p.name.toLowerCase() === row.name.trim().toLowerCase())
+          : undefined)
     if (!person) return { ...c, action: 'add', changes: [], person: null }
     const changes: string[] = []
     for (const g of row.accounts) {

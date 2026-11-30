@@ -130,13 +130,17 @@ export function creatorStats(
       const reader = from.get(d.orgId)
       if (!reader) {
         // Tried, so the company's accounts do not fill every run; read once a brand is linked.
-        await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false })
+        await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false }).catch(
+          () => undefined,
+        )
         counts.noReader++
         continue
       }
       if (!USERNAME.test(d.handle)) continue
       if (signedOut.has(d.orgId)) {
-        await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false })
+        await move('influencer.stats_set', { id: d.id, handle: d.handle, found: false }).catch(
+          () => undefined,
+        )
         counts.later++
         continue
       }
