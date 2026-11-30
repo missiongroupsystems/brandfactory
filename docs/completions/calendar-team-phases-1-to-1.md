@@ -59,11 +59,11 @@ Plan: `calendar-team-plan.md` beside this file. Branch `feat/calendar-team`; web
 
 ### Review
 
-Seven passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
+Eight passes by fresh sessions, with the diff only. Fixed: a one-day event's end before its start,
 a multi-day event with a start and no end in the feed, months the brands' runs of weeks do not
 reach, a failed load that offered a reset, the other brands not reloading on a change, a last day
 over a year out, focus into and back out of the dialogs, the token of `calendar.feed_owner` in
-the log of a signed-in call, the address left in the browser after sign-out, and feed reads that spent one address's guest allowance (now counted per feed).
+the log of a signed-in call, the address left in the browser after sign-out, and feed reads that spent one address's guest allowance (now counted per feed), and guessed tokens, now refused per address after 60 a minute.
 
 ### Known limits
 

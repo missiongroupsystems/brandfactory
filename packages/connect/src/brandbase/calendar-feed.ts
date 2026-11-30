@@ -6,6 +6,34 @@ import { Hono } from 'hono'
 import { PACK } from './accounts'
 import { type FeedItem, icsOf } from './ics'
 
+/**
+ * Reads a token opened nothing for, per address and minute, before the address is refused at
+ * once with no database work: a guess is never worth trying, and a flood of them costs nothing.
+ * Calendar servers reading real feeds miss rarely, so they never reach it.
+ */
+const MISSES = 60
+const MISS_WINDOW_MS = 60_000
+/** The addresses held at most; past it the oldest go. */
+const MISS_ADDRESSES = 5_000
+const misses = new Map<string, number[]>()
+
+function missedTooOften(address: string, now: number): boolean {
+  const recent = (misses.get(address) ?? []).filter((t) => now - t < MISS_WINDOW_MS)
+  if (recent.length === 0) misses.delete(address)
+  else misses.set(address, recent)
+  return recent.length >= MISSES
+}
+
+function missed(address: string, now: number) {
+  misses.set(address, [...(misses.get(address) ?? []), now])
+  while (misses.size > MISS_ADDRESSES) misses.delete(misses.keys().next().value!)
+}
+
+/** Forgets every miss: tests only. */
+export function resetCalendarMisses() {
+  misses.clear()
+}
+
 /** A feed's address: the token, then `.ics`, which calendar apps look for. */
 const FILE = /^([A-Za-z0-9_-]{32,200})\.ics$/
 
@@ -18,8 +46,14 @@ const FILE = /^([A-Za-z0-9_-]{32,200})\.ics$/
  */
 export function calendarFeedRoutes(core: CoreDeps) {
   return new Hono().get('/calendar/:file', async (c) => {
+    const from = c.req.header('fly-client-ip') ?? 'direct'
+    const now = Date.now()
+    if (missedTooOften(from, now)) return c.text('Too many requests', 429)
     const token = FILE.exec(c.req.param('file'))?.[1]
-    if (!token) return c.text('Not found', 404)
+    if (!token) {
+      missed(from, now)
+      return c.text('Not found', 404)
+    }
     try {
       const owner = (await callGuest(core, {
         // Counted per feed, not per address: Google Calendar and Lark read every feed from a few
@@ -49,7 +83,10 @@ export function calendarFeedRoutes(core: CoreDeps) {
       if (err instanceof Refused) {
         if (err.status === 429) return c.text('Too many requests', 429)
         // The person behind the token has no access any more, or the token is gone.
-        if (err.status === 403 || err.status === 404) return c.text('Not found', 404)
+        if (err.status === 403 || err.status === 404) {
+          missed(from, now)
+          return c.text('Not found', 404)
+        }
       }
       throw err
     }

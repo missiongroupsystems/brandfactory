@@ -41,8 +41,11 @@ export function BrandSwitcher() {
 
   React.useEffect(() => {
     if (!open) return
-    // Focus the current brand, so arrows move from where the user is.
-    items.current[all ? 0 : lead + brands.findIndex((b) => b.id === brand.id)]?.focus()
+    // Focus the current brand, so arrows move from where the user is. "All brands" is hidden on
+    // a phone: there the brand on screen takes the focus.
+    const first = items.current[0]
+    const allShown = all && first != null && shown(first)
+    items.current[allShown ? 0 : lead + brands.findIndex((b) => b.id === brand.id)]?.focus()
     function onPointer(e: PointerEvent) {
       if (!root.current?.contains(e.target as Node)) close(false)
     }
@@ -52,7 +55,7 @@ export function BrandSwitcher() {
   }, [open, close, brands, brand.id, all, lead])
 
   function onMenuKey(e: React.KeyboardEvent) {
-    const list = items.current.filter((el): el is HTMLElement => el !== null)
+    const list = items.current.filter((el): el is HTMLElement => el !== null && shown(el))
     const at = list.indexOf(document.activeElement as HTMLElement)
     const go = (i: number) => list[(i + list.length) % list.length]?.focus()
     if (e.key === 'Escape') close(true)
@@ -225,6 +228,9 @@ export function BrandSwitcher() {
     </div>
   )
 }
+
+/** False for a row the screen hides ("All brands" on a phone): the arrows skip it. */
+const shown = (el: HTMLElement) => getComputedStyle(el).display !== 'none'
 
 /** Up to three brands' logos, overlapping, for "All brands": the same size as one brand's. */
 function Stack({ brandIds }: { brandIds: string[] }) {

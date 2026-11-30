@@ -1,7 +1,7 @@
 import { createCore } from '@brandfactory/core/src/app'
 import { resetGuestLimits } from '@brandfactory/core/src/guest'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { calendarFeedRoutes } from './calendar-feed'
+import { calendarFeedRoutes, resetCalendarMisses } from './calendar-feed'
 import { escapeText, fold, icsOf, type FeedItem } from './ics'
 import { testCore } from './test-core'
 
@@ -127,7 +127,10 @@ describe('the iCalendar text', () => {
 })
 
 describe('GET /calendar/<token>.ics', () => {
-  beforeEach(() => resetGuestLimits())
+  beforeEach(() => {
+    resetGuestLimits()
+    resetCalendarMisses()
+  })
 
   async function setup() {
     const t = await testCore()
@@ -203,6 +206,22 @@ describe('GET /calendar/<token>.ics', () => {
     // Feed A has had its minute's reads; feed B, from the same server, has all of its own.
     expect((await app.request(`/calendar/${a}.ics`, from)).status).toBe(429)
     expect((await app.request(`/calendar/${b}.ics`, from)).status).toBe(200)
+  })
+
+  it('refuses an address at once after 60 guesses in a minute, and keeps serving the feeds of others', async () => {
+    const { app, op } = await setup()
+    const real = (await op('calendar.link_reset', {})).data.token!
+    const guesser = { headers: { 'fly-client-ip': '203.0.113.9' } }
+    for (let i = 0; i < 60; i++) {
+      const guess = `${String(i).padStart(2, '0')}${'x'.repeat(41)}`
+      expect((await app.request(`/calendar/${guess}.ics`, guesser)).status).toBe(404)
+    }
+    // The 61st guess, and even a real feed, from that address: refused before the database.
+    expect((await app.request(`/calendar/${'y'.repeat(43)}.ics`, guesser)).status).toBe(429)
+    expect((await app.request(`/calendar/${real}.ics`, guesser)).status).toBe(429)
+    // Another address reads the real feed.
+    const other = { headers: { 'fly-client-ip': '66.249.0.1' } }
+    expect((await app.request(`/calendar/${real}.ics`, other)).status).toBe(200)
   })
 
   it('answers 404 for a token that opens nothing, one too short, and a person who lost their access', async () => {
