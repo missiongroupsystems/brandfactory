@@ -1,4 +1,5 @@
 import { serveCore } from '@brandfactory/core/src/server'
+import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
 import { socialConnector } from './make'
@@ -18,6 +19,8 @@ import { accountRoutes } from './routes'
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
 const tags = tagsFromEnv()
+// The creators' monthly Instagram stats: off with CREATOR_STATS=off or no principal (creator-stats.ts).
+const stats = platforms.meta ? statsFromEnv() : undefined
 
 await serveCore((core) => {
   const signedReadUrl =
@@ -32,6 +35,7 @@ await serveCore((core) => {
     )
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
+  if (stats) startCreatorStats(creatorStats(core, platforms.meta, stats))
   return {
     connectors: {
       social: socialConnector({

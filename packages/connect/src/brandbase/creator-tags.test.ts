@@ -1,6 +1,6 @@
 import { createCore } from '@brandfactory/core/src/app'
 import { call } from '@brandfactory/core/src/run'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   creatorTags,
   DEFAULT_MODEL,
@@ -12,6 +12,10 @@ import {
 } from './creator-tags'
 import { metaApp } from './meta'
 import { testCore } from './test-core'
+import { discovery } from './discovery'
+
+// The Business Discovery counter is the server's one: a pause one test meets is not the next's.
+beforeEach(() => discovery.reset())
 
 const NOW = new Date('2026-11-24T04:00:00Z')
 const ANA = '00000000-0000-4000-8000-00000000a001'
@@ -334,6 +338,9 @@ describe('the creator tags job', () => {
     // Ana's bio was put off: she is tagged once it is read, so only Mia is tagged now.
     expect(await t.job.once()).toMatchObject({ due: 8, bios: 0, tagged: 1 })
     expect(t.bios).toHaveLength(1)
+    // Every job on the account waits the hour (discovery.ts); an hour later, the pause is over.
+    expect(discovery.paused(IG)).toBe(true)
+    discovery.reset()
     // An expired sign-in: one read, then every bio of the company counts as read, so the next
     // runs move on.
     t.state.error = 190
