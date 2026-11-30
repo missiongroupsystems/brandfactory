@@ -203,7 +203,14 @@ describe('the brand line', () => {
     fireEvent.focus(line)
     fireEvent.change(line, { target: { value: 'Something else' } })
     fireEvent.keyDown(line, { key: 'Escape' })
+    expect(line).toHaveValue('Pasta by hand, every day')
     fireEvent.blur(line)
     expect(line).toHaveValue('Pasta by hand, every day')
+
+    // A control character pasted in is a space, as the pack wants.
+    fireEvent.focus(line)
+    fireEvent.change(line, { target: { value: 'Pasta\u001bby hand' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    expect(line).toHaveValue('Pasta by hand')
   })
 })

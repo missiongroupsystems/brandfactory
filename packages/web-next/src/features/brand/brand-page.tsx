@@ -105,13 +105,12 @@ export function BrandPage() {
 /**
  * The line under the brand's name, edited in place as the Creators sidebar edits a name: a press
  * puts the cursor in it, Enter or leaving the field saves a line that changed, Escape puts the
- * saved line back. Every member of the brand's company may edit it.
+ * saved line back, and the cursor stays where it is. Every member of the brand's company may edit it.
  */
 function LineField() {
   const { brand, setLine } = useBrand()
   const [line, setText] = React.useState(brand.line)
   const field = React.useRef<HTMLTextAreaElement>(null)
-  const cancelled = React.useRef(false)
   const [editing, setEditing] = React.useState(false)
   // A line saved elsewhere (a reload after a refusal) shows once the field is not in use.
   const [saved, setSaved] = React.useState(brand.line)
@@ -126,6 +125,11 @@ function LineField() {
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [line])
+  const save = () => {
+    const next = lineOf(line)
+    setText(next)
+    if (next !== brand.line) setLine(brand.id, next)
+  }
   return (
     <textarea
       ref={field}
@@ -138,23 +142,16 @@ function LineField() {
       onFocus={() => setEditing(true)}
       onBlur={() => {
         setEditing(false)
-        if (cancelled.current) {
-          cancelled.current = false
-          setText(brand.line)
-          return
-        }
-        const next = lineOf(line)
-        setText(next)
-        if (next !== brand.line) setLine(brand.id, next)
+        save()
       }}
+      // Enter saves and Escape puts the saved line back; the cursor stays in the field.
       onKeyDown={(e) => {
         // Enter while an input method composes a word picks the word, not the save.
         if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
           e.preventDefault()
-          e.currentTarget.blur()
+          save()
         } else if (e.key === 'Escape') {
-          cancelled.current = true
-          e.currentTarget.blur()
+          setText(brand.line)
         }
       }}
       className="-mx-2 max-w-[576px] resize-none overflow-hidden rounded-[10px] bg-transparent px-2 py-1 text-[15px] leading-[1.5] text-ink-3 transition-colors outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2 focus:text-ink"
