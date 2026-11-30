@@ -86,11 +86,13 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
   const [filter, setFilter] = React.useState<InboxFilter>('all')
   const [selected, setSelected] = React.useState<string | null>(null)
   // The first paint is the desktop's (`usePhone`), which opens a message by itself: once the
-  // screen turns out to be a phone, that message closes, so the list comes first.
+  // screen turns out to be a phone, that message closes, so the list comes first. A message the
+  // person opened stays open (a tablet turned, a window made narrow).
+  const [chosen, setChosen] = React.useState(false)
   const [wasPhone, setWasPhone] = React.useState(phone)
   if (phone !== wasPhone) {
     setWasPhone(phone)
-    if (phone) setSelected(null)
+    if (phone && !chosen) setSelected(null)
   }
   const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set())
   const { open, noise } = queue(messages, done, filter)
@@ -136,7 +138,10 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
       current={current?.id === m.id}
       leaving={leaving.has(m.id)}
       sentTo={routed[m.id]}
-      onOpen={() => setSelected(m.id)}
+      onOpen={() => {
+        setSelected(m.id)
+        setChosen(true)
+      }}
     />
   )
 

@@ -77,29 +77,44 @@ describe('the inbox', () => {
     expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull()
   })
 
-  it('shows the list first once the screen turns out to be a phone', () => {
+  describe('a screen that turns out to be a phone', () => {
     // The first paint is the desktop's, which opens a message; then the phone's query matches.
     const desktop = window.matchMedia
     let phone = false
-    const listeners: Array<() => void> = []
-    window.matchMedia = () =>
-      ({
-        matches: phone,
-        addEventListener: (_: string, cb: () => void) => listeners.push(cb),
-        removeEventListener() {},
-      }) as unknown as MediaQueryList
-    try {
-      page()
-      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+    let listeners: Array<() => void> = []
+    beforeEach(() => {
+      phone = false
+      listeners = []
+      window.matchMedia = (query: string) =>
+        ({
+          matches: query === '(max-width: 767px)' && phone,
+          addEventListener: (_: string, cb: () => void) => listeners.push(cb),
+          removeEventListener() {},
+        }) as unknown as MediaQueryList
+    })
+    afterEach(() => {
+      window.matchMedia = desktop
+    })
+    const turnPhone = () =>
       act(() => {
         phone = true
         listeners.forEach((cb) => cb())
       })
+
+    it('shows the list first', () => {
+      page()
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      turnPhone()
       expect(screen.queryByRole('article', { name: /Rachel Tan/ })).toBeNull()
       expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
-    } finally {
-      window.matchMedia = desktop
-    }
+    })
+
+    it('keeps a message the person opened (a tablet turned, a window made narrow)', () => {
+      page()
+      fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
+      turnPhone()
+      expect(screen.getByRole('article', { name: /Aisha Rahman/ })).toBeInTheDocument()
+    })
   })
 
   it('writes the reply for the picked direction, then another for the next one', () => {

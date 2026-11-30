@@ -184,8 +184,7 @@ describe('editing the kit', () => {
     URL.revokeObjectURL = () => undefined
     open()
     const logos = within(screen.getByRole('region', { name: 'Logos' }))
-    const ringed = () =>
-      logos.getAllByRole('figure').map((f) => f.className.includes('0_0_0_3.5px_var(--ink)'))
+    const ringed = () => logos.getAllByRole('figure').map((f) => f.hasAttribute('data-ringed'))
     // One logo alone is the main one: no mark is needed.
     expect(ringed()).toEqual([false])
     fireEvent.change(screen.getByLabelText('Upload logos'), {

@@ -343,6 +343,7 @@ function LogoTile({
   return (
     <figure
       aria-busy={rising || undefined}
+      data-ringed={ringed || undefined}
       title={logo.name ?? undefined}
       className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${ringed ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
     >
