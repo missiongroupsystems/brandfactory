@@ -463,6 +463,8 @@ export function editEngagement(personId: string, id: string, edit: Partial<Engag
     // One the core never made (its add was refused) has nothing to change there.
     if (isNew(id) && !realId.has(id)) return
     await request('PATCH', `/roster/engagements/${realId.get(id) ?? id}`, bodyOf(edit))
+    // A brand an engagement no longer names may leave the person's brands: the core says.
+    if ('brand' in edit) void loadRoster()
   })
 }
 
@@ -474,6 +476,7 @@ export function dropEngagement(personId: string, id: string) {
   sendEngagement(personId, async () => {
     if (isNew(id) && !realId.has(id)) return
     await request('DELETE', `/roster/engagements/${realId.get(id) ?? id}`)
+    void loadRoster()
   })
 }
 
