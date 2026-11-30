@@ -150,17 +150,77 @@ describe('editing the kit', () => {
     expect(colours().getByText('Olive oil')).toBeInTheDocument()
   })
 
-  it('replaces the logo with the file the team picks', () => {
+  it('adds several logos at once, makes one the main logo, and removes another', () => {
     // jsdom has no object URLs; a stub stands in for the browser's.
-    ;(URL as { createObjectURL?: (f: Blob) => string }).createObjectURL = () => 'blob:new-logo'
+    let n = 0
+    ;(URL as { createObjectURL?: (f: Blob) => string }).createObjectURL = () => `blob:logo-${++n}`
+    URL.revokeObjectURL = () => undefined
     open()
-    const file = new File(['x'], 'casa-mark-2026.png', { type: 'image/png' })
-    fireEvent.change(screen.getByLabelText('Upload a new logo'), { target: { files: [file] } })
-    const logo = within(screen.getByRole('region', { name: 'Logo' }))
-    expect(logo.getByRole('img', { name: 'Casa Vostra logo' })).toHaveAttribute(
-      'src',
-      'blob:new-logo',
-    )
-    expect(logo.getByText('Updated today · casa-mark-2026.png')).toBeInTheDocument()
+    const picked = [
+      new File(['x'], 'casa-mono.png', { type: 'image/png' }),
+      new File(['x'], 'casa-wordmark.svg', { type: 'image/svg+xml' }),
+    ]
+    fireEvent.change(screen.getByLabelText('Upload logos'), { target: { files: picked } })
+    const logos = within(screen.getByRole('region', { name: 'Logos' }))
+    expect(logos.getAllByRole('img').map((f) => f.getAttribute('alt'))).toEqual([
+      'Casa Vostra logo, main logo',
+      'casa-mono.png',
+      'casa-wordmark.svg',
+    ])
+    expect(logos.getByRole('img', { name: 'casa-mono.png' })).toHaveAttribute('src', 'blob:logo-1')
+
+    fireEvent.click(logos.getByRole('button', { name: 'More for casa-wordmark.svg' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Make main logo' }))
+    expect(logos.getByRole('img', { name: 'casa-wordmark.svg, main logo' })).toBeInTheDocument()
+
+    fireEvent.click(logos.getByRole('button', { name: 'More for casa-mono.png' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    expect(logos.getAllByRole('figure')).toHaveLength(2)
+    expect(logos.queryByRole('img', { name: 'casa-mono.png' })).toBeNull()
+  })
+
+  it('takes a dropped file only if it is an image', () => {
+    ;(URL as { createObjectURL?: (f: Blob) => string }).createObjectURL = () => 'blob:x'
+    open()
+    const logos = within(screen.getByRole('region', { name: 'Logos' }))
+    fireEvent.change(screen.getByLabelText('Upload logos'), {
+      target: { files: [new File(['x'], 'menu.pdf', { type: 'application/pdf' })] },
+    })
+    expect(logos.getAllByRole('figure')).toHaveLength(1)
+  })
+})
+
+describe('the brand line', () => {
+  it('saves a line edited in place on Enter, and puts it back on Escape', () => {
+    open()
+    const line = screen.getByRole('textbox', { name: 'Brand line' })
+    fireEvent.focus(line)
+    fireEvent.change(line, { target: { value: '  Pasta   by hand,\nevery day ' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    fireEvent.blur(line)
+    expect(line).toHaveValue('Pasta by hand, every day')
+
+    fireEvent.focus(line)
+    fireEvent.change(line, { target: { value: 'Something else' } })
+    fireEvent.keyDown(line, { key: 'Escape' })
+    expect(line).toHaveValue('Pasta by hand, every day')
+    fireEvent.blur(line)
+    expect(line).toHaveValue('Pasta by hand, every day')
+
+    // 120 characters fit; a key past them adds nothing; a long paste is cut at 120.
+    fireEvent.change(line, { target: { value: 'x'.repeat(119) } })
+    fireEvent.change(line, { target: { value: 'x'.repeat(120) } })
+    expect(line).toHaveValue('x'.repeat(120))
+    fireEvent.change(line, { target: { value: 'x'.repeat(121) } })
+    expect(line).toHaveValue('x'.repeat(120))
+    fireEvent.change(line, { target: { value: 'y'.repeat(200) } })
+    expect(line).toHaveValue('y'.repeat(120))
+    fireEvent.keyDown(line, { key: 'Escape' })
+
+    // A control character pasted in is a space, as the pack wants.
+    fireEvent.focus(line)
+    fireEvent.change(line, { target: { value: 'Pasta\u001bby hand' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    expect(line).toHaveValue('Pasta by hand')
   })
 })

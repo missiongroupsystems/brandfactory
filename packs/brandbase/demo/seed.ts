@@ -323,7 +323,9 @@ async function seed(db: pg.Client) {
       orgId: DEMO_ORG,
       voice: kit.voice,
       colours: kit.colours,
-      logo: { src: brand.logo, name: null },
+      // The demo's logo is the kit's first and main logo, under the id migration 0033 gives it.
+      logo: brand.logo ? { id: 'logo', src: brand.logo, name: null } : { src: null, name: null },
+      logos: brand.logo ? [{ id: 'logo', src: brand.logo, name: null }] : [],
     })
     if (kit.files.length > 0) {
       await insert(

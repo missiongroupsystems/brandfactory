@@ -6,7 +6,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.79.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 1984 tests by count: 1688 pass, 296 skipped without a Postgres server.
+- **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 1984 tests by count: 1688 pass, 296 skipped without a Postgres server.
+- **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
 - **2.77.0** — 2026-11-24 — `feat/creator-tags`: creators get short topic tags (pack 1.21.0, migration `0031_influencer_tags.sql`, additive). The Creators sidebar shows them as chips to remove and add, the search finds creators by tag, and a server job asks OpenRouter (`deepseek/deepseek-v4.1-flash`) for at most six from the notes, the category and the Instagram bio, reusing the company's tags, never against a person's edit; off without `TAGS_OPENROUTER_API_KEY`, capped at `TAGS_DAILY_USD` (default $1). 1935 tests by count: 1646 pass, 289 skipped without a Postgres server.
 - **2.76.2** — 2026-11-24 — `feat/creators-list`: the Creators page is a list at every width (look A's rows; the cards are gone), with followers and brands in their own columns on a wide screen. The status filter opens on Active; saved collaborators count as active. No pack or server change. 883 web tests pass.
@@ -164,7 +165,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.79.0 — 2026-11-30
+## 2.81.0 — 2026-11-30
 
 - **Why.** The client's notes on the Creators tab: the KOL sheet's fields, filters by brand, niche
   and followers, monthly stats, no own or F&B accounts, an import of the sheet, and RSVPs as
@@ -192,6 +193,23 @@ One line each — full write-ups are under the matching `##` heading further dow
   `docs/executing/`.
 - **Tests:** 1984 tests by count: 1688 pass, 296 skipped without a Postgres server.
 
+## 2.79.0 — 2026-11-30
+
+- **Why.** The client asked to edit the brand's text on its page and to upload several logo files.
+- **Pack 1.26.0.** `brand_kits.logos` (at most 20; the kit's logo becomes the first, under the id
+  `logo`); `logo` stays the main logo. New moves `brand.line`, `kit.logo_add`, `kit.logo_main` and
+  `kit.logo_drop`, for every member of the brand's company. `kit.logo` replaces the main logo in
+  its place. A logo address must start with `http(s)://` or one `/`.
+- **Web.** The line under the brand's name is a field in place (Enter saves, Escape puts it back).
+  Logos: Upload and a drop take several images (20 MB each), shown at once and stored in the order
+  picked; equal tiles with a fine ring on the main one (the owner's pick of two looks); each tile's
+  menu has Make main logo, Download and Remove. A wide or tall main logo shows
+  whole on white in the brand's coin across the app, where it was cut.
+  An SVG is stored as a PNG of the same shape, since the core never serves an SVG as an image.
+- **Release.** Production `release` 1.26.0, then `deploy`. No loadout change for the screens.
+- **Docs.** `docs/completions/brand-edit-phases-1-to-1.md`, with its plan.
+- **Tests:** 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
+
 ## 2.78.0 — 2026-11-30
 
 - **Why.** A client could not connect Pinterest. The company keeps one Pinterest account for
@@ -212,8 +230,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   stop.
 - **Release.** Production `release` 1.25.0, then `deploy`, then the task `pinterest` to read
   Pinterest's code for the refused account.
-- **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 are held by branches not yet
-  merged (`feat/brand-edit` holds 0033 and 1.23.0). The core applies each migration not yet
+- **Numbers.** Migrations 0032 to 0034 and pack 1.22.0 to 1.24.0 (and 1.26.0) are held by branches not yet
+  merged (`feat/brand-edit` holds 0033 and 1.26.0). The core applies each migration not yet
   recorded, by name, so a gap is safe; 0035 touches only `brandbase.accounts`, so it gives the
   same result before or after them. Renumber the pack version if this merges first.
 - **Docs.** `docs/completions/pinterest-shared-phases-1-to-1.md`, with its plan.

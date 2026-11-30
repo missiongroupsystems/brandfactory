@@ -1,7 +1,7 @@
 # The Creators database: phases 1 to 4
 
 Proposal and plan: `docs/executing/creators-database-proposal.md` and `creators-database-plan.md`
-(they move here once the code is on main). Branch `feat/creators-database`, release 2.79.0, pack
+(they move here once the code is on main). Branch `feat/creators-database`, release 2.81.0, pack
 brandbase 1.28.0, migration `0034_creators_database.sql` (additive). Not merged, released or
 deployed.
 
