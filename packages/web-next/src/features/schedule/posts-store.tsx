@@ -687,11 +687,11 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
 /** A brand's line as the pack saves it: single spaces, none at either end, at most 120 characters. */
 export function lineOf(raw: string): string {
   // Whole characters: a cut through an emoji would leave half of it, which Postgres refuses.
-  // No control characters: the pack refuses them.
+  // No control character or line separator: the pack refuses them.
   return Array.from(
     raw
       // eslint-disable-next-line no-control-regex
-      .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+      .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim(),
   )

@@ -15,7 +15,7 @@ migration `0033_brand_logos.sql`.
 - **Moves.** All for every member of the brand's company (`brand.reachable` and the row rules),
   as its other settings; an outsider gets not-found.
   - `brand.line`: the line under the brand's name, at most 120 characters, no control
-    characters (C0, DEL or C1), spaces collapsed, blank allowed.
+    characters (C0, DEL, C1) or line separators, spaces collapsed, blank allowed.
   - `kit.logo_add`: one more logo under the client's id, after the others. A brand with no main
     logo gets this one. The same id again with the same address changes nothing; with another
     address it is refused (`kit.logo_id_free`, 409 `ID_TAKEN`). At 20 the update itself answers
@@ -118,6 +118,11 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     yet saved when another brand was picked was lost, now saved; a long paste with runs of spaces
     stopped early. Not changed: two `kit.logo_add` calls with one id and two addresses at once,
     since `kit.found` locks the kit first and they run one after the other.
+11. Round 11: a key typed in the middle of a full line took the last character off, now a key
+    past 120 characters adds nothing; the save on a brand switch went out with no change, now
+    only for a changed line; the line refuses U+2028 and U+2029 too; one address rule for tiles
+    and Download. Not changed: a stuck upload holds back later adds until Remove on its tile (a
+    known limit).
 
 ### Known limits
 

@@ -144,8 +144,9 @@ function LineField() {
   // React runs no blur on the way out.
   const unsaved = React.useRef<(() => void) | null>(null)
   React.useEffect(() => {
-    unsaved.current = dirty ? () => setLine(brand.id, lineOf(line)) : null
-  }, [dirty, line, brand.id, setLine])
+    unsaved.current =
+      dirty && lineOf(line) !== brand.line ? () => setLine(brand.id, lineOf(line)) : null
+  }, [dirty, line, brand.id, brand.line, setLine])
   React.useEffect(() => () => unsaved.current?.(), [])
   return (
     <textarea
@@ -155,10 +156,12 @@ function LineField() {
       aria-label="Brand line"
       placeholder="One line about the brand"
       onChange={(e) => {
-        // At most 120 characters as the pack counts them, so a long paste stops where it shows:
-        // past that, the field holds the line as it will be saved.
+        // At most 120 characters as the pack counts them: a key past that adds nothing, and a long
+        // paste into an empty field stops where it shows.
         const typed = e.target.value.replace(/[\r\n]+/g, ' ')
-        setText(Array.from(lineOf(typed + 'x')).length > 120 ? lineOf(typed) : typed)
+        if (Array.from(lineOf(typed + 'x')).length <= 120) setText(typed)
+        else if (line.trim() === '') setText(lineOf(typed))
+        else return
         setDirty(true)
       }}
       onBlur={save}
@@ -179,15 +182,12 @@ function LineField() {
 }
 
 /**
- * An address a tile draws: http(s), a path on this host, or the browser's own copy, with no control
- * character (a browser drops a tab, so `/<tab>/host` would be another host).
+ * An address a tile draws and Download opens: http(s), a path on this host, or the browser's own
+ * copy, never a script, and with no control character (a browser drops a tab, so `/<tab>/host`
+ * would be another host).
  */
 // eslint-disable-next-line no-control-regex
-const DRAWABLE = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
-
-/** An address Download may open: a file of this app, the web or the browser, never a script. */
-// eslint-disable-next-line no-control-regex
-const SAVABLE = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
+const SAFE_SRC = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
 type Look = 'a' | 'b'
 
@@ -340,7 +340,7 @@ function LogoTile({
             },
           },
         ]),
-    ...(SAVABLE.test(logo.src) ? [download] : []),
+    ...(SAFE_SRC.test(logo.src) ? [download] : []),
     {
       label: 'Remove',
       act: () => {
@@ -362,7 +362,7 @@ function LogoTile({
         style={{ inset: Math.round(size * 0.14) }}
       >
         {/* An old address that is not one the image can load (pack 1.23.0 kept it) shows nothing. */}
-        {DRAWABLE.test(logo.src) && (
+        {SAFE_SRC.test(logo.src) && (
           <Image
             src={logo.src}
             alt={main ? `${name}, main logo` : name}

@@ -971,6 +971,17 @@
           "call": "brand.line",
           "input": {
             "brand": "casa",
+            "line": "one\u2028two"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "brand.line",
+          "input": {
+            "brand": "casa",
             "line": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
           },
           "expect": {
