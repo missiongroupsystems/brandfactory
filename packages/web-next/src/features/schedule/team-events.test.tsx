@@ -141,6 +141,34 @@ describe('the event editor', () => {
     expect(coreCall('POST', '/me/calendar', undefined)?.op).toBe('calendar.link_reset')
   })
 
+  it('gives an event made one day an end after its start, never one the server refuses', () => {
+    let events: TeamEvent[] = []
+    function Probe() {
+      events = useTeamEvents('casa-vostra')
+      return null
+    }
+    render(<Probe />)
+    editor()
+    let id = ''
+    act(() => {
+      id = addTeamEvent('casa-vostra', {
+        name: 'Overnight',
+        day: '2026-10-16',
+        lastDay: '2026-10-17',
+        start: '18:00',
+        end: '10:00',
+      })
+    })
+    act(() => openTeamEvent({ brandId: 'casa-vostra', id }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove end day' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(events.find((e) => e.id === id)).toMatchObject({
+      lastDay: '2026-10-16',
+      start: '18:00',
+      end: '19:00',
+    })
+  })
+
   it('closes on Escape without a change', () => {
     editor()
     act(() => openTeamEvent({ brandId: 'casa-vostra' }))

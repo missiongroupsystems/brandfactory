@@ -4,14 +4,15 @@ import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
-import type { Brand } from '@/data/brands'
+import type { Brand, BrandId } from '@/data/brands'
 import type { CalendarEvent, Day, LayerKey, Week } from '@/data/demo'
 import { withShoots } from '@/features/shoot/model'
 import { useAllShoots } from '@/features/shoot/shoots-store'
-import { dayNumber, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
+import { dayNumber, mondayOf, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
 import { itemsOf, postTime, STAGES, type StageFilter, type StageKey } from './calendar-items'
 import { setCalendarPlace, type CalendarMode } from './calendar-view'
+import { monthView } from './month'
 import { useBrand } from './posts-store'
 import { openTeamEvent, useAllTeamEvents, withTeamEvents } from './team-events'
 
@@ -61,21 +62,38 @@ const STAGE_COLOUR: Record<string, string> = {
   failed: 'var(--fail)',
 }
 
-/** The weeks a brand's calendar draws: its posts and ideas, its shoots and its own events. */
-function useBrandWeeks(brands: Brand[]): Record<string, Week[]> {
+/**
+ * The weeks a brand's calendar draws: its posts and ideas, its shoots and its own events. A month
+ * shown that the brand's run of weeks does not reach is drawn on its own, as the one-brand
+ * calendar draws it (`monthView`).
+ */
+function useBrandWeeks(brands: Brand[], dates: string[]): Record<string, Week[]> {
   const { weeksOf } = useBrand()
   const shoots = useAllShoots()
   const team = useAllTeamEvents()
   return React.useMemo(
     () =>
       Object.fromEntries(
-        brands.map((b) => [
-          b.id,
-          withTeamEvents(withShoots(weeksOf(b.id), shoots[b.id] ?? []), team[b.id] ?? []),
-        ]),
+        brands.map((b) => {
+          const own = weeksOf(b.id)
+          const covered = new Set(own.flatMap((w) => w.days.map((d) => d.date)))
+          const months = new Map<string, { year: number; month: number }>()
+          for (const date of dates) {
+            if (covered.has(date)) continue
+            const m = monthOf(mondayOf(date))
+            months.set(`${m.year}-${m.month}`, m)
+          }
+          const drawn = [...months.values()].flatMap(
+            (m) => monthView(b.id as BrandId, m.year, m.month).weeks,
+          )
+          return [
+            b.id,
+            withTeamEvents(withShoots([...own, ...drawn], shoots[b.id] ?? []), team[b.id] ?? []),
+          ]
+        }),
       ),
     // weeksOf changes with every brand's weeks.
-    [brands, weeksOf, shoots, team],
+    [brands, weeksOf, shoots, team, dates],
   )
 }
 
@@ -100,7 +118,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
   const router = useRouter()
   const { brands, byId, setBrandId } = useBrand()
   const shoots = useAllShoots()
-  const weeks = useBrandWeeks(brands)
+  const weeks = useBrandWeeks(brands, dates)
   return React.useMemo(() => {
     const items = new Map<string, Item[]>()
     const shared = new Map<string, CalendarEvent[]>()
@@ -108,12 +126,13 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
       setBrandId(brandId as Brand['id'])
       router.push(href)
     }
-    for (const [n, b] of brands.entries()) {
+    for (const b of brands) {
       const days = byDate(weeks[b.id] ?? [])
       for (const date of dates) {
         const here = days.get(date)
         if (!here) continue
-        if (n === 0) {
+        // The city's events are every brand's: the first brand that has the day gives them.
+        if (!shared.has(date)) {
           shared.set(
             date,
             here.events.filter(

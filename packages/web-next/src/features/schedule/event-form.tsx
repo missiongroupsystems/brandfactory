@@ -10,6 +10,7 @@ import { DayPicker } from '@/features/ideate/day-picker'
 import { SHOOT_TIMES } from '@/features/shoot/model'
 import { addDays, todayDate } from '@/lib/dates'
 
+import { useCalendarPlace } from './calendar-view'
 import { useBrand } from './posts-store'
 import {
   addTeamEvent,
@@ -170,15 +171,24 @@ export function EventForm({
   const ready = draft.name.trim() !== ''
   const edit = (fields: Partial<TeamEventFields>) => setDraft((d) => ({ ...d, ...fields }))
   const free = () => ({})
-  // Another brand's event, in the all-brands view: the form says whose.
-  const other = brandId !== brand.id ? brands.find((b) => b.id === brandId) : undefined
+  // In the all-brands view, or for another brand's event, the form says whose.
+  const all = useCalendarPlace().all
+  const other = all || brandId !== brand.id ? brands.find((b) => b.id === brandId) : undefined
+  /**
+   * The hours as one day allows them: an end at or before the start, which a longer event may
+   * have, becomes an hour after the start once the event is one day.
+   */
+  const fit = (d: TeamEventFields): TeamEventFields =>
+    d.lastDay === d.day && d.start && d.end && d.end <= d.start
+      ? { ...d, end: hourAfter(d.start) }
+      : d
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
         if (!ready) return
         const lastDay = several && draft.lastDay > draft.day ? draft.lastDay : draft.day
-        onSave({ ...draft, name: draft.name.trim(), lastDay })
+        onSave(fit({ ...draft, name: draft.name.trim(), lastDay }))
       }}
       className="flex flex-col gap-4"
     >
@@ -203,7 +213,9 @@ export function EventForm({
           <DayPicker
             label="Day"
             value={draft.day}
-            onChange={(day) => edit({ day, lastDay: draft.lastDay < day ? day : draft.lastDay })}
+            onChange={(day) =>
+              setDraft((d) => fit({ ...d, day, lastDay: d.lastDay < day ? day : d.lastDay }))
+            }
             infoOf={free}
           />
           {!several && (
@@ -226,7 +238,7 @@ export function EventForm({
               <DayPicker
                 label="Last day"
                 value={draft.lastDay}
-                onChange={(lastDay) => edit({ lastDay })}
+                onChange={(lastDay) => setDraft((d) => fit({ ...d, lastDay }))}
                 infoOf={(d) => ({ disabled: d.date < draft.day })}
               />
               <button
@@ -234,7 +246,7 @@ export function EventForm({
                 aria-label="Remove end day"
                 onClick={() => {
                   setSeveral(false)
-                  edit({ lastDay: draft.day })
+                  setDraft((d) => fit({ ...d, lastDay: d.day }))
                 }}
                 className="flex size-7 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
               >

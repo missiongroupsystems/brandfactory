@@ -82,8 +82,24 @@ export function BrandSwitcher() {
         }}
         className={`flex h-9 items-center gap-2.5 rounded-[10px] whitespace-nowrap pr-3 pl-1 text-sm font-medium transition-colors hover:bg-paper ${open ? 'bg-paper' : 'bg-surface'}`}
       >
-        {all ? <Stack brandIds={brands.map((b) => b.id)} /> : <BrandMark brandId={brand.id} />}
-        <span>{all ? 'All brands' : brand.name}</span>
+        {/* A phone's calendar shows one brand, so its pill names that brand. */}
+        {all ? (
+          <>
+            <span className="max-md:hidden">
+              <Stack brandIds={brands.map((b) => b.id)} />
+            </span>
+            <span className="md:hidden">
+              <BrandMark brandId={brand.id} />
+            </span>
+            <span className="max-md:hidden">All brands</span>
+            <span className="md:hidden">{brand.name}</span>
+          </>
+        ) : (
+          <>
+            <BrandMark brandId={brand.id} />
+            <span>{brand.name}</span>
+          </>
+        )}
         <span className="-ml-0.5 text-ink-4">
           <ChevronIcon open={open} />
         </span>
