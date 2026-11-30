@@ -110,17 +110,17 @@ describe('the inbox', () => {
     })
 
     it('closes a message the desktop opened by itself after one the person opened', () => {
-      // A phone, the person opens a message and goes back; the screen widens, the desktop
-      // opens the first message by itself; the screen narrows again: the list comes back.
-      phone = true
+      // The person opens a message and replies; the desktop opens the next one by itself; the
+      // screen narrows: the list comes back.
       page()
       fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))
-      fireEvent.click(screen.getByRole('button', { name: /^Inbox$|Back/ }))
+      pick(0)
+      fireEvent.click(send())
       act(() => {
-        phone = false
-        listeners.forEach((cb) => cb())
+        vi.advanceTimersByTime(2000)
       })
-      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      expect(screen.getByRole('article')).toBeInTheDocument()
+      expect(screen.queryByRole('article', { name: /Aisha Rahman/ })).toBeNull()
       turnPhone()
       expect(screen.queryByRole('article')).toBeNull()
     })
