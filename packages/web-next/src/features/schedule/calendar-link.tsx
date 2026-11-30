@@ -159,7 +159,7 @@ export function CalendarLink() {
             value={link.url}
             aria-label="Calendar link"
             onFocus={(e) => e.currentTarget.select()}
-            className="h-9 min-w-0 flex-1 rounded-full bg-surface px-3.5 font-mono text-[11.5px] text-ink-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ink)]"
+            className="h-9 min-w-0 flex-1 rounded-full bg-surface px-3.5 font-mono text-[11.5px] text-ellipsis text-ink-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ink)]"
           />
           <button type="button" onClick={() => void copy(link.url)} className={PRIMARY}>
             {copied ? 'Copied' : 'Copy'}

@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.81.1** — 2026-11-30 — `fix/visual-pass`: a visual pass of Schedule, Ideas, Creators, the brand page, Feed, Inbox and Connections at 1440 and 1024 px, on a Pixel 7 and an iPhone 15. Eight small fixes: the Inbox on a phone opens on its list, a moodboard pin's and an idea card's last line wraps instead of cutting the day, the engagement's Brand menu has the app's chevron, the Creators filters on a phone are as wide as their text, one logo alone has no main-logo ring, the all-brands day view's events are as wide as their name, the calendar link ends in an ellipsis, and Delete lines up with the form. No pack or server change. 2070 tests by count: 1758 pass, 312 skipped without a Postgres server.
 - **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 2068 tests by count: 1756 pass, 312 skipped without a Postgres server.
 - **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; the owner's pick of three looks: a grid of days), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 2025 tests by count: 1720 pass, 305 skipped without a Postgres server.
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
@@ -165,6 +166,24 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.81.1 — 2026-11-30
+
+- **Why.** The final visual pass after #51 to #54: every screen clean, with no cut-off text, no
+  empty boxes and no marks the person does not need.
+- **Inbox.** On a phone the first paint is the desktop's, which opened the first message by
+  itself; the page now closes it once the phone's query matches, so the list comes first.
+- **Ideas.** A moodboard pin's account and "In plan · 23 Oct" share one line when they fit and
+  wrap when they do not, where the account was cut to "Pasta s…". An idea card's status and
+  format do the same, and its source line wraps.
+- **Creators.** The engagement form's Brand menu draws the app's own chevron (it showed the
+  system's grey box on iOS). On a phone each filter is as wide as its text (`field-sizing`), so
+  "Any niche" no longer fills the row and pushes the next filter off screen.
+- **Brand page.** The main-logo ring shows only beside another logo.
+- **Schedule.** The all-brands day view's events are as wide as their name, not the whole list;
+  a long calendar link ends in an ellipsis; the event form's Delete lines up with its fields.
+- **Screens.** Before and after screenshots for each fix are in the PR.
+- **Tests:** 2070 tests by count: 1758 pass, 312 skipped without a Postgres server.
 
 ## 2.81.0 — 2026-11-30
 

@@ -392,19 +392,22 @@ function IdeaView({
         <span className="flex flex-col gap-1.5 px-0.5">
           <span className={HOOK}>{card.hook}</span>
           {source && (
-            <span className="truncate text-[12px]" style={{ color: source.colour }}>
+            <span className="text-[12px] leading-[1.35]" style={{ color: source.colour }}>
               {source.text}
             </span>
           )}
-          <span className="flex items-center gap-2 text-[12px] text-ink-4">
-            <span
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ background: statusColour(status) }}
-            />
-            <span className="truncate">
-              {[STATUS_LABEL[status], label].filter(Boolean).join(' · ')}
+          {/* A narrow card puts the format on a line of its own, not the day cut short. */}
+          <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px] text-ink-4">
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className="size-1.5 shrink-0 rounded-full"
+                style={{ background: statusColour(status) }}
+              />
+              <span className="truncate">
+                {[STATUS_LABEL[status], label].filter(Boolean).join(' · ')}
+              </span>
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-1">
+            <span className="flex shrink-0 items-center gap-1">
               <FormatIcon format={card.format} size={10} />
               {FORMAT_LABEL[card.format]}
             </span>
@@ -1752,25 +1755,26 @@ function Masonry({
                 )}
                 <span className="flex flex-col gap-1.5 px-1">
                   <span className="text-[13px] leading-[1.3] text-ink">{ref.borrow}</span>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      title={PLATFORM_NAME[ref.platform]}
-                      className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface"
-                    >
-                      <PlatformLogo platform={ref.platform} size={12} brand />
+                  {/* A narrow column puts "In plan" on a line of its own, not cut. */}
+                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        title={PLATFORM_NAME[ref.platform]}
+                        className="flex size-[22px] shrink-0 items-center justify-center rounded-full bg-surface"
+                      >
+                        <PlatformLogo platform={ref.platform} size={12} brand />
+                      </span>
+                      <span className="truncate text-[12px] text-ink-2">
+                        {ref.addedBy ? (
+                          <span className="text-ink-4">
+                            Added by <span className="text-ink-2">{ref.addedBy}</span>
+                          </span>
+                        ) : (
+                          ref.account
+                        )}
+                      </span>
                     </span>
-                    <span className="truncate text-[12px] text-ink-2">
-                      {ref.addedBy ? (
-                        <span className="text-ink-4">
-                          Added by <span className="text-ink-2">{ref.addedBy}</span>
-                        </span>
-                      ) : (
-                        ref.account
-                      )}
-                    </span>
-                    {used && (
-                      <span className="ml-auto shrink-0 text-[11.5px] text-ink-4">{used}</span>
-                    )}
+                    {used && <span className="shrink-0 text-[11.5px] text-ink-4">{used}</span>}
                   </span>
                 </span>
               </div>

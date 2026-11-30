@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
-import { ArrowUpRightIcon, CloseIcon, PencilIcon, PlusIcon } from '@/components/icons'
+import { ArrowUpRightIcon, ChevronIcon, CloseIcon, PencilIcon, PlusIcon } from '@/components/icons'
 import { PlatformLogo } from '@/components/platform-logos'
 import type {
   Contact,
@@ -755,19 +755,25 @@ function EngagementForm({
           }
           className="h-8 min-w-0 rounded-[8px] bg-page px-2 text-[13.5px] text-ink outline-none"
         />
-        <select
-          aria-label="Brand"
-          value={e.brand ?? ''}
-          onChange={(x) => edit({ brand: x.target.value || null })}
-          className="h-8 min-w-0 cursor-pointer rounded-[8px] bg-page px-2 text-[13.5px] text-ink outline-none"
-        >
-          <option value="">No brand</option>
-          {brands.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </select>
+        {/* The app's own chevron: the system's select looks different in each browser. */}
+        <span className="relative flex min-w-0 items-center">
+          <select
+            aria-label="Brand"
+            value={e.brand ?? ''}
+            onChange={(x) => edit({ brand: x.target.value || null })}
+            className="h-8 w-full min-w-0 cursor-pointer appearance-none truncate rounded-[8px] bg-page pr-7 pl-2 text-[13.5px] text-ink outline-none"
+          >
+            <option value="">No brand</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          <span className="pointer-events-none absolute right-2.5 text-ink-4">
+            <ChevronIcon size={9} />
+          </span>
+        </span>
       </div>
       <Many label="Kind" options={KINDS} value={e.kinds} onChange={(kinds) => edit({ kinds })} />
       <div className="flex flex-col gap-1.5">

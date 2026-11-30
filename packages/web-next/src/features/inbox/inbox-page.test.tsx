@@ -77,6 +77,31 @@ describe('the inbox', () => {
     expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull()
   })
 
+  it('shows the list first once the screen turns out to be a phone', () => {
+    // The first paint is the desktop's, which opens a message; then the phone's query matches.
+    const desktop = window.matchMedia
+    let phone = false
+    const listeners: Array<() => void> = []
+    window.matchMedia = () =>
+      ({
+        matches: phone,
+        addEventListener: (_: string, cb: () => void) => listeners.push(cb),
+        removeEventListener() {},
+      }) as unknown as MediaQueryList
+    try {
+      page()
+      expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeInTheDocument()
+      act(() => {
+        phone = true
+        listeners.forEach((cb) => cb())
+      })
+      expect(screen.queryByRole('article', { name: /Rachel Tan/ })).toBeNull()
+      expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
+    } finally {
+      window.matchMedia = desktop
+    }
+  })
+
   it('writes the reply for the picked direction, then another for the next one', () => {
     page()
     fireEvent.click(directions()[0]!)

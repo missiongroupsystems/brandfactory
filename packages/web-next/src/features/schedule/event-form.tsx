@@ -340,7 +340,7 @@ export function EventForm({
           <button
             type="button"
             onClick={onDelete}
-            className="h-9 rounded-full px-1 text-[13px] text-fail-ink transition-opacity hover:opacity-75"
+            className="-ml-1 h-9 rounded-full px-1 text-[13px] text-fail-ink transition-opacity hover:opacity-75"
           >
             Delete
           </button>

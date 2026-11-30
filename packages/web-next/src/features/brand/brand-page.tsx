@@ -272,7 +272,12 @@ function LogoSection() {
           )}
           {kit.logos.map((l) => (
             <li key={l.id}>
-              <LogoTile logo={l} main={l === main} onRemoved={focusUpload} />
+              <LogoTile
+                logo={l}
+                main={l === main}
+                ringed={l === main && kit.logos.length > 1}
+                onRemoved={focusUpload}
+              />
             </li>
           ))}
         </ul>
@@ -283,15 +288,18 @@ function LogoSection() {
 
 /**
  * One logo on its own tile, whole (`contain`), with its menu at the top right on hover or focus.
- * The main logo carries a fine ring.
+ * The main logo carries a fine ring, once there are others for it to stand out from.
  */
 function LogoTile({
   logo,
   main,
+  ringed,
   onRemoved,
 }: {
   logo: KitLogo
   main: boolean
+  /** The main logo among several: one logo alone is the main one without a mark. */
+  ringed: boolean
   /** After Remove or Make main logo: the menu (or the tile) goes, so the focus goes elsewhere. */
   onRemoved: () => void
 }) {
@@ -336,7 +344,7 @@ function LogoTile({
     <figure
       aria-busy={rising || undefined}
       title={logo.name ?? undefined}
-      className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
+      className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${ringed ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
     >
       <span
         className={`absolute inset-[17px] overflow-hidden transition-opacity duration-300 ${rising ? 'opacity-40' : ''}`}
