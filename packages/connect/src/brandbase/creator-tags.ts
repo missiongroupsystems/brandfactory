@@ -230,7 +230,7 @@ export function creatorTags(
    */
   async function bioOf(from: { igId: string; token: string }, handle: string) {
     // Another job met Meta's rate limit on this account within the hour: as a limit here.
-    if (!calls.note(from.igId)) throw new MetaError('paused after a rate limit', 4)
+    if (!calls.note(from.igId, 'tags')) throw new MetaError('paused after a rate limit', 4)
     try {
       const got = await meta!.graph<{ business_discovery?: { biography?: unknown } }>(
         `/${from.igId}`,
@@ -244,7 +244,7 @@ export function creatorTags(
     } catch (err) {
       if (err instanceof MetaReconnect) throw err
       if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {
-        calls.pause(from.igId)
+        calls.pause(from.igId, err.code)
         throw err
       }
       // Meta's own answer that there is no bio to read: read, none found.

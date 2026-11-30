@@ -1033,6 +1033,51 @@
           }
         },
         {
+          "sql": "update brandbase.influencer_accounts set followers = null, engagement = null, stats_at = null, stats_by = null where handle = 'chloeeats'"
+        },
+        {
+          "call": "influencer.sheet_row",
+          "input": {
+            "org": "co-a",
+            "name": "Chloe Tan",
+            "accounts": [
+              {
+                "platform": "xiaohongshu",
+                "handle": "chloe.xhs",
+                "followers": 1
+              },
+              {
+                "platform": "instagram",
+                "handle": "chloeeats",
+                "followers": 2
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "made": false
+            }
+          }
+        },
+        {
+          "sql": "select handle, followers::int, stats_by from brandbase.influencer_accounts where handle in ('chloe.xhs', 'chloeeats') order by handle",
+          "expect": {
+            "rows": [
+              {
+                "handle": "chloe.xhs",
+                "followers": 1200,
+                "stats_by": "sheet"
+              },
+              {
+                "handle": "chloeeats",
+                "followers": 2,
+                "stats_by": "sheet"
+              }
+            ]
+          }
+        },
+        {
           "call": "influencer.sheet_row",
           "input": {
             "org": "co-a",

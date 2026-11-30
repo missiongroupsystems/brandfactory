@@ -133,7 +133,7 @@ export function creatorStats(
         continue
       }
       if (!USERNAME.test(d.handle)) continue
-      if (waiting.has(d.orgId) || !calls.take(reader.igId, share)) {
+      if (waiting.has(d.orgId) || !calls.take(reader.igId, share, 'stats')) {
         waiting.add(d.orgId)
         counts.later++
         continue
@@ -174,7 +174,7 @@ export function creatorStats(
           continue
         }
         if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {
-          calls.pause(reader.igId)
+          calls.pause(reader.igId, err.code)
           waiting.add(d.orgId)
           counts.later++
           continue

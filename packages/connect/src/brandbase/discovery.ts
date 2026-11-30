@@ -8,57 +8,66 @@ import { type MetaApp } from './meta'
  * limit (about 200 calls), which the brand's own reads (the Inbox, the Feed) share, so:
  *
  * - a job that meets Meta's rate limit pauses every job on that account for an hour (`pause`);
- * - a job may hold a share of the account's calls in the last hour (`take` with a cap), so the
- *   brand's own reads keep the rest.
+ *   Meta's application limit (code 4) pauses every account;
+ * - a job may hold a share of an account's calls in the last hour (`take` with a cap, its own
+ *   calls only), so the other jobs and the brand's own reads keep the rest.
  *
  * The counts live in the process: Fly runs one machine, and a restart starts them at zero.
  */
 
 const HOUR_MS = 60 * 60_000
+/** Meta's code for its application-wide rate limit: every account waits. */
+const APP_LIMIT = 4
 
 export interface Discovery {
-  /** False while a rate limit on the account holds; otherwise counts one call. */
-  note(igId: string): boolean
-  /** Counts one call if the account is not paused and has fewer than `cap` calls this hour. */
-  take(igId: string, cap: number): boolean
-  /** Meta answered with a rate limit: no job reads through the account for an hour. */
-  pause(igId: string): void
+  /** False while a rate limit on the account holds; otherwise counts one call of `job`. */
+  note(igId: string, job?: string): boolean
+  /** Counts one call of `job` if the account is not paused and the job made fewer than `cap`. */
+  take(igId: string, cap: number, job?: string): boolean
+  /** Meta answered with a rate limit (its code): no job reads through the account for an hour. */
+  pause(igId: string, code?: number | null): void
   paused(igId: string): boolean
-  /** The account's calls in the last hour, from every job. */
-  used(igId: string): number
+  /** The account's calls in the last hour, of one job or of every job. */
+  used(igId: string, job?: string): number
   /** Forgets every count and pause, for tests. */
   reset(): void
 }
 
 export function discoveryCounter(now: () => number = Date.now): Discovery {
-  const calls = new Map<string, number[]>()
+  /** Each call's time and job, by account. */
+  const calls = new Map<string, Array<{ at: number; job: string }>>()
   const until = new Map<string, number>()
+  let everyUntil = 0
   const recent = (igId: string) => {
     const from = now() - HOUR_MS
-    const list = (calls.get(igId) ?? []).filter((t) => t > from)
+    const list = (calls.get(igId) ?? []).filter((c) => c.at > from)
     calls.set(igId, list)
     return list
   }
-  const paused = (igId: string) => (until.get(igId) ?? 0) > now()
+  const paused = (igId: string) => everyUntil > now() || (until.get(igId) ?? 0) > now()
+  const used = (igId: string, job?: string) =>
+    recent(igId).filter((c) => job === undefined || c.job === job).length
   return {
-    note(igId) {
+    note(igId, job = 'other') {
       if (paused(igId)) return false
-      recent(igId).push(now())
+      recent(igId).push({ at: now(), job })
       return true
     },
-    take(igId, cap) {
-      if (paused(igId) || recent(igId).length >= cap) return false
-      recent(igId).push(now())
+    take(igId, cap, job = 'other') {
+      if (paused(igId) || used(igId, job) >= cap) return false
+      recent(igId).push({ at: now(), job })
       return true
     },
-    pause(igId) {
+    pause(igId, code) {
+      if (code === APP_LIMIT) everyUntil = now() + HOUR_MS
       until.set(igId, now() + HOUR_MS)
     },
     paused,
-    used: (igId) => recent(igId).length,
+    used,
     reset() {
       calls.clear()
       until.clear()
+      everyUntil = 0
     },
   }
 }

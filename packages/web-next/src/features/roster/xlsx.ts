@@ -82,6 +82,20 @@ export async function readXlsx(bytes: Uint8Array): Promise<Table[]> {
       .map((t) => t.textContent ?? '')
       .join(''),
   )
+  // The cell styles that show a number as a percent: Excel's own 9 and 10, or a format of the
+  // file's own with a "%" outside quotes.
+  const styles = xml((await text('xl/styles.xml')) ?? '<styleSheet/>')
+  const percentFormats = new Set([9, 10])
+  for (const f of all(styles, 'numFmt')) {
+    const code = (f.getAttribute('formatCode') ?? '').replace(/"[^"]*"/g, '')
+    if (code.includes('%')) percentFormats.add(Number(f.getAttribute('numFmtId')))
+  }
+  const xfs = all(styles, 'cellXfs')[0]
+  const percent = new Set(
+    (xfs ? [...xfs.children].filter((x) => x.localName === 'xf') : []).flatMap((x, i) =>
+      percentFormats.has(Number(x.getAttribute('numFmtId') ?? 0)) ? [i] : [],
+    ),
+  )
   const tables: Table[] = []
   for (const sheet of all(xml(workbook), 'sheet')) {
     const id =
@@ -113,8 +127,14 @@ export async function readXlsx(bytes: Uint8Array): Promise<Table[]> {
                 ? v === '1'
                   ? 'TRUE'
                   : 'FALSE'
-                : v
+                : // A number shown as a percent is kept as Excel shows it: 0.024 is "2.4%".
+                  percent.has(Number(c.getAttribute('s') ?? -1)) &&
+                    v !== '' &&
+                    Number.isFinite(Number(v))
+                  ? `${Math.round(Number(v) * 1e6) / 1e4}%`
+                  : v
       }
+      if (at >= MAX_ROWS) break
       // Rows Excel skipped stay empty, so a row's number in the file is kept.
       while (rows.length < at) rows.push([])
       rows.push(Array.from(cells, (c) => c ?? ''))

@@ -156,33 +156,14 @@ export function numberOf(raw: string): number | null {
   return Number.isFinite(n) ? Math.round(n) : null
 }
 
-/**
- * "2.4%" or "2.4" → 2.4, in percent. `fraction`: the column holds fractions of one, as Excel keeps
- * a cell formatted as a percent (0.024 → 2.4); `fractionColumn` tells.
- */
-export function rateOf(raw: string, fraction = false): number | null {
+/** "2.4%" or "2.4" → 2.4, in percent. An XLSX percent cell comes as "2.4%" (xlsx.ts). */
+export function rateOf(raw: string): number | null {
   const t = raw.trim().replace(/,/g, '.')
-  const m = /^(\d+(?:\.\d+)?)\s*(%)?$/.exec(t)
+  const m = /^(\d+(?:\.\d+)?)\s*%?$/.exec(t)
   if (!m) return null
-  let n = Number(m[1])
-  if (fraction && !m[2]) n *= 100
+  const n = Number(m[1])
   if (!Number.isFinite(n) || n > 999) return null
   return Math.round(n * 100) / 100
-}
-
-/**
- * Whether a rate column holds fractions of one: no cell says "%", every value is at most 1, and
- * one has three decimals or more (Excel's 0.0245 for 2.45%). A column of rates typed by hand, as
- * "0.8" for 0.8%, has fewer.
- */
-export function fractionColumn(cells: string[]): boolean {
-  const values = cells.map((c) => c.trim()).filter(Boolean)
-  if (values.length === 0 || values.some((v) => v.includes('%'))) return false
-  const numbers = values.map((v) => Number(v.replace(/,/g, '.')))
-  return (
-    numbers.every((n) => Number.isFinite(n) && n <= 1) &&
-    values.some((v) => /\.\d{3,}$/.test(v.replace(/,/g, '.')))
-  )
 }
 
 /** Engagements with one key each: a second of the same key is named `<key>-2`, and so on. */
@@ -336,6 +317,8 @@ export interface SheetCreator {
   /** Where it is in the file, for the team: "Master, row 4". */
   where: string
   problems: string[]
+  /** The tab's layout: a master row's fields win over a paid row's. */
+  layout: Layout
 }
 
 const PLATFORMS: Array<[string, RosterAccount['platform']]> = [
@@ -367,13 +350,6 @@ export function creatorsOf(
   })
   const out: SheetCreator[] = []
   const byHandle = new Map<string, SheetCreator>()
-  // Each rate column is read once as a whole: fractions of one, or percents.
-  const fraction = new Map(
-    PLATFORMS.map(([f]) => [
-      f,
-      col.has(`${f}Er`) && fractionColumn(body.map((r) => r[col.get(`${f}Er`)!] ?? '')),
-    ]),
-  )
   body.forEach((cells, n) => {
     const get = (f: string) => (col.has(f) ? (cells[col.get(f)!] ?? '').trim() : '')
     const problems: string[] = []
@@ -384,7 +360,7 @@ export function creatorsOf(
       if (raw && !handle) problems.push(`${raw} is no handle`)
       if (!handle) continue
       const followers = numberOf(get(`${f}Followers`))
-      const engagement = rateOf(get(`${f}Er`), fraction.get(f))
+      const engagement = rateOf(get(`${f}Er`))
       accounts.push({
         platform,
         handle,
@@ -477,7 +453,7 @@ export function creatorsOf(
       had.problems.push(...problems)
       return
     }
-    const creator = { row, where: `${table.name}, row ${top + n + 2}`, problems }
+    const creator = { row, where: `${table.name}, row ${top + n + 2}`, problems, layout }
     if (ig) byHandle.set(ig, creator)
     out.push(creator)
   })
@@ -501,9 +477,19 @@ export function creatorsOfTables(
       out.push(c)
       continue
     }
-    // The master's fields stay; the other's engagements and anything the master lacks join it.
+    // A master row's fields win, in whichever tab order; the other's engagements, the accounts
+    // and the fields the master lacks join it.
+    const [main, other] = c.layout === 'master' && had.layout !== 'master' ? [c, had] : [had, c]
+    const accounts = [
+      ...main.row.accounts,
+      ...other.row.accounts.filter(
+        (a) => !main.row.accounts.some((m) => m.platform === a.platform && m.handle === a.handle),
+      ),
+    ].slice(0, 10)
     const engagements = uniqueKeys([...(had.row.engagements ?? []), ...(c.row.engagements ?? [])])
-    had.row = { ...c.row, ...stripEmpty(had.row), engagements }
+    had.row = { ...stripEmpty(other.row), ...stripEmpty(main.row), accounts, engagements }
+    had.where = main.where
+    had.layout = main.layout
     had.problems.push(...c.problems)
   }
   return out
@@ -541,12 +527,15 @@ export function previewOf(
     const isHidden = row.accounts.some((a) => hidden.has(hiddenKey(row.org, a.platform, a.handle)))
     if (isHidden) return { ...c, action: 'hidden', changes: [], person: null }
     const ours = roster.filter((p) => p.orgId === row.org)
+    // As the core finds them: the holder of the first of the row's accounts someone holds.
     const person =
-      ours.find((p) =>
-        row.accounts.some((g) =>
-          p.accounts.some((a) => a.platform === g.platform && a.handle === g.handle),
-        ),
-      ) ?? (row.sheet_id ? ours.find((p) => p.sheetId === row.sheet_id) : undefined)
+      row.accounts
+        .map((g) =>
+          ours.find((p) =>
+            p.accounts.some((a) => a.platform === g.platform && a.handle === g.handle),
+          ),
+        )
+        .find(Boolean) ?? (row.sheet_id ? ours.find((p) => p.sheetId === row.sheet_id) : undefined)
     if (!person) return { ...c, action: 'add', changes: [], person: null }
     const changes: string[] = []
     for (const g of row.accounts) {

@@ -8,7 +8,6 @@ import {
   brandOf,
   creatorsOfTables,
   dateOf,
-  fractionColumn,
   handleOf,
   layoutOf,
   numberOf,
@@ -53,18 +52,8 @@ describe('the KOL sheet', () => {
 
   it('reads numbers, rates, dates, yes and no, handles and brand codes as the team writes them', () => {
     expect(['41,200', '12K', '1.2m', 'n/a'].map(numberOf)).toEqual([41200, 12000, 1_200_000, null])
-    expect(['2.4%', '5.1', '0.024', '0.25', 'x'].map((r) => rateOf(r))).toEqual([
-      2.4,
-      5.1,
-      0.02,
-      0.25,
-      null,
-    ])
-    expect(rateOf('0.024', true)).toBe(2.4)
-    // Excel's percent cells are fractions of one; rates typed by hand are percents.
-    expect(fractionColumn(['0.0245', '0.31', ''])).toBe(true)
-    expect(fractionColumn(['0.8', '0.25'])).toBe(false)
-    expect(fractionColumn(['0.0245', '2.4%'])).toBe(false)
+    // A rate is in percent; an XLSX percent cell comes as "3%" (xlsx.ts).
+    expect(['2.4%', '5.1', '0.25', 'x'].map(rateOf)).toEqual([2.4, 5.1, 0.25, null])
     expect(uniqueKeys([{ key: 'a' }, { key: 'b' }, { key: 'a' }])).toEqual([
       { key: 'a' },
       { key: 'b' },
@@ -152,6 +141,24 @@ describe('the KOL sheet', () => {
     // The same row gives the same key, so a second import writes over its engagement.
     const again = creatorsOfTables([{ name: 'P', rows: parseCsv(PAID) }], 'co', BRANDS)
     expect(again[1]!.row.engagements![0]!.key).toBe(fresh!.row.engagements![0]!.key)
+  })
+
+  it('keeps the master row’s fields whatever the order of the tabs', () => {
+    const [clara] = creatorsOfTables(
+      [
+        { name: 'Paid KOL Engagements', rows: parseCsv(PAID) },
+        { name: 'Master', rows: parseCsv(MASTER) },
+      ],
+      'co',
+      BRANDS,
+    )
+    expect(clara!.row).toMatchObject({ name: 'Clara Goh', sheet_id: 'KOL-1', country: 'Singapore' })
+    expect(clara!.row.accounts.map((a) => [a.handle, a.followers])).toEqual([
+      ['claraeats', 41200],
+      ['clara.tt', 12000],
+    ])
+    expect(clara!.where).toBe('Master, row 2')
+    expect(clara!.row.engagements).toHaveLength(2)
   })
 
   it('previews by handle: new, updated with what, unchanged, and not creators left out', () => {
@@ -297,9 +304,10 @@ describe('an XLSX file', () => {
       'xl/workbook.xml': `<workbook ${ns}><sheets><sheet name="KOL Master Database" sheetId="1" r:id="rId1"/><sheet name="Paid" sheetId="2" r:id="rId2"/></sheets></workbook>`,
       'xl/_rels/workbook.xml.rels':
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
+      'xl/styles.xml': `<styleSheet ${ns}><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0&quot;x&quot;"/></numFmts><cellXfs count="3"><xf numFmtId="0"/><xf numFmtId="10"/><xf numFmtId="164"/></cellXfs></styleSheet>`,
       'xl/sharedStrings.xml': `<sst ${ns}><si><t>First Name</t></si><si><r><t>IG </t></r><r><t>handle</t></r></si><si><t>Clara</t></si></sst>`,
       'xl/worksheets/sheet1.xml': `<worksheet ${ns}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="D1" t="inlineStr"><is><t>Stats last updated</t></is></c></row><row r="3"><c r="A3" t="s"><v>2</v></c><c r="B3" t="str"><v>claraeats</v></c><c r="D3"><v>45931</v></c></row></sheetData></worksheet>`,
-      'xl/worksheets/sheet2.xml': `<worksheet ${ns}><sheetData><row r="1"><c r="A1" t="b"><v>1</v></c></row></sheetData></worksheet>`,
+      'xl/worksheets/sheet2.xml': `<worksheet ${ns}><sheetData><row r="1"><c r="A1" t="b"><v>1</v></c><c r="B1" s="1"><v>0.024</v></c><c r="C1" s="2"><v>0.5</v></c></row></sheetData></worksheet>`,
     })
     const tables = await readXlsx(bytes)
     expect(tables).toEqual([
@@ -311,7 +319,8 @@ describe('an XLSX file', () => {
           ['Clara', 'claraeats', '', '45931'],
         ],
       },
-      { name: 'Paid', rows: [['TRUE']] },
+      // A percent cell is read as Excel shows it; another number stays as it is.
+      { name: 'Paid', rows: [['TRUE', '2.4%', '0.5']] },
     ])
     const [clara] = creatorsOfTables(tables, 'co', BRANDS)
     expect(clara!.row).toMatchObject({ name: 'Clara', stats_at: '2025-10-01' })

@@ -89,6 +89,28 @@ describe('the creator stats settings', () => {
   })
 })
 
+describe('the Business Discovery counter', () => {
+  it("caps a job's own calls, and pauses every account at Meta's application limit", () => {
+    let at = 0
+    const c = discoveryCounter(() => at)
+    expect(c.note('a', 'pictures')).toBe(true)
+    expect(c.note('a', 'pictures')).toBe(true)
+    // The picture run's calls are not the stats job's share.
+    expect(c.take('a', 1, 'stats')).toBe(true)
+    expect(c.take('a', 1, 'stats')).toBe(false)
+    expect(c.used('a')).toBe(3)
+    at += 61 * 60_000
+    expect(c.take('a', 1, 'stats')).toBe(true)
+    // A limit on one account pauses that account; the application limit (4) pauses every one.
+    c.pause('a', 80002)
+    expect([c.paused('a'), c.paused('b')]).toEqual([true, false])
+    c.pause('a', 4)
+    expect(c.note('b', 'tags')).toBe(false)
+    at += 61 * 60_000
+    expect(c.note('b', 'tags')).toBe(true)
+  })
+})
+
 describe('the engagement rate', () => {
   it("is the posts' mean likes and comments over the followers, in percent", () => {
     const media = [

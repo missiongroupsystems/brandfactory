@@ -280,7 +280,7 @@ export function rosterPictureRoutes(
       if (n > 0) await sleep(gapMs)
       if (!USERNAME.test(account.handle)) continue
       // Another job met Meta's rate limit on this account within the hour: the run waits too.
-      if (!calls.note(from.igId)) {
+      if (!calls.note(from.igId, 'pictures')) {
         run.stopped = 'rate limit'
         return
       }
@@ -299,7 +299,7 @@ export function rosterPictureRoutes(
           return
         }
         if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {
-          calls.pause(from.igId)
+          calls.pause(from.igId, err.code)
           run.stopped = 'rate limit'
           return
         }
