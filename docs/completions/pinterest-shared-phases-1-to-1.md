@@ -42,6 +42,12 @@ Playwright at 1440 px on a local core (pack 1.25.0 migrated on Postgres 16) with
 client saw it, the refused read with its two actions, a failed Connect again with its reason, and
 Try again showing the boards.
 
+### Numbers
+
+Migration 0035 and pack 1.25.0: 0032 to 0034 and 1.22.0 to 1.24.0 are held by branches not yet
+merged. The core applies every migration not yet recorded, by name, so the gap is safe, and 0035
+touches only `brandbase.accounts`, so its result is the same before or after them.
+
 ### Not known yet
 
 - Why Pinterest refuses the one account. Likely the app's Trial access (an account other than the
