@@ -42,6 +42,11 @@
       "status": 409,
       "code": "BUSY",
       "message": "another change to this creator's accounts came first: try again"
+    },
+    "influencer_engagements_brand": {
+      "status": 409,
+      "code": "BRAND_ELSEWHERE",
+      "message": "the brand belongs to another company than the person's"
     }
   },
   "scheduler": {

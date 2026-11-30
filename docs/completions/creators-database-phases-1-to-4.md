@@ -106,9 +106,9 @@ deployed.
   for 7 seconds. "Not creators" in the status filter lists them, with "Show as a creator again".
   The company's own accounts stay hidden.
 - Look A, the owner's pick of three (B, a filter menu and tabs, and C, a wide two-column panel,
-  are gone, with `?look=`). On a laptop the search, the five menus (one width each) and "Import
-  sheet" sit in one row; on a phone the search has its own line, the menus a row that scrolls
-  sideways, and "Import sheet" sits by the title. The panel is one column: the name and tags, the
+  are gone, with `?look=`). From 1280 px the search, the five menus (one width each) and "Import
+  sheet" sit in one row. Below that, the search has its own line, the menus a row under it (which
+  scrolls sideways on a phone), and "Import sheet" sits by the title. The panel is one column: the name and tags, the
   status, categories and the sheet's fields (no title), accounts, engagements, brands, contact,
   notes. An empty field waits behind one "Add details" or "Add contact" line; a section with
   nothing (brands) is left out.

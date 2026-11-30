@@ -76,8 +76,8 @@ import {
  * An account marked "Not a creator", or one of the company's own, is left out; the status filter's
  * last choice lists them, to take the mark away.
  *
- * On a laptop the search, the five menus and "Import sheet" sit in one row; on a phone the search
- * has its own line and the menus a row that scrolls sideways.
+ * From 1280 px the search, the five menus and "Import sheet" sit in one row; below that the search
+ * has its own line, the menus a row that scrolls sideways when narrow, and the import is by the title.
  */
 
 type Entry = { kind: 'person'; p: RosterPerson } | { kind: 'handle'; h: SavedHandle }
@@ -216,9 +216,9 @@ export function RosterPage() {
                 {loaded ? count : ''}
               </span>
             </h1>
-            {/* On a phone the import sits by the title; on a laptop, at the end of the row. */}
+            {/* Below 1280 px the import sits by the title; above, at the end of the row. */}
             {company && (
-              <span className="md:hidden">
+              <span className="xl:hidden">
                 <button
                   type="button"
                   onClick={() => {
@@ -233,8 +233,9 @@ export function RosterPage() {
               </span>
             )}
           </div>
-          {/* One row on a laptop: the search takes what the menus, of one width, leave. */}
-          <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch">
+          {/* One row on a wide screen: the search takes what the menus, of one width, leave. Below
+              that, the search has its own line and the menus a row under it. */}
+          <div className="flex items-center gap-2 max-xl:flex-col max-xl:items-stretch">
             <label className="relative min-w-0 flex-1">
               <span className="sr-only">Search creators</span>
               <SearchGlyph />
@@ -256,8 +257,8 @@ export function RosterPage() {
                 </button>
               )}
             </label>
-            {/* On a phone the menus scroll sideways, past the screen's edge. */}
-            <div className="flex shrink-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden">
+            {/* A row too narrow for the menus scrolls sideways; on a phone, past the screen's edge. */}
+            <div className="flex shrink-0 items-center gap-2 max-xl:overflow-x-auto max-xl:[scrollbar-width:none] max-xl:[&::-webkit-scrollbar]:hidden max-md:-mx-4 max-md:px-4">
               <Select label="Brand" value={brand} onChange={setBrand} options={options.brand} />
               <Select label="Niche" value={niche} onChange={setNiche} options={options.niche} />
               <Select
@@ -280,7 +281,7 @@ export function RosterPage() {
               />
             </div>
             {company && (
-              <span className="flex shrink-0 max-md:hidden">
+              <span className="flex shrink-0 max-xl:hidden">
                 <button
                   type="button"
                   onClick={() => {
@@ -375,7 +376,7 @@ function Select({
   const plain = options.filter((o) => !o.group)
   const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))]
   return (
-    <label className="relative flex min-w-0 items-center max-md:shrink-0">
+    <label className="relative flex min-w-0 items-center max-xl:shrink-0">
       <span className="sr-only">{label}</span>
       <select
         aria-label={label}
