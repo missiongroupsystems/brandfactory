@@ -366,7 +366,7 @@ describe('the KOL sheet', () => {
       'paid before',
       'fee',
       'performance',
-      'notes',
+      'notes, if new',
       'contact',
       '1 engagement',
     ])

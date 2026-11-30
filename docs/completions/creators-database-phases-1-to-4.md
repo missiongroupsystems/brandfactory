@@ -169,3 +169,5 @@ second import clearing the team's edits of an engagement.
 - A paid row's engagement is keyed by its brand, date, fee and first link: a row corrected in the
   sheet comes in as a second engagement, and the team removes the old one.
 - An ER typed as a plain fraction (0.024 with no percent format) reads as 0.02%.
+- When Meta finds an account but gives no rate (every recent post hides its likes, or no posts),
+  the stats job keeps the last known ER under the new date.

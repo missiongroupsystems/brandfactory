@@ -602,7 +602,12 @@ export function previewOf(
     if (row.rate && row.rate !== person.rate) changes.push('fee')
     if (row.performance && row.performance !== person.performance) changes.push('performance')
     if (row.country && row.country !== person.country) changes.push('country')
-    if (row.notes) changes.push('notes')
+    // As the core: the row's notes join the team's once. The list has no notes, so on the core the
+    // preview cannot tell whether they are there yet.
+    if (row.notes) {
+      if (person.notes === undefined) changes.push('notes, if new')
+      else if (!person.notes.includes(row.notes.trim())) changes.push('notes')
+    }
     if (row.email || row.phone || row.address || row.dietary) changes.push('contact')
     const n = row.engagements?.length ?? 0
     if (n) changes.push(`${n} engagement${n > 1 ? 's' : ''}`)
