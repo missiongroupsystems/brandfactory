@@ -17,6 +17,7 @@ import {
   uniqueKeys,
   yesOf,
 } from './sheet'
+import { textOf } from './import-sheet'
 import { readXlsx } from './xlsx'
 
 const BRANDS = [
@@ -51,7 +52,16 @@ describe('the KOL sheet', () => {
   })
 
   it('reads numbers, rates, dates, yes and no, handles and brand codes as the team writes them', () => {
-    expect(['41,200', '12K', '1.2m', 'n/a'].map(numberOf)).toEqual([41200, 12000, 1_200_000, null])
+    expect(['41,200', '12K', '1.2m', '1,5K', 'n/a'].map(numberOf)).toEqual([
+      41200,
+      12000,
+      1_200_000,
+      1500,
+      null,
+    ])
+    // A Windows Excel CSV is not UTF-8.
+    expect(textOf(new Uint8Array([0x43, 0x6c, 0x6f, 0xe9]).buffer)).toBe('Cloé')
+    expect(textOf(new TextEncoder().encode('Cloé').buffer as ArrayBuffer)).toBe('Cloé')
     // A rate is in percent; an XLSX percent cell comes as "3%" (xlsx.ts).
     expect(['2.4%', '5.1', '0.25', 'x'].map(rateOf)).toEqual([2.4, 5.1, 0.25, null])
     // A list merged before already holds a and a-2: a third a is a-3.

@@ -149,7 +149,9 @@ export function layoutOf(header: string[]): Layout | null {
 
 /** "41,000", "41K", "1.2M" → a whole number; anything else → null. */
 export function numberOf(raw: string): number | null {
-  const t = raw.trim().replace(/,/g, '').toLowerCase()
+  const lower = raw.trim().toLowerCase()
+  // "1,5K", as a European sheet writes 1.5K; otherwise a comma groups thousands.
+  const t = /^\d+,\d{1,2}\s*[km]$/.test(lower) ? lower.replace(',', '.') : lower.replace(/,/g, '')
   const m = /^(\d+(?:\.\d+)?)\s*([km])?$/.exec(t)
   if (!m) return null
   const n = Number(m[1]) * (m[2] === 'k' ? 1000 : m[2] === 'm' ? 1_000_000 : 1)

@@ -293,10 +293,14 @@ export function useNotes(person: RosterPerson): {
     void (async () => {
       await settled()
       try {
+        const version = engagementVersion.get(person.id) ?? 0
         const one = await request<RosterPerson>('GET', `/roster/${person.id}`)
         if (live) setRead({ id: person.id, notes: one.notes ?? '' })
-        // The person's engagements come with the notes; changes made since stay.
-        if (!engagementChanges.get(person.id)) {
+        // The person's engagements come with the notes; a change made since the read began stays.
+        if (
+          !engagementChanges.get(person.id) &&
+          (engagementVersion.get(person.id) ?? 0) === version
+        ) {
           engagementsOf = { ...engagementsOf, [person.id]: one.engagements ?? [] }
           emit()
         }
@@ -403,8 +407,12 @@ export function useEngagements(person: RosterPerson): Engagement[] | null {
 const listOf = (personId: string) =>
   engagementsOf[personId] ?? people.find((p) => p.id === personId)?.engagements ?? []
 
+/** Each person's engagement changes made here, counted: a read older than one is not shown. */
+const engagementVersion = new Map<string, number>()
+
 function setEngagements(personId: string, list: Engagement[]) {
   changes++
+  engagementVersion.set(personId, (engagementVersion.get(personId) ?? 0) + 1)
   engagementsOf = { ...engagementsOf, [personId]: list }
   // A brand of an engagement links the person to it, as the core does.
   const brands = list.flatMap((e) => (e.brand ? [e.brand] : []))

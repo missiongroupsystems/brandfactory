@@ -428,14 +428,20 @@ export function Accounts({ person }: { person: RosterPerson }) {
   )
 }
 
-const numberIn = (s: string) => {
-  const n = Number(s.replace(/[,\s]/g, ''))
-  return s.trim() === '' ? null : Number.isFinite(n) && n >= 0 ? n : undefined
+/**
+ * A number typed in a field: "12,500" or "12 500" for followers; "2.4", "2,4" or "2.4%" for a
+ * rate. Null for an empty field, undefined for no number (the field then saves nothing).
+ */
+const numberIn = (s: string, rate = false) => {
+  const t = s.trim().replace(/%$/, '').trim()
+  if (t === '') return null
+  const n = Number(rate ? t.replace(/\s/g, '').replace(',', '.') : t.replace(/[,\s]/g, ''))
+  return Number.isFinite(n) && n >= 0 ? n : undefined
 }
 
 function AccountFields({ person, account }: { person: RosterPerson; account: RosterAccount }) {
   const save = (field: 'followers' | 'engagement', raw: string) => {
-    const n = numberIn(raw)
+    const n = numberIn(raw, field === 'engagement')
     if (n === undefined) return
     const value = n === null ? null : field === 'followers' ? Math.round(n) : Math.min(n, 999)
     if (value === account[field]) return

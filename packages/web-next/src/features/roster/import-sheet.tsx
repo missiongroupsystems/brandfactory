@@ -19,6 +19,15 @@ import { readXlsx } from './xlsx'
 
 const MAX_BYTES = 5 * 1024 * 1024
 
+/** A CSV's text: UTF-8, else Windows-1252, as Excel on Windows saves "CSV (Comma delimited)". */
+export function textOf(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
+}
+
 type Step =
   | { at: 'pick'; problem?: string }
   | { at: 'preview'; file: string; rows: PreviewRow[] }
@@ -54,7 +63,12 @@ export function ImportSheet({ org, onClose }: { org: string; onClose: () => void
       if (/\.xlsx$/i.test(file.name)) {
         tables = await readXlsx(new Uint8Array(await file.arrayBuffer()))
       } else {
-        tables = [{ name: file.name.replace(/\.[^.]+$/, ''), rows: parseCsv(await file.text()) }]
+        tables = [
+          {
+            name: file.name.replace(/\.[^.]+$/, ''),
+            rows: parseCsv(textOf(await file.arrayBuffer())),
+          },
+        ]
       }
     } catch {
       return setStep({
