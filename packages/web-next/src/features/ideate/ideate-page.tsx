@@ -1244,29 +1244,58 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
     </button>
   )
   const problem = error && <p className="text-[12.5px] text-fail-ink">{error}</p>
+  // Reads the account and its boards once more.
+  const readAgain = () => {
+    setError(null)
+    setChecking(true)
+    setReads((n) => n + 1)
+  }
+
+  if (!setup && error) {
+    // The first read failed: try it again, or sign in again if the account's sign-in is the cause.
+    return (
+      <div className="flex flex-col gap-4 text-left">
+        <span className={EYEBROW}>Pinterest</span>
+        {problem}
+        <button
+          type="button"
+          onClick={readAgain}
+          className="bb-press flex h-10 items-center self-start rounded-full bg-ink px-5 text-[13.5px] font-medium text-page hover:opacity-85"
+        >
+          Try again
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void run(() => startPinterest(brand.id))}
+          className="self-start text-[12.5px] text-ink-4 underline-offset-2 hover:text-ink hover:underline disabled:opacity-40"
+        >
+          {busy ? 'Connecting…' : 'Connect Pinterest again'}
+        </button>
+      </div>
+    )
+  }
 
   if (!setup) {
     return (
       <div className="flex flex-col gap-4 text-left">
         <span className={EYEBROW}>Pinterest</span>
-        {problem ?? (
-          // Rows the shape of the boards, so the card keeps its size when they come.
-          <div aria-label="Loading boards" className="flex flex-col">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="bb-pulse flex items-center gap-3 py-2"
-                style={{ animationDelay: `${i * 160}ms` }}
-              >
-                <span className="size-7 shrink-0 rounded-[8px] bg-tile" />
-                <span className="flex flex-col gap-1.5">
-                  <span className="h-2.5 w-28 rounded-full bg-tile" />
-                  <span className="h-2 w-14 rounded-full bg-tile" />
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        {/* Rows the shape of the boards, so the card keeps its size when they come. */}
+        <div aria-label="Loading boards" className="flex flex-col">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="bb-pulse flex items-center gap-3 py-2"
+              style={{ animationDelay: `${i * 160}ms` }}
+            >
+              <span className="size-7 shrink-0 rounded-[8px] bg-tile" />
+              <span className="flex flex-col gap-1.5">
+                <span className="h-2.5 w-28 rounded-full bg-tile" />
+                <span className="h-2 w-14 rounded-full bg-tile" />
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     )
   }
@@ -1313,11 +1342,7 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
         <button
           type="button"
           disabled={checking}
-          onClick={() => {
-            setError(null)
-            setChecking(true)
-            setReads((n) => n + 1)
-          }}
+          onClick={readAgain}
           className="bb-press flex h-10 items-center self-start rounded-full bg-ink px-5 text-[13.5px] font-medium text-page hover:opacity-85 disabled:opacity-40"
         >
           {checking ? 'Checking…' : 'Check again'}
