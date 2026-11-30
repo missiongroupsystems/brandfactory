@@ -1,0 +1,22 @@
+{
+  "name": "kit.logo_drop",
+  "description": "Removes one of the brand's logos. Removing the main logo makes the first of the others the main logo, or leaves the brand with none. A logo already gone answers the kit as it is, so a retry changes nothing. The stored file stays.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "kit.found"],
+  "returns": "one",
+  "sql": "with kit as (\n  update brandbase.brand_kits k set\n    logos = brandbase.logos_less(k.logos, :id),\n    logo = case when k.logo ->> 'id' = :id then coalesce(brandbase.logos_less(k.logos, :id) -> 0, '{\"src\": null, \"name\": null}') else k.logo end,\n    version = k.version + case when brandbase.logo_held(k.logos, :id) then 1 else 0 end,\n    updated_at = case when brandbase.logo_held(k.logos, :id) then now() else k.updated_at end\n  where k.brand_id = :brand\n  returning k.*\n)\nselect brandbase.camel(to_jsonb(kit)) || jsonb_build_object('updatedAt', brandbase.iso(kit.updated_at)) as result from kit"
+}

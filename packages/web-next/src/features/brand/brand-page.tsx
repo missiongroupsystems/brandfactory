@@ -1,18 +1,25 @@
 'use client'
 
+import Image from 'next/image'
 import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
 import type { BrandFile, FileKind } from '@/data/brand-kit'
-import { useBrand } from '@/features/schedule/posts-store'
+import { DropZone } from '@/features/publish/drop-zone'
+import { lineOf, useBrand } from '@/features/schedule/posts-store'
 import { remote, report, upload as uploadFile } from '@/lib/remote'
 import { mediaItem } from '@/lib/remote-days'
 
 import { BrandLogo } from './brand-logo'
 import {
+  addLogos,
   attachFile,
+  dropLogo,
   editFiles,
-  editKit,
+  isUploading,
+  type KitLogo,
+  makeMainLogo,
+  MAX_LOGO_BYTES,
   newFileId,
   useBrandFiles,
   useBrandKit,
@@ -20,6 +27,7 @@ import {
 import { ColoursEditable } from './kit-colours'
 import { EYEBROW, QUIET, Section } from './kit-parts'
 import { removed, renamed, replaced, uploaded } from './model'
+import { storable } from './raster'
 import { VoiceSection } from './voice/voice-section'
 
 const KIND_LABEL: Record<FileKind, string> = {
@@ -84,7 +92,7 @@ export function BrandPage() {
           <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
             {brand.name}
           </h1>
-          <p className="max-w-[560px] text-[15px] text-ink-3">{brand.line}</p>
+          <LineField key={brand.id} />
         </div>
 
         <VoiceSection />
@@ -96,75 +104,262 @@ export function BrandPage() {
   )
 }
 
-/** The logo: Replace takes a new file at once, since there is nothing to type. */
+/**
+ * The line under the brand's name, edited in place as the Creators sidebar edits a name: a press
+ * puts the cursor in it, Enter or leaving the field saves a line that changed, Escape puts the
+ * saved line back, and the cursor stays where it is. Every member of the brand's company may edit it.
+ */
+function LineField() {
+  const { brand, setLine } = useBrand()
+  const [line, setText] = React.useState(brand.line)
+  const field = React.useRef<HTMLTextAreaElement>(null)
+  // True while the field holds typing not yet saved.
+  const [dirty, setDirty] = React.useState(false)
+  // The line as stored (after a save, or a reload after a refusal) shows unless the person is
+  // typing a new one.
+  const [saved, setSaved] = React.useState(brand.line)
+  if (saved !== brand.line) {
+    setSaved(brand.line)
+    if (!dirty) setText(brand.line)
+  }
+  // The field grows with what it holds, so a long line wraps as the page's text does, and again
+  // when the window's width changes.
+  React.useLayoutEffect(() => {
+    const el = field.current
+    if (!el) return
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [line])
+  const save = () => {
+    if (!dirty) return
+    const next = lineOf(line)
+    setText(next)
+    if (next !== brand.line) setLine(brand.id, next)
+    setDirty(false)
+  }
+  // Typing not yet saved when the field goes (another brand picked, another page) is saved then:
+  // React runs no blur on the way out.
+  const unsaved = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => {
+    unsaved.current =
+      dirty && lineOf(line) !== brand.line ? () => setLine(brand.id, lineOf(line)) : null
+  }, [dirty, line, brand.id, brand.line, setLine])
+  React.useEffect(() => () => unsaved.current?.(), [])
+  return (
+    <textarea
+      ref={field}
+      value={line}
+      rows={1}
+      aria-label="Brand line"
+      placeholder="One line about the brand"
+      onChange={(e) => {
+        // At most 120 characters as the pack counts them: a key past that adds nothing, and a long
+        // paste is cut where the field shows it.
+        const typed = e.target.value.replace(/[\r\n]+/g, ' ')
+        const whole = Array.from(typed.replace(/\s+/g, ' ').trim()).length
+        if (whole <= 120 && !(whole === 120 && /\s$/.test(typed))) setText(typed)
+        else if (Array.from(typed).length - Array.from(line).length > 1) setText(lineOf(typed))
+        else return
+        setDirty(true)
+      }}
+      onBlur={save}
+      // Enter saves and Escape puts the saved line back; the cursor stays in the field.
+      onKeyDown={(e) => {
+        // Enter while an input method composes a word picks the word, not the save.
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+          e.preventDefault()
+          save()
+        } else if (e.key === 'Escape') {
+          setText(brand.line)
+          setDirty(false)
+        }
+      }}
+      className="-mx-2 max-w-[576px] resize-none overflow-hidden rounded-[10px] bg-transparent px-2 py-1 text-[15px] leading-[1.5] text-ink-3 transition-colors outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2 focus:text-ink focus-visible:shadow-[0_0_0_2px_var(--line-strong)]"
+    />
+  )
+}
+
+/**
+ * An address a tile draws and Download opens: http(s), a path on this host, or the browser's own
+ * copy, never a script, and with no control character (a browser drops a tab, so `/<tab>/host`
+ * would be another host).
+ */
+// eslint-disable-next-line no-control-regex
+const SAFE_SRC = /^(?![^]*[\u0000-\u001f\u007f])(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
+
+/**
+ * The brand's logos: several files (a primary, a mono, a wordmark), one of them the main logo
+ * that every screen shows. Upload takes several files at once, and so does a drop on the section.
+ * Each logo's menu makes it the main logo, downloads it or removes it.
+ */
 function LogoSection() {
   const { brand } = useBrand()
-  const logo = useBrandKit(brand.id).logo
+  const kit = useBrandKit(brand.id)
   const input = React.useRef<HTMLInputElement>(null)
+  const uploadButton = React.useRef<HTMLButtonElement>(null)
+  const focusUpload = () => uploadButton.current?.focus()
+
+  function add(list: FileList | null) {
+    const picked = Array.from(list ?? [])
+    if (picked.length === 0) return
+    const keep = (files: File[]) => {
+      const refusal = addLogos(brand.id, files, (file) => uploadFile(brand.id, file))
+      if (refusal) report(refusal)
+    }
+    // On the core an SVG is stored as a PNG, since the core never serves an SVG as an image. The
+    // demo keeps the browser's own copy, which shows as it is.
+    if (!remote || !picked.some((f) => f.type === 'image/svg+xml')) return keep(picked)
+    void Promise.all(
+      picked.map((f) =>
+        // A file past the size limit is never drawn: the store refuses it with its own line.
+        (f.size > MAX_LOGO_BYTES ? Promise.resolve(f) : storable(f)).catch(() => {
+          report(`${f.name} could not be read. Upload it as a PNG.`)
+          return null
+        }),
+      ),
+    ).then((files) => keep(files.filter((f): f is File => f !== null)))
+  }
+
+  const main = kit.logos.find((l) => l.id === kit.logo.id) ?? null
 
   return (
     <Section
-      label="Logo"
+      label="Logos"
       action={
         <span className="flex items-center">
-          {logo.src && (
-            <a href={logo.src} download={logo.name ?? `${brand.id}-logo.png`} className={QUIET}>
-              Download
-            </a>
-          )}
-          <button type="button" onClick={() => input.current?.click()} className={`${QUIET} -mr-3`}>
-            {logo.src ? 'Replace' : 'Upload'}
+          <button
+            ref={uploadButton}
+            type="button"
+            onClick={() => input.current?.click()}
+            className={`${QUIET} -mr-3`}
+          >
+            Upload
           </button>
           <input
             ref={input}
             type="file"
             accept="image/*"
+            multiple
             hidden
-            aria-label="Upload a new logo"
+            aria-label="Upload logos"
             onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file && remote) {
-                // Kept on the server; the kit takes the stored file's address once it is up.
-                void uploadFile(brand.id, file).then(
-                  (src) => editKit(brand.id, (k) => ({ ...k, logo: { src, name: file.name } })),
-                  () => report('The logo did not upload.'),
-                )
-              } else if (file) {
-                const src = URL.createObjectURL(file)
-                editKit(brand.id, (k) => {
-                  // The old upload has no other reader once it is replaced.
-                  if (k.logo.src?.startsWith('blob:')) URL.revokeObjectURL(k.logo.src)
-                  return { ...k, logo: { src, name: file.name } }
-                })
-              }
+              add(e.target.files)
               e.target.value = ''
             }}
           />
         </span>
       }
     >
-      <div className="flex items-center gap-5">
-        <span className="flex size-[120px] shrink-0 items-center justify-center rounded-[18px] bg-surface">
-          {/* A new logo settles in, so the replace reads as done; the brand's own does not. */}
-          <span
-            key={logo.src}
-            className={`relative size-[88px] overflow-hidden rounded-full ${logo.name ? 'bb-pop' : ''}`}
-            // No logo yet: the initials sit on the brand's colour, as in the switcher.
-            style={logo.src ? undefined : { background: `var(${brand.colour})` }}
-          >
-            <BrandLogo
-              brandId={brand.id}
-              alt={`${brand.name} logo`}
-              sizes="176px"
-              className="object-cover"
-            />
-          </span>
-        </span>
-        {logo.name && (
-          <span className="truncate text-[12.5px] text-ink-4">Updated today · {logo.name}</span>
-        )}
-      </div>
+      <DropZone onFiles={add} radius={20}>
+        <ul className="flex flex-wrap gap-3.5">
+          {kit.logos.length === 0 && (
+            // No logo yet: the initials on the brand's colour, as every screen shows them.
+            <li>
+              <span className="flex size-[120px] items-center justify-center rounded-[18px] bg-surface">
+                <span
+                  className="relative size-[76px] overflow-hidden rounded-full"
+                  style={{ background: `var(${brand.colour})` }}
+                >
+                  <BrandLogo brandId={brand.id} alt={`${brand.name} logo`} sizes="152px" />
+                </span>
+              </span>
+            </li>
+          )}
+          {kit.logos.map((l) => (
+            <li key={l.id}>
+              <LogoTile logo={l} main={l === main} onRemoved={focusUpload} />
+            </li>
+          ))}
+        </ul>
+      </DropZone>
     </Section>
+  )
+}
+
+/**
+ * One logo on its own tile, whole (`contain`), with its menu at the top right on hover or focus.
+ * The main logo carries a fine ring.
+ */
+function LogoTile({
+  logo,
+  main,
+  onRemoved,
+}: {
+  logo: KitLogo
+  main: boolean
+  /** After Remove or Make main logo: the menu (or the tile) goes, so the focus goes elsewhere. */
+  onRemoved: () => void
+}) {
+  const { brand } = useBrand()
+  const rising = isUploading(logo.id)
+  const name = logo.name ?? `${brand.name} logo`
+  const download: MenuItem = {
+    label: 'Download',
+    act: () => {
+      const a = document.createElement('a')
+      a.href = logo.src
+      a.download = logo.name ?? `${brand.id}-logo.png`
+      // A file on another host cannot be saved by `download`: it opens in a new tab instead.
+      a.target = '_blank'
+      a.rel = 'noopener'
+      a.click()
+    },
+  }
+  const items: MenuItem[] = [
+    ...(main
+      ? []
+      : [
+          {
+            label: 'Make main logo',
+            act: () => {
+              makeMainLogo(brand.id, logo.id)
+              onRemoved()
+            },
+          },
+        ]),
+    ...(SAFE_SRC.test(logo.src) ? [download] : []),
+    {
+      label: 'Remove',
+      act: () => {
+        dropLogo(brand.id, logo.id)
+        onRemoved()
+      },
+      danger: true,
+    },
+  ]
+  return (
+    <figure
+      aria-busy={rising || undefined}
+      title={logo.name ?? undefined}
+      className={`group relative size-[120px] shrink-0 rounded-[18px] bg-surface ${main ? 'shadow-[0_0_0_2px_var(--page),0_0_0_3.5px_var(--ink)]' : ''}`}
+    >
+      <span
+        className={`absolute inset-[17px] overflow-hidden transition-opacity duration-300 ${rising ? 'opacity-40' : ''}`}
+      >
+        <span className={`absolute inset-0 ${rising ? 'motion-safe:animate-pulse' : ''}`}>
+          {/* An old address that is not one the image can load (pack 1.26.0 kept it) shows nothing. */}
+          {SAFE_SRC.test(logo.src) && (
+            <Image
+              src={logo.src}
+              alt={main ? `${name}, main logo` : name}
+              fill
+              sizes="172px"
+              unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
+              className="object-contain"
+            />
+          )}
+        </span>
+      </span>
+      <span className="absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">
+        {/* A file still uploading can only be removed. */}
+        <Menu title={name} items={rising ? items.slice(-1) : items} small />
+      </span>
+    </figure>
   )
 }
 
@@ -343,6 +538,34 @@ function RowMenu({
   onReplace: () => void
   onDelete: () => void
 }) {
+  return (
+    <Menu
+      title={title}
+      items={[
+        { label: 'Rename', act: onRename },
+        { label: 'Upload new version', act: onReplace },
+        { label: 'Delete', act: onDelete, danger: true },
+      ]}
+    />
+  )
+}
+
+interface MenuItem {
+  label: string
+  act: () => void
+  danger?: boolean
+}
+
+/** A "more" button and its menu, shut by a press outside it or by Escape. */
+function Menu({
+  title,
+  items,
+  small = false,
+}: {
+  title: string
+  items: MenuItem[]
+  small?: boolean
+}) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
 
@@ -362,20 +585,6 @@ function RowMenu({
     }
   }, [open])
 
-  const item = (label: string, act: () => void, danger = false) => (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        setOpen(false)
-        act()
-      }}
-      className={`rounded-[8px] px-2.5 py-[7px] text-left text-[13.5px] transition-colors hover:bg-surface-2 ${danger ? 'text-fail-ink' : 'text-ink'}`}
-    >
-      {label}
-    </button>
-  )
-
   return (
     <div ref={root} className="relative">
       <button
@@ -384,7 +593,11 @@ function RowMenu({
         aria-expanded={open}
         aria-label={`More for ${title}`}
         onClick={() => setOpen((o) => !o)}
-        className={`flex size-9 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink ${open ? 'bg-surface text-ink' : ''}`}
+        className={
+          small
+            ? `flex size-7 items-center justify-center rounded-full bg-page/90 text-ink-3 shadow-soft transition-colors hover:text-ink ${open ? 'text-ink' : ''}`
+            : `flex size-9 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink ${open ? 'bg-surface text-ink' : ''}`
+        }
       >
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
           <circle cx="2.5" cy="7" r="1.3" />
@@ -396,11 +609,22 @@ function RowMenu({
         <div
           role="menu"
           aria-label={`${title} actions`}
-          className="bb-menu absolute top-10 right-0 z-30 flex w-[180px] origin-top-right flex-col rounded-[12px] bg-page p-1.5 shadow-pop"
+          className={`bb-menu absolute right-0 z-30 flex w-[180px] origin-top-right flex-col rounded-[12px] bg-page p-1.5 shadow-pop ${small ? 'top-8' : 'top-10'}`}
         >
-          {item('Rename', onRename)}
-          {item('Upload new version', onReplace)}
-          {item('Delete', onDelete, true)}
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                it.act()
+              }}
+              className={`rounded-[8px] px-2.5 py-[7px] text-left text-[13.5px] transition-colors hover:bg-surface-2 ${it.danger ? 'text-fail-ink' : 'text-ink'}`}
+            >
+              {it.label}
+            </button>
+          ))}
         </div>
       )}
     </div>

@@ -10,7 +10,7 @@ import type { BrandId } from '@/data/brands'
 import { type Company, upload as uploadFile } from '@/lib/remote'
 
 import { initialsOf } from './brand-logo'
-import { editKit } from './brand-store'
+import { editKit, replaceMainLogo } from './brand-store'
 import { ColourPicker } from './colour-picker'
 import type { Colour } from './kit-parts'
 import { coloursEdited } from './model'
@@ -46,7 +46,7 @@ function zones(): string[] {
 /** The logo's address on the server, then the kit; the page shows it the moment it is up. */
 async function putLogo(brandId: string, file: File) {
   const src = await uploadFile(brandId, file)
-  editKit(brandId as BrandId, (k) => ({ ...k, logo: { src, name: file.name } }))
+  replaceMainLogo(brandId as BrandId, src, file.name)
 }
 
 /**

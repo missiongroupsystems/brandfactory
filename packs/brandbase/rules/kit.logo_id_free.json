@@ -1,0 +1,7 @@
+{
+  "id": "kit.logo_id_free",
+  "sql": "select not exists (select 1 from brandbase.brand_kits k, jsonb_array_elements(k.logos) l where k.brand_id = :brand and l ->> 'id' = :id and l ->> 'src' is distinct from :src::text) as ok",
+  "status": 409,
+  "code": "ID_TAKEN",
+  "message": "this id is taken"
+}

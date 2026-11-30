@@ -385,7 +385,7 @@
       ]
     },
     {
-      "name": "refuses everyone a brand's removal, a move to another company and a new id, past any move",
+      "name": "refuses everyone a brand's removal, a move to another company, a new id and a new name, past any move",
       "steps": [
         {
           "sql": "do $$ begin insert into claims.calls (user_id) values ('member'); set local role pack_runtime; delete from brandbase.brands where id = 'osteria'; end $$",
@@ -436,7 +436,7 @@
           }
         },
         {
-          "sql": "do $$ begin insert into claims.calls (user_id) values ('member'); set local role pack_runtime; update brandbase.brands set line = 'x' where id = 'casa'; end $$",
+          "sql": "do $$ begin insert into claims.calls (user_id) values ('member'); set local role pack_runtime; update brandbase.brands set name = 'x' where id = 'casa'; end $$",
           "expect": {
             "error": "permission denied for table brands"
           }
@@ -448,7 +448,7 @@
           }
         },
         {
-          "sql": "do $$ begin insert into claims.calls (user_id) values ('owner'); set local role pack_runtime; update brandbase.brands set line = 'x' where id = 'casa'; end $$",
+          "sql": "do $$ begin insert into claims.calls (user_id) values ('owner'); set local role pack_runtime; update brandbase.brands set name = 'x' where id = 'casa'; end $$",
           "expect": {
             "error": "permission denied for table brands"
           }

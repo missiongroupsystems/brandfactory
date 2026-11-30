@@ -38,6 +38,27 @@ describe('the routes on the core', () => {
     })
   })
 
+  it('sends the logo routes and the brand’s line to their moves, the ids from the path', () => {
+    expect(
+      coreCall('POST', '/brands/casa/kit/logos', { id: 'l1', src: '/x.png', name: 'x.png' }),
+    ).toEqual({
+      op: 'kit.logo_add',
+      input: { brand: 'casa', id: 'l1', src: '/x.png', name: 'x.png' },
+    })
+    expect(coreCall('PUT', '/brands/casa/kit/logos/l1/main', { brand: 'temper' })).toEqual({
+      op: 'kit.logo_main',
+      input: { brand: 'casa', id: 'l1' },
+    })
+    expect(coreCall('DELETE', '/brands/casa/kit/logos/l1', undefined)).toEqual({
+      op: 'kit.logo_drop',
+      input: { brand: 'casa', id: 'l1' },
+    })
+    expect(coreCall('PUT', '/brands/casa/line', { line: 'Pasta by hand', brand: 'x' })).toEqual({
+      op: 'brand.line',
+      input: { brand: 'casa', line: 'Pasta by hand' },
+    })
+  })
+
   it('sends the idea routes to their moves', () => {
     expect(coreCall('POST', '/brands/casa/ideas/i1/plan', { postId: 'p1' })).toEqual({
       op: 'idea.plan',
