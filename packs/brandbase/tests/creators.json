@@ -192,6 +192,37 @@
           }
         },
         {
+          "call": "influencer.contact_edit",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000b001",
+            "email": "x@example.com"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.hidden_list",
+          "input": {},
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.stats_due",
+          "input": {
+            "limit": 5
+          },
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
           "call": "influencer.contact_read",
           "input": {
             "id": "00000000-0000-4000-8000-00000000a001"
@@ -333,6 +364,136 @@
           "expect": {
             "status": 404,
             "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana0"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana0"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana1"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana1"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana2"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana2"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana3"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana3"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana4"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana4"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana5"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana5"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana6"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana6"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana7"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana7"
+            }
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana.extra"
+          },
+          "expect": {
+            "status": 409,
+            "code": "TOO_MANY_ACCOUNTS"
+          }
+        },
+        {
+          "call": "influencer.account_save",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "platform": "youtube",
+            "handle": "ana0",
+            "followers": 5
+          },
+          "expect": {
+            "result": {
+              "followers": 5
+            }
           }
         }
       ]

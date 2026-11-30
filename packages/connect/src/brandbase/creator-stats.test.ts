@@ -166,12 +166,14 @@ describe('the creator stats job', () => {
     expect(t.asked).toEqual(['ana.cooks', 'mia.ho'])
   })
 
-  it('marks a try for a company with no reader, and a brief failure, so neither fills every run', async () => {
+  it('marks a try for a company with no reader, so its accounts do not fill every run', async () => {
     const t = await setUp({ linked: false })
     expect(await t.job.once()).toEqual(expect.objectContaining({ due: 2, noReader: 2 }))
     expect(t.asked).toEqual([])
     expect(await t.job.once()).toEqual(expect.objectContaining({ due: 0 }))
+  })
 
+  it('marks a try after a brief failure, and reads the rest', async () => {
     const u = await setUp()
     u.answers.set('ana.cooks', { down: true })
     u.answers.set('mia.ho', { followers: 5, media: [] })
