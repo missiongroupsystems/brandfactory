@@ -404,7 +404,7 @@ export function creatorsOf(
       } satisfies Partial<SheetRow>)
       // The sheet sums a creator's past work up in a few cells: one record keeps it.
       const campaigns = get('campaigns')
-      if (campaigns || kinds.length || links.length) {
+      if (campaigns || links.length) {
         row.engagements = [
           {
             key: 'sheet-summary',

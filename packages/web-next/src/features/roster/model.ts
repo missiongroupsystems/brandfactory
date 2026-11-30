@@ -373,17 +373,15 @@ export function dayOf(date: string | null): string {
   if (!date) return ''
   const [y, m, d] = date.split('-').map(Number)
   if (!y || !m || !d) return ''
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  })
+  return `${d} ${MONTH[m - 1] ?? ''}`
 }
+
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /** When an account's stats were set, as "Nov 2026"; empty when never. */
 export function statsDateOf(at: string | null | undefined): string {
   if (!at) return ''
   const d = new Date(at)
   if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+  return `${MONTH[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }

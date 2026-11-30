@@ -388,6 +388,13 @@ function enrich(people: RosterPerson[]): RosterPerson[] {
     hidden: false,
     engagements: [],
     ...SHEET[p.name],
+    // An engagement's brand links the person to it, as on the core.
+    brands: [
+      ...new Set([
+        ...p.brands,
+        ...(SHEET[p.name]?.engagements ?? []).flatMap((e) => (e.brand ? [e.brand] : [])),
+      ]),
+    ],
   }))
 }
 

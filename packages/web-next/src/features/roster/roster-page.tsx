@@ -218,8 +218,8 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[1120px] flex-col px-10 pb-24 max-md:px-4">
-        <div className="flex items-end justify-between gap-6 pt-8 pb-7 max-xl:flex-col max-xl:items-start max-md:items-stretch max-md:gap-5 max-md:pt-4">
-          <div className="flex items-baseline gap-4">
+        <div className="flex flex-col gap-6 pt-8 pb-7 max-md:gap-5 max-md:pt-4">
+          <div className="flex items-end justify-between gap-6">
             <h1 className="font-display text-[40px] leading-none tracking-[-0.035em] max-md:text-[30px]">
               Creators
               <span className="ml-3 align-middle font-sans text-[15px] tracking-normal text-ink-4 tabular-nums">
@@ -230,7 +230,7 @@ export function RosterPage({ look = 'a' }: { look?: Look }) {
               <button
                 type="button"
                 onClick={() => setImporting(true)}
-                className="text-[13px] text-ink-3 transition-colors hover:text-ink"
+                className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 Import sheet
               </button>
@@ -439,9 +439,10 @@ function Select({
     <label className="relative flex min-w-0 items-center">
       <span className="sr-only">{label}</span>
       <select
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-full max-md:pr-6 max-md:pl-3"
+        className="h-9 max-w-[176px] min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-full max-md:pr-6 max-md:pl-3"
       >
         {plain.map((o) => (
           <option key={o.value} value={o.value}>
@@ -879,6 +880,7 @@ function PersonBody({
       person={person}
       brands={theirs}
       defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
+      titled={look !== 'b'}
     />
   )
   const notes = (

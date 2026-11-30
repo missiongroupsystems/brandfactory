@@ -57,15 +57,18 @@ export function Section({
   title,
   action,
   children,
+  titled = true,
 }: {
   title: string
   action?: React.ReactNode
   children: React.ReactNode
+  /** False under a tab of the same name: the title is for screen readers only. */
+  titled?: boolean
 }) {
   return (
     <section className="flex flex-col gap-2">
       <div className="flex min-h-6 items-center justify-between gap-3">
-        <h3 className={LABEL}>{title}</h3>
+        <h3 className={titled ? LABEL : 'sr-only'}>{title}</h3>
         {action}
       </div>
       {children}
@@ -339,7 +342,7 @@ export function Details({ person }: { person: RosterPerson }) {
         <TextField
           label="Country"
           value={person.country ?? null}
-          placeholder="Singapore"
+          placeholder="Add"
           maxLength={60}
           onSave={(v) => editPerson(person.id, { country: v || null })}
           className="-mx-2 w-[calc(100%+16px)]"
@@ -549,11 +552,13 @@ export function Engagements({
   person,
   brands,
   defaultBrand,
+  titled = true,
 }: {
   person: RosterPerson
   /** The brands of the person's company. */
   brands: Array<{ id: string; name: string }>
   defaultBrand: string | null
+  titled?: boolean
 }) {
   const list = useEngagements(person)
   const [open, setOpen] = React.useState<string | null>(null)
@@ -575,6 +580,7 @@ export function Engagements({
   return (
     <Section
       title="Engagements"
+      titled={titled}
       action={
         <RoundButton label="Add an engagement" onClick={add}>
           <PlusIcon size={11} />
@@ -628,9 +634,9 @@ function EngagementLine({ engagement: e, onOpen }: { engagement: Engagement; onO
     <button
       type="button"
       onClick={onOpen}
-      className="grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-2 rounded-[10px] py-2 text-left transition-colors hover:bg-surface-2 -mx-1 px-1"
+      className="-mx-2 grid w-[calc(100%+16px)] grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-2 rounded-[10px] px-2 py-2 text-left transition-colors hover:bg-surface-2"
     >
-      <span className="text-[13px] text-ink-4 tabular-nums">{dayOf(e.date)}</span>
+      <span className="text-[13px] whitespace-nowrap text-ink-4 tabular-nums">{dayOf(e.date)}</span>
       <span className="flex min-w-0 items-center gap-2">
         {e.brand && (
           <span className="flex shrink-0">
@@ -670,7 +676,7 @@ function EngagementForm({
   }, [])
   const approved = e.approved == null ? null : e.approved ? 'yes' : 'no'
   return (
-    <div className="-mx-3 my-1 flex flex-col gap-3 rounded-[14px] bg-surface-2 p-3">
+    <div className="-mx-3 my-1 flex flex-col gap-3 rounded-[14px] bg-surface-2 p-3 [&_[aria-checked=false]]:bg-page [&_[aria-pressed=false]]:bg-page">
       <input
         ref={name}
         defaultValue={e.name}
@@ -860,6 +866,7 @@ export function ContactFields({ person }: { person: RosterPerson }) {
               label="Address"
               value={contact.address}
               maxLength={500}
+              placeholder="Street, postcode"
               onSave={save('address')}
               className="-mx-2 w-[calc(100%+16px)]"
             />
