@@ -28,10 +28,15 @@ GRANT EXECUTE ON FUNCTION brandbase.logo_held(jsonb, text), brandbase.logos_less
 -- edits it (brand.line), under the brand's update rule, as they edit its locations.
 GRANT UPDATE (line) ON brandbase.brands TO pack_runtime;
 
--- A kit's logo becomes its first logo, under the id "logo". The forced row rules hold the
--- table's owner too, so they are lifted for this statement and forced again (as in 0024). A kit
--- that has logos already is left as it is, so the statement can run again.
+-- A kit's logo becomes its first logo, under the id "logo". Only an address the logo moves take
+-- now is kept (http, https, or a path on this host); any other (kit.logo refused only blob:
+-- before) leaves the kit with no logo. The forced row rules hold the table's owner too, so they
+-- are lifted for these statements and forced again (as in 0024). A kit that has logos already is
+-- left as it is, so the statements can run again.
 ALTER TABLE brandbase.brand_kits NO FORCE ROW LEVEL SECURITY;
+UPDATE brandbase.brand_kits
+  SET logo = '{"src": null, "name": null}'
+  WHERE logo ->> 'src' IS NOT NULL AND logos = '[]' AND logo ->> 'src' !~ '^(https?://|/[^/\\])';
 UPDATE brandbase.brand_kits
   SET logo = logo || '{"id": "logo"}', logos = jsonb_build_array(logo || '{"id": "logo"}')
   WHERE logo ->> 'src' IS NOT NULL AND logos = '[]';

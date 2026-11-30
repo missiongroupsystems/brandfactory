@@ -87,6 +87,22 @@ describe('logos on the core', () => {
     expect(gate.sent).toEqual([])
   })
 
+  it('keeps the order across two picks, when the second finishes first', async () => {
+    store.resetBrandKit()
+    gate.sent.length = 0
+    let first: (src: string) => void = () => undefined
+    store.addLogos('casa-vostra', [file('big.png')], () => new Promise((r) => (first = r)))
+    store.addLogos('casa-vostra', [file('small.png')], async () => '/media/small.png')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(gate.sent).toEqual([])
+    first('/media/big.png')
+    await vi.waitFor(() => expect(gate.sent).toHaveLength(2))
+    expect(gate.sent.map(([, , body]) => (body as { name: string }).name)).toEqual([
+      'big.png',
+      'small.png',
+    ])
+  })
+
   it('takes images only, up to 20 MB each and 20 logos a brand', () => {
     expect(store.logoFiles([file('a.pdf', 'application/pdf'), file('b.png')], 5)).toMatchObject({
       take: [{ name: 'b.png' }],

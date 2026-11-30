@@ -67,6 +67,8 @@ let state: State = initial()
 let serial = 0
 /** The ids of logos still on their way up. */
 const uploading = new Set<string>()
+/** Per brand, the last logo add in line: each waits for the one picked before it. */
+const turns = new Map<BrandId, Promise<void>>()
 const listeners = new Set<() => void>()
 
 function subscribe(listener: () => void) {
@@ -81,12 +83,13 @@ function subscribe(listener: () => void) {
 if (remote) {
   onState((brandId, s) => {
     if (!s.kit) return
-    const logo = s.kit.logo as Logo
-    // A core before 1.23.0 keeps one logo and no list.
+    // A core before 1.23.0 keeps one logo, with no id, and no list: the list is that logo.
+    const kept = s.kit.logo as Logo
+    const logo: Logo = kept.src && !kept.id ? { ...kept, id: 'logo' } : kept
     const stored: KitLogo[] = Array.isArray(s.kit.logos)
       ? s.kit.logos
       : logo.src
-        ? [{ id: logo.id ?? 'logo', src: logo.src, name: logo.name }]
+        ? [{ id: 'logo', src: logo.src, name: logo.name }]
         : []
     // Files still on their way up are not on the server yet: they stay, after the stored ones.
     const rising = (state[brandId as BrandId]?.logos ?? []).filter(
@@ -221,32 +224,31 @@ export function addLogos(
     return { ...k, logos, logo: k.logo.src === null && logos[0] ? logos[0] : k.logo }
   })
   if (remote && upload) {
-    // The uploads run side by side; the adds go in the order the files were picked.
-    let turn: Promise<unknown> = Promise.resolve()
+    // The uploads run side by side; the adds go in the order the files were picked, across picks.
     for (const a of added) {
       uploading.add(a.id)
-      const up = upload(a.file)
-      turn = turn.then(() =>
-        up.then(
-          (src) => {
-            uploading.delete(a.id)
-            const stored = { id: a.id, src, name: a.name }
-            setKit(brandId, (k) => ({
-              ...k,
-              logos: k.logos.map((l) => (l.id === a.id ? stored : l)),
-              logo: k.logo.id === a.id ? stored : k.logo,
-            }))
-            URL.revokeObjectURL(a.src)
-            send(brandId, 'POST', '/logos', stored)
-          },
-          () => {
-            uploading.delete(a.id)
-            setKit(brandId, (k) => withoutLogo(k, a.id))
-            URL.revokeObjectURL(a.src)
-            report(`${a.name} did not upload.`)
-          },
-        ),
+      const up = upload(a.file).then(
+        (src) => ({ id: a.id, src, name: a.name }),
+        () => null,
       )
+      const turn = (turns.get(brandId) ?? Promise.resolve()).then(() =>
+        up.then((stored) => {
+          uploading.delete(a.id)
+          URL.revokeObjectURL(a.src)
+          if (!stored) {
+            setKit(brandId, (k) => withoutLogo(k, a.id))
+            report(`${a.name} did not upload.`)
+            return
+          }
+          setKit(brandId, (k) => ({
+            ...k,
+            logos: k.logos.map((l) => (l.id === a.id ? stored : l)),
+            logo: k.logo.id === a.id ? stored : k.logo,
+          }))
+          send(brandId, 'POST', '/logos', stored)
+        }),
+      )
+      turns.set(brandId, turn)
     }
   }
   return refusal
@@ -300,6 +302,7 @@ function newLogoId(brandId: BrandId): string {
 /** For tests. */
 export function resetBrandKit() {
   uploading.clear()
+  turns.clear()
   state = initial()
   listeners.forEach((l) => l())
 }

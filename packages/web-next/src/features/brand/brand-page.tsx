@@ -283,14 +283,24 @@ function LogoTile({
   main: boolean
   size: number
   ring?: boolean
-  /** After a removal: the tile and its menu go, so the focus goes elsewhere. */
+  /** After Remove or Make main logo: the menu (or the tile) goes, so the focus goes elsewhere. */
   onRemoved: () => void
 }) {
   const { brand } = useBrand()
   const rising = isUploading(logo.id)
   const name = logo.name ?? `${brand.name} logo`
   const items: MenuItem[] = [
-    ...(main ? [] : [{ label: 'Make main logo', act: () => makeMainLogo(brand.id, logo.id) }]),
+    ...(main
+      ? []
+      : [
+          {
+            label: 'Make main logo',
+            act: () => {
+              makeMainLogo(brand.id, logo.id)
+              onRemoved()
+            },
+          },
+        ]),
     {
       label: 'Download',
       act: () => {
