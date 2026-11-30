@@ -46,6 +46,20 @@ export interface PinterestPin {
 /** The token is dead: someone must connect the account again. */
 export class PinterestReconnect extends Error {}
 
+/**
+ * Pinterest answered 403: it refuses this account's data to our app, with a live token. Seen in
+ * production on the boards read of one brand's account while another brand's account read fine.
+ */
+export class PinterestRefused extends Error {}
+
+/** Pinterest's own error code and words from a failed answer, for the log (never a token). */
+async function reasonOf(res: Response) {
+  const body = (await res.json().catch(() => null)) as { code?: unknown; message?: unknown } | null
+  const code = typeof body?.code === 'number' || typeof body?.code === 'string' ? body.code : '-'
+  const words = typeof body?.message === 'string' ? body.message.slice(0, 200) : ''
+  return `code ${code}${words ? `: ${words}` : ''}`
+}
+
 interface TokenResponse {
   access_token: string
   refresh_token?: string
@@ -103,7 +117,7 @@ export function pinterestApp(config: PinterestConfig) {
       if (params.grant_type === 'refresh_token' && (res.status === 400 || res.status === 401)) {
         throw new PinterestReconnect(`Pinterest refresh refused: HTTP ${res.status}`)
       }
-      throw new Error(`Pinterest token: HTTP ${res.status}`)
+      throw new Error(`Pinterest token: HTTP ${res.status}, ${await reasonOf(res)}`)
     }
     const body = (await res.json()) as TokenResponse
     return {
@@ -116,7 +130,11 @@ export function pinterestApp(config: PinterestConfig) {
   async function get<T>(access: string, path: string): Promise<T> {
     const res = await doFetch(`${API}${path}`, { headers: { Authorization: `Bearer ${access}` } })
     if (res.status === 401) throw new PinterestReconnect('Pinterest refused the token')
-    if (!res.ok) throw new Error(`Pinterest ${path.split('?')[0]}: HTTP ${res.status}`)
+    if (!res.ok) {
+      const what = `Pinterest ${path.split('?')[0]}: HTTP ${res.status}, ${await reasonOf(res)}`
+      if (res.status === 403) throw new PinterestRefused(what)
+      throw new Error(what)
+    }
     return (await res.json()) as T
   }
 

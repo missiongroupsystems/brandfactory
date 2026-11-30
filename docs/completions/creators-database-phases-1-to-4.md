@@ -1,11 +1,11 @@
 # The Creators database: phases 1 to 4
 
 Proposal and plan: `docs/executing/creators-database-proposal.md` and `creators-database-plan.md`
-(they move here once the code is on main). Branch `feat/creators-database`, release 2.78.0, pack
-brandbase 1.26.0, migration `0034_creators_database.sql` (additive). Not merged, released or
+(they move here once the code is on main). Branch `feat/creators-database`, release 2.79.0, pack
+brandbase 1.28.0, migration `0034_creators_database.sql` (additive). Not merged, released or
 deployed.
 
-## Phase 1: the pack (1.26.0)
+## Phase 1: the pack (1.28.0)
 
 ### Migration 0034
 
@@ -149,7 +149,7 @@ second import clearing the team's edits of an engagement.
 
 ## Release
 
-1. The Production workflow's `release` task with 1.26.0, then `deploy`.
+1. The Production workflow's `release` task with 1.28.0, then `deploy`.
 2. `agent-loadout` for the jobs' principal: add `influencer.stats_due influencer.stats_set` to its
    ops (it holds `brand.list account.meta_list` for the tag job already). An agent's loadout does
    not follow a release.

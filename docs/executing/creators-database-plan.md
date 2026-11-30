@@ -1,8 +1,8 @@
 # The Creators database: plan
 
 Proposal: `creators-database-proposal.md`. One branch, `feat/creators-database`, one PR, four
-phases. Pack brandbase 1.26.0, migration `0034_creators_database.sql` (additive). Other work holds
-0032/1.22.0, 0033/1.23.0 and 0035/1.25.0 (Pinterest, PR #54): this branch skips 0035, and a later phase takes 0036 onward.
+phases. Pack brandbase 1.28.0, migration `0034_creators_database.sql` (additive). Other work holds
+0032/1.22.0, 0033/1.23.0, 0035/1.25.0 (Pinterest, PR #54), 1.26.0 (PR #51) and 1.27.0 (the calendar): this branch takes 0034 and 1.28.0, and a later phase takes 0036 onward.
 
 ## Phase 1: the pack
 
@@ -49,7 +49,7 @@ phases. Pack brandbase 1.26.0, migration `0034_creators_database.sql` (additive)
 
 ## Release
 
-1. The Production workflow's `release` task with 1.26.0, then `deploy`.
+1. The Production workflow's `release` task with 1.28.0, then `deploy`.
 2. `agent-loadout` for the job principal with `influencer.stats_due influencer.stats_set brand.list
    account.meta_list`, plus the tag job's ops if it is the same principal.
 3. No new secret. Optional: `STATS_AS`, `CREATOR_STATS=off`.

@@ -120,7 +120,7 @@ describe('the Creators page', () => {
   })
 })
 
-describe('the Creators filters (pack 1.26.0)', () => {
+describe('the Creators filters (pack 1.28.0)', () => {
   const all = { query: '', brand: 'all', status: 'all' as const }
   const big = {
     ...person('Big', 'big'),

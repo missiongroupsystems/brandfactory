@@ -44,7 +44,7 @@ import {
 } from './roster-store'
 
 /**
- * The parts of a creator's panel (pack 1.26.0): their accounts with the stats, the sheet's fields,
+ * The parts of a creator's panel (pack 1.28.0): their accounts with the stats, the sheet's fields,
  * their engagements and invitations by year, and their personal data. Each saves as it changes; a
  * text field saves when it is left. The page's `look` places them (roster-page.tsx).
  */

@@ -93,7 +93,7 @@ export async function loadRoster(): Promise<void> {
     const [list, named, marked] = await Promise.all([
       request<RosterPerson[]>('GET', '/roster'),
       request<HandleProfile[]>('GET', '/roster/profiles'),
-      // A core before brandbase 1.26.0 has no list of accounts that are no creators: none.
+      // A core before brandbase 1.28.0 has no list of accounts that are no creators: none.
       request<HiddenAccount[]>('GET', '/roster/hidden').catch(() => [] as HiddenAccount[]),
     ])
     // A newer read is on its way: it answers instead.
