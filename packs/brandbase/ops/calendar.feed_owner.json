@@ -15,6 +15,7 @@
   "guest": {
     "capability": "token"
   },
+  "secret": ["token"],
   "before": ["calendar.feed_found"],
   "returns": "one",
   "sql": "select jsonb_build_object('person', f.user_id) as result from brandbase.calendar_feeds f where f.token_hash = brandbase.token_hash(:token)",

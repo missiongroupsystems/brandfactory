@@ -425,6 +425,17 @@
           }
         },
         {
+          "call": "calendar.feed_owner",
+          "input": {
+            "token": "Fe3dQ2mVb7Lr4TzW8nYc1HsPdE5uJa3fR6vXq0oKiMw"
+          },
+          "expect": {
+            "result": {
+              "person": "member"
+            }
+          }
+        },
+        {
           "sql": "select count(*) filter (where input::text like '%Fe3dQ2mVb7Lr4TzW8nYc1Hs%')::int as leaked from packs.op_calls where op like 'calendar.%'",
           "expect": {
             "rows": [

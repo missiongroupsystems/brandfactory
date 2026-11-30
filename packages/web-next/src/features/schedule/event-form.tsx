@@ -234,7 +234,19 @@ export function EventForm({
             label="Day"
             value={draft.day}
             onChange={(day) =>
-              setDraft((d) => fit({ ...d, day, lastDay: d.lastDay < day ? day : d.lastDay }))
+              setDraft((d) =>
+                fit({
+                  ...d,
+                  day,
+                  // Within the year after the new first day, as the server takes it.
+                  lastDay:
+                    d.lastDay < day
+                      ? day
+                      : d.lastDay > addDays(day, 366)
+                        ? addDays(day, 366)
+                        : d.lastDay,
+                }),
+              )
             }
             infoOf={free}
           />
