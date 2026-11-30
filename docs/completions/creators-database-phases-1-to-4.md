@@ -135,7 +135,17 @@ deployed.
 
 ## Gate
 
-See the changelog entry for 2.78.0.
+- Typecheck, lint and format pass. The web build passes.
+- Tests: 1976 by count. 1680 pass and 296 are skipped without a Postgres server.
+
+## Review
+
+A fresh reviewer session read the whole diff each round, and each confirmed finding was fixed.
+Rounds 1 to 7 found, among others: an import refused on two engagements of one key, a company
+whose reads wait filling every stats run, a refused add left on the screen, rates read 100 times
+too large or small, the import past 10 accounts, a paid tab before the master tab winning, undated
+stats over Meta's, personal data in the call log, the picture run blocking the stats job, and a
+second import clearing the team's edits of an engagement.
 
 ## Release
 
