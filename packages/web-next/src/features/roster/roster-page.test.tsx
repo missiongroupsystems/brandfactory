@@ -113,7 +113,9 @@ describe('the Creators page in the demo', () => {
     )
     fireEvent.click(screen.getByText('Aiko Tan'))
     const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
-    expect(within(panel).getByText(/Linked when a brand’s post tags them/)).toBeInTheDocument()
+    expect(
+      within(panel).getByText(/Linked by an engagement, or a post that tags them/),
+    ).toBeInTheDocument()
   })
 
   it('sets a person’s status from the panel', () => {

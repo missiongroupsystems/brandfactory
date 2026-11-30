@@ -49,6 +49,60 @@ const ROUTES: Route[] = [
     /^\/roster\/([^/]+)\/tags\/([^/]+)$/,
     ([id, tag]) => ({ op: 'influencer.tag_drop', input: { id, tag } }),
   ],
+  // The accounts that are no creators, and the mark "Not a creator" (pack 1.24.0).
+  ['GET', /^\/roster\/hidden$/, () => ({ op: 'influencer.hidden_list', input: {} })],
+  [
+    'POST',
+    /^\/roster\/hidden$/,
+    (_m, body) => ({ op: 'influencer.not_creator', input: { ...body } }),
+  ],
+  // One creator of the KOL sheet, from the Creators page's import.
+  [
+    'POST',
+    /^\/roster\/import$/,
+    (_m, body) => ({ op: 'influencer.sheet_row', input: { ...body } }),
+  ],
+  // A creator's engagements and invitations, by the engagement's own id once made.
+  [
+    'POST',
+    /^\/roster\/([^/]+)\/engagements$/,
+    ([id], body) => ({ op: 'influencer.engagement_add', input: { ...body, id } }),
+  ],
+  [
+    'PATCH',
+    /^\/roster\/engagements\/([^/]+)$/,
+    ([id], body) => ({ op: 'influencer.engagement_edit', input: { ...body, id } }),
+  ],
+  [
+    'DELETE',
+    /^\/roster\/engagements\/([^/]+)$/,
+    ([id]) => ({ op: 'influencer.engagement_drop', input: { id } }),
+  ],
+  // A creator's personal data: read only when the panel shows it, never with the list.
+  [
+    'GET',
+    /^\/roster\/([^/]+)\/contact$/,
+    ([id]) => ({ op: 'influencer.contact_read', input: { id } }),
+  ],
+  [
+    'PATCH',
+    /^\/roster\/([^/]+)\/contact$/,
+    ([id], body) => ({ op: 'influencer.contact_edit', input: { ...body, id } }),
+  ],
+  // A creator's accounts: one added, or its stats set by hand; one removed.
+  [
+    'PUT',
+    /^\/roster\/([^/]+)\/accounts$/,
+    ([id], body) => ({ op: 'influencer.account_save', input: { ...body, id } }),
+  ],
+  [
+    'DELETE',
+    /^\/roster\/([^/]+)\/accounts\/([^/]+)\/([^/]+)$/,
+    ([id, platform, handle]) => ({
+      op: 'influencer.account_drop',
+      input: { id, platform, handle },
+    }),
+  ],
   // One roster person with the team's notes (the list leaves them out).
   ['GET', /^\/roster\/([^/]+)$/, ([id]) => ({ op: 'influencer.read', input: { id } })],
   // A roster person's name, status or notes, fixed from a row or the Creators panel.

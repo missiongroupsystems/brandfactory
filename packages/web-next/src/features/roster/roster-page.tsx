@@ -13,18 +13,24 @@ import { useSavedIg } from '@/features/publish/collaborators-store'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
+import { ImportSheet } from './import-sheet'
 import {
+  CATEGORY_NAME,
   filterHandles,
   filterRoster,
   followersOf,
   LOGO,
   mainOf,
   matchedTag,
+  nichesOf,
   PLATFORM_NAME,
   pictureOf,
-  profileUrl,
+  rateOf,
+  reachOf,
   savedHandles,
   type SavedHandle,
+  SIZES,
+  type SizeFilter,
   STATUS_NAME,
   shownStatus,
   type StatusFilter,
@@ -32,10 +38,21 @@ import {
 } from './model'
 import { initialsOf } from './people'
 import {
+  Accounts,
+  Categories,
+  ContactFields,
+  Details,
+  Engagements,
+  LABEL,
+  Section,
+} from './person-parts'
+import {
   addTag,
   dropTag,
   editPerson,
+  markNotCreator,
   nameHandle,
+  useHidden,
   useOrgOf,
   useProfiles,
   useRoster,
@@ -45,41 +62,59 @@ import {
 
 /**
  * Creators: the company's influencer roster, every brand's people in one list. At a glance each
- * person's picture, name, main handle and platforms, followers and the brands they work with; a
- * search and two quiet filters (brand, status); a person opens in a side panel with all their
- * accounts, their status, the brands they are linked to and the team's notes.
+ * person's picture, name, main handle and platforms, their reach (the followers of their largest
+ * account) and the brands they work with; a search and quiet filters (brand, niche, followers,
+ * status) and a sort (name, followers, engagement rate); a person opens in a side panel with
+ * their tags and categories, their accounts and stats, their engagements and invitations by year,
+ * the sheet's fields, their contact details and the team's notes. An import brings the team's
+ * KOL sheet in (import-sheet.tsx).
  *
  * Beside the people, the Instagram accounts the brands saved as collaborators that no one on the
  * roster holds: each named in place (a press on it opens a field; Enter saves, Escape leaves), the
  * name the post page then shows for it.
  *
- * The people show as a list of rows. The status filter starts on Active.
+ * An account marked "Not a creator", or one of the company's own, is left out; the status filter's
+ * last choice lists them, to take the mark away.
+ *
+ * `look` (the page's `?look=`) places the filters and the panel's parts: `a` one column of
+ * sections, `b` the filters in one menu and the panel in tabs, `c` a wide panel in two columns.
  */
+
+export type Look = 'a' | 'b' | 'c'
 
 type Entry = { kind: 'person'; p: RosterPerson } | { kind: 'handle'; h: SavedHandle }
 const entryName = (e: Entry) => (e.kind === 'person' ? e.p.name : (e.h.name ?? e.h.handle))
-/** The followers a card shows: the person's main account's, or the saved handle's. */
-const entryFollowers = (e: Entry) =>
-  e.kind === 'person' ? (mainOf(e.p)?.followers ?? null) : e.h.followers
+/** The followers and rate a row shows and sorts by: the person's largest account's. */
+const entryReach = (e: Entry) =>
+  e.kind === 'person' ? reachOf(e.p) : { followers: e.h.followers, engagement: null }
 const handleKey = (h: SavedHandle) => `${h.orgId}:${h.handle}`
 const entryKey = (e: Entry) => (e.kind === 'person' ? e.p.id : handleKey(e.h))
 
 /** The statuses to filter by and to set: a prospect counts as active (`shownStatus`). */
 const STATUSES: RosterStatus[] = ['active', 'past']
 
+type Sort = 'name' | 'followers' | 'engagement'
+
 /** How long the panel takes to slide out (bb-sheet-out). */
 const PANEL_OUT_MS = 240
 
-export function RosterPage() {
+/** A change the team can take back for a few seconds: "Not a creator". */
+type Undo = { text: string; run: () => void }
+
+export function RosterPage({ look = 'a' }: { look?: Look }) {
   const people = useRoster()
   const loaded = useRosterLoaded()
-  const { brands } = useBrand()
+  const { brands, brand: current } = useBrand()
   const [query, setQuery] = React.useState('')
   const [brand, setBrand] = React.useState<string>('all')
+  const [niche, setNiche] = React.useState('all')
+  const [size, setSize] = React.useState<SizeFilter>('all')
   // Active creators first: the team looks for who to work with now.
   const [status, setStatus] = React.useState<StatusFilter>('active')
-  const [sort, setSort] = React.useState<'name' | 'followers'>('name')
+  const [sort, setSort] = React.useState<Sort>('name')
   const [open, setOpen] = React.useState<string | null>(null)
+  const [importing, setImporting] = React.useState(false)
+  const [undo, setUndo] = React.useState<Undo | null>(null)
   // The panel slides out before it goes: closing marks it leaving, then takes it away.
   const [leaving, setLeaving] = React.useState(false)
   const leave = React.useRef<number | undefined>(undefined)
@@ -98,20 +133,26 @@ export function RosterPage() {
     }, PANEL_OUT_MS)
   }
   React.useEffect(() => () => window.clearTimeout(leave.current), [])
+  React.useEffect(() => {
+    if (!undo) return
+    const t = window.setTimeout(() => setUndo(null), 7000)
+    return () => window.clearTimeout(t)
+  }, [undo])
   const orgOf = useOrgOf()
   const profiles = useProfiles()
+  const hidden = useHidden()
   const saved = useSavedIg(brands.map((b) => b.id))
-  const handles = savedHandles(saved, orgOf, people, profiles)
-  const filters = { query, brand, status }
+  const handles = savedHandles(saved, orgOf, people, profiles, hidden)
+  const filters = { query, brand, status, niche, size }
   const shown: Entry[] = [
     ...filterRoster(people, filters).map((p) => ({ kind: 'person' as const, p })),
     ...filterHandles(handles, filters).map((h) => ({ kind: 'handle' as const, h })),
-  ].sort(
-    (a, b) =>
-      // By followers, most first (none known goes last); by name otherwise, and between equals.
-      (sort === 'followers' ? (entryFollowers(b) ?? -1) - (entryFollowers(a) ?? -1) : 0) ||
-      entryName(a).localeCompare(entryName(b)),
-  )
+  ].sort((a, b) => {
+    // By followers or by rate, most first (none known goes last); by name otherwise, and between
+    // equals.
+    const by = sort === 'name' ? 0 : (entryReach(b)[sort] ?? -1) - (entryReach(a)[sort] ?? -1)
+    return by || entryName(a).localeCompare(entryName(b))
+  })
   // The entry the panel shows, from everyone (a filter that hides it leaves the panel open).
   const person = people.find((p) => p.id === open)
   const handle = handles.find((h) => handleKey(h) === open)
@@ -120,22 +161,84 @@ export function RosterPage() {
     : handle
       ? { kind: 'handle', h: handle }
       : null
-  const filtered = query.trim() !== '' || brand !== 'all' || status !== 'all'
+  const filtered =
+    query.trim() !== '' || brand !== 'all' || status !== 'all' || niche !== 'all' || size !== 'all'
+  const count = people.filter((p) => !p.hidden).length + handles.filter((h) => !h.hidden).length
+
+  /** Marks the entry's accounts "Not a creator" (or takes the mark away), with an Undo. */
+  const mark = (e: Entry, on: boolean) => {
+    const orgId = e.kind === 'person' ? e.p.orgId : e.h.orgId
+    const accounts =
+      e.kind === 'person' ? e.p.accounts : [{ platform: 'instagram' as const, handle: e.h.handle }]
+    markNotCreator(orgId, accounts, on)
+    closePerson()
+    setUndo({
+      text: on ? `${entryName(e)} is hidden` : `${entryName(e)} is back`,
+      run: () => markNotCreator(orgId, accounts, !on),
+    })
+  }
+
+  const { categories, tags } = nichesOf(people.filter((p) => !p.hidden))
+  const options = {
+    brand: [
+      { value: 'all', label: 'All brands' },
+      ...brands.map((b) => ({ value: b.id, label: b.name })),
+    ],
+    niche: [
+      { value: 'all', label: 'Any niche' },
+      ...categories.map((c) => ({ value: `cat:${c}`, label: CATEGORY_NAME[c] })),
+      ...tags.map((t) => ({ value: `tag:${t}`, label: `#${t}`, group: 'Tags' })),
+    ],
+    size: [
+      { value: 'all', label: 'Any followers' },
+      ...SIZES.map((s) => ({ value: s.value, label: s.label })),
+    ],
+    status: [
+      { value: 'all', label: 'Any status' },
+      ...STATUSES.map((s) => ({ value: s, label: STATUS_NAME[s] })),
+      { value: 'hidden', label: 'Not creators' },
+    ],
+    sort: [
+      { value: 'name', label: 'By name' },
+      { value: 'followers', label: 'By followers' },
+      { value: 'engagement', label: 'By engagement' },
+    ],
+  }
+  const set = {
+    brand: setBrand,
+    niche: setNiche,
+    size: (v: string) => setSize(v as SizeFilter),
+    status: (v: string) => setStatus(v as StatusFilter),
+    sort: (v: string) => setSort(v as Sort),
+  }
+  const values = { brand, niche, size, status, sort }
+  const company = remote ? orgOf(current.id) : 'demo'
 
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[1120px] flex-col px-10 pb-24 max-md:px-4">
-        <div className="flex items-end justify-between gap-6 pt-8 pb-7 max-lg:flex-col max-lg:items-start max-md:items-stretch max-md:gap-5 max-md:pt-4">
-          <h1 className="font-display text-[40px] leading-none tracking-[-0.035em] max-md:text-[30px]">
-            Creators
-            <span className="ml-3 align-middle font-sans text-[15px] tracking-normal text-ink-4 tabular-nums">
-              {loaded ? people.length + handles.length : ''}
-            </span>
-          </h1>
-          {/* On a phone: the search on its own line, the three lists side by side under it. */}
-          <div className="flex items-center gap-2 max-md:grid max-md:grid-cols-3">
-            <label className="relative max-md:col-span-3">
+        <div className="flex items-end justify-between gap-6 pt-8 pb-7 max-xl:flex-col max-xl:items-start max-md:items-stretch max-md:gap-5 max-md:pt-4">
+          <div className="flex items-baseline gap-4">
+            <h1 className="font-display text-[40px] leading-none tracking-[-0.035em] max-md:text-[30px]">
+              Creators
+              <span className="ml-3 align-middle font-sans text-[15px] tracking-normal text-ink-4 tabular-nums">
+                {loaded ? count : ''}
+              </span>
+            </h1>
+            {company && (
+              <button
+                type="button"
+                onClick={() => setImporting(true)}
+                className="text-[13px] text-ink-3 transition-colors hover:text-ink"
+              >
+                Import sheet
+              </button>
+            )}
+          </div>
+          {/* On a phone: the search on its own line, the lists side by side under it. */}
+          <div className="flex flex-wrap items-center gap-2 max-md:grid max-md:grid-cols-2">
+            <label className="relative max-md:col-span-2">
               <span className="sr-only">Search creators</span>
               <SearchGlyph />
               <input
@@ -143,7 +246,7 @@ export function RosterPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search"
-                className="h-9 w-[220px] rounded-full bg-surface-2 pr-8 pl-9 text-[13.5px] outline-none placeholder:text-ink-5 focus:bg-surface max-md:w-full [&::-webkit-search-cancel-button]:hidden"
+                className="h-9 w-[200px] rounded-full bg-surface-2 pr-8 pl-9 text-[13.5px] outline-none placeholder:text-ink-5 focus:bg-surface max-md:w-full [&::-webkit-search-cancel-button]:hidden"
               />
               {query !== '' && (
                 <button
@@ -156,33 +259,22 @@ export function RosterPage() {
                 </button>
               )}
             </label>
-            <Select
-              label="Brand"
-              value={brand}
-              onChange={setBrand}
-              options={[
-                { value: 'all', label: 'All brands' },
-                ...brands.map((b) => ({ value: b.id, label: b.name })),
-              ]}
-            />
-            <Select
-              label="Status"
-              value={status}
-              onChange={(v) => setStatus(v as StatusFilter)}
-              options={[
-                { value: 'all', label: 'Any status' },
-                ...STATUSES.map((s) => ({ value: s, label: STATUS_NAME[s] })),
-              ]}
-            />
-            <Select
-              label="Sort"
-              value={sort}
-              onChange={(v) => setSort(v === 'followers' ? 'followers' : 'name')}
-              options={[
-                { value: 'name', label: 'By name' },
-                { value: 'followers', label: 'By followers' },
-              ]}
-            />
+            {look === 'b' ? (
+              <FilterMenu options={options} values={values} set={set} />
+            ) : (
+              <>
+                <Select label="Brand" value={brand} onChange={setBrand} options={options.brand} />
+                <Select label="Niche" value={niche} onChange={setNiche} options={options.niche} />
+                <Select label="Followers" value={size} onChange={set.size} options={options.size} />
+                <Select
+                  label="Status"
+                  value={status}
+                  onChange={set.status}
+                  options={options.status}
+                />
+                <Select label="Sort" value={sort} onChange={set.sort} options={options.sort} />
+              </>
+            )}
           </div>
         </div>
 
@@ -190,18 +282,130 @@ export function RosterPage() {
           <p className="py-16 text-center text-[14px] text-ink-4">Loading…</p>
         ) : shown.length === 0 ? (
           <p className="py-16 text-center text-[14px] text-ink-4">
-            {filtered ? 'No one matches.' : 'No creators yet.'}
+            {status === 'hidden'
+              ? 'No accounts are hidden.'
+              : filtered
+                ? 'No one matches.'
+                : 'No creators yet.'}
           </p>
         ) : (
-          <Rows entries={shown} query={query} onOpen={openPerson} />
+          <Rows entries={shown} query={query} sort={sort} onOpen={openPerson} />
         )}
       </main>
-      {entry && <Panel entry={entry} leaving={leaving} onClose={closePerson} />}
+      {entry && (
+        <Panel
+          entry={entry}
+          look={look}
+          leaving={leaving}
+          onClose={closePerson}
+          onMark={(on) => mark(entry, on)}
+        />
+      )}
+      {importing && <ImportSheet org={company} onClose={() => setImporting(false)} />}
+      {undo && (
+        <div
+          role="status"
+          className="bb-pop fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pr-2 pl-5 text-[13.5px] text-page shadow-sheet"
+        >
+          {undo.text}
+          <button
+            type="button"
+            onClick={() => {
+              undo.run()
+              setUndo(null)
+            }}
+            className="h-8 rounded-full bg-page/15 px-4 font-medium transition-colors hover:bg-page/25"
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   )
 }
 
 // ── Parts ───────────────────────────────────────────────────────────────────────────────────
+
+type Option = { value: string; label: string; group?: string }
+
+/**
+ * Look b: every filter and the sort behind one button, which counts the filters on. Each list is
+ * a row of pills; a long one (the niches) scrolls in its own box.
+ */
+function FilterMenu({
+  options,
+  values,
+  set,
+}: {
+  options: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', Option[]>
+  values: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', string>
+  set: Record<'brand' | 'niche' | 'size' | 'status' | 'sort', (v: string) => void>
+}) {
+  const [open, setOpen] = React.useState(false)
+  const box = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (!open) return
+    const away = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', away)
+    window.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', away)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
+  const on = (['brand', 'niche', 'size'] as const).filter((k) => values[k] !== 'all').length
+  const names = {
+    brand: 'Brand',
+    niche: 'Niche',
+    size: 'Followers',
+    status: 'Status',
+    sort: 'Sort',
+  }
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex h-9 items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface-2 text-ink-2 hover:bg-surface'}`}
+      >
+        Filters
+        {on > 0 && <span className="tabular-nums">{on}</span>}
+        <ChevronIcon open={open} size={9} />
+      </button>
+      {open && (
+        <div className="bb-pop absolute top-11 right-0 z-30 flex w-[380px] flex-col gap-4 rounded-[18px] bg-page p-4 shadow-sheet max-md:left-0 max-md:w-[calc(100vw-32px)]">
+          {(['brand', 'niche', 'size', 'status', 'sort'] as const).map((k) => (
+            <div key={k} className="flex flex-col gap-1.5">
+              <span className={LABEL}>{names[k]}</span>
+              <div
+                className={`flex flex-wrap gap-1.5 ${k === 'niche' ? 'max-h-[132px] overflow-y-auto' : ''}`}
+              >
+                {options[k].map((o) => {
+                  const chosen = values[k] === o.value
+                  return (
+                    <button
+                      key={o.value}
+                      type="button"
+                      aria-pressed={chosen}
+                      onClick={() => set[k](o.value)}
+                      className={`h-7 rounded-full px-3 text-[12.5px] transition-colors ${chosen ? 'bg-ink text-page' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}
+                    >
+                      {o.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 function SearchGlyph() {
   return (
@@ -227,8 +431,10 @@ function Select({
   label: string
   value: string
   onChange: (value: string) => void
-  options: Array<{ value: string; label: string }>
+  options: Option[]
 }) {
+  const plain = options.filter((o) => !o.group)
+  const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))]
   return (
     <label className="relative flex min-w-0 items-center">
       <span className="sr-only">{label}</span>
@@ -237,10 +443,21 @@ function Select({
         onChange={(e) => onChange(e.target.value)}
         className="h-9 min-w-0 cursor-pointer appearance-none truncate rounded-full bg-surface-2 pr-8 pl-3.5 text-[13.5px] text-ink-2 outline-none hover:bg-surface focus:bg-surface max-md:w-full max-md:pr-6 max-md:pl-3"
       >
-        {options.map((o) => (
+        {plain.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
+        ))}
+        {groups.map((g) => (
+          <optgroup key={g} label={g}>
+            {options
+              .filter((o) => o.group === g)
+              .map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+          </optgroup>
         ))}
       </select>
       <span className="pointer-events-none absolute right-3 text-ink-4 max-md:right-2.5">
@@ -399,11 +616,13 @@ function Brands({ ids, size = 18, end = false }: { ids: string[]; size?: number;
 const ROW =
   'grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[12px] px-2 py-3 text-left outline-none transition-[background-color,transform] duration-200 hover:bg-surface-2 focus-visible:bg-surface-2 active:scale-[0.99] active:bg-surface-2 md:grid-cols-[44px_minmax(0,1fr)_88px_92px] md:gap-x-4 md:px-3'
 
-function RowEnd({ n, ids }: { n: number | null | undefined; ids: string[] }) {
+function RowEnd({ e, sort, ids }: { e: Entry; sort: Sort; ids: string[] }) {
+  const reach = entryReach(e)
+  const text = sort === 'engagement' ? rateOf(reach.engagement) : followersOf(reach.followers)
   return (
     <span className="flex flex-col items-end gap-1 md:contents">
       <span className="text-[14px] text-ink-2 tabular-nums md:text-right">
-        {n == null ? <span className="text-ink-5">–</span> : followersOf(n)}
+        {text === '' ? <span className="text-ink-5">–</span> : text}
       </span>
       <Brands ids={ids} size={20} end />
     </span>
@@ -413,10 +632,12 @@ function RowEnd({ n, ids }: { n: number | null | undefined; ids: string[] }) {
 function Rows({
   entries,
   query,
+  sort,
   onOpen,
 }: {
   entries: Entry[]
   query: string
+  sort: Sort
   onOpen: (id: string) => void
 }) {
   return (
@@ -428,9 +649,9 @@ function Rows({
           style={{ animationDelay: `${Math.min(i, 12) * 24}ms` }}
         >
           {e.kind === 'handle' ? (
-            <RowHandle h={e.h} onOpen={onOpen} />
+            <RowHandle h={e.h} sort={sort} onOpen={onOpen} />
           ) : (
-            <RowPerson p={e.p} query={query} onOpen={onOpen} />
+            <RowPerson p={e.p} query={query} sort={sort} onOpen={onOpen} />
           )}
         </li>
       ))}
@@ -441,10 +662,12 @@ function Rows({
 function RowPerson({
   p,
   query,
+  sort,
   onOpen,
 }: {
   p: RosterPerson
   query: string
+  sort: Sort
   onOpen: (id: string) => void
 }) {
   // A search that finds the person by a tag shows that tag, so the row says why it is there.
@@ -463,12 +686,20 @@ function RowPerson({
           )}
         </span>
       </span>
-      <RowEnd n={mainOf(p)?.followers} ids={p.brands} />
+      <RowEnd e={{ kind: 'person', p }} sort={sort} ids={p.brands} />
     </button>
   )
 }
 
-function RowHandle({ h, onOpen }: { h: SavedHandle; onOpen: (key: string) => void }) {
+function RowHandle({
+  h,
+  sort,
+  onOpen,
+}: {
+  h: SavedHandle
+  sort: Sort
+  onOpen: (key: string) => void
+}) {
   return (
     <button type="button" onClick={() => onOpen(handleKey(h))} className={ROW}>
       <HandleAvatar h={h} size={40} />
@@ -478,23 +709,26 @@ function RowHandle({ h, onOpen }: { h: SavedHandle; onOpen: (key: string) => voi
         </span>
         <HandleLine h={h} />
       </span>
-      <RowEnd n={h.followers} ids={h.brands} />
+      <RowEnd e={{ kind: 'handle', h }} sort={sort} ids={h.brands} />
     </button>
   )
 }
 
 // ── The person ──────────────────────────────────────────────────────────────────────────────
 
-const LABEL = 'text-[12px] font-medium text-ink-4'
-
 function Panel({
   entry,
+  look,
   leaving,
   onClose,
+  onMark,
 }: {
   entry: Entry
+  look: Look
   leaving: boolean
   onClose: () => void
+  /** Marks the entry "Not a creator" (true), or takes the mark away. */
+  onMark: (on: boolean) => void
 }) {
   const close = React.useEffectEvent(onClose)
   const panel = React.useRef<HTMLDivElement>(null)
@@ -514,6 +748,7 @@ function Panel({
       opener?.focus()
     }
   }, [])
+  const wide = look === 'c' && entry.kind === 'person'
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -530,7 +765,7 @@ function Panel({
         aria-modal="true"
         aria-label={entryName(entry)}
         tabIndex={-1}
-        className={`${leaving ? 'bb-sheet-out max-md:bb-push-out' : 'bb-sheet max-md:bb-push'} relative flex h-full w-[440px] max-w-full flex-col overflow-y-auto bg-page shadow-sheet outline-none`}
+        className={`${leaving ? 'bb-sheet-out max-md:bb-push-out' : 'bb-sheet max-md:bb-push'} relative flex h-full ${wide ? 'w-[840px]' : 'w-[460px]'} max-w-full flex-col overflow-y-auto bg-page shadow-sheet outline-none`}
       >
         <div className="flex justify-end px-4 pt-4">
           <button
@@ -543,9 +778,9 @@ function Panel({
           </button>
         </div>
         {entry.kind === 'person' ? (
-          <PersonBody key={entry.p.id} person={entry.p} />
+          <PersonBody key={entry.p.id} person={entry.p} look={look} onMark={onMark} />
         ) : (
-          <HandleBody key={handleKey(entry.h)} h={entry.h} />
+          <HandleBody key={handleKey(entry.h)} h={entry.h} onMark={onMark} />
         )}
       </div>
     </div>,
@@ -553,78 +788,178 @@ function Panel({
   )
 }
 
-function PersonBody({ person }: { person: RosterPerson }) {
-  const { brands } = useBrand()
+/** The panel's last line: "Not a creator", or for one that is hidden, the way back. */
+function MarkButton({ hidden, onMark }: { hidden: boolean; onMark: (on: boolean) => void }) {
+  return (
+    <div className="border-t border-line pt-5">
+      <button
+        type="button"
+        onClick={() => onMark(!hidden)}
+        className="text-[13px] text-ink-4 transition-colors hover:text-ink"
+      >
+        {hidden ? 'Show as a creator again' : 'Not a creator'}
+      </button>
+    </div>
+  )
+}
+
+function PersonBody({
+  person,
+  look,
+  onMark,
+}: {
+  person: RosterPerson
+  look: Look
+  onMark: (on: boolean) => void
+}) {
+  const { brands, brand: current } = useBrand()
   const orgOf = useOrgOf()
   // Only the person's own company's brands can be linked.
   const theirs = brands.filter((b) => !remote || orgOf(b.id) === person.orgId)
+  const [tab, setTab] = React.useState<'profile' | 'engagements' | 'contact'>('profile')
+
+  const head = (
+    <div className="flex flex-col items-start gap-4">
+      <Avatar person={person} size={72} />
+      <div className="flex w-full flex-col gap-3">
+        <NameField person={person} />
+        <Tags person={person} />
+      </div>
+    </div>
+  )
+  const status = (
+    <div role="radiogroup" aria-label="Status" className="flex gap-1.5">
+      {STATUSES.map((s) => {
+        const on = shownStatus(person.status) === s
+        return (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => !on && editPerson(person.id, { status: s })}
+            className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}
+          >
+            {STATUS_NAME[s]}
+          </button>
+        )
+      })}
+    </div>
+  )
+  const linked = theirs.filter((b) => person.brands.includes(b.id))
+  const brandsPart = (
+    <Section title="Brands">
+      {linked.length === 0 ? (
+        <span className="text-[13.5px] text-ink-4">
+          Linked by an engagement, or a post that tags them.
+        </span>
+      ) : (
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {linked.map((b) => (
+            <span key={b.id} className="flex items-center gap-2">
+              <BrandMark brandId={b.id} size={20} />
+              <span className="text-[14px] text-ink">{b.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </Section>
+  )
+  const profile = (
+    <Section title="Profile">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">{status}</div>
+        <Categories person={person} />
+        <Details person={person} />
+      </div>
+    </Section>
+  )
+  const engagements = (
+    <Engagements
+      person={person}
+      brands={theirs}
+      defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
+    />
+  )
+  const notes = (
+    <Section title="Notes">
+      <NotesField person={person} />
+    </Section>
+  )
+  const contact = <ContactFields person={person} />
+  const mark = <MarkButton hidden={person.hidden === true} onMark={onMark} />
+
+  if (look === 'b') {
+    const tabs = [
+      ['profile', 'Profile'],
+      ['engagements', 'Engagements'],
+      ['contact', 'Contact'],
+    ] as const
+    return (
+      <div className="flex flex-col gap-6 px-8 pb-10">
+        {head}
+        <div role="tablist" aria-label="Creator" className="flex gap-5 border-b border-line">
+          {tabs.map(([id, name]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px border-b-2 pb-2.5 text-[14px] transition-colors ${tab === id ? 'border-ink font-medium text-ink' : 'border-transparent text-ink-4 hover:text-ink'}`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {tab === 'profile' && (
+          <>
+            {profile}
+            <Accounts person={person} />
+            {brandsPart}
+          </>
+        )}
+        {tab === 'engagements' && engagements}
+        {tab === 'contact' && (
+          <>
+            {contact}
+            {notes}
+          </>
+        )}
+        {mark}
+      </div>
+    )
+  }
+  if (look === 'c') {
+    return (
+      <div className="flex flex-col gap-8 px-8 pb-10">
+        {head}
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-10 max-md:grid-cols-1">
+          <div className="flex flex-col gap-8">
+            {profile}
+            <Accounts person={person} />
+            {contact}
+          </div>
+          <div className="flex flex-col gap-8">
+            {engagements}
+            {brandsPart}
+            {notes}
+          </div>
+        </div>
+        {mark}
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-8 px-8 pb-10">
-      <div className="flex flex-col items-start gap-4">
-        <Avatar person={person} size={72} />
-        <div className="flex w-full flex-col gap-3">
-          <NameField person={person} />
-          <Tags person={person} />
-        </div>
-      </div>
-
-      <section className="flex flex-col gap-2.5">
-        <span className={LABEL}>Status</span>
-        <div role="radiogroup" aria-label="Status" className="flex gap-1.5">
-          {STATUSES.map((s) => {
-            const on = shownStatus(person.status) === s
-            return (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => !on && editPerson(person.id, { status: s })}
-                className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}
-              >
-                {STATUS_NAME[s]}
-              </button>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <span className={LABEL}>Accounts</span>
-        {person.accounts.map((a) => (
-          <AccountLink
-            key={`${a.platform}:${a.handle}`}
-            platform={a.platform}
-            handle={a.handle}
-            followers={a.followers}
-            href={profileUrl(a)}
-          />
-        ))}
-      </section>
-
-      <section className="flex flex-col gap-1">
-        <span className={`${LABEL} pb-1.5`}>Brands</span>
-        {/* A person is linked to a brand by the brand's posts that name them. */}
-        {theirs.filter((b) => person.brands.includes(b.id)).length === 0 ? (
-          <span className="text-[13.5px] text-ink-4">
-            Linked when a brand’s post tags them or collaborates with them.
-          </span>
-        ) : (
-          theirs
-            .filter((b) => person.brands.includes(b.id))
-            .map((b) => (
-              <div key={b.id} className="flex items-center gap-3 py-1.5">
-                <BrandMark brandId={b.id} size={22} />
-                <span className="flex-1 text-[14px] text-ink">{b.name}</span>
-              </div>
-            ))
-        )}
-      </section>
-
-      <section className="flex flex-col gap-2.5">
-        <span className={LABEL}>Notes</span>
-        <NotesField person={person} />
-      </section>
+      {head}
+      {profile}
+      <Accounts person={person} />
+      {engagements}
+      {brandsPart}
+      {contact}
+      {notes}
+      {mark}
     </div>
   )
 }
@@ -755,7 +1090,7 @@ function AccountLink({
 }
 
 /** A saved collaborator no one on the roster holds: its name for the company, its account. */
-function HandleBody({ h }: { h: SavedHandle }) {
+function HandleBody({ h, onMark }: { h: SavedHandle; onMark: (on: boolean) => void }) {
   const { brands } = useBrand()
   const named = brands.filter((b) => h.brands.includes(b.id))
   return (
@@ -786,6 +1121,7 @@ function HandleBody({ h }: { h: SavedHandle }) {
           </div>
         ))}
       </section>
+      <MarkButton hidden={h.hidden === true} onMark={onMark} />
     </div>
   )
 }
