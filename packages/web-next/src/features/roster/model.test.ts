@@ -2,7 +2,19 @@ import { describe, expect, it } from 'vitest'
 
 import type { RosterPerson } from '@/data/roster'
 
-import { filterHandles, filterRoster, followersOf, savedHandles, tagOf } from './model'
+import {
+  byYear,
+  filterHandles,
+  filterRoster,
+  followersOf,
+  hiddenKey,
+  inSize,
+  nichesOf,
+  rateOf,
+  reachOf,
+  savedHandles,
+  tagOf,
+} from './model'
 
 const person = (name: string, handle: string, brands: string[] = []): RosterPerson => ({
   id: name,
@@ -44,6 +56,7 @@ describe('the Creators page', () => {
         picture: null,
         followers: 5,
         brands: ['casa', 'temper'],
+        hidden: false,
       },
       {
         orgId: 'co',
@@ -52,6 +65,7 @@ describe('the Creators page', () => {
         picture: null,
         followers: null,
         brands: ['temper'],
+        hidden: false,
       },
     ])
     const all = { query: '', brand: 'all', status: 'all' as const }
@@ -103,5 +117,101 @@ describe('the Creators page', () => {
     expect(tagOf('!!')).toBeNull()
     expect(tagOf('x'.repeat(31))).toBeNull()
     expect(tagOf('   ')).toBeNull()
+  })
+})
+
+describe('the Creators filters (pack 1.28.0)', () => {
+  const all = { query: '', brand: 'all', status: 'all' as const }
+  const big = {
+    ...person('Big', 'big'),
+    categories: ['travel' as const],
+    tags: ['wine'],
+    accounts: [
+      {
+        platform: 'instagram' as const,
+        handle: 'big',
+        followers: 8000,
+        engagement: 4.2,
+        url: null,
+        picture: null,
+      },
+      {
+        platform: 'tiktok' as const,
+        handle: 'big',
+        followers: 120_000,
+        engagement: 1.1,
+        url: null,
+        picture: null,
+      },
+    ],
+  }
+  const small = { ...person('Small', 'small'), categories: ['parenting' as const] }
+
+  it('filters by a category or a tag, and by the followers of the largest account', () => {
+    expect(filterRoster([big, small], { ...all, niche: 'cat:travel' }).map((p) => p.name)).toEqual([
+      'Big',
+    ])
+    expect(filterRoster([big, small], { ...all, niche: 'tag:wine' }).map((p) => p.name)).toEqual([
+      'Big',
+    ])
+    expect(
+      filterRoster([big, small], { ...all, niche: 'cat:parenting' }).map((p) => p.name),
+    ).toEqual(['Small'])
+    expect(filterRoster([big, small], { ...all, size: 'macro' }).map((p) => p.name)).toEqual([
+      'Big',
+    ])
+    expect(filterRoster([big, small], { ...all, size: 'nano' }).map((p) => p.name)).toEqual([
+      'Small',
+    ])
+    expect(reachOf(big)).toEqual({ followers: 120_000, engagement: 1.1 })
+    expect(inSize(null, 'nano')).toBe(false)
+    expect(inSize(10_000, 'micro')).toBe(true)
+    expect(nichesOf([big, small])).toEqual({ categories: ['parenting', 'travel'], tags: ['wine'] })
+    expect(rateOf(2.456)).toBe('2.46%')
+    expect(rateOf(null)).toBe('')
+  })
+
+  it('lists people who are no creators only under "Not creators", and the saved handles too', () => {
+    const gone = { ...small, hidden: true }
+    expect(filterRoster([big, gone], all).map((p) => p.name)).toEqual(['Big'])
+    expect(filterRoster([big, gone], { ...all, status: 'hidden' }).map((p) => p.name)).toEqual([
+      'Small',
+    ])
+    const handles = savedHandles(
+      { casa: ['@group', '@other'] },
+      () => 'co',
+      [],
+      [],
+      new Set([hiddenKey('co', 'instagram', 'group')]),
+    )
+    expect(filterHandles(handles, all).map((h) => h.handle)).toEqual(['other'])
+    expect(filterHandles(handles, { ...all, status: 'hidden' }).map((h) => h.handle)).toEqual([
+      'group',
+    ])
+  })
+
+  it('groups engagements by year, newest first, the undated last', () => {
+    const e = (id: string, date: string | null) => ({
+      id,
+      brand: null,
+      name: id,
+      kinds: [],
+      date,
+      rsvp: null,
+      fee: null,
+      approved: null,
+      links: [],
+      performance: null,
+      notes: '',
+    })
+    expect(
+      byYear([e('a', '2025-06-01'), e('b', null), e('c', '2026-11-06'), e('d', '2026-09-10')]).map(
+        (g) => [g.year, g.items.map((x) => x.id)],
+      ),
+    ).toEqual([
+      ['2026', ['c', 'd']],
+      ['2025', ['a']],
+      [null, ['b']],
+    ])
   })
 })

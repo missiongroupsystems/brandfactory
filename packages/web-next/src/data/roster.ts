@@ -25,6 +25,53 @@ export interface RosterAccount {
   url: string | null
   /** Our own copy of the profile picture; none shows initials. */
   picture: string | null
+  /** When the followers and the rate were last set (pack 1.28.0), and by whom. */
+  statsAt?: string | null
+  statsBy?: 'meta' | 'manual' | 'sheet' | null
+}
+
+/** What a creator makes content about: the KOL sheet's "Content categories". */
+export type CreatorCategory =
+  | 'health-wellness'
+  | 'parenting'
+  | 'lifestyle'
+  | 'food-recommendations'
+  | 'food-cooking'
+  | 'travel'
+  | 'beauty'
+  | 'fashion'
+  | 'comedy'
+  | 'creative'
+  | 'entrepreneur'
+  | 'dink'
+
+export type Performance = 'strong' | 'average' | 'weak'
+export type EngagementKind = 'event' | 'gifting' | 'tasting' | 'paid' | 'other'
+export type Rsvp = 'invited' | 'accepted' | 'declined' | 'backup' | 'attended'
+
+/** One engagement of a creator: an invitation, a gifting, a tasting, a paid collab (pack 1.28.0). */
+export interface Engagement {
+  id: string
+  brand: string | null
+  /** The event or the campaign. */
+  name: string
+  kinds: EngagementKind[]
+  /** YYYY-MM-DD, or null when no one set it. */
+  date: string | null
+  rsvp: Rsvp | null
+  fee: string | null
+  approved: boolean | null
+  links: string[]
+  performance: Performance | null
+  notes: string
+}
+
+/** A creator's personal data: only the company's people read it, never an agent or a job. */
+export interface Contact {
+  email: string | null
+  phone: string | null
+  address: string | null
+  dietary: string | null
 }
 
 export interface RosterPerson {
@@ -46,6 +93,18 @@ export interface RosterPerson {
    * gave from the notes and the bio (pack 1.21.0). A core before it sends none.
    */
   tags?: string[]
+  /** The KOL sheet's fields (pack 1.28.0); a core before it sends none. */
+  categories?: CreatorCategory[]
+  paidBefore?: boolean | null
+  /** Their usual fee or barter value, as the team writes it. */
+  rate?: string | null
+  performance?: Performance | null
+  country?: string | null
+  sheetId?: string | null
+  /** No creator: one of their accounts is marked so, or is the company's own. */
+  hidden?: boolean
+  /** Only in the read of one person, as the notes. */
+  engagements?: Engagement[]
 }
 
 const slugOf = (name: string) =>
@@ -199,4 +258,144 @@ function build(): RosterPerson[] {
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export const DEMO_ROSTER: RosterPerson[] = build()
+/** The demo's categories, by name; anyone else makes food recommendations. */
+const CATEGORIES: Record<string, CreatorCategory[]> = {
+  'Marco Rossi': ['food-cooking'],
+  'Giulia Conti': ['food-cooking', 'parenting'],
+  'Sfoglina Bologna': ['food-cooking', 'creative'],
+  'Raffles City': ['lifestyle'],
+  'Clara Goh': ['food-recommendations', 'lifestyle', 'dink'],
+  'Elise Moreau': ['lifestyle'],
+  'Ben Lim': ['food-cooking'],
+  'Chloe Ng': ['fashion', 'beauty'],
+  'Ella Wong': ['parenting'],
+  'Mei Chen': ['health-wellness'],
+  'Nora Lee': ['parenting', 'creative'],
+  'Farid Rahman': ['food-recommendations', 'parenting'],
+  'Duxton Hill Collective': ['lifestyle', 'entrepreneur'],
+}
+
+/** Engagement rates the demo shows, in percent: a plausible spread, the same on every load. */
+const RATES = [3.4, 1.8, 0.9, 5.6, 2.7, 1.2, 7.9, 2.2, 1.5, 4.1, 6.3]
+
+const engagement = (e: Partial<Engagement> & Pick<Engagement, 'id' | 'name'>): Engagement => ({
+  brand: null,
+  kinds: [],
+  date: null,
+  rsvp: null,
+  fee: null,
+  approved: null,
+  links: [],
+  performance: null,
+  notes: '',
+  ...e,
+})
+
+/** The KOL sheet's fields and engagements for a few demo creators. */
+const SHEET: Record<string, Partial<RosterPerson>> = {
+  'Clara Goh': {
+    paidBefore: true,
+    rate: '$500 E&F voucher',
+    performance: 'strong',
+    country: 'Singapore',
+    engagements: [
+      engagement({
+        id: 'demo-e-clara-1',
+        brand: 'casa-vostra',
+        name: 'Post-launch hosting',
+        kinds: ['event'],
+        date: '2026-11-20',
+        rsvp: 'accepted',
+      }),
+      engagement({
+        id: 'demo-e-clara-2',
+        brand: 'casa-vostra',
+        name: 'Launch night',
+        kinds: ['event'],
+        date: '2026-11-06',
+        rsvp: 'attended',
+        links: ['https://www.instagram.com/p/demo-launch/'],
+        performance: 'strong',
+      }),
+      engagement({
+        id: 'demo-e-clara-3',
+        brand: 'casa-vostra',
+        name: 'PR kit seeding',
+        kinds: ['gifting'],
+        date: '2026-09-10',
+        rsvp: 'backup',
+        notes: '10 to 19 Sep',
+      }),
+      engagement({
+        id: 'demo-e-clara-4',
+        brand: 'temper',
+        name: 'Media tasting',
+        kinds: ['tasting', 'paid'],
+        date: '2025-06-14',
+        rsvp: 'attended',
+        fee: '$500 E&F voucher',
+        approved: true,
+        links: ['https://www.instagram.com/p/demo-tasting/'],
+        performance: 'average',
+      }),
+    ],
+  },
+  'Daniel Ang': {
+    paidBefore: false,
+    rate: 'Barter',
+    performance: 'average',
+    engagements: [
+      engagement({
+        id: 'demo-e-daniel-1',
+        brand: 'casa-vostra',
+        name: 'Media tasting',
+        kinds: ['tasting'],
+        date: '2026-09-27',
+        rsvp: 'attended',
+        fee: 'Dinner for two',
+        approved: true,
+        performance: 'average',
+      }),
+    ],
+  },
+  'Antonio Ferri': { paidBefore: true, rate: '$800', performance: 'strong' },
+}
+
+/** The demo's contact details, by person id: only the company's people read them. */
+export const DEMO_CONTACTS: Record<string, Contact> = {
+  'demo-clara-goh': {
+    email: 'clara@example.com',
+    phone: '+65 9123 4567',
+    address: null,
+    dietary: 'No shellfish',
+  },
+}
+
+function enrich(people: RosterPerson[]): RosterPerson[] {
+  return people.map((p, n) => ({
+    ...p,
+    categories: CATEGORIES[p.name] ?? ['food-recommendations'],
+    accounts: p.accounts.map((a, k) => ({
+      ...a,
+      engagement: a.platform === 'instagram' || k === 0 ? RATES[(n + k) % RATES.length]! : null,
+      statsAt: a.platform === 'instagram' ? '2026-11-01T03:00:00.000Z' : null,
+      statsBy: a.platform === 'instagram' ? ('meta' as const) : null,
+    })),
+    paidBefore: null,
+    rate: null,
+    performance: null,
+    country: null,
+    hidden: false,
+    engagements: [],
+    ...SHEET[p.name],
+    // An engagement's brand links the person to it, as on the core.
+    brands: [
+      ...new Set([
+        ...p.brands,
+        ...(SHEET[p.name]?.engagements ?? []).flatMap((e) => (e.brand ? [e.brand] : [])),
+      ]),
+    ],
+  }))
+}
+
+export const DEMO_ROSTER: RosterPerson[] = enrich(build())

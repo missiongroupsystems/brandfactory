@@ -1,0 +1,18 @@
+{
+  "name": "influencer.contact_read",
+  "description": "A person's personal data: their email, phone, address and dietary needs (each null when none). Only a person of the creator's company reads it, never an agent; no list and no job answers it.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    }
+  },
+  "before": ["influencer.found", "influencer.by_a_person"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('id', i.id, 'email', c.email, 'phone', c.phone, 'address', c.address, 'dietary', c.dietary) as result\nfrom brandbase.influencers i left join brandbase.influencer_contacts c on c.influencer_id = i.id\nwhere i.id = :id::uuid"
+}

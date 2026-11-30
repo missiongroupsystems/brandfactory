@@ -1,0 +1,30 @@
+{
+  "name": "influencer.account_drop",
+  "description": "Removes one of a person's accounts, never the last (LAST_ACCOUNT). Every member of the person's company may. Answers the handle removed.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "platform", "handle"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "platform": {
+        "enum": ["instagram", "tiktok", "youtube", "xiaohongshu", "facebook", "linkedin"]
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^\\s*@?[^\\s@/?#]{1,100}\\s*$"
+      }
+    }
+  },
+  "before": ["influencer.found", "influencer.account_kept"],
+  "returns": "one",
+  "sql": "delete from brandbase.influencer_accounts a\nwhere a.influencer_id = :id::uuid and a.platform = :platform and a.handle = lower(regexp_replace(btrim(:handle::text), '^@+', ''))\nreturning jsonb_build_object('id', a.influencer_id, 'platform', a.platform, 'handle', a.handle) as result",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "account not found"
+  }
+}

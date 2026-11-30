@@ -1,0 +1,7 @@
+{
+  "id": "influencer.account_kept",
+  "sql": "select not exists (select 1 from brandbase.influencer_accounts a where a.influencer_id = :id::uuid and a.platform = :platform and a.handle = lower(regexp_replace(btrim(:handle::text), '^@+', ''))) or (select count(*) from brandbase.influencer_accounts a where a.influencer_id = :id::uuid) > 1 as ok",
+  "status": 409,
+  "code": "LAST_ACCOUNT",
+  "message": "a creator keeps at least one account: mark them not a creator instead"
+}

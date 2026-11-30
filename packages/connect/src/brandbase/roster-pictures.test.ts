@@ -1,10 +1,14 @@
 import { createCore } from '@brandfactory/core/src/app'
 import { type Files } from '@brandfactory/core/src/files'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { metaApp } from './meta'
 import { type PictureRun, rosterPictureRoutes, THUMB_PX } from './roster-pictures'
 import { NOW, testCore } from './test-core'
+import { discovery } from './discovery'
+
+// The Business Discovery counter is the server's one: a pause one test meets is not the next's.
+beforeEach(() => discovery.reset())
 
 const IG = '17841400000000001'
 const TOKEN = 'page-token'

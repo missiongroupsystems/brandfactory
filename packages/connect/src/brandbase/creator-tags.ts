@@ -1,5 +1,6 @@
 import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
-import { bound, PACK } from './accounts'
+import { PACK } from './accounts'
+import { type Discovery, discovery, readersOf } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
 
 /**
@@ -169,6 +170,8 @@ export interface TagOptions {
   sleep?: (ms: number) => Promise<void>
   gapMs?: number
   limit?: number
+  /** For tests: the Business Discovery counter the jobs share (discovery.ts). */
+  discovery?: Discovery
 }
 
 export function creatorTags(
@@ -181,6 +184,7 @@ export function creatorTags(
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
   const gapMs = opts.gapMs ?? GAP_MS
   const limit = opts.limit ?? DEFAULT_LIMIT
+  const calls = opts.discovery ?? discovery
   const spend = { day: '', usd: 0 }
   let running = false
   /** Each person's bio reads in a row that failed for a moment; past LATER_TRIES, none found. */
@@ -220,38 +224,13 @@ export function creatorTags(
     )
   }
 
-  /** For each company, an Instagram account linked through our Meta app and its open token. */
-  async function readers(orgs: Set<string>) {
-    const out = new Map<string, { igId: string; token: string }>()
-    if (!meta || orgs.size === 0) return out
-    const brands = (await move('brand.list', {})) as { id: string; orgId: string }[]
-    const orgOf = new Map(brands.map((b) => [b.id, b.orgId]))
-    const linked = (await move('account.meta_list', {})) as {
-      brand: string
-      platform: string
-      accountId: string
-      tokens: string
-    }[]
-    for (const a of linked) {
-      const org = orgOf.get(a.brand)
-      if (a.platform !== 'instagram' || !org || !orgs.has(org) || out.has(org)) continue
-      try {
-        out.set(org, {
-          igId: a.accountId,
-          token: meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId)),
-        })
-      } catch {
-        // Its token no longer opens: the company's next account, if any.
-      }
-    }
-    return out
-  }
-
   /**
    * The bio Business Discovery gives; null when Meta says it cannot be read; LATER after a brief
    * failure. Throws at a rate limit or an expired sign-in.
    */
   async function bioOf(from: { igId: string; token: string }, handle: string) {
+    // Another job met Meta's rate limit on this account within the hour: as a limit here.
+    if (!calls.note(from.igId, 'tags')) throw new MetaError('paused after a rate limit', 4)
     try {
       const got = await meta!.graph<{ business_discovery?: { biography?: unknown } }>(
         `/${from.igId}`,
@@ -264,7 +243,10 @@ export function creatorTags(
       return typeof bio === 'string' ? clean(bio).trim().slice(0, 1000) : ''
     } catch (err) {
       if (err instanceof MetaReconnect) throw err
-      if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) throw err
+      if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {
+        calls.pause(from.igId, err.code)
+        throw err
+      }
       // Meta's own answer that there is no bio to read: read, none found.
       if (
         err instanceof MetaError &&
@@ -367,12 +349,14 @@ export function creatorTags(
       console.error('creator tags: no company tags', (err as Error).message)
       return new Map<string, string[]>()
     })
-    const from = await readers(new Set(due.filter((p) => p.bioDue).map((p) => p.orgId))).catch(
-      (err: unknown) => {
-        console.error('creator tags: no bio reader', (err as Error).message)
-        return null
-      },
-    )
+    const from = await readersOf(
+      move,
+      meta,
+      new Set(due.filter((p) => p.bioDue).map((p) => p.orgId)),
+    ).catch((err: unknown) => {
+      console.error('creator tags: no bio reader', (err as Error).message)
+      return null
+    })
     /**
      * Companies whose reads Meta limited this run: their bios wait for the next run. A company
      * whose account needs a new sign-in reads no bio for 30 days, as one with no account.

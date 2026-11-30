@@ -27,18 +27,20 @@ const { renderHook } = await import('@testing-library/react')
 describe('the roster on the core', () => {
   it('keeps a name given while an older read of the roster was on its way, and reads again', async () => {
     const first = loadRoster()
-    await vi.waitFor(() => expect(gate.answers).toHaveLength(2))
+    // The roster, the saved handles' profiles and the accounts that are no creators.
+    await vi.waitFor(() => expect(gate.answers).toHaveLength(3))
     // A name is given while the read is out; the read then answers what was stored before.
     nameHandle('co-a', '@CasaNostraSG', 'Casa Nostra')
     gate.answers.shift()!([])
     gate.answers.shift()!([
       { orgId: 'co-a', handle: 'casanostrasg', name: null, picture: null, followers: null },
     ])
+    gate.answers.shift()!([])
     // The old answer is not shown: the name stays, and the roster is read again behind it.
     const { result } = renderHook(() => useProfiles())
     await new Promise((r) => setTimeout(r, 0))
     expect(result.current[0]?.name).toBe('Casa Nostra')
-    await vi.waitFor(() => expect(gate.answers).toHaveLength(2))
+    await vi.waitFor(() => expect(gate.answers).toHaveLength(3))
     expect(gate.sent.filter(([m]) => m === 'PUT')).toEqual([
       ['PUT', '/roster/profiles/co-a/casanostrasg', { name: 'Casa Nostra' }],
     ])
@@ -52,6 +54,7 @@ describe('the roster on the core', () => {
         followers: null,
       },
     ])
+    gate.answers.shift()!([])
     await first
     expect(result.current).toEqual([
       {

@@ -1,6 +1,6 @@
 {
   "name": "influencer.edit",
-  "description": "Changes a person's name, category (null for none), status (active, prospect or past) or notes; a field left out stays. Every member of the person's company may. Answers the fields as stored.",
+  "description": "Changes a person's name, category (null for none), categories (what they make content about, any of the sheet's), status (active, prospect or past), notes, whether they did a paid collab before (null: unknown), their usual fee or barter value, their performance (strong, average or weak), or their country; a field left out stays, and an empty text is none. Every member of the person's company may. Answers the fields as stored.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -30,16 +30,51 @@
           null
         ]
       },
+      "categories": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 12,
+        "items": {
+          "enum": [
+            "health-wellness",
+            "parenting",
+            "lifestyle",
+            "food-recommendations",
+            "food-cooking",
+            "travel",
+            "beauty",
+            "fashion",
+            "comedy",
+            "creative",
+            "entrepreneur",
+            "dink"
+          ]
+        }
+      },
       "status": {
         "enum": ["active", "prospect", "past"]
       },
       "notes": {
         "type": "string",
         "maxLength": 20000
+      },
+      "paid_before": {
+        "type": ["boolean", "null"]
+      },
+      "rate": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "performance": {
+        "enum": ["strong", "average", "weak", null]
+      },
+      "country": {
+        "type": ["string", "null"],
+        "maxLength": 60
       }
     }
   },
   "before": ["influencer.found"],
   "returns": "one",
-  "sql": "update brandbase.influencers i set\n  name = case when :fields::jsonb ? 'name' then btrim(:name::text) else i.name end,\n  category = case when :fields::jsonb ? 'category' then :category::text else i.category end,\n  status = case when :fields::jsonb ? 'status' then :status::text else i.status end,\n  notes = case when :fields::jsonb ? 'notes' then :notes::text else i.notes end,\n  updated_at = :now::timestamptz\nwhere i.id = :id::uuid\nreturning jsonb_build_object('id', i.id, 'name', i.name, 'category', i.category, 'status', i.status, 'notes', i.notes, 'updatedAt', brandbase.iso(i.updated_at)) as result"
+  "sql": "update brandbase.influencers i set\n  name = case when :fields::jsonb ? 'name' then btrim(:name::text) else i.name end,\n  category = case when :fields::jsonb ? 'category' then :category::text else i.category end,\n  categories = case when :fields::jsonb ? 'categories' then coalesce(array(select jsonb_array_elements_text(:categories::jsonb)), '{}') else i.categories end,\n  status = case when :fields::jsonb ? 'status' then :status::text else i.status end,\n  notes = case when :fields::jsonb ? 'notes' then :notes::text else i.notes end,\n  paid_before = case when :fields::jsonb ? 'paid_before' then :paid_before::boolean else i.paid_before end,\n  rate = case when :fields::jsonb ? 'rate' then nullif(btrim(:rate::text), '') else i.rate end,\n  performance = case when :fields::jsonb ? 'performance' then :performance::text else i.performance end,\n  country = case when :fields::jsonb ? 'country' then nullif(btrim(:country::text), '') else i.country end,\n  updated_at = :now::timestamptz\nwhere i.id = :id::uuid\nreturning jsonb_build_object('id', i.id, 'name', i.name, 'category', i.category, 'status', i.status, 'notes', i.notes, 'categories', to_jsonb(i.categories), 'paidBefore', i.paid_before, 'rate', i.rate, 'performance', i.performance, 'country', i.country, 'updatedAt', brandbase.iso(i.updated_at)) as result"
 }

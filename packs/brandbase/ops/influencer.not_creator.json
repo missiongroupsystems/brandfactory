@@ -1,0 +1,28 @@
+{
+  "name": "influencer.not_creator",
+  "description": "Marks an account of a company \"Not a creator\" (hidden true), or takes the mark away (false): the Creators page hides it and every person on the roster who holds it, the import never adds it again, and no job reads it. The company's own accounts (its brands' handles and linked accounts) count as marked whatever this says. Every member of the company may. Answers the account and its mark.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["org", "platform", "handle", "hidden"],
+    "properties": {
+      "org": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "platform": {
+        "enum": ["instagram", "tiktok", "youtube", "xiaohongshu", "facebook", "linkedin"]
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^\\s*@?[^\\s@/?#]{1,100}\\s*$"
+      },
+      "hidden": {
+        "type": "boolean"
+      }
+    }
+  },
+  "before": ["account.exists", "account.active", "influencer.org_reached"],
+  "returns": "one",
+  "sql": "with h as (select lower(regexp_replace(btrim(:handle::text), '^@+', '')) as v),\nadded as (\n  insert into brandbase.not_creators (org_id, platform, handle, marked_by, marked_at)\n  select :org, :platform, h.v, :actor::text, :now::timestamptz from h where :hidden::boolean\n  on conflict (org_id, platform, handle) do nothing\n  returning handle\n),\nremoved as (\n  delete from brandbase.not_creators n using h\n  where not :hidden::boolean and n.org_id = :org and n.platform = :platform and n.handle = h.v\n  returning n.handle\n)\nselect jsonb_build_object('orgId', :org, 'platform', :platform, 'handle', h.v, 'hidden', :hidden::boolean or exists (select 1 from brandbase.own_handles() o where o.org_id = :org and o.platform = :platform and o.handle = h.v)) as result\nfrom h"
+}

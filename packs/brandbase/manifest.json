@@ -1,7 +1,7 @@
 {
   "name": "brandbase",
-  "version": "1.27.0",
-  "description": "Brand Base: a brand's posts on a calendar, sent to its social accounts. Posts and the brand's state, timed sends, what went out on Instagram and Facebook with its counts as Make reads them back, the brand's linked Pinterest (its boards) and TikTok accounts, its Instagram account and Facebook Page, linked by our own Meta app's sign-in or posted to through Make, the comments and DMs Meta's webhook brings for them, planned videos sent to the TikTok inbox, reels and posts anyone DMs to the capture account, saved to a brand's Ideas by the sender's tap, the company’s own events from Mission Events and the ones the team adds by hand, a private calendar feed per person for Google Calendar or Lark, and the company’s influencer roster, each person linked to the brands they work with and tagged with what they make content about, by the team and by a model. Each brand has a line under its name and keeps several logos, one of them its main logo.",
+  "version": "1.28.0",
+  "description": "Brand Base: a brand's posts on a calendar, sent to its social accounts. Posts and the brand's state, timed sends, what went out on Instagram and Facebook with its counts as Make reads them back, the brand's linked Pinterest (its boards) and TikTok accounts, its Instagram account and Facebook Page, linked by our own Meta app's sign-in or posted to through Make, the comments and DMs Meta's webhook brings for them, planned videos sent to the TikTok inbox, reels and posts anyone DMs to the capture account, saved to a brand's Ideas by the sender's tap, the company’s own events from Mission Events and the ones the team adds by hand, a private calendar feed per person for Google Calendar or Lark, and the company’s influencer roster: each person linked to the brands they work with, tagged with what they make content about (by the team and by a model), with the fields of the team's KOL sheet, their engagements and invitations as records, their contact details for people only, their Instagram stats read each month, and the accounts that are no creators hidden. Each brand has a line under its name and keeps several logos, one of them its main logo.",
   "errors": {
     "posts_story_day": {
       "status": 409,
@@ -52,6 +52,16 @@
       "status": 409,
       "code": "HANDLE_TAKEN",
       "message": "another person on the roster has this account"
+    },
+    "influencer_accounts_position": {
+      "status": 409,
+      "code": "BUSY",
+      "message": "another change to this creator's accounts came first: try again"
+    },
+    "influencer_engagements_brand": {
+      "status": 409,
+      "code": "BRAND_ELSEWHERE",
+      "message": "the brand belongs to another company than the person's"
     }
   },
   "scheduler": {

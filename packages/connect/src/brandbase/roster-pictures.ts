@@ -3,6 +3,7 @@ import { authenticate, call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
 import sharp from 'sharp'
 import { bound, PACK, readAccount, type Who } from './accounts'
+import { type Discovery, discovery } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { viaMeta } from './meta-routes'
 
@@ -100,6 +101,8 @@ export interface RosterPictureOptions {
   /** For tests: the wait between two Graph calls. */
   gapMs?: number
   sleep?: (ms: number) => Promise<void>
+  /** For tests: the Business Discovery counter the jobs share (discovery.ts). */
+  discovery?: Discovery
 }
 
 export function rosterPictureRoutes(
@@ -110,6 +113,7 @@ export function rosterPictureRoutes(
   const get = opts.fetch ?? fetch
   const gapMs = opts.gapMs ?? DEFAULT_GAP_MS
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
+  const calls = opts.discovery ?? discovery
   let last: PictureRun | null = null
   let current: Promise<void> | null = null
 
@@ -275,6 +279,11 @@ export function rosterPictureRoutes(
     for (const [n, account] of due.entries()) {
       if (n > 0) await sleep(gapMs)
       if (!USERNAME.test(account.handle)) continue
+      // Another job met Meta's rate limit on this account within the hour: the run waits too.
+      if (!calls.note(from.igId, 'pictures')) {
+        run.stopped = 'rate limit'
+        return
+      }
       let found:
         | { profile_picture_url?: unknown; followers_count?: unknown; name?: unknown }
         | undefined
@@ -290,6 +299,7 @@ export function rosterPictureRoutes(
           return
         }
         if (err instanceof MetaError && err.code !== null && RATE_LIMITED.has(err.code)) {
+          calls.pause(from.igId, err.code)
           run.stopped = 'rate limit'
           return
         }

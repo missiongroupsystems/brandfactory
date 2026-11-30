@@ -1,0 +1,35 @@
+{
+  "name": "influencer.contact_edit",
+  "description": "Changes a person's email, phone, address or dietary needs; a field left out stays, and an empty one is none. Only a person of the creator's company, never an agent. Answers them as stored.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "email": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "phone": {
+        "type": ["string", "null"],
+        "maxLength": 60
+      },
+      "address": {
+        "type": ["string", "null"],
+        "maxLength": 500
+      },
+      "dietary": {
+        "type": ["string", "null"],
+        "maxLength": 500
+      }
+    }
+  },
+  "before": ["influencer.found", "influencer.by_a_person"],
+  "secret": ["email", "phone", "address", "dietary"],
+  "returns": "one",
+  "sql": "insert into brandbase.influencer_contacts as c (influencer_id, org_id, email, phone, address, dietary, updated_at)\nselect i.id, i.org_id, nullif(btrim(:email::text), ''), nullif(btrim(:phone::text), ''), nullif(btrim(:address::text), ''), nullif(btrim(:dietary::text), ''), :now::timestamptz\nfrom brandbase.influencers i where i.id = :id::uuid\non conflict (influencer_id) do update set\n  email = case when :fields::jsonb ? 'email' then excluded.email else c.email end,\n  phone = case when :fields::jsonb ? 'phone' then excluded.phone else c.phone end,\n  address = case when :fields::jsonb ? 'address' then excluded.address else c.address end,\n  dietary = case when :fields::jsonb ? 'dietary' then excluded.dietary else c.dietary end,\n  updated_at = excluded.updated_at\nreturning jsonb_build_object('id', c.influencer_id, 'email', c.email, 'phone', c.phone, 'address', c.address, 'dietary', c.dietary) as result"
+}

@@ -105,7 +105,7 @@ describe('the Creators page in the demo', () => {
     expect(within(panel).queryByRole('checkbox')).toBeNull()
   })
 
-  it('says how a person gets linked when no brand is yet', () => {
+  it('shows no empty section or field: no brands, and the empty details behind one line', () => {
     render(
       <BrandProvider>
         <RosterPage />
@@ -113,7 +113,11 @@ describe('the Creators page in the demo', () => {
     )
     fireEvent.click(screen.getByText('Aiko Tan'))
     const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
-    expect(within(panel).getByText(/Linked when a brand’s post tags them/)).toBeInTheDocument()
+    expect(within(panel).queryByRole('heading', { name: 'Brands' })).toBeNull()
+    expect(within(panel).queryByRole('textbox', { name: 'Country' })).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add details' }))
+    expect(within(panel).getByRole('textbox', { name: 'Country' })).toBeInTheDocument()
+    expect(within(panel).queryByRole('button', { name: 'Add details' })).toBeNull()
   })
 
   it('sets a person’s status from the panel', () => {
@@ -283,5 +287,74 @@ describe('the Creators page in the demo', () => {
       target: { value: 'carlos' },
     })
     expect(screen.getByRole('listitem')).not.toHaveTextContent('tapas')
+  })
+
+  it('filters by niche and followers, and sorts by engagement rate', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Niche' }), {
+      target: { value: 'cat:parenting' },
+    })
+    const parenting = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(parenting.some((n) => n.includes('Ella Wong'))).toBe(true)
+    expect(parenting.some((n) => n.includes('Clara Goh'))).toBe(false)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Niche' }), { target: { value: 'all' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Followers' }), {
+      target: { value: 'micro' },
+    })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), {
+      target: { value: 'engagement' },
+    })
+    const rates = screen
+      .getAllByRole('listitem')
+      .map((li) => /([\d.]+)%/.exec(li.textContent ?? '')?.[1])
+      .filter(Boolean)
+      .map(Number)
+    expect(rates.length).toBeGreaterThan(2)
+    expect([...rates].sort((a, b) => b - a)).toEqual(rates)
+  })
+
+  it('adds an engagement with its RSVP in the panel, under its year', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getByText('Daniel Ang'))
+    const panel = screen.getByRole('dialog', { name: 'Daniel Ang' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add an engagement' }))
+    const name = within(panel).getByRole('textbox', { name: 'Event or campaign' })
+    fireEvent.change(name, { target: { value: 'Christmas preview' } })
+    fireEvent.blur(name)
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Accepted' }))
+    fireEvent.click(within(panel).getByRole('button', { name: 'Done' }))
+    const line = within(panel).getByRole('button', { name: /Christmas preview/ })
+    expect(line).toHaveTextContent('Accepted')
+    expect(within(panel).getByText(String(new Date().getFullYear()))).toBeInTheDocument()
+  })
+
+  it('hides a creator marked "Not a creator", lists them under Not creators, and takes it back', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getByText('Raffles City'))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Raffles City' })).getByRole('button', {
+        name: 'Not a creator',
+      }),
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Raffles City is hidden')
+    expect(screen.queryByRole('button', { name: /Raffles City/ })).toBeNull()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), {
+      target: { value: 'hidden' },
+    })
+    expect(screen.getByRole('button', { name: /Raffles City/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('button', { name: /Raffles City/ })).toBeNull()
   })
 })

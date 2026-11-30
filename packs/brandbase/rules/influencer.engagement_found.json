@@ -1,0 +1,7 @@
+{
+  "id": "influencer.engagement_found",
+  "sql": "select exists (select 1 from brandbase.influencer_engagements e where e.id = :id::uuid) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "engagement not found"
+}

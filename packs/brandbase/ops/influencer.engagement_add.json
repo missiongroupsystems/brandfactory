@@ -1,0 +1,64 @@
+{
+  "name": "influencer.engagement_add",
+  "description": "Adds an engagement to a person: an event invite, a gifting, a media tasting, a paid collab or other (kinds, any of them), its name (the event or campaign), its date, the brand (one of the person's company's, or none), the invitation's answer (rsvp: invited, accepted, declined, backup or attended), the fee or barter value, whether it was approved, links to the content, its performance and notes. Every member of the person's company may. Answers the engagement.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "brand": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "name": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "kinds": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 5,
+        "items": {
+          "enum": ["event", "gifting", "tasting", "paid", "other"]
+        }
+      },
+      "date": {
+        "type": ["string", "null"],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "rsvp": {
+        "enum": ["invited", "accepted", "declined", "backup", "attended", null]
+      },
+      "fee": {
+        "type": ["string", "null"],
+        "maxLength": 200
+      },
+      "approved": {
+        "type": ["boolean", "null"]
+      },
+      "links": {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^https://\\S+$"
+        }
+      },
+      "performance": {
+        "enum": ["strong", "average", "weak", null]
+      },
+      "notes": {
+        "type": ["string", "null"],
+        "maxLength": 2000
+      }
+    }
+  },
+  "before": ["influencer.found", "influencer.engagement_brand"],
+  "returns": "one",
+  "sql": "insert into brandbase.influencer_engagements as e (influencer_id, org_id, brand_id, name, kinds, on_date, rsvp, fee, approved, links, performance, notes, created_at, updated_at)\nselect i.id, i.org_id, :brand::text, coalesce(btrim(:name::text), ''), coalesce(array(select jsonb_array_elements_text(:kinds::jsonb)), '{}'), :date::date, :rsvp::text, nullif(btrim(:fee::text), ''), :approved::boolean, coalesce(array(select jsonb_array_elements_text(:links::jsonb)), '{}'), :performance::text, coalesce(:notes::text, ''), :now::timestamptz, :now::timestamptz\nfrom brandbase.influencers i where i.id = :id::uuid\nreturning jsonb_build_object('id', e.id, 'person', e.influencer_id, 'brand', e.brand_id, 'name', e.name, 'kinds', to_jsonb(e.kinds), 'date', e.on_date::text, 'rsvp', e.rsvp, 'fee', e.fee, 'approved', e.approved, 'links', to_jsonb(e.links), 'performance', e.performance, 'notes', e.notes) as result"
+}

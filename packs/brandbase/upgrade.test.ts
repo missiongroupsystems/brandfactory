@@ -521,6 +521,68 @@ describe('migration 0025 on a database with 0024', () => {
   })
 })
 
+describe('migration 0034 on a 1.21.0 database', () => {
+  it("hides the group's own accounts for the company that holds its brands, and maps the old category", async () => {
+    const db = openPglite()
+    try {
+      await migrateCore(db)
+      await applyPackMigrations(
+        db,
+        'brandbase',
+        content.migrations.filter((m) => m.name < '0034'),
+      )
+      await db.exec(`
+        insert into brandbase.organizations (id, name) values ('co', 'Mission Group'), ('other', 'Other');
+        insert into brandbase.brands (id, name, handle, org_id) values
+          ('casa-vostra', 'Casa Vostra', '@casavostrasg', 'co'), ('petra', 'Petra', '@petra.singapore', 'co'),
+          ('carlitos', 'Carlitos', '@carlitos', 'other');
+        insert into brandbase.users (id, email, role) values
+          ('a', 'a@example.com', 'member'), ('b', 'b@example.com', 'member');
+        insert into brandbase.org_members (user_id, org_id, role) values ('a', 'co', 'member'), ('b', 'other', 'owner');
+        insert into brandbase.influencers (id, org_id, slug, name, category) values
+          ('00000000-0000-4000-8000-000000000001', 'co', 'food', 'Food', 'food'),
+          ('00000000-0000-4000-8000-000000000002', 'co', 'tech', 'Tech', 'tech'),
+          ('00000000-0000-4000-8000-000000000003', 'co', 'group', 'Mission Group', null);
+        insert into brandbase.influencer_accounts (influencer_id, org_id, position, platform, handle) values
+          ('00000000-0000-4000-8000-000000000003', 'co', 0, 'instagram', 'thisismissiongroup');
+      `)
+      await applyPackMigrations(db, 'brandbase', content.migrations)
+
+      const hidden = (await db.query(
+        'select org_id, handle from brandbase.not_creators order by handle',
+      )) as { org_id: string; handle: string }[]
+      expect(new Set(hidden.map((h) => h.org_id))).toEqual(new Set(['co']))
+      for (const h of ['thisismissiongroup', 'casanostrasg', 'labottegasg', 'petra.singapore']) {
+        expect(hidden.map((x) => x.handle)).toContain(h)
+      }
+      expect(
+        await db.query('select slug, categories from brandbase.influencers order by slug'),
+      ).toEqual([
+        { slug: 'food', categories: ['food-recommendations'] },
+        { slug: 'group', categories: [] },
+        { slug: 'tech', categories: [] },
+      ])
+      expect(
+        await as(
+          db,
+          'a',
+          'select name, brandbase.influencer_hidden(id) as hidden from brandbase.influencers order by name',
+        ),
+      ).toEqual([
+        { name: 'Food', hidden: false },
+        { name: 'Mission Group', hidden: true },
+        { name: 'Tech', hidden: false },
+      ])
+      expect(await as(db, 'b', 'select count(*)::int as n from brandbase.not_creators')).toEqual([
+        { n: 0 },
+      ])
+      expect(await everyTableHasRowRules(db)).toEqual([])
+    } finally {
+      await db.close()
+    }
+  })
+})
+
 /**
  * Migration 0035 on a 1.21.0 database with accounts: the rows stay, one Pinterest account may then
  * join a second brand, and an Instagram, Facebook or TikTok account still belongs to one brand,

@@ -1,0 +1,7 @@
+{
+  "id": "influencer.account_creator",
+  "sql": "select not brandbase.not_creator((select i.org_id from brandbase.influencers i where i.id = :id::uuid), :platform::text, lower(regexp_replace(btrim(:handle::text), '^@+', ''))) as ok",
+  "status": 409,
+  "code": "NOT_A_CREATOR",
+  "message": "the account is marked not a creator, or is the company’s own"
+}

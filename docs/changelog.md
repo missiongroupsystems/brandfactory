@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 2068 tests by count: 1756 pass, 312 skipped without a Postgres server.
 - **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; the owner's pick of three looks: a grid of days), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 2025 tests by count: 1720 pass, 305 skipped without a Postgres server.
 - **2.79.0** — 2026-11-30 — `feat/brand-edit`: on a brand's page every member of its company edits the line under its name in place, and the brand keeps up to 20 logos, one of them the main logo every screen shows (pack 1.26.0, migration `0033_brand_logos.sql`, additive). Upload and a drop take several images at once; each logo's menu makes it the main logo, downloads it or removes it; a wordmark as the main logo shows whole in the brand's coin. 1992 tests by count: 1692 pass, 300 skipped without a Postgres server (CI, with the web build).
 - **2.78.0** — 2026-11-30 — `fix/pinterest-connect`: one Pinterest account may link to several brands (pack 1.25.0, migration `0035_pinterest_shared.sql`); Instagram, Facebook and TikTok keep one account to one brand. When Pinterest refuses an account (production: a 403 on one brand's boards read), the board picker says so, with Try again and Connect Pinterest again, and the log keeps Pinterest's own code. 1941 tests by count: 1652 pass, 289 skipped without a Postgres server.
@@ -164,6 +165,34 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.81.0 — 2026-11-30
+
+- **Why.** The client's notes on the Creators tab: the KOL sheet's fields, filters by brand, niche
+  and followers, monthly stats, no own or F&B accounts, an import of the sheet, and RSVPs as
+  records instead of notes.
+- **Pack 1.28.0.** Migration 0034 (additive): the sheet's fields on `influencers`, stats dates on
+  `influencer_accounts`, new tables `influencer_contacts`, `influencer_engagements` and
+  `not_creators`. Moves `influencer.contact_read` and `.contact_edit` (a person only, never an
+  agent), `.account_save` and `.account_drop`, `.engagement_add`, `.engagement_edit` and
+  `.engagement_drop`, `.not_creator` and `.hidden_list`, `.sheet_row` (owners and admins), and
+  internal `.stats_due` and `.stats_set`. The migration hides `thisismissiongroup`,
+  `casanostrasg`, `labottegasg` and the group's brands' own accounts for the group's company; the
+  company's own accounts are never creators.
+- **Cause of the wrong accounts.** The page lists the brands' saved Instagram collaborators beside
+  the roster, and 0025 seeded those from Collab posts: Casa Vostra's list holds the group, its
+  sister restaurants and Petra's own account, so they showed as Casa Vostra creators.
+- **Job.** `creator-stats.ts`: Instagram followers and engagement rate through Business Discovery
+  every 30 days, 40 calls an hour per reader account at most; `discovery.ts` makes every job wait
+  an hour after Meta's rate limit.
+- **Web.** Niche and followers filters, a sort by engagement rate, the sidebar's new parts
+  (profile, accounts with stats, engagements by year, contact), "Not a creator" with Undo, and
+  "Import sheet" (CSV or XLSX, preview, apply). Look A, the owner's pick; empty fields hidden.
+- **Release.** Production `release` 1.28.0, then `deploy`; `agent-loadout` for the jobs'
+  principal adds `influencer.stats_due influencer.stats_set`. No new secret.
+- **Docs.** `docs/completions/creators-database-phases-1-to-4.md`, with its proposal and plan in
+  `docs/executing/`.
+- **Tests:** 2068 tests by count: 1756 pass, 312 skipped without a Postgres server.
 
 ## 2.80.0 — 2026-11-30
 
