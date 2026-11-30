@@ -149,7 +149,10 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     Chromium, Firefox and WebKit with three SVGs (only a viewBox; only a width and a height; a
     size that differs from its viewBox): each gives a 1024 x 341 PNG of the whole drawing. An SVG
     with only a size in px gets that size as its viewBox, so it scales; a root tag is read past a
-    ">" inside a quoted value; a prefixed `<svg:svg>` is drawn in the shape the browser gives it.
+    ">" inside a quoted value; a prefixed `<svg:svg>` is drawn in the shape the browser gives it. Then the root is the
+    first element after the prolog, its attributes are parsed as pairs (a name inside another
+    value is never read), and a size in cm, mm, in, pt or pc counts in px; a size in %, em or
+    ex gives no shape. Checked again in the three browsers, with a fourth SVG sized in cm.
 
 ### Known limits
 

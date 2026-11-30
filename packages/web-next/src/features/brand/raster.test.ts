@@ -1,22 +1,34 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { rasterSize, sizedSvg, storable, svgShape } from './raster'
 
-describe('an SVG logo kept as a PNG', () => {
-  it('reads the shape from the <svg> tag: its viewBox, else its size, never an inner symbol', () => {
+describe('the shape of an SVG logo', () => {
+  it('reads the root: its viewBox, else its size, never an inner element', () => {
     expect(svgShape('<svg viewBox="0 0 300 100"><symbol viewBox="0 0 10 10"/></svg>')).toBe(3)
     expect(svgShape('<svg width="64" height="128"></svg>')).toBe(0.5)
     expect(svgShape('<svg><symbol viewBox="0 0 300 100"/></svg>')).toBeNull()
     expect(svgShape('not an svg')).toBeNull()
   })
 
-  it('never takes stroke-width or data-width for the width', () => {
+  it('reads whole attribute names, and never one inside another value', () => {
     expect(svgShape('<svg stroke-width="5" width="300" height="100">')).toBe(3)
     expect(svgShape('<svg data-width="10" data-height="90" width="200" height="100">')).toBe(2)
+    expect(svgShape(`<svg aria-label="a width='5' b" width="300" height="100">`)).toBe(3)
   })
 
-  it('skips an <svg> inside a comment before the root', () => {
-    expect(svgShape('<!-- <svg viewBox="0 0 10 10"> --><svg viewBox="0 0 400 100"></svg>')).toBe(4)
+  it('skips a prolog and comments, reads past a ">" in a value, and takes no prefixed root', () => {
+    const prolog = '<?xml version="1.0"?>\n<!DOCTYPE svg>\n<!-- <svg viewBox="0 0 10 10"> -->\n'
+    expect(svgShape(`${prolog}<svg viewBox="0 0 400 100"></svg>`)).toBe(4)
+    expect(svgShape('<svg aria-label="a>b" width="10" height="5"><g/></svg>')).toBe(2)
+    expect(
+      svgShape('<svg:svg width="300" height="100"><svg viewBox="0 0 10 10"/></svg:svg>'),
+    ).toBeNull()
+  })
+
+  it('turns absolute units into px, and has no shape for a size in %', () => {
+    expect(svgShape('<svg width="3cm" height="1cm">')).toBeCloseTo(3)
+    expect(svgShape('<svg width="1in" height="48pt">')).toBeCloseTo(1.5)
+    expect(svgShape('<svg width="100%" height="100%">')).toBeNull()
   })
 
   it('gives an extreme shape a side of at least one pixel', () => {
@@ -27,41 +39,104 @@ describe('an SVG logo kept as a PNG', () => {
       height: 1,
     })
   })
+})
 
-  it('sets the root size to the canvas size, the viewBox kept as it is', () => {
+describe('the SVG sized for its canvas', () => {
+  it('sets the root size to the canvas size, the viewBox and other attributes kept', () => {
     const svg = '<!-- <svg> --><svg width="100" height="100" viewBox="0 0 300 100"><g/></svg>'
-    const { width, height } = rasterSize(svgShape(svg)!)
-    expect([width, height]).toEqual([1024, 341])
-    const sized = sizedSvg(svg, width, height)
-    expect(sized).toBe(
+    expect(sizedSvg(svg, 1024, 341)).toBe(
       '<!-- <svg> --><svg width="1024" height="341" viewBox="0 0 300 100"><g/></svg>',
     )
-    expect(svgShape(sized)).toBe(3)
-    // An SVG with no size gets one; its stroke-width stays.
-    expect(sizedSvg('<svg stroke-width="2" viewBox="0 0 1 1">', 8, 8)).toBe(
-      '<svg width="8" height="8" stroke-width="2" viewBox="0 0 1 1">',
+    expect(sizedSvg('<svg stroke-width="2" viewBox="0 0 1 1"/>', 8, 8)).toBe(
+      '<svg width="8" height="8" stroke-width="2" viewBox="0 0 1 1"/>',
     )
   })
 
-  it('gives an SVG with only a width and a height its size as its viewBox, so it scales', () => {
+  it('gives an SVG with only a size in px or another absolute unit that size as its viewBox', () => {
     expect(sizedSvg('<svg width="300" height="100px"><g/></svg>', 1024, 341)).toBe(
       '<svg width="1024" height="341" viewBox="0 0 300 100"><g/></svg>',
     )
-    // A size in another unit says nothing in px: no viewBox is made up.
-    expect(sizedSvg('<svg width="3cm" height="1cm">', 1024, 341)).toBe(
-      '<svg width="1024" height="341">',
+    expect(sizedSvg('<svg width="1in" height="0.5in">', 1024, 512)).toBe(
+      '<svg width="1024" height="512" viewBox="0 0 96 48">',
     )
   })
 
-  it('reads a root tag whose value holds a ">", and never a prefixed <svg:svg>', () => {
-    const svg = '<svg aria-label="a>b" width="10" height="5" viewBox="0 0 10 5"><g/></svg>'
-    expect(svgShape(svg)).toBe(2)
-    expect(sizedSvg(svg, 1024, 512)).toBe(
-      '<svg width="1024" height="512" aria-label="a>b" viewBox="0 0 10 5"><g/></svg>',
+  it('sizes an SVG with no size at all, and keeps a value with a ">" or a quote whole', () => {
+    expect(sizedSvg('<svg><g/></svg>', 1024, 1024)).toBe(
+      '<svg width="1024" height="1024"><g/></svg>',
     )
+    expect(sizedSvg(`<svg aria-label='a>"b"' width="10" height="5">`, 1024, 512)).toBe(
+      '<svg width="1024" height="512" viewBox="0 0 10 5" aria-label="a>&quot;b&quot;">',
+    )
+  })
+
+  it('leaves a file with no <svg> root as it is', () => {
     const prefixed = '<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="300" height="100"/>'
-    expect(svgShape(prefixed)).toBeNull()
     expect(sizedSvg(prefixed, 1024, 1024)).toBe(prefixed)
+  })
+})
+
+describe('storing an SVG logo', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  /** A browser whose image has this natural size; answers what was drawn, and on what canvas. */
+  function browser(natural: [number, number]) {
+    const seen = { text: Promise.resolve(''), canvas: [0, 0] as number[] }
+    vi.stubGlobal(
+      'Image',
+      class {
+        naturalWidth = natural[0]
+        naturalHeight = natural[1]
+        decoding = ''
+        src = ''
+        decode = async () => undefined
+      },
+    )
+    // jsdom has no object URLs: stand-ins that keep the text drawn.
+    URL.createObjectURL = (b: Blob) => {
+      seen.text = b.text()
+      return 'blob:x'
+    }
+    URL.revokeObjectURL = () => undefined
+    const make = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      if (tag !== 'canvas') return make(tag)
+      const c = {
+        width: 0,
+        height: 0,
+        getContext: () => ({ drawImage: () => undefined }),
+        toBlob: (done: (b: Blob) => void) => {
+          seen.canvas = [c.width, c.height]
+          done(new Blob(['png'], { type: 'image/png' }))
+        },
+      }
+      return c as unknown as HTMLElement
+    })
+    return seen
+  }
+
+  it('draws a readable SVG at its own shape, sized on its root', async () => {
+    const seen = browser([300, 150])
+    const out = await storable(
+      new File(['<svg width="3cm" height="1cm"><g/></svg>'], 'mark.svg', {
+        type: 'image/svg+xml',
+      }),
+    )
+    expect(out.name).toBe('mark.png')
+    expect(out.type).toBe('image/png')
+    expect(seen.canvas).toEqual([1024, 341])
+    expect(await seen.text).toMatch(/^<svg width="1024" height="341" viewBox="0 0 113\.3/)
+  })
+
+  it('draws a file with no <svg> root in the shape the browser gives it', async () => {
+    const seen = browser([400, 100])
+    const svg = '<svg:svg xmlns:svg="http://www.w3.org/2000/svg" width="4" height="1"/>'
+    await storable(new File([svg], 'odd.svg', { type: 'image/svg+xml' }))
+    expect(seen.canvas).toEqual([1024, 256])
+    expect(await seen.text).toBe(svg)
   })
 
   it('keeps any other image as it is', async () => {

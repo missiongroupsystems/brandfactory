@@ -7,30 +7,76 @@
 /** The longest side of the PNG made from an SVG. */
 export const RASTER_SIDE = 1024
 
-/** The SVG's own `<svg>` start tag, after any comment (a comment may hold an `<svg` of its own). */
-function rootTag(text: string): { tag: string; at: number; plain: string } | null {
-  const plain = text.replace(/<!--[\s\S]*?-->/g, (c) => ' '.repeat(c.length))
-  // The tag ends at the first `>` outside a quoted value; `<svg:svg` is another element's name.
-  const m = /<svg(?=[\s>/])(?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*\s*\/?>/i.exec(plain)
-  return m ? { tag: m[0], at: m.index, plain } : null
+interface Root {
+  /** Where the root's start tag begins and ends in the text. */
+  at: number
+  end: number
+  /** Its attributes, name and value, in their order. */
+  attrs: Array<[string, string]>
+  /** True for `<svg … />`. */
+  empty: boolean
 }
 
-/** An attribute of a tag, matched whole: `width` never matches `stroke-width` or `data-width`. */
-const attr = (name: string) => new RegExp(`(?<![\\w-])${name}\\s*=\\s*(["'])([^"']*)\\1`, 'i')
+/**
+ * The file's root element, when it is an `<svg>`: the first element after the prolog (an XML
+ * declaration, a doctype, comments and space). A file whose root is anything else, a prefixed
+ * `<svg:svg>` included, has none, and the browser draws it as it is.
+ */
+function rootOf(text: string): Root | null {
+  const prolog = /^(?:\s+|<\?[\s\S]*?\?>|<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>|<!--[\s\S]*?-->)*/i
+  const at = prolog.exec(text)?.[0].length ?? 0
+  // The tag ends at the first `>` outside a quoted value.
+  const tag = /^<svg(?=[\s>/])((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'))?)*)\s*(\/?)>/i.exec(
+    text.slice(at),
+  )
+  if (!tag) return null
+  const attrs: Array<[string, string]> = []
+  for (const m of tag[1]!.matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g)) {
+    attrs.push([m[1]!, m[2] ?? m[3] ?? ''])
+  }
+  return { at, end: at + tag[0].length, attrs, empty: tag[2] === '/' }
+}
 
-/** The width over the height of an SVG from its own `<svg>` tag: its viewBox, else its size. */
+const get = (root: Root, name: string) =>
+  root.attrs.find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1]
+
+/** CSS px in one of each absolute unit; a size in %, em or ex says nothing on its own. */
+const PX: Record<string, number> = {
+  '': 1,
+  px: 1,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  in: 96,
+  pt: 4 / 3,
+  pc: 16,
+}
+
+/** A length in px, or null when it has no fixed size. */
+function px(value: string | undefined): number | null {
+  const m = /^\s*([\d.]+(?:e[-+]?\d+)?)\s*([a-z%]*)\s*$/i.exec(value ?? '')
+  const unit = m ? PX[m[2]!.toLowerCase()] : undefined
+  const n = Number(m?.[1]) * (unit ?? NaN)
+  return n > 0 ? n : null
+}
+
+/** The viewBox's width and height, when it has four numbers and a size. */
+function boxOf(root: Root): [number, number] | null {
+  const box = (get(root, 'viewBox') ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number)
+  return box.length === 4 && box[2]! > 0 && box[3]! > 0 ? [box[2]!, box[3]!] : null
+}
+
+/** The width over the height of an SVG from its root: its viewBox, else its size in px. */
 export function svgShape(text: string): number | null {
-  const tag = rootTag(text)?.tag ?? ''
-  const box =
-    attr('viewBox')
-      .exec(tag)?.[2]
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number) ?? []
-  const size = (name: string) => parseFloat(attr(name).exec(tag)?.[2] ?? '')
-  const w = box.length === 4 && box[2]! > 0 ? box[2]! : size('width')
-  const h = box.length === 4 && box[3]! > 0 ? box[3]! : size('height')
-  return w > 0 && h > 0 ? w / h : null
+  const root = rootOf(text)
+  if (!root) return null
+  const box = boxOf(root)
+  if (box) return box[0] / box[1]
+  const w = px(get(root, 'width'))
+  const h = px(get(root, 'height'))
+  return w && h ? w / h : null
 }
 
 /** The PNG's size for an SVG of this shape: 1024 on its longest side, never under 1 on the other. */
@@ -40,48 +86,50 @@ export function rasterSize(ratio: number): { width: number; height: number } {
     : { width: Math.max(1, Math.round(RASTER_SIDE * ratio)), height: RASTER_SIDE }
 }
 
+const quote = (v: string) => `"${v.replace(/&(?![#\w]+;)/g, '&amp;').replace(/"/g, '&quot;')}"`
+
 /**
- * The SVG with its own width and height set to the canvas's, so every browser draws it at that
- * size, sharp and with its viewBox kept whole (an SVG with no size may draw as nothing in Firefox,
- * and one whose size differs from its viewBox would be squashed).
+ * The SVG with its root's width and height set to the canvas's, so every browser draws it at that
+ * size, sharp and whole (an SVG with no size may draw as nothing in Firefox, and one whose size
+ * differs from its viewBox would be squashed). With no viewBox, its own size in px becomes one, so
+ * the drawing scales. A file with no `<svg>` root comes back as it is.
  */
 export function sizedSvg(text: string, width: number, height: number): string {
-  const root = rootTag(text)
+  const root = rootOf(text)
   if (!root) return text
-  // With no viewBox, its size in px is its viewBox, so the drawing scales to the canvas.
-  const own = (name: string) =>
-    /^\s*([\d.]+)\s*(px)?\s*$/i.exec(attr(name).exec(root.tag)?.[2] ?? '')
-  const ow = Number(own('width')?.[1])
-  const oh = Number(own('height')?.[1])
-  const box =
-    attr('viewBox').test(root.tag) || !(ow > 0 && oh > 0) ? '' : ` viewBox="0 0 ${ow} ${oh}"`
-  const sized = root.tag
-    .replace(new RegExp(`\\s*${attr('width').source}`, 'gi'), '')
-    .replace(new RegExp(`\\s*${attr('height').source}`, 'gi'), '')
-    .replace(/^<svg/i, `<svg width="${width}" height="${height}"${box}`)
-  return text.slice(0, root.at) + sized + text.slice(root.at + root.tag.length)
+  const ow = px(get(root, 'width'))
+  const oh = px(get(root, 'height'))
+  const rest = root.attrs.filter(([n]) => !/^(width|height)$/i.test(n))
+  const box: Array<[string, string]> =
+    !boxOf(root) && ow && oh ? [['viewBox', `0 0 ${ow} ${oh}`]] : []
+  const attrs: Array<[string, string]> = [
+    ['width', String(width)],
+    ['height', String(height)],
+    ...box,
+    ...rest,
+  ]
+  const tag = attrs.map(([n, v]) => ` ${n}=${quote(v)}`).join('')
+  return `${text.slice(0, root.at)}<svg${tag}${root.empty ? '/' : ''}>${text.slice(root.end)}`
 }
 
 /** The file as it should be stored: an SVG becomes a PNG of the same shape; any other is kept. */
 export async function storable(file: File): Promise<File> {
   if (file.type !== 'image/svg+xml') return file
   const text = await file.text()
-  const shape = svgShape(text)
-  const size = rasterSize(shape ?? 1)
-  // A root the page cannot read is drawn as the browser sizes it, in that shape.
+  const root = rootOf(text) !== null
+  const size = rasterSize(svgShape(text) ?? 1)
   const url = URL.createObjectURL(
-    new Blob([shape === null ? text : sizedSvg(text, size.width, size.height)], {
-      type: 'image/svg+xml',
-    }),
+    new Blob([sizedSvg(text, size.width, size.height)], { type: 'image/svg+xml' }),
   )
   try {
     const img = new Image()
     img.decoding = 'async'
     img.src = url
     await img.decode()
+    // A file with no `<svg>` root the page can read is drawn in the shape the browser gives it.
     const natural = img.naturalWidth > 0 && img.naturalHeight > 0
     const { width, height } =
-      shape === null && natural ? rasterSize(img.naturalWidth / img.naturalHeight) : size
+      !root && natural ? rasterSize(img.naturalWidth / img.naturalHeight) : size
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
