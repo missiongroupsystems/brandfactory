@@ -66,7 +66,9 @@ export function parseCsv(text: string): string[][] {
     row.push(cell)
     rows.push(row)
   }
-  return rows.filter((r) => r.some((c) => c.trim() !== ''))
+  // Blank lines stay, so the preview's row numbers are the file's; the ones at the end go.
+  while (rows.length > 0 && rows.at(-1)!.every((c) => c.trim() === '')) rows.pop()
+  return rows
 }
 
 const count = (s: string, c: string) => s.split(c).length - 1
@@ -386,7 +388,11 @@ export function creatorsOf(
       if (!id) problems.push(`no brand “${raw}”`)
       return id
     }
-    const links = listOf(get('links').replace(/\s+/g, ',')).filter((l) => /^https:\/\/\S+$/.test(l))
+    // Links apart at spaces and lines, or at a comma before the next link (a link may hold one).
+    const links = get('links')
+      .split(/\s+|[,;](?=\s*https?:\/\/)/)
+      .map((l) => l.trim().replace(/[,;]+$/, ''))
+      .filter((l) => /^https:\/\/\S+$/.test(l) && l.length <= 500)
     const performance = (get('performance').toLowerCase() as Performance) || null
     const perf =
       performance && ['strong', 'average', 'weak'].includes(performance) ? performance : null

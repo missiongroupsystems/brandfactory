@@ -92,6 +92,46 @@ describe('the KOL sheet', () => {
     ])
   })
 
+  it('keeps blank lines for the row numbers, and splits links only between links', () => {
+    const rows = parseCsv(
+      'Name,IG handle,Content link\n\nAnn,ann,"https://a.test/?ids=1,2, https://b.test/x"\n\n',
+    )
+    expect(rows).toHaveLength(3)
+    const [ann] = creatorsOfTables(
+      [
+        {
+          name: 'P',
+          rows: [
+            ['Name', 'IG handle', 'Visit Date', 'Content link'],
+            ...rows.slice(1).map((r) => [r[0] ?? '', r[1] ?? '', '', r[2] ?? '']),
+          ],
+        },
+      ],
+      'co',
+      BRANDS,
+    )
+    expect(ann!.where).toBe('P, row 3')
+    expect(ann!.row.engagements?.[0]?.links).toEqual([
+      'https://a.test/?ids=1,2',
+      'https://b.test/x',
+    ])
+    const long = `https://a.test/${'x'.repeat(600)}`
+    const [lee] = creatorsOfTables(
+      [
+        {
+          name: 'P',
+          rows: [
+            ['Name', 'IG handle', 'Visit Date', 'Content link'],
+            ['Lee', 'lee', '', long],
+          ],
+        },
+      ],
+      'co',
+      BRANDS,
+    )
+    expect(lee!.row.engagements?.[0]?.links).toEqual([])
+  })
+
   it('knows the two tabs by their headers', () => {
     expect(layoutOf(parseCsv(MASTER)[0]!)).toBe('master')
     expect(layoutOf(parseCsv(PAID)[0]!)).toBe('paid')

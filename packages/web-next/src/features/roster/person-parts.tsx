@@ -398,12 +398,7 @@ export function Accounts({ person }: { person: RosterPerson }) {
     >
       {person.accounts.map((a) =>
         editing ? (
-          <AccountFields
-            // New stats from the core show in fresh fields.
-            key={`${a.platform}:${a.handle}:${a.followers}:${a.engagement}`}
-            person={person}
-            account={a}
-          />
+          <AccountFields key={`${a.platform}:${a.handle}`} person={person} account={a} />
         ) : (
           <a
             key={`${a.platform}:${a.handle}`}
@@ -447,6 +442,18 @@ const numberIn = (s: string, rate = false) => {
 function AccountFields({ person, account }: { person: RosterPerson; account: RosterAccount }) {
   // What a field held when it got the focus: a field left unchanged saves nothing.
   const typed = React.useRef('')
+  const followers = React.useRef<HTMLInputElement>(null)
+  const rate = React.useRef<HTMLInputElement>(null)
+  // New stats from the core show in a field no one is typing in.
+  React.useEffect(() => {
+    for (const [field, value] of [
+      [followers.current, account.followers],
+      [rate.current, account.engagement],
+    ] as const) {
+      if (field && document.activeElement !== field)
+        field.value = value == null ? '' : String(value)
+    }
+  }, [account.followers, account.engagement])
   const save = (field: 'followers' | 'engagement', raw: string) => {
     const n = numberIn(raw, field === 'engagement')
     if (n === undefined) return
@@ -462,6 +469,7 @@ function AccountFields({ person, account }: { person: RosterPerson; account: Ros
       <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">@{account.handle}</span>
       <label className="flex items-center gap-1 text-[12px] text-ink-4">
         <input
+          ref={followers}
           inputMode="numeric"
           aria-label={`Followers of @${account.handle}`}
           defaultValue={account.followers ?? ''}
@@ -473,6 +481,7 @@ function AccountFields({ person, account }: { person: RosterPerson; account: Ros
       </label>
       <label className="flex items-center gap-1 text-[12px] text-ink-4">
         <input
+          ref={rate}
           inputMode="decimal"
           aria-label={`Engagement rate of @${account.handle}, in percent`}
           defaultValue={account.engagement ?? ''}
