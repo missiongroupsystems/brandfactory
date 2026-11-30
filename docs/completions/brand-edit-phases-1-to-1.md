@@ -38,7 +38,10 @@ migration `0033_brand_logos.sql`.
     logo shows at once from the browser's copy, faded until it is stored (its menu then offers
     Remove only); the uploads run side by
     side and the kit adds them in the order picked. A file that does not upload goes, with one line.
-    Only images, at most 20 MB each and 20 a brand; one line says what was left out.
+    Only images, at most 20 MB each and 20 a brand; one line says what was left out. On the core
+    an SVG is drawn once in the browser and stored as a PNG of the same shape (1024 px on its
+    longest side, `raster.ts`): the core serves a stored SVG as a download, never as an image
+    (an SVG can carry script), so an SVG kept as it is showed as a broken image everywhere.
   - Each tile has a menu at its top right, on hover or focus (always on a touch screen): Make main
     logo, Download, Remove. A tile still uploading offers Remove only.
   - The layout is the owner's pick of two looks (A, of A and B behind `?look=`; B and the flag are
@@ -139,6 +142,8 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
     that waited for the owner's pick (look A since, the other gone).
 
 ### Known limits
+
+- An SVG logo is kept as a PNG (1024 px on its longest side), not as the vector file.
 
 - The phone previews of a post show the main logo as the platforms do, cut to a circle.
 - A removed logo’s stored file stays in storage.

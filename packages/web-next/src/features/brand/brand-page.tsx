@@ -26,6 +26,7 @@ import {
 import { ColoursEditable } from './kit-colours'
 import { EYEBROW, QUIET, Section } from './kit-parts'
 import { removed, renamed, replaced, uploaded } from './model'
+import { storable } from './raster'
 import { VoiceSection } from './voice/voice-section'
 
 const KIND_LABEL: Record<FileKind, string> = {
@@ -203,10 +204,23 @@ function LogoSection() {
   const focusUpload = () => uploadButton.current?.focus()
 
   function add(list: FileList | null) {
-    const files = Array.from(list ?? [])
-    if (files.length === 0) return
-    const refusal = addLogos(brand.id, files, (file) => uploadFile(brand.id, file))
-    if (refusal) report(refusal)
+    const picked = Array.from(list ?? [])
+    if (picked.length === 0) return
+    const keep = (files: File[]) => {
+      const refusal = addLogos(brand.id, files, (file) => uploadFile(brand.id, file))
+      if (refusal) report(refusal)
+    }
+    // On the core an SVG is stored as a PNG, since the core never serves an SVG as an image. The
+    // demo keeps the browser's own copy, which shows as it is.
+    if (!remote || !picked.some((f) => f.type === 'image/svg+xml')) return keep(picked)
+    void Promise.all(
+      picked.map((f) =>
+        storable(f).catch(() => {
+          report(`${f.name} could not be read. Upload it as a PNG.`)
+          return null
+        }),
+      ),
+    ).then((files) => keep(files.filter((f): f is File => f !== null)))
   }
 
   const main = kit.logos.find((l) => l.id === kit.logo.id) ?? null
