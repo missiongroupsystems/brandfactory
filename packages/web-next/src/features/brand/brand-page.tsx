@@ -163,6 +163,9 @@ function LineField() {
   )
 }
 
+/** An address a tile can draw: absolute, a path on this host, or the browser's own copy. */
+const DRAWABLE = /^(https?:\/\/|\/|blob:|data:image\/)/i
+
 /** An address Download may open: a file of this app, the web or the browser, never a script. */
 const SAVABLE = /^(https?:\/\/|\/(?![/\\])|blob:|data:image\/)/i
 
@@ -339,14 +342,17 @@ function LogoTile({
         className={`absolute overflow-hidden transition-opacity ${rising ? 'opacity-40' : ''}`}
         style={{ inset: Math.round(size * 0.14) }}
       >
-        <Image
-          src={logo.src}
-          alt={name}
-          fill
-          sizes={`${size * 2}px`}
-          unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
-          className="object-contain"
-        />
+        {/* An old address that is not one the image can load (pack 1.23.0 kept it) shows nothing. */}
+        {DRAWABLE.test(logo.src) && (
+          <Image
+            src={logo.src}
+            alt={name}
+            fill
+            sizes={`${size * 2}px`}
+            unoptimized={logo.src.startsWith('blob:') || /^https?:/.test(logo.src)}
+            className="object-contain"
+          />
+        )}
       </span>
       {
         <span className="absolute top-1 right-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">

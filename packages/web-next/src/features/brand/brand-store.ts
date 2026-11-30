@@ -67,6 +67,8 @@ let state: State = initial()
 let serial = 0
 /** The ids of logos still on their way up. */
 const uploading = new Set<string>()
+/** Logos removed before their add was sent: their turn adds nothing. */
+const removed = new Set<string>()
 /** For each logo still uploading, what Remove calls to end its wait. */
 const cancels = new Map<string, () => void>()
 /** Per brand, the last logo add in line: each waits for the one picked before it. */
@@ -242,7 +244,8 @@ export function addLogos(
           uploading.delete(a.id)
           cancels.delete(a.id)
           URL.revokeObjectURL?.(a.src)
-          if (stored === 'removed') return
+          // Removed while it uploaded, or after its upload ended while it waited its turn.
+          if (stored === 'removed' || removed.delete(a.id)) return
           if (!stored) {
             setKit(brandId, (k) => withoutLogo(k, a.id))
             report(`${a.name} did not upload.`)
@@ -300,6 +303,7 @@ export function dropLogo(brandId: BrandId, id: string) {
   if (uploading.has(id)) {
     // Not stored yet: the tile goes, and its file is never added (it may still reach storage).
     setKit(brandId, (k) => withoutLogo(k, id))
+    removed.add(id)
     cancels.get(id)?.()
     return
   }
@@ -323,6 +327,7 @@ function newLogoId(brandId: BrandId): string {
 export function resetBrandKit() {
   uploading.clear()
   cancels.clear()
+  removed.clear()
   turns.clear()
   state = initial()
   listeners.forEach((l) => l())

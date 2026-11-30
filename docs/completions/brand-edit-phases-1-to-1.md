@@ -102,6 +102,9 @@ Fresh reviewer sessions read the whole diff, with no word of what was found befo
    with a held id and another address is refused (`ID_TAKEN`, rule `kit.logo_id_free`), never a
    silent success. The line refuses C1 control characters too. A focus and a blur with no typing
    save nothing.
+7. Round 7: a logo removed after its upload ended, while it waited for an earlier one, was still
+   added; now its turn adds nothing. A tile with an old address `next/image` cannot load (kept by
+   the migration) draws nothing, so the page cannot break on it.
 
 ### Known limits
 
