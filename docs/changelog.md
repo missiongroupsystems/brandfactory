@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.82.2** — 2026-12-01 — `fix/inbox-fullscreen-focus`: the Inbox's open message on a phone is a modal dialog. It takes the focus on its Back button, the page under it is inert (Tab cannot reach it), and Back gives the focus back to the row that opened it, as on the Reviews page. No pack or server change. 2098 tests by count: 1785 pass, 313 skipped without a Postgres server.
 - **2.82.1** — 2026-12-01 — `fix/pinterest-connect-all-route`: three fixes to Connect on All brands. It failed in production with "No move on the core for POST /pinterest/connect-all" (the web app's list of account routes did not name the route). The calendar's All brands no longer carries over to Connections: Connections keeps its own All brands, which clears when the person leaves it, so a "Connect" link from one brand's post shows that brand's accounts. A cancelled or failed Connect on All brands leads back to Connections, not to one brand's moodboard. No pack or server change. 2097 tests by count: 1784 pass, 313 skipped without a Postgres server.
 - **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
 - **2.81.1** — 2026-11-30 — `fix/visual-pass`: a visual pass of Schedule, Ideas, Creators, the brand page, Feed, Inbox and Connections at 1440 and 1024 px, on a Pixel 7 and an iPhone 15. Eight small fixes: the Inbox on a phone opens on its list (a message the person opened stays open), a moodboard pin's and an idea card's last line wraps instead of cutting the day, the engagement's Brand menu has the app's chevron, the Creators filters on a phone are as wide as their text, one logo alone has no main-logo ring, the all-brands day view's events are as wide as their name, the calendar link ends in an ellipsis, and Delete lines up with the form. No pack or server change. 2073 tests by count: 1761 pass, 312 skipped without a Postgres server.
@@ -168,6 +169,20 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.82.2 — 2026-12-01
+
+- **Why.** On a phone the Inbox opens a message full screen, in a portal over the page. The focus
+  stayed on the list row behind it, Tab still reached the page underneath, and a screen reader did
+  not learn that the view changed.
+- **The fix.** `FullScreen` in `packages/web-next/src/features/inbox/inbox-page.tsx` is
+  `role="dialog"` with `aria-modal="true"` and the name "Message". It focuses its Back button when
+  it opens and sets the `inert` attribute on the other children of `document.body`; on close it
+  removes the attribute and focuses the element that opened it. The Reviews page's `FullScreen`
+  does the same.
+- **Test.** "moves the focus into a message opened full screen, and back to its row" in
+  `inbox-page.test.tsx`, with a phone `matchMedia`; it fails without the fix.
+- **Gate.** 2098 tests by count: 1785 pass, 313 skipped without a Postgres server.
 
 ## 2.82.1 — 2026-12-01
 
