@@ -124,6 +124,32 @@ describe('the event editor', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('shows the Time field ?look= asks for, and saves its hours as the select does', () => {
+    let events: TeamEvent[] = []
+    function Probe() {
+      events = useTeamEvents('casa-vostra')
+      return null
+    }
+    render(<Probe />)
+    window.history.replaceState(null, '', '/?look=b')
+    try {
+      editor()
+      act(() => openTeamEvent({ brandId: 'casa-vostra', date: '2026-10-15' }))
+      const dialog = screen.getByRole('dialog', { name: 'New event' })
+      expect(within(dialog).queryByRole('combobox')).toBeNull()
+      fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Quiz' } })
+      const start = within(dialog).getByLabelText('Start')
+      fireEvent.change(start, { target: { value: '8pm' } })
+      fireEvent.keyDown(start, { key: 'Enter' })
+      // Enter takes the time and leaves the form open.
+      expect(screen.getByRole('dialog', { name: 'New event' })).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add event' }))
+      expect(events.find((e) => e.name === 'Quiz')).toMatchObject({ start: '20:00', end: '21:00' })
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('sends each change to its move on the core, the path naming the brand and the event', async () => {
     const { coreCall } = await import('@/lib/core-routes')
     expect(
