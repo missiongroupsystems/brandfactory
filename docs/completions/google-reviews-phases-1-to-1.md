@@ -42,12 +42,13 @@ review; the page says "No reviews yet." with "Google reviews arrive once Google 
 is connected." (`reviews-remote.test.tsx`).
 
 **Tests.** `model.test.ts` (21), `reviews-store.test.ts` (6, with Regenerate after the team's own
-words), `reviews-page.test.tsx` (11: the list worst first with the first review open and the
+words), `reviews-page.test.tsx` (13: the list worst first with the first review open and the
 nav's count, a picked review opens, a draft with the focus on it, Regenerate, an edit posted,
 All brands with each review's brand and the nav's count for every brand, leaving All brands for
 a picked brand and when the person leaves the page, the critical filter, the posted last on All,
 the tab counts under the filter and its empty state, a review posted here kept in view, and a
-phone's list then full screen), `reviews-remote.test.tsx` (1). 39 new tests.
+phone's list then full screen with the focus, the focus kept where the person went while the AI
+writes, and the mean rating read as its figure), `reviews-remote.test.tsx` (1). 41 new tests.
 
 **Review.** A fresh review of the diff (a separate cloud session) found: no changelog entry yet;
 the keyboard focus lost after Draft reply and Regenerate (the box now stays mounted, read only
@@ -61,7 +62,10 @@ records an AI draft on screen; a test fails without it). A third review, of the 
 found: the focus lost after Post reply (the posted reply now takes it), the phone's full screen
 not taking the focus (it is now a dialog that focuses Back, makes the page under it inert and gives
 the focus back to the row), the empty text under "1–3 ★" on All, and two stale lines in these
-documents. Each is fixed, with tests.
+documents. Each is fixed, with tests. A fourth review found two low items: the new draft took the
+focus back from wherever the person had gone meanwhile (it now takes it only from the button
+pressed), and the mean rating's stars read as a rounded figure (they now read "3.6 out of 5
+stars"). Both are fixed, with tests.
 
 **Visual check.** Playwright, at 1440 × 900 (Chromium), on a Pixel 7 (Chromium) and an iPhone 15
 (WebKit), for each look and then again for B alone: one brand, All brands, a review with its

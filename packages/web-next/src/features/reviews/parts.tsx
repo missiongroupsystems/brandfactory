@@ -40,10 +40,19 @@ export interface ReviewProps {
 const STAR = 'M6 .8l1.55 3.2 3.5.5-2.53 2.47.6 3.48L6 8.8l-3.12 1.65.6-3.48L.95 4.5l3.5-.5z'
 
 /** Five stars, the rating's in ink; a bad night (two or fewer) in the app's red. */
-export function Stars({ n, size = 12 }: { n: number; size?: number }) {
+export function Stars({
+  n,
+  size = 12,
+  label = `${n} out of 5 stars`,
+}: {
+  n: number
+  size?: number
+  /** What a screen reader hears: a mean says its own figure ("3.6 out of 5 stars"), not the drawn stars. */
+  label?: string
+}) {
   const on = n <= 2 ? 'text-fail' : 'text-ink'
   return (
-    <span role="img" aria-label={`${n} out of 5 stars`} className="flex shrink-0 gap-[1.5px]">
+    <span role="img" aria-label={label} className="flex shrink-0 gap-[1.5px]">
       {[1, 2, 3, 4, 5].map((i) => (
         <svg
           key={i}
@@ -245,17 +254,20 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
 
   /**
    * The AI writes (simulated). The box stays where it is, read only meanwhile, and takes the
-   * focus after, so a keyboard goes on from the new draft to Post reply.
+   * focus after, so a keyboard goes on from the new draft to Post reply: only where the focus
+   * still is on the button pressed (or nowhere), never away from what the person went to meanwhile.
    */
   function write(fn: () => void) {
     const id = ++job.current
+    const from = document.activeElement
     setWriting(true)
     window.setTimeout(() => {
       if (job.current !== id) return
       fn()
       setWriting(false)
       setRise(true)
-      box.current?.focus()
+      const now = document.activeElement
+      if (now === from || now === document.body || now === null) box.current?.focus()
     }, WRITE_MS)
   }
 
@@ -363,7 +375,7 @@ export function RatingBlock({ avg, total }: { avg: string | null; total: number 
         {avg}
       </span>
       <span className="flex flex-col gap-1">
-        <Stars n={Math.round(Number(avg))} size={13} />
+        <Stars n={Math.round(Number(avg))} size={13} label={`${avg} out of 5 stars`} />
         <span className="text-[12.5px] text-ink-4">
           {total} {total === 1 ? 'review' : 'reviews'} on Google
         </span>

@@ -99,6 +99,22 @@ describe('the Reviews page', () => {
     expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
   })
 
+  it('leaves the focus where the person went while the AI writes', () => {
+    page()
+    const draft = within(pane()).getByRole('button', { name: 'Draft reply' })
+    draft.focus()
+    fireEvent.click(draft)
+    const toggle = screen.getByRole('button', { name: '1–3 stars only' })
+    toggle.focus()
+    wait()
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('reads the mean rating as its figure', () => {
+    page()
+    expect(screen.getByRole('img', { name: '3.6 out of 5 stars' })).toBeInTheDocument()
+  })
+
   it('opens the review the person picks in the list', () => {
     page()
     open('Daniel Koh')
