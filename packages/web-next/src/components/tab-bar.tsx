@@ -15,6 +15,7 @@ const TABS = [
   { href: '/creators', label: 'Creators', icon: <PeopleGlyph /> },
   { href: '/feed', label: 'Feed', icon: <GridGlyph /> },
   { href: '/inbox', label: 'Inbox', icon: <InboxGlyph /> },
+  { href: '/reviews', label: 'Reviews', icon: <StarGlyph /> },
   { href: '/bubbles', label: 'Bubbles', icon: <BubblesGlyph /> },
 ] as const
 // Bubbles has a tab only where it is connected.
@@ -163,6 +164,19 @@ function InboxGlyph() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function StarGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path
+        d="M11 3.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"
+        stroke="currentColor"
+        strokeWidth="1.6"
         strokeLinejoin="round"
       />
     </svg>

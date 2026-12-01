@@ -7,6 +7,7 @@ import * as React from 'react'
 import { NewBrandForm } from '@/features/brand/new-brand-form'
 import { setConnectionsAll, useConnectionsAll } from '@/features/connections/connections-all'
 import { useConnections } from '@/features/connections/connections-store'
+import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
 import { setCalendarPlace, useCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 
@@ -16,21 +17,27 @@ import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 /**
  * The header pill: shows the current brand and opens a menu to switch to another. On the
  * calendar of a wide screen it also offers every brand at once, "All brands", and on Connections
- * (one Pinterest account for every brand) on any screen.
+ * (one Pinterest account for every brand) and Reviews (every brand's Google reviews) on any screen.
  */
 export function BrandSwitcher() {
   const { brand, brands, setBrandId, companies, addBrand } = useBrand()
   const pathname = usePathname()
   const onCalendar = pathname === '/'
   const onConnections = pathname === '/brand/connections'
-  // A phone's calendar shows one brand: the row is hidden there, not on Connections.
-  const offerAll = (onCalendar || onConnections) && brands.length > 1
+  const onReviews = pathname === '/reviews'
+  // A phone's calendar shows one brand: the row is hidden there, not on Connections or Reviews.
+  const offerAll = (onCalendar || onConnections || onReviews) && brands.length > 1
   // Each page keeps its own All brands: the calendar's does not carry over to Connections.
   const calendarAll = useCalendarPlace().all
   const connectionsAll = useConnectionsAll()
-  const all = (onConnections ? connectionsAll : calendarAll) && offerAll
+  const reviewsAll = useReviewsAll()
+  const all = (onConnections ? connectionsAll : onReviews ? reviewsAll : calendarAll) && offerAll
   const setAll = (on: boolean) =>
-    onConnections ? setConnectionsAll(on) : setCalendarPlace({ all: on })
+    onConnections
+      ? setConnectionsAll(on)
+      : onReviews
+        ? setReviewsAll(on)
+        : setCalendarPlace({ all: on })
   // "All brands" takes the first place in the menu; the brands follow it.
   const lead = offerAll ? 1 : 0
   const attention = Object.values(useConnections(brand.id)).includes('attention')
