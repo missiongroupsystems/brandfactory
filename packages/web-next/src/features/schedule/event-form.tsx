@@ -120,36 +120,39 @@ export function Dialog({
     }
   }, [])
   return createPortal(
-    // The page scrolls when what the dialog holds is taller than the window (a short laptop, the
-    // Time card open), so its last button stays in reach.
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto pt-[16vh] pb-6">
-      <button
-        type="button"
-        aria-label="Close"
-        tabIndex={-1}
-        onClick={onClose}
-        className="bb-fade fixed inset-0 bg-ink/20"
-      />
-      <div
-        ref={box}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="bb-menu relative flex w-[400px] flex-col gap-4 rounded-[16px] bg-page p-5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-[14px] font-medium">{title}</span>
-          <button
-            ref={shut}
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="-mr-2 flex size-8 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
-          >
-            <CloseIcon size={11} />
-          </button>
+    // The frame scrolls when what the dialog holds is taller than the window (a short laptop, the
+    // Time card open), so its last button stays in reach. The press-to-close layer is inside what
+    // scrolls, not fixed, so a wheel over it scrolls the frame too.
+    <div className="bb-fade fixed inset-0 z-50 overflow-y-auto bg-ink/20">
+      <div className="relative flex min-h-full items-start justify-center pt-[16vh] pb-6">
+        <button
+          type="button"
+          aria-label="Close"
+          tabIndex={-1}
+          onClick={onClose}
+          className="absolute inset-0"
+        />
+        <div
+          ref={box}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="bb-menu relative flex w-[400px] flex-col gap-4 rounded-[16px] bg-page p-5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-medium">{title}</span>
+            <button
+              ref={shut}
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="-mr-2 flex size-8 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
+            >
+              <CloseIcon size={11} />
+            </button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
     </div>,
     document.body,

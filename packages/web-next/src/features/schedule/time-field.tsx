@@ -64,13 +64,16 @@ function useDismiss(
           ? null
           : { x: e.clientX, y: e.clientY }
     }
+    // A press outside closes the card only once its click is done: the card closing on the
+    // press would move what is under the pointer (Add event moves up), and the click would miss.
+    const later = () => setTimeout(() => shut(false))
     const away = (e: PointerEvent) => {
       const tap =
         down &&
         (e.pointerType !== 'touch' || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10)
       down = null
       // The press goes where it was meant to: the focus does not come back here.
-      if (tap && !inside.current?.contains(e.target as Node)) shut(false)
+      if (tap && !inside.current?.contains(e.target as Node)) later()
     }
     const key = (e: KeyboardEvent) => {
       // While the card is open, Escape is its own, wherever the focus is (Safari leaves it on the
@@ -79,8 +82,10 @@ function useDismiss(
       e.stopPropagation()
       shut(true)
     }
+    // Tab on past the card closes it at once; a press (Chrome focuses a button on the press)
+    // waits for its click, as above.
     const left = (e: FocusEvent) => {
-      if (!inside.current?.contains(e.target as Node)) shut(false)
+      if (!inside.current?.contains(e.target as Node) && !down) shut(false)
     }
     document.addEventListener('pointerdown', press)
     document.addEventListener('pointerup', away)
@@ -178,6 +183,8 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
   const [hint, setHint] = React.useState('09:00')
   // The hours All day cleared while the card is open: All day off again gives them back.
   const [before, setBefore] = React.useState<Hours | null>(null)
+  // Each All day turn opens the Start list again on its time (a restored 19:30 is in view).
+  const [turn, setTurn] = React.useState(0)
   const from = start ?? hint
   return (
     <span ref={box} className="flex w-full flex-col items-start gap-2">
@@ -201,12 +208,19 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
         {rangeText(start, end)}
       </button>
       {open && (
-        <div ref={reveal} id={id} className={`${CARD} flex w-full flex-col gap-1`}>
+        <div
+          ref={reveal}
+          id={id}
+          role="dialog"
+          aria-label="Time"
+          className={`${CARD} flex w-full flex-col gap-1`}
+        >
           <div className="flex items-center">
             <Switch
               label="All day"
               on={allDay}
               onChange={(on) => {
+                setTurn((n) => n + 1)
                 if (on) {
                   setBefore(start ? { start, end } : null)
                   onChange({ start: null, end: null })
@@ -216,6 +230,7 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-(--cal-line) pt-2">
             <TimeList
+              key={turn}
               label="Start"
               times={withOwn(QUARTERS, start)}
               value={start}

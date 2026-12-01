@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -101,7 +101,7 @@ describe('the Time field and its two lists', () => {
     expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
   })
 
-  it('a press outside closes the card and leaves the focus where the press put it', () => {
+  it('a press outside closes the card and leaves the focus where the press put it', async () => {
     setup({ start: '10:00', end: '11:00' })
     const field = screen.getByRole('button', { name: /^Time,/ })
     fireEvent.click(field)
@@ -111,7 +111,7 @@ describe('the Time field and its two lists', () => {
     document.body.append(outside)
     fireEvent.pointerDown(outside, { clientX: 5, clientY: 5, button: 0, pointerType: 'mouse' })
     fireEvent.pointerUp(outside, { clientX: 40, clientY: 5, button: 0, pointerType: 'mouse' })
-    expect(screen.queryByRole('listbox')).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     expect(field).not.toHaveFocus()
     outside.remove()
   })
@@ -124,6 +124,21 @@ describe('the Time field and its two lists', () => {
     expect(seen.current).toEqual({ start: null, end: null })
     fireEvent.click(allDay)
     expect(seen.current).toEqual({ start: '19:30', end: '22:00' })
+  })
+
+  it('a press outside waits for its click before the card closes, so the click lands', async () => {
+    setup({ start: '10:00', end: '11:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    const add = document.createElement('button')
+    document.body.append(add)
+    // Chrome: the press focuses the button, then the release, then the click.
+    fireEvent.pointerDown(add, { button: 0, pointerType: 'mouse' })
+    act(() => add.focus())
+    fireEvent.pointerUp(add, { button: 0, pointerType: 'mouse' })
+    // The card is still there for the click, which lands where the press was.
+    expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    add.remove()
   })
 
   it('a right click outside leaves the card open', () => {

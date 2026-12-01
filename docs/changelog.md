@@ -186,7 +186,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   never the dialog and its draft. The card closes when the focus leaves it and on a tap outside;
   a touch that scrolls the sheet leaves it open. All day on and off again gives back the hours.
   The dialog's frame scrolls when the card makes it taller than the window (a short laptop), so
-  Add event and Save stay in reach.
+  Add event and Save stay in reach. A press outside closes the card after its click, so one click
+  on Add event works with the card open.
 - **Rules.** The rules of the hours move to `features/schedule/time-model.ts` (`withStart`,
   `endChoices`, `endAfter`, `nextHour`). An end the person cleared ("None") stays cleared when the
   start moves. A start at 23:59 takes no end: before, it took an end at the start, which the

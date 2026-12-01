@@ -25,12 +25,14 @@ Branch `feat/event-time-picker`; web 2.83.0. No pack or server change, no migrat
   Home and End move between rows; Enter or Space picks. Escape closes the card and gives the
   focus back to the pill, and never closes the dialog under it, wherever the focus is (Safari
   leaves it on the page after a click). The card closes when the focus leaves it, and on a tap
-  or a click outside; a touch that scrolls the phone's sheet leaves it open.
+  or a click outside; a touch that scrolls the phone's sheet leaves it open. A press outside
+  closes the card only after its click, so one click on Add event or Save works with the card
+  open (Chrome focuses a button on the press, and the card closing at once moved the button).
 - All day on and off again, with the card open, gives back the hours the event had.
 - A card that opens comes into view in the phone's sheet. The dialog's frame (`Dialog` in
   `event-form.tsx`, which the New menu's shoot and the filters also use) scrolls when what it holds
   is taller than the window, so on a short laptop the card never pushes Add event or Save out of
-  reach.
+  reach. The press-to-close layer scrolls with the frame, so a wheel over it scrolls too.
 
 ### The rules
 
