@@ -141,6 +141,18 @@ describe('the Time field and its two lists', () => {
     add.remove()
   })
 
+  it('after a touch scroll is cancelled, Tab past the card still closes it', () => {
+    setup({ start: '10:00', end: '11:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'touch' })
+    fireEvent.pointerCancel(document.body, { pointerType: 'touch' })
+    const next = document.createElement('button')
+    document.body.append(next)
+    act(() => next.focus())
+    expect(screen.queryByRole('listbox')).toBeNull()
+    next.remove()
+  })
+
   it('a right click outside leaves the card open', () => {
     setup({ start: '10:00', end: '11:00' })
     fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))

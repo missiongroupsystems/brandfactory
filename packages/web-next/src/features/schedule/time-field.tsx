@@ -59,11 +59,16 @@ function useDismiss(
     // Only the main button counts; only a touch can be a scroll.
     let down: { x: number; y: number } | null = null
     const press = (e: PointerEvent) => {
+      const el = e.target as HTMLElement
+      // A press on a scrollbar (the dialog's frame on a short window) is a scroll, not a tap.
+      const bar = el.clientWidth > 0 && e.offsetX > el.clientWidth
       down =
-        e.button !== 0 || inside.current?.contains(e.target as Node)
+        e.button !== 0 || bar || inside.current?.contains(el)
           ? null
           : { x: e.clientX, y: e.clientY }
     }
+    // A touch the browser takes for a scroll ends in a cancel, with no release.
+    const cancel = () => (down = null)
     // A press outside closes the card only once its click is done: the card closing on the
     // press would move what is under the pointer (Add event moves up), and the click would miss.
     const later = () => setTimeout(() => shut(false))
@@ -89,11 +94,13 @@ function useDismiss(
     }
     document.addEventListener('pointerdown', press)
     document.addEventListener('pointerup', away)
+    document.addEventListener('pointercancel', cancel)
     document.addEventListener('keydown', key)
     document.addEventListener('focusin', left)
     return () => {
       document.removeEventListener('pointerdown', press)
       document.removeEventListener('pointerup', away)
+      document.removeEventListener('pointercancel', cancel)
       document.removeEventListener('keydown', key)
       document.removeEventListener('focusin', left)
     }
