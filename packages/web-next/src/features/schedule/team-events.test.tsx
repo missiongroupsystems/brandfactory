@@ -99,8 +99,13 @@ describe('the event editor', () => {
     const add = within(dialog).getByRole('button', { name: 'Add event' })
     expect(add).toBeDisabled()
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: ' Tasting ' } })
-    fireEvent.change(within(dialog).getByLabelText('Start'), { target: { value: '19:00' } })
-    expect(within(dialog).getByLabelText('End')).toHaveValue('20:00')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Time, All day' }))
+    fireEvent.click(
+      within(within(dialog).getByRole('listbox', { name: 'Start' })).getByRole('option', {
+        name: '19:00',
+      }),
+    )
+    expect(within(dialog).getByRole('button', { name: 'Time, 19:00–20:00' })).toBeInTheDocument()
     fireEvent.click(add)
     expect(screen.queryByRole('dialog')).toBeNull()
     const made = events.find((e) => e.name === 'Tasting')!
@@ -113,8 +118,9 @@ describe('the event editor', () => {
 
     act(() => openTeamEvent({ brandId: 'casa-vostra', id: made.id }))
     const edit = screen.getByRole('dialog', { name: 'Edit event' })
-    fireEvent.change(within(edit).getByLabelText('Start'), { target: { value: '' } })
-    expect(within(edit).queryByLabelText('End')).toBeNull()
+    fireEvent.click(within(edit).getByRole('button', { name: 'Time, 19:00–20:00' }))
+    fireEvent.click(within(edit).getByRole('switch', { name: 'All day' }))
+    expect(within(edit).getByRole('button', { name: 'Time, All day' })).toBeInTheDocument()
     fireEvent.click(within(edit).getByRole('button', { name: 'Save' }))
     expect(events.find((e) => e.id === made.id)).toMatchObject({ start: null, end: null })
 
@@ -122,6 +128,18 @@ describe('the event editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(events.some((e) => e.id === made.id)).toBe(false)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Escape with the Time card open closes the card and keeps the dialog and its draft', () => {
+    editor()
+    act(() => openTeamEvent({ brandId: 'casa-vostra', date: '2026-10-15' }))
+    const dialog = screen.getByRole('dialog', { name: 'New event' })
+    fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: 'Quiz' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Time, All day' }))
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(within(dialog).queryByRole('listbox')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'New event' })).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Quiz')
   })
 
   it('sends each change to its move on the core, the path naming the brand and the event', async () => {
