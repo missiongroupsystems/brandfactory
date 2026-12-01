@@ -22,8 +22,6 @@ import {
   skippedLastTime,
 } from './pinterest-all'
 
-const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
-
 /**
  * Connections on All brands: one Pinterest account for every brand, in one sign-in. A brand that
  * holds an account now is named in a dialog first, since its account and boards are cleared. Each
@@ -68,8 +66,7 @@ export function AllConnections() {
 
   return (
     <>
-      <section aria-label="Moodboard" className="flex flex-col gap-3">
-        <h2 className={`${EYEBROW} px-1`}>Moodboard</h2>
+      <section aria-label="Pinterest" className="flex flex-col gap-3">
         <div className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
           <div className="flex items-center gap-3.5 px-4 py-3.5 max-md:gap-3 max-md:px-3.5">
             <span
@@ -121,7 +118,6 @@ export function AllConnections() {
           </p>
         )}
       </section>
-      <p className="px-1 text-[12.5px] text-ink-4">Pick one brand to connect its other accounts.</p>
       {asking && (
         <ReplaceDialog
           brands={replaced(rows)}
@@ -215,10 +211,7 @@ export function ReplaceDialog({
         </div>
         <ul aria-label="Brands" className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1">
           {brands.map((b) => (
-            <li
-              key={b.id}
-              className="flex min-w-0 items-center gap-3 border-t border-line py-2.5 first:border-t-0"
-            >
+            <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
               <BrandMark brandId={b.id} size={28} />
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{b.name}</span>
               {b.account && (

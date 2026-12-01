@@ -29,7 +29,7 @@ Plan: `docs/completions/pinterest-all-brands-plan.md`. Branch `feat/pinterest-al
 - **Web** (`packages/web-next/src/`).
   - `components/brand-switcher.tsx`: "All brands" on Connections too, on a phone as well; the pill
     says "All brands" there.
-  - `features/connections/all-connections.tsx`: Connections on All brands. Pinterest with one line
+  - `features/connections/all-connections.tsx`: Connections on All brands: one card, no group label. Pinterest with one line
     ("One account for every brand", "On 2 of 3 brands", "@x on every brand"), Connect or Change,
     and each brand with its logo and account. `ReplaceDialog`: "Replace Pinterest?", "A different
     account clears their boards.", the brands
