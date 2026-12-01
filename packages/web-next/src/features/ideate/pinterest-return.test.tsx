@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   connectionsAll,
@@ -28,6 +28,11 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('the return from Pinterest', () => {
+  afterEach(() => {
+    setConnectionsAll(false)
+    keepPinterestFlow('brand')
+  })
+
   it('ends the server’s words with a full stop, and links back to the moodboard', async () => {
     render(
       <BrandProvider>
@@ -66,7 +71,5 @@ describe('the return from Pinterest', () => {
     expect(back).toHaveAttribute('href', '/brand/connections')
     back.click()
     expect(connectionsAll()).toBe(true)
-    setConnectionsAll(false)
-    keepPinterestFlow('brand')
   })
 })

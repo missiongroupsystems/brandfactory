@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { startPinterest } from '@/features/ideate/pinterest'
 import { PinterestReturn } from '@/features/ideate/pinterest-return'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 
-import { connectionsAll, setConnectionsAll } from './connections-all'
+import { connectionsAll, pinterestFlow, setConnectionsAll } from './connections-all'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
 import type { BrandState } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
@@ -90,6 +91,8 @@ describe('Connections on All brands, on the core', () => {
     expect(sends).toEqual([])
     fireEvent.click(within(dialog).getByRole('button', { name: 'Replace on 2 brands' }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://www.pinterest.com/oauth/?x'))
+    // The return page leads back to Connections if this sign-in fails.
+    expect(pinterestFlow()).toBe('all')
     const [call] = sends.filter(([, path]) => path === '/pinterest/connect-all')
     // Every brand in the switcher, in its order.
     const brands = (call![2] as { brands: string[] }).brands
@@ -132,5 +135,45 @@ describe('the return from Connect on All brands', () => {
     expect(calendarPlace().all).toBe(false)
     // The page it opens names the brand the server skipped.
     expect(skippedLastTime()).toEqual(['temper'])
+  })
+})
+
+describe('the start of a sign-in', () => {
+  it('keeps that it was for one brand, after one for all brands', async () => {
+    window.sessionStorage.setItem('bb-pinterest-flow', 'all')
+    answers['/brands/casa-vostra/pinterest/connect'] = { url: 'https://www.pinterest.com/oauth/?y' }
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() })
+    await startPinterest('casa-vostra')
+    expect(pinterestFlow()).toBe('brand')
+  })
+})
+
+describe('leaving Connections', () => {
+  it('clears All brands, so the next Connections shows one brand', async () => {
+    setConnectionsAll(true)
+    const { unmount } = render(
+      <BrandProvider>
+        <Page />
+      </BrandProvider>,
+    )
+    expect(screen.getByRole('button', { name: /on every brand$/ })).toBeVisible()
+    // The URL is the next page's (jsdom's "/") when the page unmounts.
+    unmount()
+    await new Promise((done) => setTimeout(done))
+    expect(connectionsAll()).toBe(false)
+  })
+
+  it('keeps All brands while the URL is still Connections (React mounts twice in development)', async () => {
+    window.history.pushState(null, '', '/brand/connections')
+    setConnectionsAll(true)
+    const { unmount } = render(
+      <BrandProvider>
+        <Page />
+      </BrandProvider>,
+    )
+    unmount()
+    await new Promise((done) => setTimeout(done))
+    expect(connectionsAll()).toBe(true)
+    window.history.pushState(null, '', '/')
   })
 })

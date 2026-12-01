@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PINTEREST_ACCOUNT } from '@/data/brand-kit'
@@ -74,6 +74,9 @@ describe('Connections on All brands, in the demo', () => {
     vi.useFakeTimers()
   })
   afterEach(() => {
+    // Unmount under fake timers: the page's leave timer must not run in the next test.
+    cleanup()
+    vi.runOnlyPendingTimers()
     setConnectionsAll(false)
     vi.useRealTimers()
   })
