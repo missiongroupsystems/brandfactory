@@ -45,9 +45,11 @@ export interface PinterestPin {
 
 /**
  * Who a sign-in started for, sealed in its state: one brand, or (Connect on All brands) every
- * brand in `brandIds`, which all get the one account.
+ * brand in `brandIds`, which all get the one account, with the brands skipped at the start.
  */
-export type SignIn = { userId: string; brandId: string } | { userId: string; brandIds: string[] }
+export type SignIn =
+  | { userId: string; brandId: string }
+  | { userId: string; brandIds: string[]; skipped: string[] }
 
 /** The token is dead: someone must connect the account again. */
 export class PinterestReconnect extends Error {}

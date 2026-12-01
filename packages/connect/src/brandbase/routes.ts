@@ -134,10 +134,10 @@ export function accountRoutes(
         return []
       }
     })
-    const kept = new Set([brand, ...same])
-    for (const b of kept) {
-      // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens.
-      await keepTokens(
+    // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens. The
+    // brand read first: its refusal is the request's.
+    const keep = (b: string) =>
+      keepTokens(
         core,
         who(c),
         b,
@@ -145,6 +145,17 @@ export function accountRoutes(
         accountId,
         pinterest.sealTokens(next, bound('pinterest', b, accountId)),
       )
+    await keep(brand)
+    const kept = new Set([brand])
+    for (const b of same) {
+      // A brand gone or refused meanwhile is left out; the others still get the new tokens.
+      try {
+        await keep(b)
+        kept.add(b)
+      } catch (err) {
+        if (!(err instanceof Refused)) throw err
+        console.error('pinterest tokens not kept for another brand', b, err.code)
+      }
     }
     return kept
   }
@@ -294,7 +305,10 @@ export function accountRoutes(
       .post('/pinterest/connect-all', async (c) => {
         const pinterest = appOf(platforms.pinterest)
         const { kept, skipped } = await reachable(c, await brandIdsOf(c))
-        const state = pinterest.sealState({ userId: await person(c), brandIds: kept }, now())
+        const state = pinterest.sealState(
+          { userId: await person(c), brandIds: kept, skipped },
+          now(),
+        )
         return c.json({ url: pinterest.authorizeUrl(state), skipped })
       })
 
@@ -312,7 +326,9 @@ export function accountRoutes(
         }
         if ('brandIds' in was) {
           // The person may have lost a brand in the ten minutes: it is skipped, the rest go on.
-          const { kept, skipped } = await reachable(c, was.brandIds)
+          const { kept, skipped: lost } = await reachable(c, was.brandIds)
+          // The answer names every brand left as it was, from the start on.
+          const skipped = [...was.skipped, ...lost]
           const got = await ask(() => pinterest.exchange(code, now()))
           // One sign-in, one copy of its tokens per brand, each sealed to its own row. Another
           // account replaces the brand's old one and its boards; the same account keeps them.
@@ -327,7 +343,9 @@ export function accountRoutes(
               })
               linked.push(brand)
             } catch (err) {
-              if (!(err instanceof Refused && err.status === 404)) throw err
+              // A refused brand keeps what it has; the brands before it are linked, so the
+              // answer names each one.
+              if (!(err instanceof Refused)) throw err
               skipped.push(brand)
             }
           }

@@ -640,7 +640,11 @@ describe('Pinterest on all brands', () => {
     const temper = (await t.accounts())[0]
     const { started, done } = await connectAll(t, ['temper', 'casa', 'nowhere'], 'code-casa')
     expect(started.data.skipped).toEqual(['temper', 'nowhere'])
-    expect(done.data).toEqual({ brandIds: ['casa'], skipped: [], username: 'casa' })
+    expect(done.data).toEqual({
+      brandIds: ['casa'],
+      skipped: ['temper', 'nowhere'],
+      username: 'casa',
+    })
     expect((await t.accounts()).find((r) => r.brand_id === 'temper')).toEqual(temper)
 
     // None to change is refused before Pinterest is asked.

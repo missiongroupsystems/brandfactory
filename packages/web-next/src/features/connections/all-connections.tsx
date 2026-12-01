@@ -12,13 +12,14 @@ import { usePinterestAccounts } from './connections-store'
 import { NotAvailable, notAvailable, reasonOf } from './not-available'
 import {
   type BrandAccount,
-  lastAll,
   notChanged,
   replaced,
   replaceLabel,
   sharedAccount,
   startPinterestAll,
   summary,
+  keepSkipped,
+  skippedLastTime,
 } from './pinterest-all'
 
 const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
@@ -41,12 +42,15 @@ export function AllConnections() {
   const [signing, setSigning] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
   const shared = sharedAccount(rows)
-  const last = lastAll()
-  const left = last ? notChanged(rows, last.brandIds) : []
+  // The brands the last Connect skipped, shown until the page is left or Connect runs again.
+  const [skipped, setSkipped] = React.useState(skippedLastTime)
+  React.useEffect(() => () => keepSkipped([]), [])
+  const left = notChanged(rows, skipped)
   const off = remote && notAvailable('pinterest')
 
   function start() {
     setAsking(false)
+    setSkipped([])
     if (!remote) {
       setSigning(true)
       return
@@ -79,7 +83,12 @@ export function AllConnections() {
             ) : (
               <button
                 type="button"
-                aria-label={`${shared ? 'Change' : 'Connect'} Pinterest on every brand`}
+                // The name holds the words it shows, and says it is for every brand.
+                aria-label={
+                  leaving
+                    ? 'Connecting…'
+                    : `${shared ? 'Change' : 'Connect'} Pinterest on every brand`
+                }
                 disabled={leaving}
                 onClick={() => (replaced(rows).length > 0 ? setAsking(true) : start())}
                 className="bb-press h-8 shrink-0 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
@@ -135,6 +144,9 @@ export function ReplaceDialog({
   onConfirm: () => void
 }) {
   const cancelRef = React.useRef<HTMLButtonElement>(null)
+  const confirmRef = React.useRef<HTMLButtonElement>(null)
+  // The focus goes back to Connect on a cancel only: a confirm moves on to the sign-in.
+  const confirmed = React.useRef(false)
   const cancel = React.useEffectEvent(onCancel)
   const title = React.useId()
 
@@ -144,12 +156,25 @@ export function ReplaceDialog({
     const opener = document.activeElement as HTMLElement | null
     // Cancel takes the focus: the confirm clears accounts.
     cancelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && cancel()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancel()
+      // Tab stays on the dialog's two buttons.
+      if (e.key !== 'Tab') return
+      const [first, last] = [cancelRef.current, confirmRef.current]
+      const at = document.activeElement
+      if (e.shiftKey ? at === first || at === document.body : at === last) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first)?.focus()
+      } else if (at !== first && at !== last) {
+        e.preventDefault()
+        first?.focus()
+      }
+    }
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', onKey)
-      opener?.focus()
+      if (!confirmed.current) opener?.focus()
     }
   }, [])
 
@@ -198,8 +223,12 @@ export function ReplaceDialog({
             Cancel
           </button>
           <button
+            ref={confirmRef}
             type="button"
-            onClick={onConfirm}
+            onClick={() => {
+              confirmed.current = true
+              onConfirm()
+            }}
             className="bb-press flex h-10 items-center justify-center rounded-full bg-ink px-5 text-[13px] font-medium text-page hover:opacity-85 max-md:h-12 max-md:text-[14px]"
           >
             {replaceLabel(brands.length)}

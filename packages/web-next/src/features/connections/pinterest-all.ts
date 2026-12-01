@@ -33,16 +33,19 @@ export function summary(brands: BrandAccount[]): string {
   return linked === 0 ? 'One account for every brand' : `On ${linked} of ${brands.length} brands`
 }
 
-/** What the last Connect on All brands did, for the page it comes back to. */
-let last: { brandIds: BrandId[]; username: string } | null = null
-export const lastAll = () => last
-export const keepLastAll = (result: typeof last) => {
-  last = result
+/**
+ * The brands the last Connect on All brands skipped, as the server named them, for the page it
+ * comes back to. The page clears it once it has shown it.
+ */
+let skippedLast: BrandId[] = []
+export const keepSkipped = (skipped: BrandId[]) => {
+  skippedLast = skipped
 }
+export const skippedLastTime = () => skippedLast
 
-/** The brands a Connect on All brands left as they were: each one asked for that did not change. */
-export const notChanged = (brands: BrandAccount[], changed: BrandId[]) =>
-  brands.filter((b) => !changed.includes(b.id))
+/** The brands a Connect on All brands left as they were, in the switcher's order. */
+export const notChanged = (brands: BrandAccount[], skipped: BrandId[]) =>
+  brands.filter((b) => skipped.includes(b.id))
 
 /**
  * Sends the browser to Pinterest for every brand named; it comes back to `/connect/pinterest`.

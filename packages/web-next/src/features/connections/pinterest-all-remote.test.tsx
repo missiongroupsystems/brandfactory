@@ -8,7 +8,7 @@ import type { BrandState } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { ConnectionsPage } from './connections-page'
-import { keepLastAll } from './pinterest-all'
+import { keepSkipped, skippedLastTime } from './pinterest-all'
 
 // On the core, with a server whose Pinterest app is set up. The connections store's state
 // listener is kept, so a test hands it each brand's state.
@@ -46,7 +46,7 @@ afterEach(() => {
   sends.length = 0
   for (const k of Object.keys(answers)) delete answers[k]
   setCalendarPlace({ all: false })
-  keepLastAll(null)
+  keepSkipped([])
   vi.unstubAllGlobals()
 })
 
@@ -96,7 +96,7 @@ describe('Connections on All brands, on the core', () => {
     hydrate.fn('casa-vostra', state('casa-vostra', 'shared'))
     hydrate.fn('temper', state('temper', 'temper.pins'))
     setCalendarPlace({ all: true })
-    keepLastAll({ brandIds: ['casa-vostra'], username: 'shared' })
+    keepSkipped(['temper'])
     render(
       <BrandProvider>
         <Page />
@@ -112,8 +112,8 @@ describe('Connections on All brands, on the core', () => {
 describe('the return from Connect on All brands', () => {
   it('opens Connections on All brands', async () => {
     answers['/pinterest/callback'] = {
-      brandIds: ['casa-vostra', 'temper'],
-      skipped: [],
+      brandIds: ['casa-vostra'],
+      skipped: ['temper'],
       username: 'shared',
     }
     render(
@@ -123,5 +123,7 @@ describe('the return from Connect on All brands', () => {
     )
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/brand/connections'))
     expect(calendarPlace().all).toBe(true)
+    // The page it opens names the brand the server skipped.
+    expect(skippedLastTime()).toEqual(['temper'])
   })
 })

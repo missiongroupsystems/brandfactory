@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PINTEREST_ACCOUNT } from '@/data/brand-kit'
+import type { BrandId } from '@/data/brands'
 import { resetIdeas } from '@/features/ideate/ideas-store'
 import { setCalendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
@@ -23,7 +24,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }))
 
-const row = (id: string, account: string | null): BrandAccount => ({ id, name: id, account })
+const row = (id: string, account: string | null): BrandAccount => ({
+  id: id as BrandId,
+  name: id,
+  account,
+})
 
 describe('the rules of Pinterest on All brands', () => {
   it('names only the brands that hold an account, in order', () => {
@@ -46,10 +51,11 @@ describe('the rules of Pinterest on All brands', () => {
     expect(summary([row('a', null), row('b', null)])).toBe('One account for every brand')
   })
 
-  it('names the brands a Connect left as they were', () => {
-    const brands = [row('a', '@one'), row('b', '@old')]
-    expect(notChanged(brands, ['a']).map((b) => b.id)).toEqual(['b'])
-    expect(notChanged(brands, ['a', 'b'])).toEqual([])
+  it('names the brands a Connect left as they were, in order', () => {
+    const brands = [row('a', '@one'), row('b', '@old'), row('c', null)]
+    const skipped = ['c', 'b'].map((id) => id as BrandId)
+    expect(notChanged(brands, skipped).map((b) => b.id)).toEqual(['b', 'c'])
+    expect(notChanged(brands, [])).toEqual([])
   })
 })
 
@@ -105,14 +111,25 @@ describe('Connections on All brands, in the demo', () => {
       </BrandProvider>,
     )
     expect(screen.getByText(/^On 1 of \d+ brands$/)).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    const opener = screen.getByRole('button', { name: 'Connect Pinterest on every brand' })
+    opener.focus()
+    fireEvent.click(opener)
     const dialog = screen.getByRole('alertdialog', { name: 'Replace Pinterest?' })
     const rows = within(within(dialog).getByRole('list')).getAllByRole('listitem')
     expect(rows.map((r) => r.textContent)).toEqual([`Casa Vostra${PINTEREST_ACCOUNT}`])
     // Cancel has the focus: the confirm clears accounts.
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    // Tab stays on the dialog's two buttons.
+    const confirm = within(dialog).getByRole('button', { name: 'Replace on 1 brand' })
+    confirm.focus()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
+    expect(confirm).toHaveFocus()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
+    // The focus goes back to Connect.
+    expect(opener).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))

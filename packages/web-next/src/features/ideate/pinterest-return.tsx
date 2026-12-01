@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { keepLastAll } from '@/features/connections/pinterest-all'
+import { keepSkipped } from '@/features/connections/pinterest-all'
 import { setCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 import { loadBrand } from '@/lib/remote'
@@ -41,7 +41,7 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
       .then(
         (done) => {
           if ('brandIds' in done) {
-            keepLastAll({ brandIds: done.brandIds, username: done.username })
+            keepSkipped(done.skipped)
             setCalendarPlace({ all: true })
             router.replace('/brand/connections')
             return
