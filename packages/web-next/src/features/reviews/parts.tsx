@@ -486,6 +486,11 @@ export function FullScreen({
 }) {
   const root = React.useRef<HTMLDivElement>(null)
   const back = React.useRef<HTMLButtonElement>(null)
+  // Escape closes it, as any modal dialog; the latest Back, whatever render it came from.
+  const leave = React.useRef(onBack)
+  React.useEffect(() => {
+    leave.current = onBack
+  })
   // The screen takes the focus and the page under it goes inert; Back gives the focus back to
   // the row that opened it.
   React.useEffect(() => {
@@ -498,7 +503,10 @@ export function FullScreen({
     )
     under.forEach((el) => el.setAttribute('inert', ''))
     back.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && leave.current()
+    window.addEventListener('keydown', onKey)
     return () => {
+      window.removeEventListener('keydown', onKey)
       document.body.style.overflow = overflow
       under.forEach((el) => el.removeAttribute('inert'))
       opener?.focus()

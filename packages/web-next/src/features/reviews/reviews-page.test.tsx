@@ -238,4 +238,13 @@ describe('on a phone', () => {
     expect(row.closest('[inert]')).toBeNull()
     expect(document.activeElement).toBe(row)
   })
+
+  it('closes the full screen on Escape', () => {
+    phone = true
+    page()
+    open('Daniel Koh')
+    expect(pane()).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
 })
