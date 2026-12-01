@@ -120,13 +120,15 @@ export function Dialog({
     }
   }, [])
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[16vh]">
+    // The page scrolls when what the dialog holds is taller than the window (a short laptop, the
+    // Time card open), so its last button stays in reach.
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto pt-[16vh] pb-6">
       <button
         type="button"
         aria-label="Close"
         tabIndex={-1}
         onClick={onClose}
-        className="bb-fade absolute inset-0 bg-ink/20"
+        className="bb-fade fixed inset-0 bg-ink/20"
       />
       <div
         ref={box}

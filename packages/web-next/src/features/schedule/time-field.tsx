@@ -56,12 +56,18 @@ function useDismiss(
     // A tap or a click outside closes it: a press and a release in one place. A touch that
     // scrolls the phone's sheet leaves it open. Not `click`, which iOS Safari does not send from
     // text or an empty area.
+    // Only the main button counts; only a touch can be a scroll.
     let down: { x: number; y: number } | null = null
     const press = (e: PointerEvent) => {
-      down = inside.current?.contains(e.target as Node) ? null : { x: e.clientX, y: e.clientY }
+      down =
+        e.button !== 0 || inside.current?.contains(e.target as Node)
+          ? null
+          : { x: e.clientX, y: e.clientY }
     }
     const away = (e: PointerEvent) => {
-      const tap = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10
+      const tap =
+        down &&
+        (e.pointerType !== 'touch' || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10)
       down = null
       // The press goes where it was meant to: the focus does not come back here.
       if (tap && !inside.current?.contains(e.target as Node)) shut(false)
@@ -170,6 +176,8 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
   const allDay = !start
   // Where the lists open while the event is all day: the next hour, read each time the card opens.
   const [hint, setHint] = React.useState('09:00')
+  // The hours All day cleared while the card is open: All day off again gives them back.
+  const [before, setBefore] = React.useState<Hours | null>(null)
   const from = start ?? hint
   return (
     <span ref={box} className="flex w-full flex-col items-start gap-2">
@@ -177,10 +185,14 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
         ref={field}
         type="button"
         aria-label={`Time, ${rangeText(start, end)}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => {
-          if (!open) setHint(nearest(QUARTERS, nextHour(now())))
+          if (!open) {
+            setHint(nearest(QUARTERS, nextHour(now())))
+            setBefore(null)
+          }
           setOpen(!open)
         }}
         className={`${PILL} ${open ? 'bg-paper' : 'bg-surface hover:bg-paper'}`}
@@ -194,7 +206,12 @@ export function TimeField({ start, end, overnight, onChange, now = () => new Dat
             <Switch
               label="All day"
               on={allDay}
-              onChange={(on) => onChange(withStart({ start, end }, on ? null : hint, overnight))}
+              onChange={(on) => {
+                if (on) {
+                  setBefore(start ? { start, end } : null)
+                  onChange({ start: null, end: null })
+                } else onChange(before ?? withStart({ start, end }, hint, overnight))
+              }}
             />
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-(--cal-line) pt-2">

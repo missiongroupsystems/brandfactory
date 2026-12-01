@@ -184,7 +184,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   event's time or on the next hour, never on 00:00. A start picked turns All day off; an end
   picked closes the card. The arrow keys, Home and End move in a list. Escape closes the card,
   never the dialog and its draft. The card closes when the focus leaves it and on a tap outside;
-  a touch that scrolls the sheet leaves it open.
+  a touch that scrolls the sheet leaves it open. All day on and off again gives back the hours.
+  The dialog's frame scrolls when the card makes it taller than the window (a short laptop), so
+  Add event and Save stay in reach.
 - **Rules.** The rules of the hours move to `features/schedule/time-model.ts` (`withStart`,
   `endChoices`, `endAfter`, `nextHour`). An end the person cleared ("None") stays cleared when the
   start moves. A start at 23:59 takes no end: before, it took an end at the start, which the

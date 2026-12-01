@@ -86,8 +86,18 @@ describe('the Time field and its two lists', () => {
   it('a touch outside that scrolls leaves the card open', () => {
     setup({ start: '10:00', end: '11:00' })
     fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
-    fireEvent.pointerDown(document.body, { clientX: 5, clientY: 300 })
-    fireEvent.pointerUp(document.body, { clientX: 5, clientY: 200 })
+    fireEvent.pointerDown(document.body, {
+      clientX: 5,
+      clientY: 300,
+      button: 0,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerUp(document.body, {
+      clientX: 5,
+      clientY: 200,
+      button: 0,
+      pointerType: 'touch',
+    })
     expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
   })
 
@@ -99,11 +109,29 @@ describe('the Time field and its two lists', () => {
     // must close the card.
     const outside = document.createElement('button')
     document.body.append(outside)
-    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5 })
-    fireEvent.pointerUp(outside, { clientX: 6, clientY: 5 })
+    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5, button: 0, pointerType: 'mouse' })
+    fireEvent.pointerUp(outside, { clientX: 40, clientY: 5, button: 0, pointerType: 'mouse' })
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(field).not.toHaveFocus()
     outside.remove()
+  })
+
+  it('All day on and off again gives back the hours the event had', () => {
+    const seen = setup({ start: '19:30', end: '22:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    const allDay = screen.getByRole('switch', { name: 'All day' })
+    fireEvent.click(allDay)
+    expect(seen.current).toEqual({ start: null, end: null })
+    fireEvent.click(allDay)
+    expect(seen.current).toEqual({ start: '19:30', end: '22:00' })
+  })
+
+  it('a right click outside leaves the card open', () => {
+    setup({ start: '10:00', end: '11:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    fireEvent.pointerDown(document.body, { button: 2, pointerType: 'mouse' })
+    fireEvent.pointerUp(document.body, { button: 2, pointerType: 'mouse' })
+    expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
   })
 
   it('a cleared end stays cleared when the start moves', () => {
