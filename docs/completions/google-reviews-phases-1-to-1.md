@@ -34,7 +34,7 @@ this visit stays where it was), `filtered` (To reply, Posted, All; and 1 to 3 st
 `counts`, `average`, and `googleAgo` ("a week ago", as Google says it). `reviews-store.ts` holds
 the work in memory, outside React, as the Inbox's store; the header's quiet count reads it.
 
-**Filters.** Two only: the status tabs (A and B; C groups by status itself) and one "1–3 ★"
+**Filters.** Two only: the status tabs (To reply, Posted, All) and one "1–3 ★"
 toggle for the critical ratings, which a team reads first.
 
 **On the core.** `reviewsOf` reads the demo through `demoOf`, so a real brand shows no invented
@@ -57,7 +57,11 @@ status with no text; tests that did not check what they named; and plan and data
 these documents. Each is fixed. A second review found three low items: the changelog's "two
 drafts each" (only open reviews carry drafts), look C's group counts (gone with C), and
 Regenerate after the team's own words skipping the first AI draft (`ReviewWork.shown` now
-records an AI draft on screen; a test fails without it). A third review ran on the B-only diff.
+records an AI draft on screen; a test fails without it). A third review, of the B-only diff,
+found: the focus lost after Post reply (the posted reply now takes it), the phone's full screen
+not taking the focus (it is now a dialog that focuses Back, makes the page under it inert and gives
+the focus back to the row), the empty text under "1–3 ★" on All, and two stale lines in these
+documents. Each is fixed, with tests.
 
 **Visual check.** Playwright, at 1440 × 900 (Chromium), on a Pixel 7 (Chromium) and an iPhone 15
 (WebKit), for each look and then again for B alone: one brand, All brands, a review with its

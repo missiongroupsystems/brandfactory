@@ -179,13 +179,30 @@ export function StatusMark({
 // ── The reply ────────────────────────────────────────────────────────────────────────────────
 
 /** The brand's reply as Google shows it under the review: its name, when, and the words. */
-export function PostedReply({ r, w, brand }: { r: Review; w?: ReviewWork; brand: Brand }) {
+export function PostedReply({
+  r,
+  w,
+  brand,
+  focus = false,
+}: {
+  r: Review
+  w?: ReviewWork
+  brand: Brand
+  /** Just posted from this box: the reply takes the focus Post reply had, so a keyboard keeps its place. */
+  focus?: boolean
+}) {
   const text = replyOf(r, w)
   const fresh = w?.posted !== undefined
+  const root = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (focus) root.current?.focus()
+  }, [focus])
   return (
     <div
+      ref={root}
+      tabIndex={focus ? -1 : undefined}
       role={fresh ? 'status' : undefined}
-      className={`flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 ${fresh ? 'bb-rise' : ''}`}
+      className={`flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 outline-none ${fresh ? 'bb-rise' : ''}`}
     >
       <span className="flex items-center gap-2 text-[12.5px]">
         <span
@@ -219,8 +236,10 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   const [rise, setRise] = React.useState(false)
   const box = React.useRef<HTMLTextAreaElement>(null)
   const job = React.useRef(0)
+  // Post reply was pressed here: the posted reply takes the focus.
+  const [posting, setPosting] = React.useState(false)
   React.useEffect(() => () => void job.current++, [])
-  if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} />
+  if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} focus={posting} />
   const text = draftOf(r, w)
   const empty = !text.trim()
 
@@ -308,7 +327,10 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
             )}
             <button
               type="button"
-              onClick={() => onPost(text)}
+              onClick={() => {
+                setPosting(true)
+                onPost(text)
+              }}
               disabled={writing}
               className="bb-press ml-auto h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
             >
@@ -418,7 +440,9 @@ export function Clear({ show, rating }: { show: Show; rating: Rating }) {
         <p className="text-[14px] text-ink-3">
           {show === 'posted'
             ? 'None has a posted reply yet.'
-            : 'Nothing critical waits for a reply.'}
+            : show === 'all'
+              ? 'Every rating here is four stars or more.'
+              : 'Nothing critical waits for a reply.'}
         </p>
       </div>
     )
@@ -448,16 +472,36 @@ export function FullScreen({
   onBack: () => void
   children: React.ReactNode
 }) {
+  const root = React.useRef<HTMLDivElement>(null)
+  const back = React.useRef<HTMLButtonElement>(null)
+  // The screen takes the focus and the page under it goes inert; Back gives the focus back to
+  // the row that opened it.
   React.useEffect(() => {
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
+    const opener = document.activeElement as HTMLElement | null
+    const under = Array.from(document.body.children).filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement && el !== root.current && !el.hasAttribute('inert'),
+    )
+    under.forEach((el) => el.setAttribute('inert', ''))
+    back.current?.focus()
     return () => {
       document.body.style.overflow = overflow
+      under.forEach((el) => el.removeAttribute('inert'))
+      opener?.focus()
     }
   }, [])
   return createPortal(
-    <div className="bb-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto bg-page pt-[env(safe-area-inset-top)]">
+    <div
+      ref={root}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Review"
+      className="bb-sheet fixed inset-0 z-40 flex flex-col overflow-y-auto bg-page pt-[env(safe-area-inset-top)]"
+    >
       <button
+        ref={back}
         type="button"
         onClick={onBack}
         className="mx-3 flex h-11 shrink-0 items-center gap-1.5 self-start text-[15px] text-ink-2"

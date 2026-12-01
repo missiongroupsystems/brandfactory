@@ -22,7 +22,7 @@ the owner has Business Profile API access.
    are deleted.
 7. Tests in `reviews-page.test.tsx`: the page lists the brand's reviews, All brands marks each
    review with its brand, a draft edits, Regenerate writes the next draft, Post shows the posted
-   reply, the filters, and the core shows no demo review.
+   reply, and the filters; in `reviews-remote.test.tsx`, the core shows no demo review.
 8. Playwright screenshots of each look, then of B alone, at 1440x900, on a Pixel 7 and on an
    iPhone 15; comparison images of the three looks; a fresh review of the diff until one is clean.
 9. Changelog entry and the completion document `docs/completions/google-reviews-phases-1-to-1.md`;

@@ -95,6 +95,8 @@ describe('the Reviews page', () => {
     expect(r.getByText('Posted on Google')).toBeInTheDocument()
     expect(r.getByText('Wei Ling, sorry. Come back on us.')).toBeInTheDocument()
     expect(screen.getByText('4 to reply to')).toBeInTheDocument()
+    // The posted reply takes the focus Post reply had.
+    expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
   })
 
   it('opens the review the person picks in the list', () => {
@@ -183,6 +185,9 @@ describe('the status tabs', () => {
     fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Posted/ }))
     expect(screen.getByText('No 1–3 star reviews')).toBeInTheDocument()
+    expect(screen.getByText('None has a posted reply yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
+    expect(screen.queryByText('No 1–3 star reviews')).not.toBeInTheDocument()
   })
 
   it('keep a review posted here in "To reply" until the view changes, then show it under Posted', () => {
@@ -204,9 +209,17 @@ describe('on a phone', () => {
     phone = true
     page()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
-    open('Daniel Koh')
+    const row = list().getByRole('button', { name: /Daniel Koh/ })
+    row.focus()
+    fireEvent.click(row)
     expect(pane()).toHaveAccessibleName('Daniel Koh, Casa Vostra')
-    fireEvent.click(screen.getByRole('button', { name: 'Reviews' }))
+    // The full screen takes the focus, and the page under it is inert.
+    const back = screen.getByRole('button', { name: 'Reviews' })
+    expect(document.activeElement).toBe(back)
+    expect(row.closest('[inert]')).not.toBeNull()
+    fireEvent.click(back)
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(row.closest('[inert]')).toBeNull()
+    expect(document.activeElement).toBe(row)
   })
 })
