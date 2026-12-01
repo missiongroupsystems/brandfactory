@@ -129,7 +129,17 @@ export function AllConnections() {
           onConfirm={start}
         />
       )}
-      {signing && <ConnectSheet source="pinterest" everyBrand onClose={() => setSigning(false)} />}
+      {signing && (
+        <ConnectSheet
+          source="pinterest"
+          everyBrand
+          onClose={() => {
+            setSigning(false)
+            // The sheet opened from the closed dialog, so it has no opener: Connect takes the focus.
+            window.setTimeout(() => button.current?.focus())
+          }}
+        />
+      )}
     </>
   )
 }

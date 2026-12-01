@@ -793,7 +793,7 @@
       ]
     },
     {
-      "name": "lists the brands that hold one Pinterest account with their tokens, only those the caller reaches",
+      "name": "lists the brands that hold one Pinterest account with their tokens, only those the caller reaches, and none for a person with no account",
       "steps": [
         {
           "call": "account.link",
@@ -886,6 +886,18 @@
           "expect": {
             "status": 403,
             "code": "ACCOUNT_DEACTIVATED"
+          }
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "pinterest",
+            "accountId": "pin-1"
+          },
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
           }
         }
       ]

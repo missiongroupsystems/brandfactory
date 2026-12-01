@@ -137,5 +137,10 @@ describe('Connections on All brands, in the demo', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     allow()
     expect(screen.getByText(`${PINTEREST_ACCOUNT} on every brand`)).toBeVisible()
+    // After the sign-in, the focus is back on the button, now Change.
+    act(() => {
+      vi.runOnlyPendingTimers()
+    })
+    expect(screen.getByRole('button', { name: 'Change Pinterest on every brand' })).toHaveFocus()
   })
 })
