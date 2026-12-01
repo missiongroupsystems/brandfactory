@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto'
 import { Refused } from '@brandfactory/core/src/errors'
 import { authenticate, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
 import {
   type Account,
+  accountHolders,
   boardsOf,
   bound,
   forgetAccount,
@@ -21,7 +23,7 @@ import { metaCollabRoutes } from './meta-collabs'
 import { metaInsightsRoutes } from './meta-insights'
 import { metaRoutes } from './meta-routes'
 import { type MetaHooks, metaWebhookRoutes } from './meta-webhooks'
-import { type PinterestApp, PinterestReconnect, PinterestRefused } from './pinterest'
+import { type PinterestApp, PinterestReconnect, PinterestRefused, type Tokens } from './pinterest'
 import { type MakeReadings, readingsRoutes } from './readings'
 import { rosterPictureRoutes } from './roster-pictures'
 import { type TikTokApp } from './tiktok'
@@ -31,6 +33,10 @@ import { tiktokRoutes } from './tiktok-routes'
 const REFRESH_MARGIN_MS = 24 * 60 * 60 * 1000
 /** The most boards one moodboard reads, as `account.board` allows. */
 const MAX_BOARDS = 5
+/** The most brands one Connect on All brands links: the state that names them stays small. */
+const MAX_BRANDS = 100
+/** A brand id, as the pack's moves take it. */
+const BRAND_ID = /^[A-Za-z0-9_-]{1,80}$/
 
 export interface Platforms {
   /** Instagram and Facebook, posted to through Make. */
@@ -101,8 +107,68 @@ export function accountRoutes(
   const who = (c: Context): Who => ({ authorization: c.req.header('authorization') })
   const person = (c: Context) => authenticate(core.auth, c.req.header('authorization'))
   const brandOf = (c: Context) => c.req.param('brand')!
-  /** The refreshes on their way, by brand and account. */
-  const refreshing = new Map<string, Promise<string>>()
+  /** The refreshes on their way, by account and grant. */
+  const refreshing = new Map<
+    string,
+    Promise<{ next: Tokens; kept: Set<string>; failed: unknown }>
+  >()
+
+  /**
+   * Keeps refreshed tokens for the brand, and for every other brand the person reaches that held
+   * the same tokens: Connect on All brands seals one sign-in to each brand, and Pinterest may void
+   * a refresh token once it is spent, so a copy left behind would die. A brand with the tokens of
+   * its own sign-in keeps them. Answers the brands kept, and the read brand's own failure, if
+   * any: only that read fails, never a read that joined the refresh.
+   */
+  async function keepRefreshed(
+    c: Context,
+    pinterest: PinterestApp,
+    brand: string,
+    accountId: string,
+    was: Tokens,
+    next: Tokens,
+  ) {
+    // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens. The
+    // old refresh token is spent: the brand read keeps the new tokens first, then every brand that
+    // held the same ones; the brand read's own failure, if any, fails only its request.
+    const keep = (b: string) =>
+      keepTokens(
+        core,
+        who(c),
+        b,
+        'pinterest',
+        accountId,
+        pinterest.sealTokens(next, bound('pinterest', b, accountId)),
+      )
+    let failed: unknown = null
+    await keep(brand).catch((err: unknown) => (failed = err ?? new Error('not kept')))
+    const kept = new Set([brand])
+    const holders = was.refresh
+      ? await accountHolders(core, who(c), 'pinterest', accountId).catch((err: unknown) => {
+          console.error('pinterest holders not read', brand, err)
+          return []
+        })
+      : []
+    const same = holders.flatMap((h) => {
+      if (h.brand === brand) return []
+      try {
+        const theirs = pinterest.openTokens(h.tokens, bound('pinterest', h.brand, accountId))
+        return theirs.refresh === was.refresh ? [h.brand] : []
+      } catch {
+        return []
+      }
+    })
+    for (const b of same) {
+      // A brand gone or refused meanwhile is left out; the others still get the new tokens.
+      try {
+        await keep(b)
+        kept.add(b)
+      } catch (err) {
+        console.error('pinterest tokens not kept for another brand', b, err)
+      }
+    }
+    return { kept, failed }
+  }
 
   /** The brand's Pinterest access token, refreshed and stored first when it is about to run out. */
   async function pinterestAccess(
@@ -112,7 +178,7 @@ export function accountRoutes(
     account: Account,
   ) {
     const seal = bound('pinterest', brand, account.accountId)
-    let tokens
+    let tokens: Tokens
     try {
       tokens = pinterest.openTokens(account.tokens, seal)
     } catch (err) {
@@ -121,28 +187,91 @@ export function accountRoutes(
       throw reconnect()
     }
     if (tokens.expiresAt - now() > REFRESH_MARGIN_MS) return tokens.access
-    // One refresh at a time per brand and account (the core runs as one process): two reads at
-    // once, such as the setup's boards and the moodboard's pins, would otherwise both spend the
-    // same refresh token, and Pinterest may refuse the second.
-    const key = seal
+    // One refresh at a time per grant (the core runs as one process): two reads at once, such as
+    // the setup's boards and the moodboard's pins, or two brands of one Connect on All brands,
+    // would otherwise both spend the same refresh token, and Pinterest may refuse the second. The
+    // key holds a hash of the refresh token, never the token.
+    const grant = createHash('sha256')
+      .update(tokens.refresh ?? tokens.access)
+      .digest('base64url')
+    const key = `${account.accountId}:${grant}`
     let running = refreshing.get(key)
+    const started = !running
     if (!running) {
       running = (async () => {
         const next = await ask(() => pinterest.refresh(tokens, now()))
-        // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens.
-        await keepTokens(
-          core,
-          who(c),
-          brand,
-          'pinterest',
-          account.accountId,
-          pinterest.sealTokens(next, seal),
-        )
-        return next.access
+        const done = await keepRefreshed(c, pinterest, brand, account.accountId, tokens, next)
+        return { next, ...done }
       })().finally(() => refreshing.delete(key))
       refreshing.set(key, running)
     }
-    return running
+    let got
+    try {
+      got = await running
+    } catch (err) {
+      // A read that held the old tokens while another read's refresh finished and stored new
+      // ones: the stored tokens, not a second spend of the old refresh token.
+      const again = await readAccount(core, who(c), brand, 'pinterest')
+      if (again && again.accountId === account.accountId && again.tokens !== account.tokens) {
+        try {
+          const stored = pinterest.openTokens(again.tokens, seal)
+          if (stored.expiresAt - now() > REFRESH_MARGIN_MS) return stored.access
+        } catch {
+          // The stored tokens do not open: the refresh's own error stands.
+        }
+      }
+      throw err
+    }
+    const { next, kept, failed } = got
+    if (started && failed) throw failed
+    // A refresh another person started may not reach this brand: this person keeps its copy.
+    if (!kept.has(brand)) {
+      await keepTokens(
+        core,
+        who(c),
+        brand,
+        'pinterest',
+        account.accountId,
+        pinterest.sealTokens(next, seal),
+      )
+    }
+    return next.access
+  }
+
+  /** The brand ids a body names: a list of distinct ids, at most `MAX_BRANDS`. */
+  async function brandIdsOf(c: Context): Promise<string[]> {
+    const body = (await c.req.json().catch(() => null)) as { brands?: unknown } | null
+    const ids = body?.brands
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > MAX_BRANDS ||
+      ids.some((id) => typeof id !== 'string' || !BRAND_ID.test(id)) ||
+      new Set(ids).size !== ids.length
+    ) {
+      throw new Refused(400, 'VALIDATION', `send brands: 1 to ${MAX_BRANDS} brand ids`)
+    }
+    return ids as string[]
+  }
+
+  /**
+   * The brands the person may change, in order, and the ones skipped: a brand they do not reach
+   * (the pack's row rules) or one gone. Any other refusal stops the request; none reached is 404.
+   */
+  async function reachable(c: Context, brands: string[]) {
+    const kept: string[] = []
+    const skipped: string[] = []
+    for (const brand of brands) {
+      try {
+        await readAccount(core, who(c), brand, 'pinterest')
+        kept.push(brand)
+      } catch (err) {
+        if (!(err instanceof Refused && err.status === 404)) throw err
+        skipped.push(brand)
+      }
+    }
+    if (kept.length === 0) throw new Refused(404, 'NOT_FOUND', 'brand not found')
+    return { kept, skipped }
   }
 
   return (
@@ -200,6 +329,18 @@ export function accountRoutes(
         return c.json({ url: pinterest.authorizeUrl(state) })
       })
 
+      // Connect on All brands: one sign-in for every brand named that the person reaches. The
+      // answer names the brands skipped, which keep what they have.
+      .post('/pinterest/connect-all', async (c) => {
+        const pinterest = appOf(platforms.pinterest)
+        const { kept, skipped } = await reachable(c, await brandIdsOf(c))
+        const state = pinterest.sealState(
+          { userId: await person(c), brandIds: kept, skipped },
+          now(),
+        )
+        return c.json({ url: pinterest.authorizeUrl(state), skipped })
+      })
+
       .post('/pinterest/callback', async (c) => {
         const pinterest = appOf(platforms.pinterest)
         const { code, state } = await strings(c, 'code', 'state')
@@ -211,6 +352,33 @@ export function accountRoutes(
             'PINTEREST_STATE',
             'this Pinterest link is not valid. Start again.',
           )
+        }
+        if ('brandIds' in was) {
+          // The person may have lost a brand in the ten minutes: it is skipped, the rest go on.
+          const { kept, skipped: lost } = await reachable(c, was.brandIds)
+          // The answer names every brand left as it was, from the start on.
+          const skipped = [...was.skipped, ...lost]
+          const got = await ask(() => pinterest.exchange(code, now()))
+          // One sign-in, one copy of its tokens per brand, each sealed to its own row. Another
+          // account replaces the brand's old one and its boards; the same account keeps them.
+          const linked: string[] = []
+          for (const brand of kept) {
+            try {
+              await linkAccount(core, who(c), brand, 'pinterest', {
+                accountId: got.accountId,
+                username: got.username,
+                tokens: pinterest.sealTokens(got.tokens, bound('pinterest', brand, got.accountId)),
+                details: {},
+              })
+              linked.push(brand)
+            } catch (err) {
+              // Pinterest's code is spent and the brands before are linked: a brand that fails
+              // keeps what it has, and the answer names it.
+              if (!(err instanceof Refused)) console.error('pinterest link failed', brand, err)
+              skipped.push(brand)
+            }
+          }
+          return c.json({ brandIds: linked, skipped, username: got.username })
         }
         const brand = was.brandId
         // The person may have lost the brand in the ten minutes.

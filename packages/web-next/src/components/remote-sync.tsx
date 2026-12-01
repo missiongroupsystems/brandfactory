@@ -192,11 +192,11 @@ function editing() {
 }
 
 /**
- * Loads the brand on screen again; on the calendar of all brands, every brand. A failure leaves
- * the screen as it is until the next try.
+ * Loads the brand on screen again; on the calendar or Connections of all brands, every brand. A
+ * failure leaves the screen as it is until the next try.
  */
 function reloadBrand(pathname?: string) {
-  const all = pathname === '/' && calendarPlace().all
+  const all = (pathname === '/' || pathname === '/brand/connections') && calendarPlace().all
   const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
 }

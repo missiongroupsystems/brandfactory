@@ -14,13 +14,15 @@ import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 
 /**
  * The header pill: shows the current brand and opens a menu to switch to another. On the
- * calendar of a wide screen it also offers every brand at once, "All brands".
+ * calendar of a wide screen it also offers every brand at once, "All brands", and on Connections
+ * (one Pinterest account for every brand) on any screen.
  */
 export function BrandSwitcher() {
   const { brand, brands, setBrandId, companies, addBrand } = useBrand()
-  const onCalendar = usePathname() === '/'
-  // A phone's calendar shows one brand: the row is hidden there.
-  const offerAll = onCalendar && brands.length > 1
+  const pathname = usePathname()
+  const onCalendar = pathname === '/'
+  // A phone's calendar shows one brand: the row is hidden there, not on Connections.
+  const offerAll = (onCalendar || pathname === '/brand/connections') && brands.length > 1
   const all = useCalendarPlace().all && offerAll
   // "All brands" takes the first place in the menu; the brands follow it.
   const lead = offerAll ? 1 : 0
@@ -86,7 +88,12 @@ export function BrandSwitcher() {
         className={`flex h-9 items-center gap-2.5 rounded-[10px] whitespace-nowrap pr-3 pl-1 text-sm font-medium transition-colors hover:bg-paper ${open ? 'bg-paper' : 'bg-surface'}`}
       >
         {/* A phone's calendar shows one brand, so its pill names that brand. */}
-        {all ? (
+        {all && !onCalendar ? (
+          <>
+            <Stack brandIds={brands.map((b) => b.id)} />
+            <span>All brands</span>
+          </>
+        ) : all ? (
           <>
             <span className="max-md:hidden">
               <Stack brandIds={brands.map((b) => b.id)} />
@@ -131,7 +138,7 @@ export function BrandSwitcher() {
                 close(true)
                 setCalendarPlace({ all: true })
               }}
-              className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface max-md:hidden"
+              className={`flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface ${onCalendar ? 'max-md:hidden' : ''}`}
             >
               <Stack brandIds={brands.map((b) => b.id)} />
               <span className="flex-1 truncate">All brands</span>

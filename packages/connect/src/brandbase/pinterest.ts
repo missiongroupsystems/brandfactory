@@ -43,6 +43,14 @@ export interface PinterestPin {
   height: number
 }
 
+/**
+ * Who a sign-in started for, sealed in its state: one brand, or (Connect on All brands) every
+ * brand in `brandIds`, which all get the one account, with the brands skipped at the start.
+ */
+export type SignIn =
+  | { userId: string; brandId: string }
+  | { userId: string; brandIds: string[]; skipped: string[] }
+
 /** The token is dead: someone must connect the account again. */
 export class PinterestReconnect extends Error {}
 
@@ -150,10 +158,10 @@ export function pinterestApp(config: PinterestConfig) {
       return `${AUTHORIZE}?${params}`
     },
 
-    sealState: (value: { userId: string; brandId: string }, now: number) =>
+    sealState: (value: SignIn, now: number) =>
       sealExpiring(stateKey, 'pinterest-state', value, now + STATE_TTL_MS),
     openState: (sealed: string, now: number) =>
-      openExpiring<{ userId: string; brandId: string }>(stateKey, 'pinterest-state', sealed, now),
+      openExpiring<SignIn>(stateKey, 'pinterest-state', sealed, now),
 
     /** `bound` names the row (brand and account): the tokens open only there. */
     sealTokens: (tokens: Tokens, bound: string) => seal(tokenKey, JSON.stringify(tokens), bound),

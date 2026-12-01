@@ -367,6 +367,25 @@ export function useIdeas(brandId: BrandId): BrandIdeasState & { target: number }
   return { ...s, target: demoOf(IDEAS_BY_BRAND, brandId)?.target ?? 0 }
 }
 
+/** Which brands' moodboards read Pinterest now: the demo's Pinterest on All brands. */
+export function usePinterestSources(): Partial<Record<BrandId, boolean>> {
+  const all = React.useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  )
+  return React.useMemo(
+    () =>
+      Object.fromEntries(
+        (Object.entries(all) as Array<[BrandId, BrandIdeasState]>).map(([id, s]) => [
+          id,
+          s.sources.pinterest,
+        ]),
+      ),
+    [all],
+  )
+}
+
 /** Any brand's ideas by id, for a page that a link opens with only the id (a shared brief). */
 export function useIdeasById(): Map<string, { brandId: BrandId; card: IdeaCard }> {
   const all = React.useSyncExternalStore(

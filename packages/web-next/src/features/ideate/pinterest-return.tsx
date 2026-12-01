@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
+import { keepSkipped } from '@/features/connections/pinterest-all'
+import { setCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 import { loadBrand } from '@/lib/remote'
 
@@ -13,7 +15,8 @@ import { finishPinterest } from './pinterest'
 /**
  * Where Pinterest sends the browser back after the sign-in. The code goes to the server with the
  * session, then the moodboard of the brand it started from opens, ready to pick that brand's board.
- * Pinterest sends no code when the person declines.
+ * A Connect on All brands comes back to Connections on All brands, which shows each brand's
+ * account. Pinterest sends no code when the person declines.
  */
 export function PinterestReturn({ code, state }: { code: string | null; state: string | null }) {
   const router = useRouter()
@@ -28,15 +31,24 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
     if (!code || !state || sent.current) return
     sent.current = true
     finishPinterest(code, state)
-      .then(async ({ brandId }) => {
-        // The brand reloads with its new account, and reads its board afresh once one is picked.
-        forgetLiveBoard(brandId)
-        await loadBrand(brandId)
-        return brandId
+      .then(async (done) => {
+        const brandIds = 'brandIds' in done ? done.brandIds : [done.brandId]
+        // Each brand reloads with its new account, and reads its board afresh once one is picked.
+        brandIds.forEach(forgetLiveBoard)
+        // The accounts are linked whatever a reload does: a brand that does not reload now
+        // loads again with the rest later, so the page still moves on.
+        await Promise.allSettled(brandIds.map((id) => loadBrand(id)))
+        return done
       })
       .then(
-        (brandId) => {
-          setBrandId(brandId)
+        (done) => {
+          if ('brandIds' in done) {
+            keepSkipped(done.skipped)
+            setCalendarPlace({ all: true })
+            router.replace('/brand/connections')
+            return
+          }
+          setBrandId(done.brandId)
           // The moodboard opens on the Pinterest setup, ready to pick the board.
           router.replace('/ideate?setup=pinterest')
         },
