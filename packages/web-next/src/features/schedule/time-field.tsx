@@ -60,13 +60,18 @@ function useDismiss(
     let down: { x: number; y: number } | null = null
     const press = (e: PointerEvent) => {
       const el = e.target as HTMLElement
-      // A press on a scrollbar (the dialog's frame on a short window) is a scroll, not a tap: the
-      // press is on a box that scrolls, at its right edge, where a scrollbar is, a classic one or
-      // an overlay one (macOS).
+      // A press on a scrollbar (the dialog's frame on a short window) is a scroll, not a tap: a
+      // mouse press on a box that scrolls, on its classic scrollbar, or for an overlay one (macOS)
+      // in the last 12px. A touch never drags a scrollbar: its scroll ends in a cancel.
+      const overflow = getComputedStyle(el).overflowY
+      const classic = el.offsetWidth - el.clientWidth
       const bar =
+        e.pointerType !== 'touch' &&
+        (overflow === 'auto' || overflow === 'scroll') &&
         el.scrollHeight > el.clientHeight &&
-        getComputedStyle(el).overflowY !== 'visible' &&
-        el.getBoundingClientRect().right - e.clientX < 20
+        (classic > 0
+          ? e.offsetX >= el.clientWidth
+          : el.getBoundingClientRect().right - e.clientX < 12)
       down =
         e.button !== 0 || bar || inside.current?.contains(el)
           ? null
@@ -112,7 +117,10 @@ function useDismiss(
   }, [open, inside])
 }
 
-/** The arrow keys move between the rows of a list; Home and End go to the first and the last. */
+/**
+ * The arrow keys move between the rows of a list, Page Up and Page Down by an hour; Home and End
+ * go to the first and the last.
+ */
 function moveFocus(e: React.KeyboardEvent<HTMLButtonElement>) {
   const rows = [
     ...(e.currentTarget
@@ -120,7 +128,15 @@ function moveFocus(e: React.KeyboardEvent<HTMLButtonElement>) {
       ?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []),
   ]
   const i = rows.indexOf(e.currentTarget)
-  const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: rows.length - 1 }[e.key]
+  // Page Up and Page Down move by an hour (four rows).
+  const to = {
+    ArrowUp: i - 1,
+    ArrowDown: i + 1,
+    PageUp: i - 4,
+    PageDown: i + 4,
+    Home: 0,
+    End: rows.length - 1,
+  }[e.key]
   if (to === undefined) return
   e.preventDefault()
   rows[Math.min(Math.max(to, 0), rows.length - 1)]?.focus()
@@ -366,7 +382,7 @@ function Row({
       data-time={time}
       tabIndex={tab ? 0 : -1}
       onClick={onClick}
-      className={`${row(on)} h-8 shrink-0 max-md:h-10 ${time ? '' : 'text-ink-3'}`}
+      className={`${row(on)} h-8 shrink-0 max-md:h-10 ${time || on ? '' : 'text-ink-3'}`}
     >
       {children}
     </button>

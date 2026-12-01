@@ -192,6 +192,8 @@ describe('the Time field and its two lists', () => {
     at.focus()
     fireEvent.keyDown(at, { key: 'ArrowDown' })
     expect(within(start).getByRole('option', { name: '10:15' })).toHaveFocus()
+    fireEvent.keyDown(within(start).getByRole('option', { name: '10:15' }), { key: 'PageDown' })
+    expect(within(start).getByRole('option', { name: '11:15' })).toHaveFocus()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(screen.getByRole('button', { name: /^Time,/ })).toHaveFocus()
