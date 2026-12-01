@@ -25,7 +25,7 @@ export const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 upp
 /** How long the AI takes to write a draft (simulated), as the Inbox's `WRITE_MS`. */
 export const WRITE_MS = 750
 
-/** What every look needs about one review: its brand, the team's work on it, and Post. */
+/** What the page needs about one review: its brand, the team's work on it, and Post. */
 export interface ReviewProps {
   r: Review
   brand: Brand
@@ -139,16 +139,12 @@ export function StatusMark({
 }: {
   r: Review
   w?: ReviewWork
-  /** The mark alone, its words for a screen reader and the tooltip: a narrow list's rows. A phone always shows the mark alone. */
+  /** The mark alone, its words for a screen reader and the tooltip: a narrow list's rows. */
   compact?: boolean
 }) {
   const s = statusOf(r, w)
   const words = (label: string) =>
-    compact ? (
-      <span className="sr-only">{label}</span>
-    ) : (
-      <span className="max-sm:sr-only">{label}</span>
-    )
+    compact ? <span className="sr-only">{label}</span> : <span>{label}</span>
   if (s === 'posted')
     return (
       <span
@@ -213,13 +209,10 @@ export function PostedReply({ r, w, brand }: { r: Review; w?: ReviewWork; brand:
  * Post reply. A review with no draft yet offers "Draft reply" where Regenerate sits; the box takes
  * the team's own words too. Once posted, the box becomes the reply as Google shows it.
  */
-export function ReplyBox({
-  r,
-  w,
-  brand,
-  onPost,
-  rows = 3,
-}: Omit<ReviewProps, 'all'> & { rows?: number }) {
+/** The reply box's height before it grows with its words. */
+const ROWS = 4
+
+export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
   const [writing, setWriting] = React.useState(false)
   // A new draft rises in; the class comes off when its motion ends, so the next can play it again.
@@ -276,9 +269,9 @@ export function ReplyBox({
         onChange={(e) => editDraft(r.id, e.target.value)}
         onAnimationEnd={() => setRise(false)}
         placeholder="Write a reply, or let AI draft one"
-        rows={rows}
+        rows={ROWS}
         className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
-        style={{ minHeight: rows * 22 + 18 }}
+        style={{ minHeight: ROWS * 22 + 18 }}
       />
       <div className="flex items-center gap-1 py-2 pr-2 pl-2">
         {empty ? (
@@ -366,7 +359,6 @@ export function Filters({
   toReply,
   posted,
   total,
-  withShow = true,
 }: {
   show: Show
   setShow: (s: Show) => void
@@ -375,8 +367,6 @@ export function Filters({
   toReply: number
   posted: number
   total: number
-  /** Look C groups by status, so it needs no status tabs. */
-  withShow?: boolean
 }) {
   const tab = (on: boolean) =>
     `flex h-8 items-center gap-1.5 text-[13px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`
@@ -387,22 +377,20 @@ export function Filters({
   ]
   return (
     <div className="flex items-center gap-5">
-      {withShow && (
-        <div role="group" aria-label="Show" className="flex gap-5">
-          {shows.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              aria-pressed={show === s.value}
-              onClick={() => setShow(s.value)}
-              className={tab(show === s.value)}
-            >
-              {s.label}
-              <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{s.n}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div role="group" aria-label="Show" className="flex gap-5">
+        {shows.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            aria-pressed={show === s.value}
+            onClick={() => setShow(s.value)}
+            className={tab(show === s.value)}
+          >
+            {s.label}
+            <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{s.n}</span>
+          </button>
+        ))}
+      </div>
       <button
         type="button"
         aria-label="1–3 stars only"

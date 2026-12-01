@@ -59,7 +59,7 @@ export function editDraft(id: string, text: string) {
 
 /** The AI writes the review's first draft, where it had none. */
 export function writeDraft(r: Review) {
-  update(r.id, (w) => ({ ...w, draft: r.drafts[w.turn % r.drafts.length] ?? '' }))
+  update(r.id, (w) => ({ ...w, shown: true, draft: r.drafts[w.turn % r.drafts.length] ?? '' }))
 }
 
 /**
@@ -69,10 +69,10 @@ export function writeDraft(r: Review) {
 export function regenerate(r: Review) {
   if (r.drafts.length === 0) return
   update(r.id, (w) => {
-    // No draft on screen yet: Regenerate writes the first, as "Draft reply" does.
-    const fresh = w.draft === undefined && r.status !== 'drafted'
+    // No AI draft seen yet (none, or only the team's own words): Regenerate writes the first.
+    const fresh = !w.shown && r.status !== 'drafted'
     const turn = fresh ? w.turn : w.turn + 1
-    return { ...w, turn, draft: r.drafts[turn % r.drafts.length]! }
+    return { ...w, turn, shown: true, draft: r.drafts[turn % r.drafts.length]! }
   })
 }
 

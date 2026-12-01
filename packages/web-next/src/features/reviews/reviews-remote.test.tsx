@@ -31,7 +31,7 @@ describe('Reviews on the core', () => {
     expect(reviewsOf('casa-vostra')).toEqual([])
     render(
       <BrandProvider>
-        <ReviewsPage look="a" />
+        <ReviewsPage />
       </BrandProvider>,
     )
     expect(screen.getByText('No reviews yet.')).toBeInTheDocument()

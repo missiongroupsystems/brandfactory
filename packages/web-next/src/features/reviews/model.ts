@@ -6,6 +6,8 @@ export interface ReviewWork {
   draft?: string
   /** Which of the review's drafts Regenerate reached last. */
   turn: number
+  /** True once an AI draft of this review was on screen in this visit. */
+  shown?: boolean
   /** The reply posted in this visit. */
   posted?: string
 }

@@ -14,15 +14,13 @@ cleared when the person leaves, as Connections does. On All brands every review 
 brand's coin and name, and a strip above the list gives each brand's rating and what it has
 left to reply to.
 
-Three looks behind `?look=a|b|c`, for the owner to pick one:
-
-- **A, side by side** (the default): one row per review, the review on the left and its reply on
-  the right; on a phone the reply sits under its review.
-- **B, list and pane**: a list on the left, the open review above its editable reply on the right,
-  as the Inbox; on a phone a tapped review opens full screen.
-- **C, by status**: one column of cards under Needs reply and Drafted, with Posted folded shut at
-  the end. A card keeps the group it had when the page opened, so a draft or a post never moves it
-  away from under the pointer; its mark says where it stands now.
+**The layout: list and pane.** Three looks went up behind `?look=a|b|c`: A, side by side (one
+row per review, its reply on the right); B, list and pane; C, cards grouped by status. The owner
+picked **B**, and A, C and the `?look=` flag are gone (`list-and-pane.tsx`, `ListAndPane`). A list
+on the left, worst first; the open review on the right, its reply under it, as the Inbox. A desktop
+always shows one open (the first, until the person picks another); a phone shows the list first
+and opens a tapped review full screen, with "Reviews" to go back. A review posted in this visit
+stays in "To reply", ticked, until the view changes.
 
 **Data.** `src/data/reviews.ts`: 22 invented reviews (Casa Vostra 8, Temper 7, Carlitos 7), each
 brand with reviews in all three states; two are ratings with no words (Casa Vostra, Temper). Each open review carries
@@ -43,27 +41,30 @@ toggle for the critical ratings, which a team reads first.
 review; the page says "No reviews yet." with "Google reviews arrive once Google Business Profile
 is connected." (`reviews-remote.test.tsx`).
 
-**Tests.** `model.test.ts` (21), `reviews-store.test.ts` (5), `reviews-page.test.tsx` (23: each
-look lists worst first with the nav's count, drafts with the focus on the new draft,
-regenerates, posts an edit, shows All brands with each review's brand and the nav's count for
-every brand, leaves All brands for a picked brand and when the person leaves the page, and the
-critical filter; the posted last on All; the tab counts under the filter and its empty state;
-look C's groups), `reviews-remote.test.tsx` (1). 50 new tests.
+**Tests.** `model.test.ts` (21), `reviews-store.test.ts` (6, with Regenerate after the team's own
+words), `reviews-page.test.tsx` (11: the list worst first with the first review open and the
+nav's count, a picked review opens, a draft with the focus on it, Regenerate, an edit posted,
+All brands with each review's brand and the nav's count for every brand, leaving All brands for
+a picked brand and when the person leaves the page, the critical filter, the posted last on All,
+the tab counts under the filter and its empty state, a review posted here kept in view, and a
+phone's list then full screen), `reviews-remote.test.tsx` (1). 39 new tests.
 
 **Review.** A fresh review of the diff (a separate cloud session) found: no changelog entry yet;
 the keyboard focus lost after Draft reply and Regenerate (the box now stays mounted, read only
 while the AI writes, and takes the focus after); the nav's count on All brands named one brand;
 the empty state and the tab counts ignored the 1–3 star filter; the toggle's name; a "Writing"
 status with no text; tests that did not check what they named; and plan and data figures in
-these documents. Each is fixed.
+these documents. Each is fixed. A second review found three low items: the changelog's "two
+drafts each" (only open reviews carry drafts), look C's group counts (gone with C), and
+Regenerate after the team's own words skipping the first AI draft (`ReviewWork.shown` now
+records an AI draft on screen; a test fails without it). A third review ran on the B-only diff.
 
 **Visual check.** Playwright, at 1440 × 900 (Chromium), on a Pixel 7 (Chromium) and an iPhone 15
-(WebKit), for each look: one brand, All brands, a review with its draft, after Post. Fixes made
-from the screenshots: an empty reply box made "Draft reply" the one dark button (Post shows once
-there is text), B's list rows show the status as a mark alone so the reviewer and age are not
-cut, a status never wraps on a phone (the mark alone there), C keeps a drafted card in its
-group, and C's page is as wide as its column.
+(WebKit), for each look and then again for B alone: one brand, All brands, a review with its
+draft, after Post. Fixes made from the screenshots: an empty reply box made "Draft reply" the one
+dark button (Post shows once there is text), the list rows show the status as a mark alone so the
+reviewer and age are not cut, a status never wraps on a phone, the phone list lines up with the
+page edge, the open review names its status in words, and seven nav items fit at 800 px.
 
 **Not done.** No Google call, server, pack or migration (phase 2, in the proposal). Editing or
-deleting a reply once posted. The owner picks a look; a follow-up ships that look only and
-deletes the others.
+deleting a reply once posted.

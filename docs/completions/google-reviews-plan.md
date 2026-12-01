@@ -15,19 +15,16 @@ the owner has Business Profile API access.
 4. `src/components/brand-switcher.tsx`: offer All brands on `/reviews`, with the page's flag.
 5. `src/components/app-header.tsx` and `tab-bar.tsx`: a Reviews entry after Inbox; the header
    shows the count to reply to (every brand's on All brands), the tab bar shows none.
-6. `src/app/reviews/page.tsx` reads `?look=`; `src/features/reviews/reviews-page.tsx` holds the
-   page's head and the All brands strip, `parts.tsx` the shared parts (stars, head, reply box,
-   filters) and `looks.tsx` the three looks:
-   - **A, side by side**: one row per review, the review on the left and its reply on the right.
-   - **B, list and pane**: a list on the left, the open review above its editable reply on the
-     right, as the Inbox; on a phone the review opens full screen.
-   - **C, by status**: one column of cards under Needs reply, Drafted and Posted.
-7. Tests in `reviews-page.test.tsx`: each look lists the brand's reviews, All brands marks each
+6. `src/app/reviews/page.tsx`; `src/features/reviews/reviews-page.tsx` holds the page's head and
+   the All brands strip, `parts.tsx` the shared parts (stars, head, reply box, filters). Three
+   looks went up behind `?look=a|b|c`: A, side by side; B, list and pane, as the Inbox; C, cards
+   by status. The owner picked B: `list-and-pane.tsx` is the only layout, and A, C and the flag
+   are deleted.
+7. Tests in `reviews-page.test.tsx`: the page lists the brand's reviews, All brands marks each
    review with its brand, a draft edits, Regenerate writes the next draft, Post shows the posted
    reply, the filters, and the core shows no demo review.
-8. Playwright screenshots of each look at 1440x900, on a Pixel 7 and on an iPhone 15; comparison
-   images; a fresh review of the diff.
+8. Playwright screenshots of each look, then of B alone, at 1440x900, on a Pixel 7 and on an
+   iPhone 15; comparison images of the three looks; a fresh review of the diff until one is clean.
 9. Changelog entry and the completion document `docs/completions/google-reviews-phases-1-to-1.md`;
    this plan moves beside it.
 
-Once the owner picks a look, a follow-up ships that look only and deletes the others.

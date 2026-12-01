@@ -36,7 +36,7 @@ UI only, in `packages/web-next`. No server, pack or Google call.
 - **Three looks** behind `?look=a|b|c`, as the calendar, Creators and the brand page did before
   the owner picked one. Each has brand switching, All brands with the brand's coin and name on
   every review, an editable draft, Regenerate, Post reply and a clear posted state, and works on
-  a phone.
+  a phone. (The owner picked B, list and pane; A and C are gone.)
 - **On the core** (`NEXT_PUBLIC_CORE_URL` set), the demo's reviews never show for a real brand
   (`demoOf`): the page says reviews arrive once Google Business Profile is connected.
 
@@ -146,7 +146,7 @@ is enough to start.
   lines) and the review, as Bubbles and the creator tags already call OpenRouter, behind a daily
   spend cap (`REVIEWS_DAILY_USD`), off without its key.
 - **Web**: the store reads `review.list` through `remote.ts` and writes Post through
-  `review.reply`; `core-routes.ts` maps the routes. The page and its look stay as phase 1 left
+  `review.reply`; `core-routes.ts` maps the routes. The page and its layout stay as phase 1 left
   them.
 
 ### Open questions

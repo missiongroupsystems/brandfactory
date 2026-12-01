@@ -31,6 +31,14 @@ describe('the reviews store', () => {
     expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
   })
 
+  it('gives the first AI draft on Regenerate after the team typed its own words', () => {
+    editDraft(needs.id, 'Sorry, Wei Ling.')
+    regenerate(needs)
+    expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
+    regenerate(needs)
+    expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[1])
+  })
+
   it('gives a loaded draft’s second draft on its first Regenerate', () => {
     regenerate(drafted)
     expect(draftOf(drafted, w(drafted.id))).toBe(drafted.drafts[1])
