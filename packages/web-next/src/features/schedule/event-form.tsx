@@ -21,10 +21,8 @@ import {
   type TeamEventFields,
 } from './team-events'
 import { TimeField } from './time-field'
-import { endAfter, endChoices, timeLookOf, TIMES, withOwn, withStart } from './time-model'
+import { endAfter } from './time-model'
 
-const SELECT =
-  'h-8 cursor-pointer appearance-none rounded-full bg-surface px-3 text-[12.5px] font-medium tabular-nums outline-none transition-colors hover:bg-paper focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:h-10 max-md:px-4 max-md:text-[16px]'
 const INPUT =
   'h-9 w-full rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:h-11 max-md:text-[16px]'
 /**
@@ -174,11 +172,6 @@ export function EventForm({
   const [draft, setDraft] = React.useState<TeamEventFields>(initial)
   const [several, setSeveral] = React.useState(initial.lastDay !== initial.day)
   const name = React.useRef<HTMLInputElement>(null)
-  // `?look=a|b|c`: the three Time fields, until the owner picks one. The form mounts on a press,
-  // never on the server.
-  const [look] = React.useState(() =>
-    typeof window === 'undefined' ? null : timeLookOf(window.location.search),
-  )
   React.useEffect(() => {
     if (!editing) name.current?.focus({ preventScroll: true })
   }, [editing])
@@ -286,55 +279,9 @@ export function EventForm({
             </span>
           </>
         )}
-        <span
-          className={
-            look ? 'flex h-8 items-center self-start text-ink-4 max-md:h-10' : 'text-ink-4'
-          }
-        >
-          Time
-        </span>
-        <span className="flex items-center gap-2">
-          {look ? (
-            <TimeField
-              look={look}
-              start={draft.start}
-              end={draft.end}
-              overnight={overnight}
-              onChange={edit}
-            />
-          ) : (
-            <>
-              <select
-                aria-label="Start"
-                value={draft.start ?? ''}
-                onChange={(e) => edit(withStart(draft, e.target.value || null, overnight))}
-                className={SELECT}
-              >
-                <option value="">All day</option>
-                {withOwn(TIMES, draft.start).map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              {draft.start && (
-                <>
-                  <span className="text-ink-4">to</span>
-                  <select
-                    aria-label="End"
-                    value={draft.end ?? ''}
-                    onChange={(e) => edit({ end: e.target.value || null })}
-                    className={SELECT}
-                  >
-                    <option value="">No end</option>
-                    {/* The end the event has, even off the half hours, is among the choices. */}
-                    {endChoices(TIMES, draft.start, draft.end, overnight).map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </>
-              )}
-            </>
-          )}
-        </span>
+        {/* At the top of its row: the card the Time field opens grows under it. */}
+        <span className="flex h-8 items-center self-start text-ink-4 max-md:h-10">Time</span>
+        <TimeField start={draft.start} end={draft.end} overnight={overnight} onChange={edit} />
       </div>
       <div className="flex items-center justify-between pt-1">
         {onDelete ? (
