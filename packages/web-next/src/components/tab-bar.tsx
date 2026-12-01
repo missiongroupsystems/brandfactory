@@ -43,7 +43,7 @@ export function TabBar() {
       key={t.href}
       href={t.href}
       aria-current={current(t.href) ? 'page' : undefined}
-      className={`flex flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] font-medium transition-colors ${current(t.href) ? 'text-ink' : 'text-ink-4'}`}
+      className={`flex min-w-0 flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors ${current(t.href) ? 'text-ink' : 'text-ink-4'}`}
     >
       <span className="relative">
         {t.icon}
@@ -64,7 +64,8 @@ export function TabBar() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 flex items-start border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        <div className="flex h-[60px] w-full items-start">{SHOWN.map(tab)}</div>
+        {/* Seven tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
+        <div className="flex h-[60px] w-full items-start px-1.5">{SHOWN.map(tab)}</div>
       </nav>
     </>
   )

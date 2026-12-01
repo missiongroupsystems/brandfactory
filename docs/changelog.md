@@ -172,6 +172,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ## 2.83.0 — 2026-12-01
 
+- **Tab bar.** With Reviews and Bubbles a phone has seven tabs: the bar has a small side gutter and its labels do not wrap, so the outer labels stay off the screen edges on an iPhone SE.
 - **Why.** The client: "A Reviews page would be good: it lists all Google Reviews and, side by
   side, the AI responses to post. AI responses are drafted in the tone of voice of the brand's
   Brand Kit." The owner adds All brands, the app's own brand switcher, and its own page. Proposal,
