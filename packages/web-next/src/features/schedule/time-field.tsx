@@ -103,8 +103,9 @@ function useDismiss(
       if (tap && !inside.current?.contains(e.target as Node)) later()
     }
     const key = (e: KeyboardEvent) => {
-      // A key means the press is over, even one whose release never came (outside the window).
-      down = null
+      // A key means the press is over, even one whose release never came (outside the window);
+      // a modifier held for Shift-click is part of the press.
+      if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) down = null
       // While the card is open, Escape is its own, wherever the focus is (Safari leaves it on the
       // page after a click): it never closes the dialog and its draft.
       if (e.key !== 'Escape') return

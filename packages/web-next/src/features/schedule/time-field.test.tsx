@@ -176,7 +176,7 @@ describe('the Time field and its two lists', () => {
     next.remove()
   })
 
-  it('a right click outside leaves the card open', () => {
+  it('a right click on empty space outside leaves the card open', () => {
     setup({ start: '10:00', end: '11:00' })
     fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
     fireEvent.pointerDown(document.body, { button: 2, pointerType: 'mouse' })
