@@ -135,7 +135,8 @@ export function accountRoutes(
       }
     })
     // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens. The
-    // brand read first: its refusal is the request's.
+    // old refresh token is spent: every brand gets the new tokens before the brand read's own
+    // failure, if any, fails the request.
     const keep = (b: string) =>
       keepTokens(
         core,
@@ -145,7 +146,8 @@ export function accountRoutes(
         accountId,
         pinterest.sealTokens(next, bound('pinterest', b, accountId)),
       )
-    await keep(brand)
+    let failed: unknown = null
+    await keep(brand).catch((err: unknown) => (failed = err ?? new Error('not kept')))
     const kept = new Set([brand])
     for (const b of same) {
       // A brand gone or refused meanwhile is left out; the others still get the new tokens.
@@ -157,6 +159,7 @@ export function accountRoutes(
         console.error('pinterest tokens not kept for another brand', b, err.code)
       }
     }
+    if (failed) throw failed
     return kept
   }
 
@@ -343,9 +346,9 @@ export function accountRoutes(
               })
               linked.push(brand)
             } catch (err) {
-              // A refused brand keeps what it has; the brands before it are linked, so the
-              // answer names each one.
-              if (!(err instanceof Refused)) throw err
+              // Pinterest's code is spent and the brands before are linked: a brand that fails
+              // keeps what it has, and the answer names it.
+              if (!(err instanceof Refused)) console.error('pinterest link failed', brand, err)
               skipped.push(brand)
             }
           }

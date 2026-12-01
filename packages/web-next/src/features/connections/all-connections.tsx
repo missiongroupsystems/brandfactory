@@ -41,6 +41,7 @@ export function AllConnections() {
   const [asking, setAsking] = React.useState(false)
   const [signing, setSigning] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
+  const button = React.useRef<HTMLButtonElement>(null)
   const shared = sharedAccount(rows)
   // The brands the last Connect skipped, shown until the page is left or Connect runs again.
   const [skipped, setSkipped] = React.useState(skippedLastTime)
@@ -59,6 +60,8 @@ export function AllConnections() {
     // A real sign-in: the browser leaves for Pinterest and comes back to `/connect/pinterest`.
     startPinterestAll(rows.map((r) => r.id)).catch((err: unknown) => {
       setLeaving(false)
+      // The dialog gave no focus back: the confirm moved on. Connect takes it again.
+      window.setTimeout(() => button.current?.focus())
       report(err instanceof Error && err.message ? err.message : 'That did not work.')
     })
   }
@@ -82,6 +85,7 @@ export function AllConnections() {
               <NotAvailable reason={reasonOf('Pinterest')} />
             ) : (
               <button
+                ref={button}
                 type="button"
                 // The name holds the words it shows, and says it is for every brand.
                 aria-label={

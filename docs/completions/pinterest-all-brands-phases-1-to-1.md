@@ -66,7 +66,10 @@ Plan: `docs/completions/pinterest-all-brands-plan.md`. Branch `feat/pinterest-al
 A fresh cloud session reviewed the whole diff. Round 1 found six items, all fixed: a refused
 link in the middle of the list is now skipped and named; a refused keep for another brand no
 longer fails the refresh; the dialog keeps Tab inside and gives the focus back only on a cancel;
-"Not changed" shows the server's `skipped` once; the button's name holds its visible words.
+"Not changed" shows the server's `skipped` once; the button's name holds its visible words. Round 2 found
+three, all fixed: every brand gets the refreshed tokens before the read brand's own failure
+fails the request; any failure of one brand's link (not only a refusal) skips and names it; a
+failed start gives the focus back to Connect.
 
 ### Checked in a browser
 
