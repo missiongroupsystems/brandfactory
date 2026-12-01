@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. COUNT
+- **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. 2162 tests by count: 1849 pass, 313 skipped without a Postgres server.
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
 - **2.82.1** — 2026-12-01 — `fix/pinterest-connect-all-route`: three fixes to Connect on All brands. It failed in production with "No move on the core for POST /pinterest/connect-all" (the web app's list of account routes did not name the route). The calendar's All brands no longer carries over to Connections: Connections keeps its own All brands, which clears when the person leaves it, so a "Connect" link from one brand's post shows that brand's accounts. A cancelled or failed Connect on All brands leads back to Connections, not to one brand's moodboard. No pack or server change. 2097 tests by count: 1784 pass, 313 skipped without a Postgres server.
 - **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
@@ -202,7 +202,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   the card open keeps the dialog). Each review finding has a test that fails without its fix.
 - **Visual pass.** Playwright at 1440×900 (Chromium), on a Pixel 7 (Chromium) and an iPhone 15
   (WebKit): closed, open, a time chosen, and by keyboard.
-- **Gate.** typecheck, lint, format:check, test and the web-next build pass. GATECOUNT
+- **Gate.** typecheck, lint, format:check, test and the web-next build pass. 2162 tests by count:
+  1849 pass, 313 skipped without a Postgres server.
 
 ## 2.83.0 — 2026-12-01
 
