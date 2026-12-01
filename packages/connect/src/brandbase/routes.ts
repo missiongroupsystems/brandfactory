@@ -128,19 +128,9 @@ export function accountRoutes(
     was: Tokens,
     next: Tokens,
   ) {
-    const holders = was.refresh ? await accountHolders(core, who(c), 'pinterest', accountId) : []
-    const same = holders.flatMap((h) => {
-      if (h.brand === brand) return []
-      try {
-        const theirs = pinterest.openTokens(h.tokens, bound('pinterest', h.brand, accountId))
-        return theirs.refresh === was.refresh ? [h.brand] : []
-      } catch {
-        return []
-      }
-    })
     // Scoped to the account: a sign-in with another account meanwhile keeps its own tokens. The
-    // old refresh token is spent: every brand gets the new tokens before the brand read's own
-    // failure, if any, fails the request.
+    // old refresh token is spent: the brand read keeps the new tokens first, then every brand that
+    // held the same ones; the brand read's own failure, if any, fails only its request.
     const keep = (b: string) =>
       keepTokens(
         core,
@@ -153,14 +143,28 @@ export function accountRoutes(
     let failed: unknown = null
     await keep(brand).catch((err: unknown) => (failed = err ?? new Error('not kept')))
     const kept = new Set([brand])
+    const holders = was.refresh
+      ? await accountHolders(core, who(c), 'pinterest', accountId).catch((err: unknown) => {
+          console.error('pinterest holders not read', brand, err)
+          return []
+        })
+      : []
+    const same = holders.flatMap((h) => {
+      if (h.brand === brand) return []
+      try {
+        const theirs = pinterest.openTokens(h.tokens, bound('pinterest', h.brand, accountId))
+        return theirs.refresh === was.refresh ? [h.brand] : []
+      } catch {
+        return []
+      }
+    })
     for (const b of same) {
       // A brand gone or refused meanwhile is left out; the others still get the new tokens.
       try {
         await keep(b)
         kept.add(b)
       } catch (err) {
-        if (!(err instanceof Refused)) throw err
-        console.error('pinterest tokens not kept for another brand', b, err.code)
+        console.error('pinterest tokens not kept for another brand', b, err)
       }
     }
     return { kept, failed }

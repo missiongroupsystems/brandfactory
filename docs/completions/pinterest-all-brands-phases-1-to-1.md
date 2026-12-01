@@ -31,7 +31,8 @@ Plan: `docs/completions/pinterest-all-brands-plan.md`. Branch `feat/pinterest-al
     says "All brands" there.
   - `features/connections/all-connections.tsx`: Connections on All brands. Pinterest with one line
     ("One account for every brand", "On 2 of 3 brands", "@x on every brand"), Connect or Change,
-    and each brand with its logo and account. `ReplaceDialog`: "Replace Pinterest?", the brands
+    and each brand with its logo and account. `ReplaceDialog`: "Replace Pinterest?", "A different
+    account clears their boards.", the brands
     that hold an account with their logos and accounts, Cancel (focused) and "Replace on N
     brands"; Tab stays on its two buttons, and a cancel gives the focus back to Connect. No dialog
     when no brand holds one. After the return, the brands the server skipped are named under the
@@ -71,7 +72,11 @@ three, all fixed: every brand gets the refreshed tokens before the read brand's 
 fails the request; any failure of one brand's link (not only a refusal) skips and names it; a
 failed start gives the focus back to Connect. Round 3 found two low items, both fixed: a read whose
 refresh fails after another read stored new tokens uses the stored tokens; a read that joined a
-refresh no longer fails when the first read's own keep fails.
+refresh no longer fails when the first read's own keep fails. Round 4 found three, all fixed: the return page
+moves on when one brand's reload fails (the accounts are linked); the brand read keeps its new
+tokens before the other brands are looked up, and a failed lookup or keep for another brand never
+fails the refresh; the dialog says "A different account clears their boards.", since the same
+account keeps them.
 
 ### Checked in a browser
 

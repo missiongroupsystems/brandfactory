@@ -201,7 +201,7 @@ export function ReplaceDialog({
           <h2 id={title} className="text-[19px] font-medium tracking-[-0.02em]">
             Replace Pinterest?
           </h2>
-          <p className="text-[13.5px] text-ink-3">These accounts and their boards are cleared.</p>
+          <p className="text-[13.5px] text-ink-3">A different account clears their boards.</p>
         </div>
         <ul aria-label="Brands" className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1">
           {brands.map((b) => (

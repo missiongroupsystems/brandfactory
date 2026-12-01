@@ -35,7 +35,9 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
         const brandIds = 'brandIds' in done ? done.brandIds : [done.brandId]
         // Each brand reloads with its new account, and reads its board afresh once one is picked.
         brandIds.forEach(forgetLiveBoard)
-        await Promise.all(brandIds.map((id) => loadBrand(id)))
+        // The accounts are linked whatever a reload does: a brand that does not reload now
+        // loads again with the rest later, so the page still moves on.
+        await Promise.allSettled(brandIds.map((id) => loadBrand(id)))
         return done
       })
       .then(
