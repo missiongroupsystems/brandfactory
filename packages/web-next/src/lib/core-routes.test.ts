@@ -197,6 +197,7 @@ describe('the account routes', () => {
   it('sends Pinterest’s, TikTok’s and Meta’s routes to the server as they are', () => {
     expect(isAccountRoute('POST', '/brands/b1/pinterest/connect')).toBe(true)
     expect(isAccountRoute('POST', '/pinterest/callback')).toBe(true)
+    expect(isAccountRoute('POST', '/pinterest/connect-all')).toBe(true)
     expect(isAccountRoute('GET', '/brands/b1/pinterest')).toBe(true)
     expect(isAccountRoute('GET', '/brands/b1/pinterest/pins')).toBe(true)
     expect(isAccountRoute('PUT', '/brands/b1/pinterest')).toBe(true)
