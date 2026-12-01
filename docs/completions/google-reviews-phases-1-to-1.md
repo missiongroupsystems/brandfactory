@@ -25,7 +25,7 @@ Three looks behind `?look=a|b|c`, for the owner to pick one:
   away from under the pointer; its mark says where it stands now.
 
 **Data.** `src/data/reviews.ts`: 22 invented reviews (Casa Vostra 8, Temper 7, Carlitos 7), each
-brand with reviews in all three states and one rating with no words. Each open review carries
+brand with reviews in all three states; two are ratings with no words (Casa Vostra, Temper). Each open review carries
 two drafts written from the brand kit's voice (`src/data/brand-kit.ts`), the Inbox's pattern of
 replies already written per message. A test checks that no draft uses a word the kit says to
 avoid.
@@ -43,10 +43,19 @@ toggle for the critical ratings, which a team reads first.
 review; the page says "No reviews yet." with "Google reviews arrive once Google Business Profile
 is connected." (`reviews-remote.test.tsx`).
 
-**Tests.** `model.test.ts` (21), `reviews-store.test.ts` (5), `reviews-page.test.tsx` (14: each
-look lists, drafts, regenerates, posts an edit, shows All brands with each review's brand, and
-the critical filter; the status tabs; look C's groups), `reviews-remote.test.tsx` (1). 41 new
-tests.
+**Tests.** `model.test.ts` (21), `reviews-store.test.ts` (5), `reviews-page.test.tsx` (23: each
+look lists worst first with the nav's count, drafts with the focus on the new draft,
+regenerates, posts an edit, shows All brands with each review's brand and the nav's count for
+every brand, leaves All brands for a picked brand and when the person leaves the page, and the
+critical filter; the posted last on All; the tab counts under the filter and its empty state;
+look C's groups), `reviews-remote.test.tsx` (1). 50 new tests.
+
+**Review.** A fresh review of the diff (a separate cloud session) found: no changelog entry yet;
+the keyboard focus lost after Draft reply and Regenerate (the box now stays mounted, read only
+while the AI writes, and takes the focus after); the nav's count on All brands named one brand;
+the empty state and the tab counts ignored the 1–3 star filter; the toggle's name; a "Writing"
+status with no text; tests that did not check what they named; and plan and data figures in
+these documents. Each is fixed.
 
 **Visual check.** Playwright, at 1440 × 900 (Chromium), on a Pixel 7 (Chromium) and an iPhone 15
 (WebKit), for each look: one brand, All brands, a review with its draft, after Post. Fixes made

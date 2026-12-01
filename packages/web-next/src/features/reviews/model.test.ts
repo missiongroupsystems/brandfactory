@@ -52,7 +52,7 @@ describe('the demo reviews', () => {
     }
   })
 
-  it('use the words the brand kit says to use, never the ones it says to avoid', () => {
+  it('never use a word the brand kit says to avoid', () => {
     for (const r of ALL)
       for (const d of r.drafts)
         for (const w of BRAND_KIT[r.brandId].voice.words)

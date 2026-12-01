@@ -68,6 +68,8 @@ function Reviews({
     setKeep(new Set())
   }
   const c = counts(reviews, work)
+  // The tabs count what the rating filter leaves; the headline counts every review.
+  const tabs = counts(filtered(reviews, work, 'all', rating), work)
   // Look C groups by status itself: it shows every status.
   const list = ordered(
     filtered(reviews, work, look === 'c' ? 'all' : show, rating, keep),
@@ -118,14 +120,14 @@ function Reviews({
               setShow={(s) => view(() => setShow(s))}
               rating={rating}
               setRating={(r) => view(() => setRating(r))}
-              toReply={c.toReply}
-              posted={c.posted}
-              total={c.total}
+              toReply={tabs.toReply}
+              posted={tabs.posted}
+              total={tabs.total}
               withShow={look !== 'c'}
             />
           </div>
           {list.length === 0 ? (
-            <Clear show={show} />
+            <Clear show={look === 'c' ? 'all' : show} rating={rating} />
           ) : (
             (() => {
               const p = { list, brandOf, work, all, onPost }

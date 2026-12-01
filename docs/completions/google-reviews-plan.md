@@ -6,17 +6,18 @@ the owner has Business Profile API access.
 ## Phase 1: the Reviews page on demo data
 
 1. `src/data/reviews.ts`: `Review` (`id`, `brandId`, `author`, `stars`, `text`, `minutes`,
-   `status`, `drafts`, `reply`), eight to nine reviews per demo brand, `REVIEWS_BY_BRAND`.
+   `status`, `drafts`, `reply`), seven or eight reviews per demo brand, `REVIEWS_BY_BRAND`.
 2. `src/features/reviews/model.ts`: `statusOf`, `ordered`, `filtered`, `counts`, `average`,
    `googleAgo`. Tests in `model.test.ts`.
-3. `src/features/reviews/reviews-store.ts`: `useReviews`, `editDraft`, `writeDraft`,
-   `regenerate`, `postReply`, `resetReviews`, `useToReply`; `reviews-all.ts` for the page's own
+3. `src/features/reviews/reviews-store.ts`: `reviewsOf`, `allReviews`, `useWork`, `editDraft`,
+   `writeDraft`, `regenerate`, `postReply`, `resetReviews`, `useToReply`; `reviews-all.ts` for the page's own
    All brands flag. Tests in `reviews-store.test.ts`.
 4. `src/components/brand-switcher.tsx`: offer All brands on `/reviews`, with the page's flag.
-5. `src/components/app-header.tsx` and `tab-bar.tsx`: a Reviews entry after Inbox, with the
-   count to reply to.
+5. `src/components/app-header.tsx` and `tab-bar.tsx`: a Reviews entry after Inbox; the header
+   shows the count to reply to (every brand's on All brands), the tab bar shows none.
 6. `src/app/reviews/page.tsx` reads `?look=`; `src/features/reviews/reviews-page.tsx` holds the
-   header, the filters, the shared parts and the three looks:
+   page's head and the All brands strip, `parts.tsx` the shared parts (stars, head, reply box,
+   filters) and `looks.tsx` the three looks:
    - **A, side by side**: one row per review, the review on the left and its reply on the right.
    - **B, list and pane**: a list on the left, the open review above its editable reply on the
      right, as the Inbox; on a phone the review opens full screen.

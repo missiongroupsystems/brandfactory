@@ -222,12 +222,19 @@ export function ReplyBox({
 }: Omit<ReviewProps, 'all'> & { rows?: number }) {
   const { summary: voice } = useBrandKit(brand.id).voice
   const [writing, setWriting] = React.useState(false)
+  // A new draft rises in; the class comes off when its motion ends, so the next can play it again.
+  const [rise, setRise] = React.useState(false)
+  const box = React.useRef<HTMLTextAreaElement>(null)
   const job = React.useRef(0)
   React.useEffect(() => () => void job.current++, [])
   if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} />
   const text = draftOf(r, w)
   const empty = !text.trim()
 
+  /**
+   * The AI writes (simulated). The box stays where it is, read only meanwhile, and takes the
+   * focus after, so a keyboard goes on from the new draft to Post reply.
+   */
   function write(fn: () => void) {
     const id = ++job.current
     setWriting(true)
@@ -235,48 +242,49 @@ export function ReplyBox({
       if (job.current !== id) return
       fn()
       setWriting(false)
+      setRise(true)
+      box.current?.focus()
     }, WRITE_MS)
   }
+
+  const status = writing && (
+    <span role="status" className="flex items-center gap-2 truncate px-2 text-[12.5px] text-ink-4">
+      <span aria-hidden="true" className="flex gap-1">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="bb-pulse size-1 rounded-full bg-ink-4"
+            style={{ animationDelay: `${i * 160}ms` }}
+          />
+        ))}
+      </span>
+      Writing in {brand.name}’s voice
+    </span>
+  )
 
   return (
     <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
       <label htmlFor={`reply-${r.id}`} className="sr-only">
         Reply to {r.author}
       </label>
-      {writing ? (
-        <span
-          role="status"
-          aria-label="Writing"
-          className="flex items-center gap-1 px-4 pt-3.5 pb-1"
-          style={{ minHeight: rows * 22 + 18 }}
-        >
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className="bb-pulse size-1.5 rounded-full bg-ink-4"
-              style={{ animationDelay: `${i * 160}ms` }}
-            />
-          ))}
-        </span>
-      ) : (
-        <textarea
-          key={w?.turn ?? 0}
-          id={`reply-${r.id}`}
-          value={text}
-          onChange={(e) => editDraft(r.id, e.target.value)}
-          placeholder="Write a reply, or let AI draft one"
-          rows={rows}
-          className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] text-ink outline-none placeholder:text-ink-5 ${w?.draft !== undefined && w.turn > 0 ? 'bb-rise' : ''}`}
-          style={{ minHeight: rows * 22 + 18 }}
-        />
-      )}
+      <textarea
+        ref={box}
+        id={`reply-${r.id}`}
+        value={text}
+        readOnly={writing}
+        aria-busy={writing}
+        onChange={(e) => editDraft(r.id, e.target.value)}
+        onAnimationEnd={() => setRise(false)}
+        placeholder="Write a reply, or let AI draft one"
+        rows={rows}
+        className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
+        style={{ minHeight: rows * 22 + 18 }}
+      />
       <div className="flex items-center gap-1 py-2 pr-2 pl-2">
         {empty ? (
           // Nothing to post yet: the one thing to do is let the AI write, in the brand's voice.
           <>
-            <span className="truncate px-2 text-[12.5px] text-ink-4">
-              {writing ? `Writing in ${brand.name}’s voice` : ''}
-            </span>
+            {status}
             <button
               type="button"
               title={`Written in ${brand.name}’s voice: ${voice}`}
@@ -300,14 +308,16 @@ export function ReplyBox({
               <SparkIcon size={11} />
               Regenerate
             </button>
-            <span className="ml-auto truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
-              In {brand.name}’s voice
-            </span>
+            {status || (
+              <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
+                In {brand.name}’s voice
+              </span>
+            )}
             <button
               type="button"
               onClick={() => onPost(text)}
               disabled={writing}
-              className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30 max-sm:ml-auto"
+              className="bb-press ml-auto h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
             >
               Post reply
             </button>
@@ -395,6 +405,7 @@ export function Filters({
       )}
       <button
         type="button"
+        aria-label="1–3 stars only"
         aria-pressed={rating === 'critical'}
         onClick={() => setRating(rating === 'critical' ? 'all' : 'critical')}
         className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${rating === 'critical' ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
@@ -403,14 +414,26 @@ export function Filters({
         <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
           <path d={STAR} fill="currentColor" />
         </svg>
-        <span className="sr-only">only</span>
       </button>
     </div>
   )
 }
 
 /** Nothing left in this view. */
-export function Clear({ show }: { show: Show }) {
+export function Clear({ show, rating }: { show: Show; rating: Rating }) {
+  if (rating === 'critical')
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <h2 className="font-display text-[26px] leading-none tracking-[-0.03em]">
+          No 1–3 star reviews
+        </h2>
+        <p className="text-[14px] text-ink-3">
+          {show === 'posted'
+            ? 'None has a posted reply yet.'
+            : 'Nothing critical waits for a reply.'}
+        </p>
+      </div>
+    )
   return (
     <div className="flex flex-col items-center gap-3 py-20 text-center">
       <span className="bb-ring flex size-14 items-center justify-center rounded-full bg-surface">

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 
 import { BUBBLES_URL } from '@/features/bubbles/client'
 import { useWaiting } from '@/features/inbox/inbox-store'
+import { useReviewsAll } from '@/features/reviews/reviews-all'
 import { useToReply } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
 
@@ -30,9 +31,11 @@ const SHOWN = NAV.filter((n) => n.href !== '/bubbles' || BUBBLES_URL)
  */
 export function AppHeader({ section }: { section?: (typeof NAV)[number]['href'] } = {}) {
   const pathname = usePathname()
-  const { brand } = useBrand()
+  const { brand, brands } = useBrand()
   const waiting = useWaiting(brand.id)
-  const toReply = useToReply(brand.id)
+  // On the Reviews page's All brands the count is every brand's, as the page says.
+  const reviewsAll = useReviewsAll() && pathname === '/reviews' && brands.length > 1
+  const toReply = useToReply(reviewsAll ? brands.map((b) => b.id) : [brand.id])
   return (
     <header
       className={`grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-10 py-[22px] max-md:px-4 max-md:py-3 md:sticky md:top-0 md:z-40 md:backdrop-blur-xl md:bg-page/90`}

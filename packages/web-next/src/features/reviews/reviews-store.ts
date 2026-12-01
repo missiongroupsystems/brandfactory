@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 
-import type { BrandId } from '@/data/brands'
 import { REVIEWS_BY_BRAND, type Review } from '@/data/reviews'
 import { demoOf } from '@/lib/remote'
 
@@ -44,10 +43,13 @@ export function useWork(): Work {
   )
 }
 
-/** How many of the brand's reviews still wait for a posted reply: the nav's quiet count. */
-export function useToReply(brandId: string): number {
+/**
+ * How many reviews still wait for a posted reply: the nav's quiet count. The brand's, or every
+ * brand's on the Reviews page's All brands, so the nav and the page say the same number.
+ */
+export function useToReply(brandIds: string[]): number {
   const w = useWork()
-  return counts(reviewsOf(brandId), w).toReply
+  return counts(allReviews(brandIds), w).toReply
 }
 
 /** The team edits the draft. An emptied box puts the review back to "needs reply". */
@@ -88,6 +90,6 @@ export function resetReviews() {
 }
 
 /** Every brand's reviews, for All brands. */
-export function allReviews(brandIds: BrandId[]): Review[] {
+export function allReviews(brandIds: string[]): Review[] {
   return brandIds.flatMap((id) => reviewsOf(id))
 }

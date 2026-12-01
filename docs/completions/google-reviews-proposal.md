@@ -15,8 +15,8 @@ brands.
 
 UI only, in `packages/web-next`. No server, pack or Google call.
 
-- **Data** (`src/data/reviews.ts`): eight to nine invented Google reviews per demo brand, in the
-  style of the Inbox's demo data: stars, author, text (one review has stars only, as Google
+- **Data** (`src/data/reviews.ts`): seven or eight invented Google reviews per demo brand, in the
+  style of the Inbox's demo data: stars, author, text (two reviews have stars only, as Google
   allows), age, and where the reply stands: _needs reply_ (no draft yet), _drafted_ (an AI draft
   waits), _posted_ (the brand's reply is on Google). Each review that is not posted carries two
   drafts in the brand's voice, written from the brand kit (`src/data/brand-kit.ts`: Casa Vostra
@@ -82,11 +82,11 @@ time of writing; check each against the live docs before phase 2 starts.
 2. **Have that owner add tech@missiongroup.com as a Manager** on each profile (Business Profile
    settings, People and access, Add, Manager). Do not create new profiles.
 3. **Apply for Business Profile API access** from tech@missiongroup.com, with project number
-   809586683205 (support.google.com, "Application For Basic API Access"). Google expects a
-   verified profile that has been active for about 60 days. Approval takes days to weeks. Until
+   809586683205 (support.google.com, "Application For Basic API Access"). Google expects the
+   profile the application names to be verified and active for about 60 days (not every brand's). Approval takes days to weeks. Until
    then the project's quota for these APIs is 0 requests a minute, so no call can succeed.
 4. **Enable the APIs** on project `brandbase-512413`: My Business Account Management API, My
-   Business Business Information API, and the Google My Business API (v4, which still serves
+   Business Business Information API, and the Google My Business API (its listed name; the v4 API that still serves
    reviews). Optionally My Business Notifications API, for new-review messages.
 5. **Create the OAuth client** (Web application) with the redirect
    `https://branding.missionsystems.ai/connect/google` and scope

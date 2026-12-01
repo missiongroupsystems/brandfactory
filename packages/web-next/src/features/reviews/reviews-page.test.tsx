@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { connectionsAll } from '@/features/connections/connections-all'
+import { calendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
 import { setReviewsAll } from './reviews-all'
@@ -61,9 +63,19 @@ describe.each(['a', 'b', 'c'] as const)('look %s', (look) => {
     page(look)
     expect(screen.getByRole('heading', { level: 1, name: 'Reviews' })).toBeInTheDocument()
     expect(screen.getByText('5 to reply to')).toBeInTheDocument()
-    expect(screen.getAllByText('Wei Ling Ong')[0]).toBeInTheDocument()
+    // Worst first: the two-star review that needs a reply, then the newest of the rest.
+    const names = screen
+      .getAllByText(/^(Wei Ling Ong|Daniel Koh|Hafiz Rahman|Priya Nair|James Whitfield)$/)
+      .map((e) => e.textContent)
+    // Look C puts what needs a reply above the drafted.
+    expect(names.slice(0, 2)).toEqual([
+      'Wei Ling Ong',
+      look === 'c' ? 'Hafiz Rahman' : 'Daniel Koh',
+    ])
     // Another brand's review is not on Casa Vostra's page.
     expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
+    // The nav counts the same.
+    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews5')
   })
 
   it('drafts a reply in the brand’s voice, regenerates it, and posts the edit', () => {
@@ -75,6 +87,8 @@ describe.each(['a', 'b', 'c'] as const)('look %s', (look) => {
     const box = () =>
       r.getByRole('textbox', { name: 'Reply to Wei Ling Ong' }) as HTMLTextAreaElement
     expect(box().value).toMatch(/^Wei Ling, we are sorry/)
+    // The keyboard goes on from the new draft.
+    expect(document.activeElement).toBe(box())
     expect(r.getByText('In Casa Vostra’s voice')).toBeInTheDocument()
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
     wait()
@@ -98,6 +112,34 @@ describe.each(['a', 'b', 'c'] as const)('look %s', (look) => {
     const first = look === 'b' ? screen.getAllByRole('article')[0]! : reviewOf('Benjamin Ng')
     expect(first).toHaveAccessibleName('Benjamin Ng, Carlitos')
     expect(within(first).getByText('Carlitos')).toBeInTheDocument()
+    // The nav says what the page says; the calendar's and Connections' All brands stay off.
+    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews15')
+    expect(calendarPlace().all).toBe(false)
+    expect(connectionsAll()).toBe(false)
+  })
+
+  it('leaves All brands for the brand picked in the switcher', () => {
+    page(look)
+    allBrands()
+    fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Temper' }))
+    expect(screen.getByRole('button', { name: 'Brand: Temper. Switch brand' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Brands' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
+  })
+
+  it('clears All brands when the person leaves the page', () => {
+    const { unmount } = page(look)
+    allBrands()
+    unmount()
+    // jsdom's address is not /reviews: the person has gone elsewhere.
+    act(() => {
+      vi.runAllTimers()
+    })
+    page(look)
+    expect(
+      screen.getByRole('button', { name: 'Brand: Casa Vostra. Switch brand' }),
+    ).toBeInTheDocument()
   })
 
   it('shows the critical ratings alone', () => {
@@ -105,6 +147,35 @@ describe.each(['a', 'b', 'c'] as const)('look %s', (look) => {
     fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
     expect(screen.queryByText('Daniel Koh')).not.toBeInTheDocument()
     expect(screen.getAllByText('Wei Ling Ong')[0]).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1–3 stars only' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+})
+
+describe('the status tabs: order and counts', () => {
+  it.each(['a', 'b'] as const)('look %s: put the posted last on All', (look) => {
+    page(look)
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
+    const names = within(screen.getByRole('list', { name: 'Reviews' }))
+      .getAllByText(/^(Wei Ling Ong|Michelle Goh)$/)
+      .map((e) => e.textContent)
+    expect(names[0]).toBe('Wei Ling Ong')
+    expect(names.at(-1)).toBe('Michelle Goh')
+  })
+
+  it('count what the rating filter leaves, and say so when nothing critical is there', () => {
+    page('a')
+    fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
+    // Casa Vostra's critical reviews to reply to: Wei Ling (2 stars) and James (3 stars).
+    expect(screen.getByRole('button', { name: /^To reply/ })).toHaveTextContent('To reply2')
+    expect(screen.getByText('5 to reply to')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Temper' }))
+    fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Posted/ }))
+    expect(screen.getByText('No 1–3 star reviews')).toBeInTheDocument()
   })
 })
 
