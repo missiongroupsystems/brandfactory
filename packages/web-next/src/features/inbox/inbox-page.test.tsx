@@ -140,6 +140,23 @@ describe('the inbox', () => {
       expect(screen.queryByRole('article')).toBeNull()
     })
 
+    it('moves the focus into a message opened full screen, and back to its row', () => {
+      phone = true
+      page()
+      const row = screen.getByRole('button', { name: /Rachel Tan/ })
+      row.focus()
+      fireEvent.click(row)
+      // The full screen takes the focus, and the page under it is inert.
+      expect(screen.getByRole('dialog', { name: 'Message' })).toHaveAttribute('aria-modal', 'true')
+      const back = screen.getByRole('button', { name: 'Inbox' })
+      expect(document.activeElement).toBe(back)
+      expect(row.closest('[inert]')).not.toBeNull()
+      fireEvent.click(back)
+      expect(screen.queryByRole('article')).toBeNull()
+      expect(row.closest('[inert]')).toBeNull()
+      expect(document.activeElement).toBe(row)
+    })
+
     it('keeps a message the person opened (a tablet turned, a window made narrow)', () => {
       page()
       fireEvent.click(screen.getByRole('button', { name: /Aisha Rahman/ }))

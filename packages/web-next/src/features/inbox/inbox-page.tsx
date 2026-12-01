@@ -271,16 +271,36 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
  * the page's own entrance motion would otherwise hold it inside the page.
  */
 function FullScreen({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
+  const root = React.useRef<HTMLDivElement>(null)
+  const back = React.useRef<HTMLButtonElement>(null)
+  // The screen takes the focus and the page under it goes inert (the attribute, so tests see it);
+  // Back gives the focus back to the row that opened it.
   React.useEffect(() => {
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
+    const opener = document.activeElement as HTMLElement | null
+    const under = Array.from(document.body.children).filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement && el !== root.current && !el.hasAttribute('inert'),
+    )
+    under.forEach((el) => el.setAttribute('inert', ''))
+    back.current?.focus()
     return () => {
       document.body.style.overflow = overflow
+      under.forEach((el) => el.removeAttribute('inert'))
+      opener?.focus()
     }
   }, [])
   return createPortal(
-    <div className="bb-sheet fixed inset-0 z-40 flex flex-col bg-page pt-[env(safe-area-inset-top)]">
+    <div
+      ref={root}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Message"
+      className="bb-sheet fixed inset-0 z-40 flex flex-col bg-page pt-[env(safe-area-inset-top)]"
+    >
       <button
+        ref={back}
         type="button"
         onClick={onBack}
         className="mx-3 flex h-11 shrink-0 items-center gap-1.5 self-start text-[15px] text-ink-2"
