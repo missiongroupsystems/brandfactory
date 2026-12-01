@@ -60,8 +60,13 @@ function useDismiss(
     let down: { x: number; y: number } | null = null
     const press = (e: PointerEvent) => {
       const el = e.target as HTMLElement
-      // A press on a scrollbar (the dialog's frame on a short window) is a scroll, not a tap.
-      const bar = el.clientWidth > 0 && e.offsetX > el.clientWidth
+      // A press on a scrollbar (the dialog's frame on a short window) is a scroll, not a tap: the
+      // press is on a box that scrolls, at its right edge, where a scrollbar is, a classic one or
+      // an overlay one (macOS).
+      const bar =
+        el.scrollHeight > el.clientHeight &&
+        getComputedStyle(el).overflowY !== 'visible' &&
+        el.getBoundingClientRect().right - e.clientX < 20
       down =
         e.button !== 0 || bar || inside.current?.contains(el)
           ? null

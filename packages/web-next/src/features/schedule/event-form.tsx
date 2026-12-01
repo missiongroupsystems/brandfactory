@@ -123,14 +123,14 @@ export function Dialog({
     // The frame scrolls when what the dialog holds is taller than the window (a short laptop, the
     // Time card open), so its last button stays in reach. The press-to-close layer is inside what
     // scrolls, not fixed, so a wheel over it scrolls the frame too.
-    <div className="bb-fade fixed inset-0 z-50 overflow-y-auto bg-ink/20">
+    <div className="fixed inset-0 z-50 overflow-y-auto">
       <div className="relative flex min-h-full items-start justify-center pt-[16vh] pb-6">
         <button
           type="button"
           aria-label="Close"
           tabIndex={-1}
           onClick={onClose}
-          className="absolute inset-0"
+          className="bb-fade absolute inset-0 bg-ink/20"
         />
         <div
           ref={box}

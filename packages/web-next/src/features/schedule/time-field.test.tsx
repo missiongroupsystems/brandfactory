@@ -101,19 +101,30 @@ describe('the Time field and its two lists', () => {
     expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
   })
 
-  it('a press outside closes the card and leaves the focus where the press put it', async () => {
+  it('a click outside (Safari: no focus move) closes the card', async () => {
     setup({ start: '10:00', end: '11:00' })
-    const field = screen.getByRole('button', { name: /^Time,/ })
-    fireEvent.click(field)
-    // No focus move first: Safari leaves the focus where it was on a click, so the click alone
-    // must close the card.
-    const outside = document.createElement('button')
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    const outside = document.createElement('div')
     document.body.append(outside)
     fireEvent.pointerDown(outside, { clientX: 5, clientY: 5, button: 0, pointerType: 'mouse' })
     fireEvent.pointerUp(outside, { clientX: 40, clientY: 5, button: 0, pointerType: 'mouse' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
-    expect(field).not.toHaveFocus()
     outside.remove()
+  })
+
+  it('a press on another button leaves the focus there, not back on the pill', async () => {
+    setup({ start: '10:00', end: '11:00' })
+    const field = screen.getByRole('button', { name: /^Time,/ })
+    act(() => field.focus())
+    fireEvent.click(field)
+    const other = document.createElement('button')
+    document.body.append(other)
+    fireEvent.pointerDown(other, { button: 0, pointerType: 'mouse' })
+    act(() => other.focus())
+    fireEvent.pointerUp(other, { button: 0, pointerType: 'mouse' })
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
+    expect(other).toHaveFocus()
+    other.remove()
   })
 
   it('All day on and off again gives back the hours the event had', () => {

@@ -42,7 +42,7 @@ export function withStart(
 ): { start: string | null; end: string | null } {
   if (!start) return { start: null, end: null }
   // A start at 23:59 has no end because none fits, not because the person cleared it.
-  if (was.start && !was.end && (overnight || endAfter(was.start))) return { start, end: null }
+  if (was.start && !was.end && endAfter(was.start)) return { start, end: null }
   const end = was.end
   return { start, end: end && (end > start || overnight) ? end : endAfter(start) }
 }

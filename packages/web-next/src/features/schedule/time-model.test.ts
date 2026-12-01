@@ -47,10 +47,10 @@ describe('the event hours', () => {
       start: '11:00',
       end: null,
     })
-    // Overnight an end can follow 23:59, so no end there is one the person cleared.
+    // Overnight too: a 23:59 start's missing end is one that did not fit, not one cleared.
     expect(withStart({ start: '23:59', end: null }, '20:00', true)).toEqual({
       start: '20:00',
-      end: null,
+      end: '21:00',
     })
     // No end at 23:59 is no end that fits, not one cleared: a new start takes an end again.
     expect(withStart({ start: '23:59', end: null }, '23:30', false)).toEqual({
