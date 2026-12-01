@@ -265,7 +265,9 @@ export function googleRoutes(
             done.push(brand)
           } catch (err) {
             if (!('brandIds' in was)) throw err
-            if (!(err instanceof Refused)) console.error('google link failed', brand, err)
+            if (!(err instanceof Refused)) {
+              console.error('google link failed', brand, (err as Error).message)
+            }
             skipped.push(brand)
           }
         }

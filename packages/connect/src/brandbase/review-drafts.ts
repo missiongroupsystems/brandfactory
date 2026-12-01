@@ -98,7 +98,7 @@ export type DraftOutcome =
   | { text: string; cost: number }
   /** The day's cap is reached. */
   | 'budget'
-  /** OpenRouter refused our key, credit or a limit, or did not answer: try later. */
+  /** OpenRouter refused our key, credit or a limit, or did not answer, or the ledger did not read: try later. */
   | 'down'
   /** The model's answer held no reply, or OpenRouter refused this input. */
   | 'malformed'
@@ -167,8 +167,9 @@ export interface DrafterOptions {
   /** Keeps one paid model call in the ledger (`review.spend_add`). */
   record: (brand: string, usd: number) => Promise<unknown>
   /**
-   * Whether the ledger's principal reaches the brand. A brand it does not reach gets no draft: its
-   * spend could not be kept, and the caps would not hold after a restart.
+   * Whether the ledger's principal reaches the brand; throws when the read fails. A brand it does
+   * not reach gets no draft: its spend could not be kept, and the caps would not hold after a
+   * restart.
    */
   reaches: (brand: string) => Promise<boolean>
   now: () => Date
@@ -220,13 +221,22 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       )
   }
 
-  /** Brands the ledger reaches, read at most every ten minutes. */
+  /**
+   * Whether the ledger reaches the brand: a definite answer is kept ten minutes; a read that
+   * failed is null and kept for nothing, so the next press asks again.
+   */
   const reach = new Map<string, { ok: boolean; until: number }>()
-  async function reached(brand: string) {
+  async function reached(brand: string): Promise<boolean | null> {
     const now = opts.now().getTime()
     const known = reach.get(brand)
     if (known && known.until > now) return known.ok
-    const ok = await opts.reaches(brand).catch(() => false)
+    let ok: boolean
+    try {
+      ok = await opts.reaches(brand)
+    } catch (err) {
+      console.error('review drafts: the ledger’s reach did not read', (err as Error).message)
+      return null
+    }
     reach.set(brand, { ok, until: now + 10 * 60_000 })
     return ok
   }
@@ -241,10 +251,13 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     },
 
     async write(input: DraftInput, brand: string): Promise<DraftOutcome> {
-      if (!(await reached(brand))) return 'unreached'
+      const reaches = await reached(brand)
+      if (reaches === null) return 'down'
+      if (!reaches) return 'unreached'
       const t = await today()
+      // The ledger did not read: no draft until it does, and the person reads "try again".
+      if (!t) return 'down'
       if (
-        !t ||
         t.usd + HOLD_USD > config.dailyUsd ||
         (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
       ) {

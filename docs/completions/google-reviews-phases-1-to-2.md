@@ -107,7 +107,7 @@ the backoff) and `review_spend` (the ledger of every paid model call, which a Di
 `review.draft_room` (20 drafts a review at most). `account.*` take `google`; `account.forget` drops
 the brand's reviews, drafts, replies and read state; `brand.state` names the Google account and
 its location; `account.link` clears a Google brand's wait after failures. Tests:
-`packs/brandbase/tests/reviews.json` (24 cases).
+`packs/brandbase/tests/reviews.json` (25 cases).
 
 **Server** (`packages/connect/src/brandbase/`). `google.ts`: the sign-in URL
 (`business.manage`, `access_type=offline`, `prompt=consent`), the sealed state, the code exchange
@@ -182,7 +182,12 @@ refresh tokens; and the changelog's test count. Each is fixed, with tests, or wr
 second fresh review found: the `agent-loadout` step widens only the webhook's principal; a brand
 outside the ledger principal's reach could spend with no ledger row; the cap per review is for all
 time, not a day; a sign-in to renew was read again every 15 minutes; and one review id held by two
-brands shared its edits on All brands. Each is fixed, with tests, or written down here.
+brands shared its edits on All brands. Each is fixed, with tests, or written down here. A third
+fresh review found no high or medium item, and four low ones: a draft could be asked for a review
+of a location no longer linked (`review.voice` now asks `review.linked`); a reply Google took whose
+record failed stayed "sending" (the next read marks it sent once Google shows the reply); a reach
+or ledger read that failed read as "not set up" or "used up" (both now say to try again); and one
+log line wrote a whole error. Each is fixed, with tests.
 
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.

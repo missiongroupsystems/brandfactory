@@ -184,7 +184,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Pack 1.30.0.** Migration 0036: `google` accounts (shared by brands, as Pinterest), tables
   `reviews`, `review_drafts`, `review_replies`, `review_syncs` with forced row rules by brand,
   `review_spend` (a ledger of every paid model call), `review.list` and eleven internal moves, four
-  rules, `account.forget` drops a brand's reviews. `tests/reviews.json`: 24 cases.
+  rules, `account.forget` drops a brand's reviews. `tests/reviews.json`: 25 cases.
 - **Server.** `google.ts`, `google-routes.ts`, `google-reviews.ts`, `review-drafts.ts` in
   `packages/connect/src/brandbase/`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `GOOGLE_REDIRECT_URL`; `REVIEWS_AS` (else `META_WEBHOOK_AS`); `REVIEWS_OPENROUTER_API_KEY`,
@@ -206,7 +206,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   job's loadout, the words in the call log, Regenerate past its caps, the spend after a restart,
   the backoff on every failure and Google's limit of 100 refresh tokens; the second found the
   loadout step's principal, a brand outside the ledger's reach, the cap per review's wording, a
-  sign-in to renew read every 15 minutes, and one review id in two brands; each is fixed.
+  sign-in to renew read every 15 minutes, and one review id in two brands; the third found four
+  low items (a draft for a review no longer linked, a reply left "sending", two reads that
+  failed and read as a cap, a log line); each is fixed.
 - **Gate.** 2254 tests by count: 1909 pass, 337 skipped without a Postgres server.
 
 ## 2.83.0 — 2026-12-01

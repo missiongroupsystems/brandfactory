@@ -1225,6 +1225,146 @@
       ]
     },
     {
+      "name": "a claim left on its way is sent once Google shows the reply, and only after two minutes",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:00:30Z",
+                "replyText": "Thanks",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:01:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "job": {
+                    "status": "sending"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:02:30Z",
+                "replyText": "Thanks",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:03:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": {
+                    "text": "Thanks"
+                  },
+                  "job": {
+                    "status": "sent"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a claim that never finished frees the review after two minutes",
       "steps": [
         {
@@ -1463,6 +1603,17 @@
             "brand": "casa",
             "id": "r1",
             "text": "Thanks"
+          },
+          "expect": {
+            "status": 409,
+            "code": "GOOGLE_NOT_LINKED"
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
           },
           "expect": {
             "status": 409,

@@ -16,7 +16,7 @@
       }
     }
   },
-  "before": ["brand.reachable", "review.found"],
+  "before": ["brand.reachable", "review.found", "review.linked"],
   "internal": true,
   "returns": "one",
   "sql": "select jsonb_build_object('brandName', b.name, 'voice', coalesce(k.voice, '{}'::jsonb), 'stars', r.stars, 'author', r.author, 'anonymous', r.anonymous, 'text', r.text, 'replied', r.reply_text is not null, 'drafts', (select count(*) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id)) as result from brandbase.reviews r join brandbase.brands b on b.id = r.brand_id left join brandbase.brand_kits k on k.brand_id = r.brand_id where r.brand_id = :brand and r.review_id = :id"

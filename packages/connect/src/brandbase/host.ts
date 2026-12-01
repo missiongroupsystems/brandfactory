@@ -1,3 +1,4 @@
+import { Refused } from '@brandfactory/core/src/errors'
 import { serveCore } from '@brandfactory/core/src/server'
 import { calendarFeedRoutes } from './calendar-feed'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
@@ -65,11 +66,15 @@ await serveCore((core) => {
       now: core.now,
       spentToday: async () => (await asJob('review.spend_today', {})) as Spent,
       record: (brand, usd) => asJob('review.spend_add', { brand, usd }),
-      // `account.read` refuses a brand the principal does not reach as not found.
+      // `account.read` refuses a brand the principal does not reach as not found; any other
+      // failure is no answer.
       reaches: (brand) =>
         asJob('account.read', { brand, platform: 'google' }).then(
           () => true,
-          () => false,
+          (err: unknown) => {
+            if (err instanceof Refused && err.status === 404) return false
+            throw err
+          },
         ),
     })
   }

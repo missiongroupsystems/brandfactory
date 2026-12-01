@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { platformsFromEnv } from './env'
 import { reviewsFromEnv } from './google-reviews'
-import { DEFAULT_DAILY_USD, draftsFromEnv, firstName, replyOf } from './review-drafts'
+import {
+  DEFAULT_DAILY_USD,
+  draftsFromEnv,
+  firstName,
+  replyOf,
+  reviewDrafter,
+} from './review-drafts'
 
 const KEY = Buffer.alloc(32, 1).toString('base64')
 const GOOGLE = {
@@ -78,5 +84,57 @@ describe('the model’s draft', () => {
     expect(firstName('Wei Ling Ong', false)).toBe('Wei')
     expect(firstName('Wei Ling Ong', true)).toBe(null)
     expect(firstName('@@@', false)).toBe(null)
+  })
+})
+
+describe('the drafter and its ledger', () => {
+  const input = {
+    brandName: 'Casa',
+    voice: {},
+    stars: 5,
+    author: 'Wei',
+    anonymous: false,
+    text: '',
+  }
+  const config = {
+    apiKey: 'k',
+    model: 'm',
+    providers: [],
+    dailyUsd: 1,
+    perReview: 5,
+    upstream: 'https://or.test',
+  }
+
+  it('asks nothing while the ledger or its reach does not read, and asks again on the next press', async () => {
+    const answer = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: '{"reply": "Grazie!"}' } }] }),
+          { status: 200 },
+        ),
+    )
+    let spentFails = true
+    let reachFails = true
+    const drafter = reviewDrafter(config, {
+      now: () => new Date('2026-10-06T04:00:00Z'),
+      spentToday: async () => {
+        if (spentFails) throw new Error('down')
+        return { usd: 0, brands: {} }
+      },
+      record: async () => undefined,
+      reaches: async () => {
+        if (reachFails) throw new Error('down')
+        return true
+      },
+      fetch: answer as unknown as typeof fetch,
+    })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await drafter.write(input, 'casa')).toBe('down')
+    reachFails = false
+    expect(await drafter.write(input, 'casa')).toBe('down')
+    expect(answer).not.toHaveBeenCalled()
+    spentFails = false
+    expect(await drafter.write(input, 'casa')).toMatchObject({ text: 'Grazie!' })
+    errors.mockRestore()
   })
 })
