@@ -1,6 +1,6 @@
 # Event time picker: proposal
 
-**State.** Done in 2.83.0. The owner picked look A of three; the other two are gone. Completion:
+**State.** Done in 2.84.0. The owner picked look A of three; the other two are gone. Completion:
 `event-time-picker-phases-1-to-1.md` beside this file.
 
 **Problem.** The New event dialog's Time field was a native select: All day, then each half hour

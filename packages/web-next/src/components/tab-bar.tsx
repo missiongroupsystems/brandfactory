@@ -15,6 +15,7 @@ const TABS = [
   { href: '/creators', label: 'Creators', icon: <PeopleGlyph /> },
   { href: '/feed', label: 'Feed', icon: <GridGlyph /> },
   { href: '/inbox', label: 'Inbox', icon: <InboxGlyph /> },
+  { href: '/reviews', label: 'Reviews', icon: <StarGlyph /> },
   { href: '/bubbles', label: 'Bubbles', icon: <BubblesGlyph /> },
 ] as const
 // Bubbles has a tab only where it is connected.
@@ -42,7 +43,7 @@ export function TabBar() {
       key={t.href}
       href={t.href}
       aria-current={current(t.href) ? 'page' : undefined}
-      className={`flex flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] font-medium transition-colors ${current(t.href) ? 'text-ink' : 'text-ink-4'}`}
+      className={`flex min-w-0 flex-1 flex-col items-center gap-1 pt-2 text-[10.5px] font-medium tracking-[-0.01em] whitespace-nowrap transition-colors ${current(t.href) ? 'text-ink' : 'text-ink-4'}`}
     >
       <span className="relative">
         {t.icon}
@@ -63,7 +64,8 @@ export function TabBar() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 flex items-start border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        <div className="flex h-[60px] w-full items-start">{SHOWN.map(tab)}</div>
+        {/* Seven tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
+        <div className="flex h-[60px] w-full items-start px-1.5">{SHOWN.map(tab)}</div>
       </nav>
     </>
   )
@@ -163,6 +165,19 @@ function InboxGlyph() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function StarGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path
+        d="M11 3.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"
+        stroke="currentColor"
+        strokeWidth="1.6"
         strokeLinejoin="round"
       />
     </svg>

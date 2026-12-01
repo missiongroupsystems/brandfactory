@@ -1,6 +1,6 @@
 # Event time picker: plan
 
-**State.** Done in 2.83.0: the owner picked look A; it is the only Time field of the event form,
+**State.** Done in 2.84.0: the owner picked look A; it is the only Time field of the event form,
 with no `?look=` flag. Completion: `event-time-picker-phases-1-to-1.md` beside this file.
 
 ## Why
