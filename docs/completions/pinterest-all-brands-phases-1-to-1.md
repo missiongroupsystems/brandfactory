@@ -88,5 +88,9 @@ account, a single brand's own Reconnect, and Connect with no account straight to
 ### Not known yet
 
 - Whether Pinterest voids a spent refresh token. The shared keep is safe either way.
-- A brand of the sign-in that the reading person does not reach (they left its company) keeps the
-  old copy; if Pinterest voids it, that brand asks to connect again.
+- The shared keep reaches only the brands the reading person reaches (the row rules). A sign-in
+  by a person in two companies links brands of both; a later refresh by a person of one company
+  keeps the new tokens for that company's brands only. If Pinterest voids a spent refresh token,
+  the other company's brands ask to connect again (409 `PINTEREST_RECONNECT`, as before 0035's
+  per-brand sign-ins). Round 5 of the review named this; it stays by design, since no move may
+  write across the company wall, and one sign-in gives one grant.
