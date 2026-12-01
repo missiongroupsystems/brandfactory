@@ -5,6 +5,7 @@ import * as React from 'react'
 import {
   endChoices,
   hourAfter,
+  minutesOf,
   nearest,
   nextHour,
   rangeText,
@@ -64,7 +65,14 @@ function useDismiss(
       // mouse press on a box that scrolls, on its classic scrollbar, or for an overlay one (macOS)
       // in the last 12px. A touch never drags a scrollbar: its scroll ends in a cancel.
       const overflow = getComputedStyle(el).overflowY
-      const classic = el.offsetWidth - el.clientWidth
+
+      // The classic scrollbar's width: the box's width less its inner width and its borders.
+      const style = getComputedStyle(el)
+      const classic =
+        el.offsetWidth -
+        el.clientWidth -
+        parseFloat(style.borderLeftWidth || '0') -
+        parseFloat(style.borderRightWidth || '0')
       const bar =
         e.pointerType !== 'touch' &&
         (overflow === 'auto' || overflow === 'scroll') &&
@@ -128,15 +136,25 @@ function moveFocus(e: React.KeyboardEvent<HTMLButtonElement>) {
       ?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []),
   ]
   const i = rows.indexOf(e.currentTarget)
-  // Page Up and Page Down move by an hour (four rows).
-  const to = {
-    ArrowUp: i - 1,
-    ArrowDown: i + 1,
-    PageUp: i - 4,
-    PageDown: i + 4,
-    Home: 0,
-    End: rows.length - 1,
-  }[e.key]
+  let to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: rows.length - 1 }[e.key]
+  if (e.key === 'PageUp' || e.key === 'PageDown') {
+    // An hour by the clock, not by rows: a list may hold a time off the quarter hours (19:10).
+    const timed = rows.filter((r) => r.dataset.time)
+    const from = e.currentTarget.dataset.time || timed[0]?.dataset.time
+    if (from) {
+      const goal = minutesOf(from) + (e.key === 'PageUp' ? -60 : 60)
+      const near = timed.reduce<HTMLButtonElement | undefined>(
+        (best, r) =>
+          !best ||
+          Math.abs(minutesOf(r.dataset.time!) - goal) <
+            Math.abs(minutesOf(best.dataset.time!) - goal)
+            ? r
+            : best,
+        undefined,
+      )
+      to = near ? rows.indexOf(near) : i
+    }
+  }
   if (to === undefined) return
   e.preventDefault()
   rows[Math.min(Math.max(to, 0), rows.length - 1)]?.focus()

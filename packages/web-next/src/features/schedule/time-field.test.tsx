@@ -172,6 +172,16 @@ describe('the Time field and its two lists', () => {
     expect(screen.getByRole('listbox', { name: 'Start' })).toBeInTheDocument()
   })
 
+  it('Page Down moves an hour by the clock, past a time off the quarter hours', () => {
+    setup({ start: '19:10', end: '20:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    const start = screen.getByRole('listbox', { name: 'Start' })
+    const seven = within(start).getByRole('option', { name: '19:00' })
+    seven.focus()
+    fireEvent.keyDown(seven, { key: 'PageDown' })
+    expect(within(start).getByRole('option', { name: '20:00' })).toHaveFocus()
+  })
+
   it('a cleared end stays cleared when the start moves', () => {
     const seen = setup({ start: '10:00', end: '11:00' })
     fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
@@ -194,6 +204,8 @@ describe('the Time field and its two lists', () => {
     expect(within(start).getByRole('option', { name: '10:15' })).toHaveFocus()
     fireEvent.keyDown(within(start).getByRole('option', { name: '10:15' }), { key: 'PageDown' })
     expect(within(start).getByRole('option', { name: '11:15' })).toHaveFocus()
+    fireEvent.keyDown(within(start).getByRole('option', { name: '11:15' }), { key: 'PageUp' })
+    expect(within(start).getByRole('option', { name: '10:15' })).toHaveFocus()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('listbox')).toBeNull()
     expect(screen.getByRole('button', { name: /^Time,/ })).toHaveFocus()

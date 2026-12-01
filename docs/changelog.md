@@ -179,15 +179,15 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **The pick.** Three looks went up behind `?look=a|b|c` (two short lists; a typed time with
   chips; All day | Set time with an hour grid). The owner picked the first. The other two, the
   select and `?look=` are gone.
-- **The field.** `features/schedule/time-field.tsx`: a pill with the hours ("19:00–21:30", or
-  "All day") opens a card under it, inside the dialog or the phone's sheet. The card holds an All
-  day switch and two short lists, Start and End, every quarter hour. Each list opens on the
-  event's time or on the next hour, never on 00:00. A start picked turns All day off; an end
-  picked closes the card. The arrow keys, Home and End move in a list. Escape closes the card,
-  never the dialog and its draft. The card closes when the focus leaves it and on a tap outside;
-  a touch that scrolls the sheet leaves it open. All day on and off again gives back the hours.
-  The dialog's frame scrolls when the card makes it taller than the window (a short laptop), so
-  Add event and Save stay in reach. A press outside closes the card after its click, so one click
+- **The field.** `features/schedule/time-field.tsx`: a pill with the hours ("19:00–21:30", or "All
+  day") opens a card under it, inside the dialog or the phone's sheet. The card holds an All day
+  switch and two short lists, Start and End, every quarter hour. Each list opens on the event's time
+  or on the next hour, never on 00:00. A start picked turns All day off; an end picked closes the
+  card. The arrow keys, Page Up and Down (an hour), Home and End move in a list. Escape closes the
+  card, never the dialog and its draft. The card closes when the focus leaves it and on a tap
+  outside; a touch that scrolls the sheet leaves it open. All day on and off again gives back the
+  hours. The dialog's frame scrolls when the card makes it taller than the window (a short laptop),
+  so Add event and Save stay in reach. A press outside closes the card after its click, so one click
   on Add event works with the card open.
 - **Rules.** The rules of the hours move to `features/schedule/time-model.ts` (`withStart`,
   `endChoices`, `endAfter`, `nextHour`). An end the person cleared ("None") stays cleared when the

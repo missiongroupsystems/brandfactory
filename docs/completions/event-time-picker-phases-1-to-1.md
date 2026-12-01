@@ -22,12 +22,13 @@ Branch `feat/event-time-picker`; web 2.84.0. No pack or server change, no migrat
   never on 00:00. A start picked turns All day off; an end picked closes the card. End's first
   row is "None". While the event is all day, End is shown dim and out of reach.
 - The keyboard: Tab into a list lands on its picked row (or the row it opens at); the arrow keys,
-  Home and End move between rows; Enter or Space picks. Escape closes the card and gives the
-  focus back to the pill, and never closes the dialog under it, wherever the focus is (Safari
-  leaves it on the page after a click). The card closes when the focus leaves it, and on a tap
-  or a click outside; a touch that scrolls the phone's sheet leaves it open. A press outside
-  closes the card only after its click, so one click on Add event or Save works with the card
-  open (Chrome focuses a button on the press, and the card closing at once moved the button).
+  Page Up and Page Down (an hour by the clock), Home and End move between rows; Enter or Space
+  picks. Escape closes the card and gives the focus back to the pill, and never closes the dialog
+  under it, wherever the focus is (Safari leaves it on the page after a click). The card closes when
+  the focus leaves it, and on a tap or a click outside; a touch that scrolls the phone's sheet
+  leaves it open. A press outside closes the card only after its click, so one click on Add event or
+  Save works with the card open (Chrome focuses a button on the press, and the card closing at once
+  moved the button).
 - All day on and off again, with the card open, gives back the hours the event had.
 - A card that opens comes into view in the phone's sheet. The dialog's frame (`Dialog` in
   `event-form.tsx`, which the New menu's shoot and the filters also use) scrolls when what it holds
