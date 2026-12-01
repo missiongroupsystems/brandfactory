@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
 - **2.81.1** — 2026-11-30 — `fix/visual-pass`: a visual pass of Schedule, Ideas, Creators, the brand page, Feed, Inbox and Connections at 1440 and 1024 px, on a Pixel 7 and an iPhone 15. Eight small fixes: the Inbox on a phone opens on its list (a message the person opened stays open), a moodboard pin's and an idea card's last line wraps instead of cutting the day, the engagement's Brand menu has the app's chevron, the Creators filters on a phone are as wide as their text, one logo alone has no main-logo ring, the all-brands day view's events are as wide as their name, the calendar link ends in an ellipsis, and Delete lines up with the form. No pack or server change. 2073 tests by count: 1761 pass, 312 skipped without a Postgres server.
 - **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 2068 tests by count: 1756 pass, 312 skipped without a Postgres server.
 - **2.80.0** — 2026-11-30 — `feat/calendar-team`: the calendar shows all brands at once ("All brands" in the brand switcher; the owner's pick of three looks: a grid of days), the team adds, edits and deletes its own events, each person copies a private calendar link (iCalendar) that Google Calendar and Lark subscribe to, and "+ New" holds Shoot and Event (pack 1.27.0, migration `0032_calendar.sql`, additive). 2025 tests by count: 1720 pass, 305 skipped without a Postgres server.
@@ -166,6 +167,28 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.82.0 — 2026-12-01
+
+- **Why.** The owner wants one Pinterest account for every brand, connected in one step from All
+  brands, with the option to change it later. Plan and completion:
+  `docs/completions/pinterest-all-brands-plan.md`, `docs/completions/pinterest-all-brands-phases-1-to-1.md`.
+- **Pack 1.29.0, no migration.** `account.holders` (internal): the brands the caller reaches that
+  hold one account, with their sealed tokens.
+- **Server.** `POST /pinterest/connect-all` seals `{ userId, brandIds, skipped }` for the brands the
+  person reaches and names the rest. The callback exchanges the code once (two Pinterest calls for
+  any number of brands) and links each brand in its own row with its own sealed copy; it answers
+  `{ brandIds, skipped, username }`. Another account replaces the old one and its boards; the same
+  account keeps its boards. A refresh is one per grant and keeps the new tokens for every brand
+  the person reaches that held the same tokens.
+- **Web.** "All brands" in the switcher on Connections (phones too). Connections on All brands
+  shows Pinterest, a one-line summary, Connect or Change, and each brand with its logo and
+  account. The replace dialog comes first when a brand holds an account. The return from
+  Pinterest opens Connections on All brands and names a brand the server skipped.
+- **Review.** Six fresh review sessions on the whole diff; every finding is fixed, except one
+  documented limit (a refresh by a person of one company keeps the new tokens for that company's
+  brands only).
+- **Tests:** 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
 
 ## 2.81.1 — 2026-11-30
 
