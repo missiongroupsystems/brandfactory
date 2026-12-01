@@ -1,3 +1,4 @@
+import { call } from '@brandfactory/core/src/run'
 import { describe, expect, it, vi } from 'vitest'
 import { bound } from './accounts'
 import { googleApp, reviewOf, type Tokens } from './google'
@@ -76,7 +77,8 @@ function fakeGoogle() {
       issued++
       return json({
         access_token: `access:${acct}:${issued}`,
-        ...(!state.noRefreshToken && { refresh_token: `refresh:${acct}` }),
+        // A new refresh token for each sign-in, as `prompt=consent` gets.
+        ...(!state.noRefreshToken && { refresh_token: `refresh:${acct}:${issued}` }),
         expires_in: 3599,
         scope: 'https://www.googleapis.com/auth/business.manage',
       })
@@ -150,11 +152,12 @@ function fakeGoogle() {
 }
 
 /** A stand-in for OpenRouter: each answer, then the fallback; every request is kept. */
-function fakeOpenRouter(reply = 'Grazie, Wei Ling! See you soon.', cost = 0.0003) {
+function fakeOpenRouter(reply = 'Grazie, Wei Ling! See you soon.', cost = 0.0003, delayMs = 0) {
   const bodies: Json[] = []
   const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     expect(String(input)).toBe('https://openrouter.test/api/v1/chat/completions')
     bodies.push(JSON.parse(String(init?.body)) as Json)
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
     return new Response(
       JSON.stringify({
         choices: [{ message: { content: JSON.stringify({ reply }) } }],
@@ -176,22 +179,36 @@ const CONFIG = {
 }
 
 async function setup(
-  opts: { drafts?: ReturnType<typeof fakeOpenRouter> | null; spent?: number } = {},
+  opts: {
+    drafts?: ReturnType<typeof fakeOpenRouter> | null
+    spent?: number
+    brands?: Record<string, number>
+  } = {},
 ) {
   const g = fakeGoogle()
   const or = opts.drafts === null ? null : (opts.drafts ?? fakeOpenRouter())
   const holder: { drafter?: ReturnType<typeof reviewDrafter> } = {}
-  // The drafter reads the core's clock, which exists once the core does.
-  const clock = { now: () => NOW }
+  // The drafter reads the core's clock and keeps its ledger in the core, which exist once the core
+  // does; the ledger is written as the job's principal, as the host does.
+  const late: { t?: Awaited<ReturnType<typeof serve>> } = {}
   if (or) {
     holder.drafter = reviewDrafter(CONFIG, {
-      now: () => clock.now(),
-      spentToday: async () => opts.spent ?? 0,
+      now: () => late.t?.core.now() ?? NOW,
+      spentToday: async () => ({ usd: opts.spent ?? 0, brands: opts.brands ?? {} }),
+      record: (brand, usd) =>
+        call(late.t!.core, {
+          authorization: undefined,
+          as: 'both',
+          internal: true,
+          pack: 'brandbase',
+          op: 'review.spend_add',
+          input: { brand, usd },
+        }),
       fetch: or.fetch as unknown as typeof globalThis.fetch,
     })
   }
   const t = await serve({ google: g.app, drafts: holder.drafter })
-  clock.now = t.core.now
+  late.t = t
   /** Signs `brand` in as `token`, through the routes. */
   async function connect(brand = 'casa', token = 'member', code = 'code-111') {
     const start = await t.call('POST', `/brands/${brand}/google/connect`, undefined, token)
@@ -243,7 +260,7 @@ describe('Google sign-in', () => {
     expect(row).toMatchObject({ brand_id: 'casa', account_id: '111', username: 'Tech Mission' })
     expect(row!.tokens).not.toContain('refresh:111')
     const open = t.g.app.openTokens(row!.tokens, bound('google', 'casa', '111'))
-    expect(open.refresh).toBe('refresh:111')
+    expect(open.refresh).toMatch(/^refresh:111:/)
     // Sealed to its brand: the same text does not open as another brand's.
     expect(() => t.g.app.openTokens(row!.tokens, bound('google', 'osteria', '111'))).toThrow()
     const logged = await t.db.query<{ n: number }>(
@@ -251,6 +268,19 @@ describe('Google sign-in', () => {
     )
     expect(logged[0]!.n).toBe(0)
     expect((await t.stateOf('casa')).google).toEqual({ name: 'Tech Mission', location: null })
+  })
+
+  it('a new sign-in renews every brand that holds the account, so none is left on a token Google may drop', async () => {
+    const t = await setup()
+    await t.connect('casa')
+    await t.connect('osteria')
+    const rows = (await t.accounts()).filter((a) => a.platform === 'google')
+    const refresh = rows.map(
+      (r) => t.g.app.openTokens(r.tokens, bound('google', r.brand_id, '111')).refresh,
+    )
+    // The second sign-in's token, on both brands.
+    expect(refresh[0]).toBe(refresh[1])
+    expect(refresh[0]).not.toBe('refresh:111:1')
   })
 
   it('refuses a state another person started, or one past ten minutes', async () => {
@@ -622,6 +652,61 @@ describe('Regenerate', () => {
     expect(t.or!.fetch).not.toHaveBeenCalled()
   })
 
+  it('one draft at a time per review: a second press meanwhile asks nothing', async () => {
+    const t = await withReview({ drafts: fakeOpenRouter('Grazie!', 0.0003, 200) })
+    const [a, b] = await Promise.all([
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+    ])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect([a.data.code, b.data.code]).toContain('DRAFTING')
+    expect(t.or!.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('an answer with no reply still counts against the cap per review', async () => {
+    const or = fakeOpenRouter('')
+    const t = await withReview({ drafts: or })
+    for (let i = 0; i < 3; i++) {
+      expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+        status: 502,
+        data: { code: 'DRAFTS_EMPTY' },
+      })
+    }
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 409,
+      data: { code: 'DRAFT_CAP' },
+    })
+    expect(or.fetch).toHaveBeenCalledTimes(3)
+    // Each paid call is in the ledger, though no draft was kept (written beside the answer).
+    await vi.waitFor(async () => {
+      const spent = await t.db.query<{ n: number }>(
+        'select count(*)::int as n from brandbase.review_spend',
+      )
+      expect(spent[0]!.n).toBe(3)
+    })
+  })
+
+  it('one brand may spend at most half of the day’s cap', async () => {
+    const t = await withReview({ spent: 0.5, brands: { casa: 0.5 } })
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_BUDGET' },
+    })
+    expect(t.or!.fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps each paid call in the ledger, which outlives a Disconnect', async () => {
+    const t = await withReview()
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const read = () =>
+      t.db.query<{ usd: string }>(
+        "select usd::text from brandbase.review_spend where brand_id = 'casa'",
+      )
+    await vi.waitFor(async () => expect(await read()).toHaveLength(1))
+    await t.call('DELETE', '/brands/casa/google')
+    expect(await read()).toEqual([{ usd: '0.000300' }])
+  })
+
   it('is off without a key', async () => {
     const t = await withReview({ drafts: null })
     expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
@@ -717,7 +802,7 @@ describe('the reviews job', () => {
   })
 
   it('drafts each new review with words or stars and no reply, once, and stops at the day’s cap', async () => {
-    const or = fakeOpenRouter('Thank you!', 0.4)
+    const or = fakeOpenRouter('Thank you!', 0.2)
     const t = await setup({ drafts: or })
     await t.connect()
     await t.pick()
@@ -731,8 +816,8 @@ describe('the reviews job', () => {
       }),
     ]
     const run = await t.job().once()
-    // $0.40 each, newest first, under a $1 cap: a draft is asked while the day is under the cap
-    // (it may pass it by one answer's cost), then the cap stops the run.
+    // $0.20 each, newest first: one brand may spend half of the $1 day; a draft is asked while the
+    // brand is under its share (it may pass it by one answer's cost), then the cap stops the run.
     expect(run).toMatchObject({ added: 5, drafted: 3, stopped: 'budget' })
     const drafted = await t.db.query<{ review_id: string }>(
       'select review_id from brandbase.review_drafts order by review_id',

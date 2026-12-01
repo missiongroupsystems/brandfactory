@@ -8,7 +8,7 @@ import { socialConnector } from './make'
 import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
-import { draftsFromEnv, reviewDrafter } from './review-drafts'
+import { draftsFromEnv, reviewDrafter, type Spent } from './review-drafts'
 import { accountRoutes } from './routes'
 import { call } from '@brandfactory/core/src/run'
 import { PACK } from './accounts'
@@ -48,22 +48,23 @@ await serveCore((core) => {
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
   if (stats) startCreatorStats(creatorStats(core, platforms.meta, stats))
-  // The day's spend after a restart counts from the stored drafts, read as the job's principal,
-  // which reaches every brand; without it, drafts stay off.
+  // The spend ledger, read and written as the job's principal, which must reach every brand
+  // with drafts: the day's spend after a restart counts from it. Without the principal, drafts
+  // stay off.
   if (drafts && reviews) {
+    const asJob = (op: string, input: Record<string, unknown>) =>
+      call(core, {
+        authorization: undefined,
+        as: reviews.as,
+        internal: true,
+        pack: PACK,
+        op,
+        input,
+      })
     platforms.drafts = reviewDrafter(drafts, {
       now: core.now,
-      spentToday: async () =>
-        (
-          (await call(core, {
-            authorization: undefined,
-            as: reviews.as,
-            internal: true,
-            pack: PACK,
-            op: 'review.spend_today',
-            input: {},
-          })) as { usd: number }
-        ).usd,
+      spentToday: async () => (await asJob('review.spend_today', {})) as Spent,
+      record: (brand, usd) => asJob('review.spend_add', { brand, usd }),
     })
   }
   if (platforms.google && reviews) {

@@ -30,5 +30,6 @@
   "before": ["brand.reachable", "review.found", "review.draft_room"],
   "internal": true,
   "returns": "one",
-  "sql": "insert into brandbase.review_drafts (brand_id, review_id, n, text, cost_usd, made_by, created_at) select r.brand_id, r.review_id, coalesce((select max(d.n) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id), 0) + 1, btrim(:text), :cost::numeric, :actor, :now::timestamptz from brandbase.reviews r where r.brand_id = :brand and r.review_id = :id returning jsonb_build_object('text', text, 'n', n) as result"
+  "sql": "insert into brandbase.review_drafts (brand_id, review_id, n, text, cost_usd, made_by, created_at) select r.brand_id, r.review_id, coalesce((select max(d.n) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id), 0) + 1, btrim(:text), :cost::numeric, :actor, :now::timestamptz from brandbase.reviews r where r.brand_id = :brand and r.review_id = :id returning jsonb_build_object('text', text, 'n', n) as result",
+  "secret": ["text"]
 }

@@ -174,7 +174,7 @@ export function reviewsJob(
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
-      const out = await drafter.write(d)
+      const out = await drafter.write(d, d.brand)
       if (out === 'budget' || out === 'down') {
         counts.stopped = out
         break

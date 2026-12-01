@@ -92,6 +92,26 @@ CREATE TABLE brandbase.review_syncs (
   updated_at timestamp with time zone NOT NULL DEFAULT now()
 );
 
+-- What each model call for an AI draft cost, a draft kept or not. Not tied to the review, so a
+-- Disconnect or a new location keeps it: the day's caps count from it after a restart.
+CREATE TABLE brandbase.review_spend (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  brand_id text NOT NULL REFERENCES brandbase.brands (id) ON DELETE CASCADE,
+  usd numeric(12, 6) NOT NULL CHECK (usd >= 0 AND usd <= 1),
+  at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE INDEX review_spend_at ON brandbase.review_spend (at);
+
+ALTER TABLE brandbase.review_spend ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brandbase.review_spend FORCE ROW LEVEL SECURITY;
+CREATE POLICY reach ON brandbase.review_spend
+  USING (brand_id = ANY ((SELECT brandbase.reached())::text[]))
+  WITH CHECK (brand_id = ANY ((SELECT brandbase.reached())::text[]));
+
+-- A spend is kept as it was: never changed, never removed by a move.
+GRANT SELECT, INSERT ON brandbase.review_spend TO pack_runtime;
+
 ALTER TABLE brandbase.reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brandbase.reviews FORCE ROW LEVEL SECURITY;
 CREATE POLICY reach ON brandbase.reviews

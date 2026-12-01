@@ -183,8 +183,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   keeps the refresh token on a refresh; a revoke ends the whole grant, so Disconnect never revokes.
 - **Pack 1.30.0.** Migration 0036: `google` accounts (shared by brands, as Pinterest), tables
   `reviews`, `review_drafts`, `review_replies`, `review_syncs` with forced row rules by brand,
-  `review.list` and ten internal moves, four rules, `account.forget` drops a brand's reviews.
-  `tests/reviews.json`: 23 cases.
+  `review_spend` (a ledger of every paid model call), `review.list` and eleven internal moves, four
+  rules, `account.forget` drops a brand's reviews. `tests/reviews.json`: 24 cases.
 - **Server.** `google.ts`, `google-routes.ts`, `google-reviews.ts`, `review-drafts.ts` in
   `packages/connect/src/brandbase/`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
   `GOOGLE_REDIRECT_URL`; `REVIEWS_AS` (else `META_WEBHOOK_AS`); `REVIEWS_OPENROUTER_API_KEY`,
@@ -194,9 +194,16 @@ One line each — full write-ups are under the matching `##` heading further dow
   reply go through the server's routes, which `ACCOUNT_ROUTES` names (tested through the real
   `request()`). Connections: a Reviews group with Google Business Profile, a location picker, and
   a Google card on All brands. `/connect/google` is the return page.
+- **Caps.** `REVIEWS_DAILY_USD` a day in all, at most half of it for one brand, counted from the
+  ledger after a restart; `REVIEWS_DRAFTS_PER_REVIEW` asks a review a day, one at a time.
+- **Release.** `release` 1.30.0, `deploy`, then `agent-loadout` with `account.google_list
+  account.retoken review.upsert review.synced review.draft_due review.draft_add review.spend_add
+  review.spend_today` for the job's principal; nothing shows before the owner sets the Google client.
 - **Checks.** Playwright on a local core with a fake Google, at 1440 × 900, on a Pixel 7 and an
   iPhone 15; two fixes from the screenshots (the refusal's reason on its own line, the Google
-  card's buttons under its name on a phone). Fresh reviews of the whole diff.
+  card's buttons under its name on a phone). Fresh reviews of the whole diff: the first found the
+  job's loadout, the words in the call log, Regenerate past its caps, the spend after a restart,
+  the backoff on every failure and Google's limit of 100 refresh tokens; each is fixed.
 - **Gate.** TESTCOUNT
 
 ## 2.83.0 — 2026-12-01

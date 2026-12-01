@@ -5,9 +5,12 @@
  * `REVIEWS_OPENROUTER_API_KEY`: the page then offers no AI draft.
  *
  * The spend is capped per UTC day (`REVIEWS_DAILY_USD`) by OpenRouter's own count of each answer's
- * cost, held at `HOLD_USD` while a request is out. After a restart the day's count starts from
- * what the stored drafts cost (`review.spend_today`), so a restart does not reset the cap. Each
- * review has at most `REVIEWS_DRAFTS_PER_REVIEW` AI drafts (the pack refuses more than 20). The
+ * cost, held at `HOLD_USD` while a request is out; one brand may spend at most half of it
+ * (`BRAND_SHARE`). Every paid call goes into the pack's spend ledger (`review.spend_add`), a draft
+ * kept or not, and after a restart the day's count starts from the ledger (`review.spend_today`),
+ * so a restart does not reset the caps. A draft is asked only while the day is under the cap, so
+ * the day can pass it by one answer's cost. Each review has at most `REVIEWS_DRAFTS_PER_REVIEW`
+ * AI drafts asked a day, counted with the stored ones (the pack refuses more than 20 stored). The
  * model gets the brand's name and voice and the review's stars, words and the reviewer's first
  * name, never a token or anything else. The log holds counts only.
  */
@@ -147,21 +150,32 @@ export function replyOf(content: unknown): string | null {
   return text ? text.slice(0, MAX_DRAFT) : null
 }
 
+/** The most of the day's cap one brand may spend, so one brand cannot stop every other's drafts. */
+export const BRAND_SHARE = 0.5
+
+/** What the ledger holds for today: the total, and each brand's part. */
+export interface Spent {
+  usd: number
+  brands: Record<string, number>
+}
+
 export interface DrafterOptions {
-  /** What the stored drafts cost today, read once a day (after a restart too). */
-  spentToday: () => Promise<number>
+  /** What the ledger holds for today (`review.spend_today`), read once a day and after a restart. */
+  spentToday: () => Promise<Spent>
+  /** Keeps one paid model call in the ledger (`review.spend_add`). */
+  record: (brand: string, usd: number) => Promise<unknown>
   now: () => Date
   /** For tests: OpenRouter and nothing else. */
   fetch?: typeof fetch
 }
 
-/** The drafter the reviews job and Regenerate share, so they share the day's cap. */
+/** The drafter the reviews job and Regenerate share, so they share the day's caps. */
 export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
   const send = opts.fetch ?? fetch
-  const spend = { day: '', usd: 0 }
+  const spend = { day: '', usd: 0, brands: new Map<string, number>() }
   let seeding: Promise<void> | null = null
 
-  /** Today's count, read from the stored drafts at the start of a day. */
+  /** Today's count, read from the ledger at the start of a day. */
   async function today() {
     const day = opts.now().toISOString().slice(0, 10)
     if (spend.day !== day) {
@@ -172,11 +186,31 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
           return null
         })
         if (stored === null) return
-        Object.assign(spend, { day, usd: Math.max(0, stored) })
+        Object.assign(spend, {
+          day,
+          usd: Math.max(0, stored.usd),
+          brands: new Map(Object.entries(stored.brands ?? {})),
+        })
       })().finally(() => (seeding = null))
       await seeding
     }
     return spend.day === day ? spend : null
+  }
+
+  /** Adds to today's count, the brand's part too. */
+  function charge(brand: string, usd: number) {
+    spend.usd = Math.max(0, spend.usd + usd)
+    spend.brands.set(brand, Math.max(0, (spend.brands.get(brand) ?? 0) + usd))
+  }
+
+  /** Keeps one paid call in the ledger; a failure is logged, the count in memory still holds. */
+  function keep(brand: string, usd: number) {
+    if (usd <= 0) return
+    opts
+      .record(brand, Math.min(usd, 1))
+      .catch((err: unknown) =>
+        console.error('review drafts: a spend was not kept', (err as Error).message),
+      )
   }
 
   return {
@@ -188,10 +222,16 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       return (await today())?.usd ?? null
     },
 
-    async write(input: DraftInput): Promise<DraftOutcome> {
+    async write(input: DraftInput, brand: string): Promise<DraftOutcome> {
       const t = await today()
-      if (!t || t.usd + HOLD_USD > config.dailyUsd) return 'budget'
-      t.usd += HOLD_USD
+      if (
+        !t ||
+        t.usd + HOLD_USD > config.dailyUsd ||
+        (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
+      ) {
+        return 'budget'
+      }
+      charge(brand, HOLD_USD)
       const data = {
         brand: input.brandName,
         voice: voiceOf(input.voice),
@@ -226,12 +266,13 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
           signal: AbortSignal.timeout(ANSWER_MS),
         })
       } catch {
-        // No answer in time: it may still be paid for, so the hold stays.
+        // No answer in time: it may still be paid for, so the hold stays, in the ledger too.
+        keep(brand, HOLD_USD)
         return 'down'
       }
       if (!res.ok) {
         // OpenRouter charges only for an answer.
-        t.usd = Math.max(0, t.usd - HOLD_USD)
+        charge(brand, -HOLD_USD)
         void res.body?.cancel().catch(() => undefined)
         return STOP.has(res.status) || res.status >= 500 ? 'down' : 'malformed'
       }
@@ -244,7 +285,9 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
         typeof stated === 'number' && Number.isFinite(stated) && stated >= 0
           ? Math.min(stated, 1)
           : HOLD_USD
-      t.usd = Math.max(0, t.usd - HOLD_USD + cost)
+      // The hold becomes the answer's cost; the ledger keeps the call, a draft or not.
+      charge(brand, cost - HOLD_USD)
+      keep(brand, cost)
       const text = replyOf(body?.choices?.[0]?.message?.content)
       return text ? { text, cost } : 'malformed'
     },

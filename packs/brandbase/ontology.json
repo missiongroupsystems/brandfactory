@@ -20,5 +20,6 @@
   "reviews": "A Google review of the location a brand links on Google Business Profile, as Google lists it: the stars, the reviewer (Google's word for an anonymous one), the words (none for stars only), when it was written and changed, and the brand's reply on Google with Google's moderation state. A server job reads them every 15 minutes.",
   "review_drafts": "Each AI draft of a reply to a review, in the brand's Brand Kit voice, numbered from 1, with what it cost. A person edits a draft on the page before posting; the stored draft stays as written.",
   "review_replies": "A person's Post reply to a review: sending while it goes to Google, then sent, or failed with a short reason. Nothing posts without a person's press.",
-  "review_syncs": "How the reading of a brand's location stands: the last good read, Google's own count and mean rating, and after a failure its code and when the next try may run."
+  "review_syncs": "How the reading of a brand's location stands: the last good read, Google's own count and mean rating, and after a failure its code and when the next try may run.",
+  "review_spend": "What each model call for an AI draft of a review reply cost, by brand, kept or not: the daily caps on AI drafts count from it."
 }

@@ -98,14 +98,16 @@ never revokes; an External consent screen in Testing gets refresh tokens that la
 platforms and, as Pinterest, may link to several brands (the unique index now leaves out both).
 `account_keys` turns `gbp` on once a location is picked. Four tables, each with forced row rules by
 brand: `reviews`, `review_drafts` (each draft with its cost), `review_replies` (sending, sent,
-failed with a reason code) and `review_syncs` (last read, Google's count and mean, the last error,
-the backoff). Moves: `review.list` (the page), and internal `account.google_location`,
+failed with a reason code), `review_syncs` (last read, Google's count and mean, the last error,
+the backoff) and `review_spend` (the ledger of every paid model call, which a Disconnect keeps). Moves: `review.list` (the page), and internal `account.google_location`,
 `account.google_list`, `review.upsert`, `review.synced`, `review.draft_due`, `review.voice`,
-`review.draft_add`, `review.spend_today`, `review.reply_claim`, `review.reply_done`. Rules:
+`review.draft_add`, `review.spend_add`, `review.spend_today`, `review.reply_claim`,
+`review.reply_done`. The reviews' and the drafts' words stay out of the call log (`secret`). Rules:
 `review.found`, `review.linked`, `review.reply_pace` (one reply every six seconds per brand) and
 `review.draft_room` (20 drafts a review at most). `account.*` take `google`; `account.forget` drops
 the brand's reviews, drafts, replies and read state; `brand.state` names the Google account and
-its location. Tests: `packs/brandbase/tests/reviews.json` (23 cases).
+its location; `account.link` clears a Google brand's wait after failures. Tests:
+`packs/brandbase/tests/reviews.json` (24 cases).
 
 **Server** (`packages/connect/src/brandbase/`). `google.ts`: the sign-in URL
 (`business.manage`, `access_type=offline`, `prompt=consent`), the sealed state, the code exchange
@@ -113,13 +115,18 @@ its location. Tests: `packs/brandbase/tests/reviews.json` (23 cases).
 reviews, the reply; errors keep Google's status and status word only. `google-routes.ts`: Connect
 for one brand and for every brand, the callback, the brand's locations with a suggested match by
 name, the location, Disconnect, Post reply (claim, Google, record; a refusal keeps a short code,
-and Retry claims again; an edit replaces the reply) and Regenerate. Refreshes are shared per grant
-in the process. `google-reviews.ts`: the job, as `REVIEWS_AS` (else `META_WEBHOOK_AS`): one location
+and Retry claims again; an edit replaces the reply) and Regenerate (one draft at a time per
+review; the day's asks count with the stored drafts). Refreshes are shared per grant in the
+process. A new sign-in renews the tokens of every brand the person reaches that holds the same
+account, since Google drops the oldest past 100 live refresh tokens per account and client. `google-reviews.ts`: the job, as `REVIEWS_AS` (else `META_WEBHOOK_AS`): one location
 at a time, 1 second between calls, 10 pages on a first read and 3 after, stop at the first page
-with a stored review, backoff 15 minutes doubled to 6 hours, counts only in the log.
-`review-drafts.ts`: OpenRouter, `REVIEWS_DAILY_USD` (default 1) counted from the stored drafts
-after a restart, `REVIEWS_DRAFTS_PER_REVIEW` (default 5); the model gets the brand, its voice, the
-stars, the words and the reviewer's first name only. A draft is asked only while the day is under
+with a stored review; a limit, a server error or no answer backs off 15 minutes doubled to 6
+hours, any other failure waits for nothing; counts only in the log. A location's first read takes
+its 500 newest reviews (10 pages), and the page lists at most 500; a review deleted on Google
+stays stored until the brand's location changes or the account is disconnected.
+`review-drafts.ts`: OpenRouter, `REVIEWS_DAILY_USD` (default 1), at most half of it for one brand,
+counted from the ledger after a restart, `REVIEWS_DRAFTS_PER_REVIEW` (default 5); the model gets
+the brand, its voice, the stars, the words and the reviewer's first name only. A draft is asked only while the day is under
 the cap, so the day can pass it by one answer's cost. `env.ts`: `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (all or none; the redirect must be an https
 `/connect/google`). `GET /platforms` says `gbp` and `reviewDrafts`.
@@ -144,6 +151,26 @@ Connections with the Google row, the location picker, the row linked, Reviews af
 review with its draft, a reply posted, a refusal with Retry, the retried reply, and All brands.
 Fixes made from the screenshots: the refusal's reason was cut to one line (it is now a whole line
 above Retry), and the Google card's name was cut on a phone (its buttons now go under it).
+
+**Release** (the owner's steps, in this order; the core holds no Google client until the owner
+sets one, so the release changes nothing anyone sees before that):
+
+1. Run the Production workflow's `release` task with version 1.30.0.
+2. Run its `deploy` task.
+3. Run its `agent-loadout` task with these moves, so the job's principal (`REVIEWS_AS`, else
+   `META_WEBHOOK_AS`) may call them: `account.google_list account.retoken review.upsert
+   review.synced review.draft_due review.draft_add review.spend_add review.spend_today`. A
+   release does not widen an agent's loadout; without this step every run of the job is refused.
+4. The job's principal reads only the brands its person reaches: its person must be in every
+   company whose brands link Google.
+5. Run the `reviews` task to check: each brand, linked or not, its count, last read and error.
+
+**Review.** A fresh review of the whole diff (a separate cloud session) found: the job's principal
+needs the new moves in its loadout (the release steps above); the reviews' and the drafts' words
+were logged in the call log; Regenerate could be pressed in parallel past the cap per review, an
+answer with no reply did not count, and one company could spend the whole day's cap; a restart
+counted only kept drafts; every failure backed off, a sign-in to renew too; Google's limit of 100
+refresh tokens; and the changelog's test count. Each is fixed, with tests, or written down here.
 
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.

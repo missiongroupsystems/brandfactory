@@ -1,6 +1,6 @@
 {
   "name": "review.spend_today",
-  "description": "What the AI drafts made since midnight UTC cost, in dollars, in the brands within the caller's reach: the drafts' daily cap counts from it after a restart. Internal: packages/connect.",
+  "description": "What the AI drafts' model calls cost since midnight UTC, in dollars, in total and by brand, in the brands within the caller's reach, from the spend ledger: the drafts' daily caps count from it after a restart. Internal: packages/connect.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -10,5 +10,5 @@
   "before": ["account.exists"],
   "internal": true,
   "returns": "one",
-  "sql": "select jsonb_build_object('usd', coalesce(sum(d.cost_usd), 0)::float8) as result from brandbase.review_drafts d where d.created_at >= date_trunc('day', :now::timestamptz at time zone 'UTC') at time zone 'UTC'"
+  "sql": "select jsonb_build_object('usd', coalesce(sum(x.usd), 0)::float8, 'brands', coalesce((select jsonb_object_agg(y.brand_id, y.usd) from (select s.brand_id, sum(s.usd)::float8 as usd from brandbase.review_spend s where s.at >= date_trunc('day', :now::timestamptz at time zone 'UTC') at time zone 'UTC' group by s.brand_id) y), '{}'::jsonb)) as result from brandbase.review_spend x where x.at >= date_trunc('day', :now::timestamptz at time zone 'UTC') at time zone 'UTC'"
 }

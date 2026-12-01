@@ -4,6 +4,7 @@ import { authenticate, call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
 import {
   type Account,
+  accountHolders,
   bound,
   forgetAccount,
   keepTokens,
@@ -151,6 +152,9 @@ export function googleRoutes(
   const move = (c: Context, op: string, input: Record<string, unknown>) =>
     call(core, { authorization: who(c).authorization, pack: PACK, op, input, internal: true })
   const access = google && googleAccess(core, google)
+  /** The reviews with a draft on its way, and each review's draft asks today, by brand and id. */
+  const drafting = new Set<string>()
+  const asks = { day: '', counts: new Map<string, number>() }
 
   const appOf = () => {
     if (!google) throw new Refused(503, 'PLATFORM_OFF', 'Google Business Profile is not set up')
@@ -264,6 +268,27 @@ export function googleRoutes(
             if (!(err instanceof Refused)) console.error('google link failed', brand, err)
             skipped.push(brand)
           }
+        }
+        // Google keeps at most 100 live refresh tokens per account and client and drops the
+        // oldest without a word: every other brand the person reaches that holds this account
+        // takes the new sign-in's tokens too, so no brand is left on a token Google may drop.
+        const holders = await accountHolders(core, who(c), 'google', got.accountId).catch(
+          (err: unknown) => {
+            console.error('google holders not read', (err as Error).message)
+            return []
+          },
+        )
+        for (const h of holders.filter((x) => !done.includes(x.brand))) {
+          await keepTokens(
+            core,
+            who(c),
+            h.brand,
+            'google',
+            got.accountId,
+            g.sealTokens(got.tokens, bound('google', h.brand, got.accountId)),
+          ).catch((err: unknown) =>
+            console.error('google tokens not kept for another brand', (err as Error).message),
+          )
         }
         return c.json(
           'brandIds' in was
@@ -384,7 +409,9 @@ export function googleRoutes(
         return c.json({ status: 'sent', reply })
       })
 
-      // Regenerate (and Draft reply): a new AI draft in the brand's voice, under the day's cap.
+      // Regenerate (and Draft reply): a new AI draft in the brand's voice, under the day's caps.
+      // One draft at a time per review, and the review's asks today count with its stored drafts,
+      // so parallel presses and answers with no reply cannot pass the cap per review.
       .post('/brands/:brand/reviews/:id/draft', async (c) => {
         if (!drafter) throw new Refused(503, 'DRAFTS_OFF', 'AI drafts are not set up')
         const brand = c.req.param('brand')
@@ -392,15 +419,31 @@ export function googleRoutes(
         const input = (await move(c, 'review.voice', { brand, id })) as DraftInput & {
           drafts: number
         }
-        if (input.drafts >= drafter.perReview) {
+        const key = `${brand}/${id}`
+        const day = core.now().toISOString().slice(0, 10)
+        if (asks.day !== day) Object.assign(asks, { day, counts: new Map<string, number>() })
+        const asked = asks.counts.get(key) ?? 0
+        if (Math.max(input.drafts, asked) >= drafter.perReview) {
           throw new Refused(
             409,
             'DRAFT_CAP',
             'this review has had all its AI drafts. Write the reply',
           )
         }
-        const out = await drafter.write(input)
+        if (drafting.has(key)) {
+          throw new Refused(409, 'DRAFTING', 'a draft of this reply is on its way already')
+        }
+        drafting.add(key)
+        asks.counts.set(key, asked + 1)
+        let out
+        try {
+          out = await drafter.write(input, brand)
+        } finally {
+          drafting.delete(key)
+        }
         if (out === 'budget') {
+          // Nothing was asked: the press does not count.
+          asks.counts.set(key, asked)
           throw new Refused(
             503,
             'DRAFTS_BUDGET',

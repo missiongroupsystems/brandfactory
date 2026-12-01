@@ -278,6 +278,16 @@
           }
         },
         {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Cold pasta%' or input::text like '%Wei Ling%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
           "call": "review.list",
           "input": {
             "brand": "casa"
@@ -714,6 +724,17 @@
             "error": null,
             "total": 1,
             "average": 4
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "temper",
+            "usd": 0.001
           },
           "expect": {
             "status": 404,
@@ -1695,11 +1716,48 @@
           }
         },
         {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Grazie, Wei Ling%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
           "call": "review.spend_today",
           "input": {},
           "expect": {
             "result": {
-              "usd": 0.001
+              "usd": 0,
+              "brands": {}
+            }
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.0004
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.0006
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "expect": {
+            "result": {
+              "usd": 0.001,
+              "brands": {
+                "casa": 0.001
+              }
             }
           }
         },
@@ -2004,6 +2062,109 @@
       ]
     },
     {
+      "name": "a failure that will not pass by waiting puts nothing off, and a new sign-in clears an earlier wait",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1,
+                "nextAt": "2026-10-06T04:15:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "failures": 0,
+                "nextAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_RECONNECT",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "sync": {
+                "error": "GOOGLE_RECONNECT"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "the wait after failures stops at six hours",
       "steps": [
         {
@@ -2129,6 +2290,13 @@
           }
         },
         {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.001
+          }
+        },
+        {
           "call": "account.forget",
           "input": {
             "brand": "casa",
@@ -2170,6 +2338,15 @@
           "expect": {
             "result": {
               "google": null
+            }
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "expect": {
+            "result": {
+              "usd": 0.001
             }
           }
         }
