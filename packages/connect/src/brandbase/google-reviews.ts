@@ -1,0 +1,255 @@
+import { call, type CoreDeps } from '@brandfactory/core/src/run'
+import { type Account, PACK } from './accounts'
+import { type GoogleApp, GoogleError, type GoogleReview } from './google'
+import { codeOf, googleAccess } from './google-routes'
+import { type DraftInput, type ReviewDrafter } from './review-drafts'
+
+/**
+ * The Google reviews job (docs/executing/google-reviews-plan.md, phase 2). Every 15 minutes it
+ * reads each linked location's reviews, newest change first, and stores the new and the changed
+ * (`review.upsert`); it stops at the first page that holds a review stored unchanged, since every
+ * older one is too. Then it asks for one AI draft for each new review with no reply.
+ *
+ * Quota: Google gives an approved project 300 requests a minute for each Business Profile API.
+ * The job reads one location at a time, `gapMs` (1 second) between calls, at most 10 pages on a
+ * location's first read and 3 after, so a run of 30 brands makes about 60 calls in about a minute.
+ * A location Google answers with 429 or a server error waits 15 minutes, doubled each time, at
+ * most 6 hours (`review.synced`); the 15-minute loop spreads the retries.
+ *
+ * It runs as one principal (`REVIEWS_AS`, else `META_WEBHOOK_AS`), so the pack's walls decide
+ * whom it reaches. The log holds counts only: never a review's words, a name or a token.
+ */
+export const EVERY_MS = 15 * 60_000
+const GAP_MS = 1_000
+export const FIRST_PAGES = 10
+export const LATER_PAGES = 3
+/** Drafts a run asks for, at most. */
+export const DRAFTS_PER_RUN = 10
+/** A review whose draft failed waits this long before the job tries again. */
+const RETRY_DRAFT_MS = 6 * 60 * 60_000
+
+export interface ReviewsConfig {
+  /** The principal the job runs as. */
+  as: string
+}
+
+/** The job's settings, or undefined when it is off (`GOOGLE_REVIEWS=off`, or no principal). */
+export function reviewsFromEnv(env: NodeJS.ProcessEnv = process.env): ReviewsConfig | undefined {
+  if (env.GOOGLE_REVIEWS === 'off') return undefined
+  const as = env.REVIEWS_AS || env.META_WEBHOOK_AS
+  if (!as) {
+    console.warn('google reviews: off, REVIEWS_AS (or META_WEBHOOK_AS) is not set')
+    return undefined
+  }
+  return { as }
+}
+
+/** A row `account.google_list` answers. */
+interface Linked {
+  brand: string
+  accountId: string
+  tokens: string
+  location: { account: string; id: string; title: string }
+  syncedAt: string | null
+  nextAt: string | null
+  failures: number
+}
+
+/** What one run did, in counts. */
+export interface ReviewsRun {
+  brands: number
+  read: number
+  /** Brands put off by an earlier failure. */
+  waiting: number
+  added: number
+  changed: number
+  /** Reviews Google gave that the pack cannot keep (no stars). */
+  skipped: number
+  failed: number
+  drafted: number
+  stopped: 'budget' | 'down' | null
+}
+
+export interface ReviewsOptions {
+  sleep?: (ms: number) => Promise<void>
+  gapMs?: number
+}
+
+export function reviewsJob(
+  core: CoreDeps,
+  google: GoogleApp,
+  config: ReviewsConfig,
+  drafter: ReviewDrafter | undefined,
+  opts: ReviewsOptions = {},
+) {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
+  const gapMs = opts.gapMs ?? GAP_MS
+  const who = { authorization: undefined, as: config.as }
+  const access = googleAccess(core, google)
+  let running = false
+  /** Reviews whose draft failed, with when they may be tried again. */
+  const tried = new Map<string, number>()
+  let called = false
+
+  const move = (op: string, input: Record<string, unknown>) =>
+    call(core, { authorization: undefined, as: config.as, internal: true, pack: PACK, op, input })
+
+  /** Spaces Google calls `gapMs` apart. */
+  async function paced<T>(fn: () => Promise<T>) {
+    if (called) await sleep(gapMs)
+    called = true
+    return fn()
+  }
+
+  /** One location: its pages until a stored one, then how it ended. */
+  async function readOne(row: Linked, counts: ReviewsRun) {
+    // As `account.read` answers it: the job's principal reaches the brand.
+    const account: Account = {
+      accountId: row.accountId,
+      username: '',
+      tokens: row.tokens,
+      details: { location: row.location },
+    }
+    const base = { brand: row.brand, location: row.location.id }
+    try {
+      // The job runs as its own principal: `access` keeps a refresh through `account.retoken`.
+      const token = await access(who, row.brand, account)
+      let page: string | null = null
+      let total: number | null = null
+      let average: number | null = null
+      const most = row.syncedAt ? LATER_PAGES : FIRST_PAGES
+      for (let i = 0; i < most; i++) {
+        const got = await paced(() => google.reviews(token, row.location, page))
+        if (i === 0) {
+          total = got.total
+          average = got.average
+        }
+        counts.skipped += got.skipped
+        const kept = got.reviews.length
+          ? ((await move('review.upsert', {
+              ...base,
+              items: got.reviews satisfies GoogleReview[],
+            })) as {
+              new: boolean
+            }[])
+          : []
+        for (const k of kept) {
+          if (k.new) counts.added++
+          else counts.changed++
+        }
+        // A review stored unchanged on this page: every older review is stored too.
+        if (kept.length < got.reviews.length || !got.next) break
+        page = got.next
+      }
+      await move('review.synced', { ...base, ok: true, error: null, total, average })
+      counts.read++
+    } catch (err) {
+      counts.failed++
+      const code = codeOf(err)
+      console.error(
+        'google reviews: a location did not read',
+        code,
+        err instanceof GoogleError ? err.status : '',
+      )
+      await move('review.synced', {
+        ...base,
+        ok: false,
+        error: code,
+        total: null,
+        average: null,
+      }).catch((e: unknown) => console.error('google reviews: not recorded', (e as Error).message))
+    }
+  }
+
+  async function drafts(counts: ReviewsRun) {
+    if (!drafter) return
+    const due = (await move('review.draft_due', { limit: 50 })) as (DraftInput & {
+      brand: string
+      id: string
+    })[]
+    const now = core.now().getTime()
+    let asked = 0
+    for (const d of due) {
+      if (asked === DRAFTS_PER_RUN) break
+      const key = `${d.brand}/${d.id}`
+      if ((tried.get(key) ?? 0) > now) continue
+      asked++
+      const out = await drafter.write(d)
+      if (out === 'budget' || out === 'down') {
+        counts.stopped = out
+        break
+      }
+      if (out === 'malformed') {
+        tried.set(key, now + RETRY_DRAFT_MS)
+        continue
+      }
+      try {
+        await move('review.draft_add', { brand: d.brand, id: d.id, text: out.text, cost: out.cost })
+        counts.drafted++
+        tried.delete(key)
+      } catch (err) {
+        tried.set(key, now + RETRY_DRAFT_MS)
+        console.error('google reviews: a draft was not kept', (err as Error).message)
+      }
+    }
+  }
+
+  async function run(): Promise<ReviewsRun> {
+    const counts: ReviewsRun = {
+      brands: 0,
+      read: 0,
+      waiting: 0,
+      added: 0,
+      changed: 0,
+      skipped: 0,
+      failed: 0,
+      drafted: 0,
+      stopped: null,
+    }
+    called = false
+    const rows = (await move('account.google_list', {})) as Linked[]
+    counts.brands = rows.length
+    const now = core.now().getTime()
+    for (const row of rows) {
+      if (row.nextAt && Date.parse(row.nextAt) > now) {
+        counts.waiting++
+        continue
+      }
+      await readOne(row, counts)
+    }
+    await drafts(counts).catch((err: unknown) =>
+      console.error('google reviews: drafts failed', (err as Error).message),
+    )
+    return counts
+  }
+
+  return {
+    /** One run, unless one is on its way (then null). */
+    async once(): Promise<ReviewsRun | null> {
+      if (running) return null
+      running = true
+      try {
+        const counts = await run()
+        if (counts.brands > 0) console.info('google reviews:', JSON.stringify(counts))
+        return counts
+      } catch (err) {
+        console.error('google reviews: the run failed', (err as Error).message)
+        return null
+      } finally {
+        running = false
+      }
+    },
+  }
+}
+
+/** The loop: a first run soon after the start, then one every 15 minutes. Answers a stop. */
+export function startReviews(job: ReturnType<typeof reviewsJob>) {
+  const first = setTimeout(() => void job.once(), 60_000)
+  first.unref()
+  const timer = setInterval(() => void job.once(), EVERY_MS)
+  timer.unref()
+  return () => {
+    clearTimeout(first)
+    clearInterval(timer)
+  }
+}

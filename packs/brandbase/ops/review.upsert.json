@@ -1,0 +1,93 @@
+{
+  "name": "review.upsert",
+  "description": "Keeps a page of a location's reviews as Google lists them, only while the brand links that location: a review new here or changed on Google (its words, stars, time or the reply) is written and answered, with new true for one not stored before; one stored unchanged is left and not answered. Internal: the reviews job, as REVIEWS_AS.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "location", "items"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "location": {
+        "type": "string",
+        "pattern": "^[0-9]{1,40}$"
+      },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "stars",
+            "author",
+            "anonymous",
+            "text",
+            "createdAt",
+            "updatedAt",
+            "replyText",
+            "replyAt",
+            "replyState"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_=.-]{1,400}$"
+            },
+            "stars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "author": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "anonymous": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "createdAt": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+            },
+            "updatedAt": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+            },
+            "replyText": {
+              "type": ["string", "null"],
+              "maxLength": 10000
+            },
+            "replyAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "replyState": {
+              "enum": ["PENDING", "REJECTED", "APPROVED", null]
+            }
+          }
+        }
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "many",
+  "sql": "insert into brandbase.reviews as r (brand_id, review_id, location, stars, author, anonymous, text, created_at, updated_at, reply_text, reply_at, reply_state, synced_at) select :brand, x.id, :location, x.stars, x.author, x.anonymous, x.text, x.\"createdAt\"::timestamptz, x.\"updatedAt\"::timestamptz, x.\"replyText\", x.\"replyAt\"::timestamptz, x.\"replyState\", :now::timestamptz from jsonb_to_recordset(:items::jsonb) as x (id text, stars int, author text, anonymous boolean, text text, \"createdAt\" text, \"updatedAt\" text, \"replyText\" text, \"replyAt\" text, \"replyState\" text) where exists (select 1 from brandbase.accounts a where a.brand_id = :brand and a.platform = 'google' and a.details -> 'location' ->> 'id' = :location) on conflict (brand_id, review_id) do update set location = excluded.location, stars = excluded.stars, author = excluded.author, anonymous = excluded.anonymous, text = excluded.text, created_at = excluded.created_at, updated_at = excluded.updated_at, reply_text = excluded.reply_text, reply_at = excluded.reply_at, reply_state = excluded.reply_state, synced_at = excluded.synced_at where r.updated_at is distinct from excluded.updated_at or r.reply_text is distinct from excluded.reply_text or r.reply_state is distinct from excluded.reply_state or r.stars is distinct from excluded.stars or r.text is distinct from excluded.text or r.location is distinct from excluded.location returning jsonb_build_object('id', r.review_id, 'new', r.xmax = 0) as result"
+}

@@ -1,0 +1,7 @@
+{
+  "id": "review.reply_pace",
+  "sql": "select not exists (select 1 from brandbase.review_replies j where j.brand_id = :brand and j.review_id <> :id and j.status <> 'failed' and j.claimed_at > :now::timestamptz - interval '6 seconds') as ok",
+  "status": 409,
+  "code": "REVIEW_PACE",
+  "message": "Google takes one reply every few seconds for a profile. Try again in a moment"
+}

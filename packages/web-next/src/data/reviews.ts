@@ -31,6 +31,8 @@ export interface Review {
   drafts: string[]
   /** The brand's reply on Google, for a posted review. */
   reply?: { text: string; minutes: number }
+  /** On the core: the last Post reply, when it did not finish (failed: its reason code). */
+  job?: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string }
 }
 
 const H = 60

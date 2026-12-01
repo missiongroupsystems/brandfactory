@@ -1,0 +1,39 @@
+{
+  "name": "review.synced",
+  "description": "Records how a read of a brand's location ended: a good read keeps its time and Google's own count and mean rating; a failure keeps its short code and puts the next try off, 15 minutes after the first failure, doubled each time, at most 6 hours. Only while the brand links that location. Internal: the reviews job.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "location", "ok", "error", "total", "average"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "location": {
+        "type": "string",
+        "pattern": "^[0-9]{1,40}$"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "error": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Z0-9_]{1,40}$"
+      },
+      "total": {
+        "type": ["integer", "null"],
+        "minimum": 0
+      },
+      "average": {
+        "type": ["number", "null"],
+        "minimum": 0,
+        "maximum": 5
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "many",
+  "sql": "insert into brandbase.review_syncs as s (brand_id, location, synced_at, total, average, error, failures, next_at, updated_at) select :brand, :location, case when :ok::boolean then :now::timestamptz end, :total::int, :average::numeric, :error, case when :ok::boolean then 0 else 1 end, case when :ok::boolean then null else :now::timestamptz + interval '15 minutes' end, :now::timestamptz where exists (select 1 from brandbase.accounts a where a.brand_id = :brand and a.platform = 'google' and a.details -> 'location' ->> 'id' = :location) on conflict (brand_id) do update set location = excluded.location, synced_at = case when :ok::boolean then excluded.synced_at when s.location = excluded.location then s.synced_at end, total = case when :ok::boolean then excluded.total when s.location = excluded.location then s.total end, average = case when :ok::boolean then excluded.average when s.location = excluded.location then s.average end, error = excluded.error, failures = case when :ok::boolean then 0 when s.location = excluded.location then s.failures + 1 else 1 end, next_at = case when :ok::boolean then null else :now::timestamptz + interval '15 minutes' * least(power(2, case when s.location = excluded.location then s.failures else 0 end), 24) end, updated_at = excluded.updated_at returning jsonb_build_object('failures', s.failures, 'nextAt', brandbase.iso(s.next_at)) as result"
+}

@@ -1,3 +1,4 @@
+import { googleApp } from './google'
 import { type MakeApp } from './make'
 import { metaApp } from './meta'
 import { type MetaHooks } from './meta-webhooks'
@@ -9,6 +10,7 @@ import { type Platforms } from './routes'
 const GROUPS = {
   Pinterest: ['PINTEREST_APP_ID', 'PINTEREST_APP_SECRET', 'PINTEREST_REDIRECT_URL'],
   TikTok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET', 'TIKTOK_REDIRECT_URL'],
+  Google: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URL'],
 } as const
 
 /**
@@ -43,6 +45,12 @@ export function platformsFromEnv(env: NodeJS.ProcessEnv = process.env): Platform
   }
   if (env.META_REDIRECT_URL && !/^https:\/\//.test(env.META_REDIRECT_URL)) {
     problems.push('META_REDIRECT_URL: an https address')
+  }
+  if (
+    env.GOOGLE_REDIRECT_URL &&
+    !/^https:\/\/[^/]+\/connect\/google$/.test(env.GOOGLE_REDIRECT_URL)
+  ) {
+    problems.push("GOOGLE_REDIRECT_URL: the web app's https address of /connect/google")
   }
   for (const [name, keys] of Object.entries(GROUPS)) {
     if (!keys.some((k) => env[k])) continue
@@ -98,6 +106,14 @@ export function platformsFromEnv(env: NodeJS.ProcessEnv = process.env): Platform
           // On unless "off": Meta may send no webhook while the app is in Development mode.
           pollDms: env.META_POLL_DMS !== 'off',
         } satisfies MetaHooks)
+      : undefined,
+    google: env.GOOGLE_CLIENT_ID
+      ? googleApp({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          redirectUrl: env.GOOGLE_REDIRECT_URL!,
+          masterKey: masterKey!,
+        })
       : undefined,
     tiktok: env.TIKTOK_CLIENT_KEY
       ? tiktokApp({

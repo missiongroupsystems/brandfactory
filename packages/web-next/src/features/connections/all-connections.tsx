@@ -8,6 +8,7 @@ import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
 import { ConnectSheet, SourceMark } from './connect-sheet'
+import { GoogleAll } from './google-all'
 import { usePinterestAccounts } from './connections-store'
 import { NotAvailable, notAvailable, reasonOf } from './not-available'
 import {
@@ -118,6 +119,8 @@ export function AllConnections() {
           </p>
         )}
       </section>
+      {/* Google Business Profile, on the core: one sign-in, then each brand's location. */}
+      {remote && <GoogleAll />}
       {asking && (
         <ReplaceDialog
           brands={replaced(rows)}
@@ -148,7 +151,11 @@ export function ReplaceDialog({
   brands,
   onCancel,
   onConfirm,
+  title: heading = 'Replace Pinterest?',
+  lead = 'A different account clears their boards.',
 }: {
+  title?: string
+  lead?: string
   brands: BrandAccount[]
   onCancel: () => void
   onConfirm: () => void
@@ -205,9 +212,9 @@ export function ReplaceDialog({
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={title} className="text-[19px] font-medium tracking-[-0.02em]">
-            Replace Pinterest?
+            {heading}
           </h2>
-          <p className="text-[13.5px] text-ink-3">A different account clears their boards.</p>
+          <p className="text-[13.5px] text-ink-3">{lead}</p>
         </div>
         <ul aria-label="Brands" className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1">
           {brands.map((b) => (

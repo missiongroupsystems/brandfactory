@@ -1,0 +1,63 @@
+{
+  "name": "review.reply_done",
+  "description": "What came of a claimed Post reply: sent keeps Google's reply on the review (its words, time and moderation state); failed keeps a short reason code and the words as typed, for a Retry. Only a reply on its way changes. Internal: packages/connect.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "status", "reason", "reply"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_=.-]{1,400}$"
+      },
+      "status": {
+        "enum": ["sent", "failed"]
+      },
+      "reason": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Z0-9_]{1,40}$"
+      },
+      "reply": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "at", "state"],
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "enum": ["PENDING", "REJECTED", "APPROVED", null]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "before": ["brand.reachable", "review.found"],
+  "internal": true,
+  "returns": "many",
+  "sql": "with j as (update brandbase.review_replies j set status = :status, reason = :reason, updated_at = :now::timestamptz where j.brand_id = :brand and j.review_id = :id and j.status = 'sending' returning j.*), r as (update brandbase.reviews r set reply_text = coalesce(:reply::jsonb ->> 'text', j.text), reply_at = coalesce((:reply::jsonb ->> 'at')::timestamptz, :now::timestamptz), reply_state = :reply::jsonb ->> 'state' from j where j.status = 'sent' and r.brand_id = j.brand_id and r.review_id = j.review_id returning r.review_id) select jsonb_build_object('status', j.status, 'reason', j.reason) as result from j",
+  "secret": ["reply"]
+}

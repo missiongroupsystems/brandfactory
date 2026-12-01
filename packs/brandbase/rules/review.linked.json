@@ -1,0 +1,7 @@
+{
+  "id": "review.linked",
+  "sql": "select exists (select 1 from brandbase.reviews r join brandbase.accounts a on a.brand_id = r.brand_id and a.platform = 'google' and a.details -> 'location' ->> 'id' = r.location where r.brand_id = :brand and r.review_id = :id) as ok",
+  "status": 409,
+  "code": "GOOGLE_NOT_LINKED",
+  "message": "this review's Google Business Profile location is not linked to the brand now"
+}

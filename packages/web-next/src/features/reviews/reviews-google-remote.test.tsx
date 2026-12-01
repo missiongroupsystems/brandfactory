@@ -1,0 +1,214 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { BrandProvider } from '@/features/schedule/posts-store'
+import type * as Remote from '@/lib/remote'
+
+import { ReviewsPage } from './reviews-page'
+import { resetReviews } from './reviews-store'
+
+// On the core, through the real `request()` and the web app's route table: only the network
+// (`fetch`) is a stand-in, so a route `core-routes.ts` does not send to the server fails here.
+vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_CORE_URL = 'https://core.test'
+})
+const server = vi.hoisted(() => ({ drafts: true }))
+vi.mock('@/lib/remote', async (original) => ({
+  ...(await original<typeof Remote>()),
+  // The server says Google is set up, and its AI drafts when the test says so.
+  platformOn: (p: string) => p === 'gbp' || (p === 'reviewDrafts' && server.drafts),
+  onState: () => () => undefined,
+  onAccount: () => () => undefined,
+}))
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/reviews',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}))
+window.matchMedia = ((query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }) as unknown as MediaQueryList) as typeof window.matchMedia
+
+type Answer = { status?: number; body: unknown }
+let answers: Record<string, Answer | Answer[]> = {}
+const sent: Array<{ method: string; url: string; body: unknown }> = []
+
+const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  const method = init?.method ?? 'GET'
+  sent.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+  const key = `${method} ${url}`
+  const got = answers[key]
+  const answer = Array.isArray(got) ? got.shift() : got
+  if (!answer) throw new Error(`unexpected request ${key}`)
+  return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 })
+})
+
+const LIST = 'POST https://core.test/ops/brandbase/review.list'
+const review = (id: string, extra: object = {}) => ({
+  id,
+  author: 'Wei Ling Ong',
+  anonymous: false,
+  stars: 2,
+  text: 'Cold pasta on a Friday.',
+  createdAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+  updatedAt: new Date().toISOString(),
+  reply: null,
+  draft: null,
+  job: null,
+  ...extra,
+})
+const list = (reviews: unknown[], linked = true) => ({
+  body: { linked, location: linked ? 'Casa Vostra Orchard' : null, sync: null, reviews },
+})
+
+beforeEach(() => {
+  localStorage.setItem('brandbase.session', JSON.stringify({ access: 'member' }))
+  vi.stubGlobal('fetch', fetchMock)
+  server.drafts = true
+  sent.length = 0
+  answers = {}
+  resetReviews()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const page = () =>
+  render(
+    <BrandProvider>
+      <ReviewsPage />
+    </BrandProvider>,
+  )
+
+describe('Reviews on the core', () => {
+  it('reads the brand’s reviews as the core’s move, and leads a brand with no location to Connections', async () => {
+    answers[LIST] = list([], false)
+    page()
+    const link = await screen.findByRole('link', { name: 'Open Connections' })
+    expect(
+      screen.getByRole('heading', { name: 'Connect Google Business Profile' }),
+    ).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', '/brand/connections')
+    expect(sent[0]).toMatchObject({
+      method: 'POST',
+      url: 'https://core.test/ops/brandbase/review.list',
+      body: { brand: 'casa-vostra' },
+    })
+    expect(screen.queryByRole('button', { name: 'Post reply' })).not.toBeInTheDocument()
+  })
+
+  it('says a linked brand with no reviews yet is waiting for Google, not broken', async () => {
+    answers[LIST] = list([])
+    page()
+    expect(
+      await screen.findByText('New Google reviews show here within 15 minutes.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
+  })
+
+  it('posts a reply through the server and shows it as Google has it', async () => {
+    answers[LIST] = list([review('r1', { draft: { text: 'Wei Ling, we are sorry.', n: 1 } })])
+    answers['POST https://core.test/brands/casa-vostra/reviews/r1/reply'] = {
+      body: {
+        status: 'sent',
+        reply: { text: 'Wei Ling, we are sorry.', at: null, state: 'PENDING' },
+      },
+    }
+    page()
+    const pane = await screen.findByRole('article')
+    expect(within(pane).getByRole('textbox')).toHaveValue('Wei Ling, we are sorry.')
+    fireEvent.click(within(pane).getByRole('button', { name: 'Post reply' }))
+    expect(await within(pane).findByText('Posted on Google')).toBeInTheDocument()
+    expect(sent.at(-1)).toEqual({
+      method: 'POST',
+      url: 'https://core.test/brands/casa-vostra/reviews/r1/reply',
+      body: { text: 'Wei Ling, we are sorry.' },
+    })
+  })
+
+  it('a reply Google refuses shows the reason and Retry, and Retry posts it', async () => {
+    answers[LIST] = list([review('r1', { draft: { text: 'Sorry.', n: 1 } })])
+    answers['POST https://core.test/brands/casa-vostra/reviews/r1/reply'] = [
+      {
+        status: 502,
+        body: { code: 'GOOGLE_REFUSED', message: 'Google refused access to this profile' },
+      },
+      { body: { status: 'sent', reply: { text: 'Sorry.', at: null, state: 'PENDING' } } },
+    ]
+    page()
+    const pane = await screen.findByRole('article')
+    fireEvent.click(within(pane).getByRole('button', { name: 'Post reply' }))
+    expect(await within(pane).findByRole('alert')).toHaveTextContent(
+      'Google refused access to this profile.',
+    )
+    fireEvent.click(within(pane).getByRole('button', { name: 'Retry' }))
+    expect(await within(pane).findByText('Posted on Google')).toBeInTheDocument()
+  })
+
+  it('shows the reason a reply failed before this visit, with its words kept', async () => {
+    answers[LIST] = list([
+      review('r1', { job: { status: 'failed', reason: 'GOOGLE_LIMITED', text: 'Thanks!' } }),
+    ])
+    page()
+    const pane = await screen.findByRole('article')
+    expect(within(pane).getByRole('textbox')).toHaveValue('Thanks!')
+    expect(within(pane).getByRole('alert')).toHaveTextContent('Google was busy.')
+    expect(within(pane).getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('Draft reply asks the server for a draft in the brand’s voice', async () => {
+    answers[LIST] = list([review('r1')])
+    answers['POST https://core.test/brands/casa-vostra/reviews/r1/draft'] = {
+      body: { text: 'Wei Ling, grazie.', n: 1 },
+    }
+    page()
+    const pane = await screen.findByRole('article')
+    fireEvent.click(within(pane).getByRole('button', { name: 'Draft reply' }))
+    await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Wei Ling, grazie.'))
+    expect(sent.at(-1)).toMatchObject({
+      method: 'POST',
+      url: 'https://core.test/brands/casa-vostra/reviews/r1/draft',
+    })
+  })
+
+  it('offers no AI draft when the server has none set up, and the team writes its own', async () => {
+    server.drafts = false
+    answers[LIST] = list([review('r1')])
+    page()
+    const pane = await screen.findByRole('article')
+    expect(within(pane).queryByRole('button', { name: 'Draft reply' })).not.toBeInTheDocument()
+    expect(within(pane).getByRole('textbox')).toHaveAttribute('placeholder', 'Write a reply')
+    expect(within(pane).getByRole('button', { name: 'Post reply' })).toBeDisabled()
+    act(() => {
+      fireEvent.change(within(pane).getByRole('textbox'), { target: { value: 'Thank you.' } })
+    })
+    expect(within(pane).getByRole('button', { name: 'Post reply' })).toBeEnabled()
+    expect(within(pane).queryByRole('button', { name: 'Regenerate' })).not.toBeInTheDocument()
+  })
+
+  it('an edit opens the posted reply in the box, and Post replaces it', async () => {
+    answers[LIST] = list([
+      review('r1', { reply: { text: 'Thanks.', at: new Date().toISOString(), state: 'APPROVED' } }),
+    ])
+    answers['POST https://core.test/brands/casa-vostra/reviews/r1/reply'] = {
+      body: { status: 'sent', reply: { text: 'Thanks, Wei Ling.', at: null, state: 'PENDING' } },
+    }
+    page()
+    fireEvent.click(await screen.findByRole('button', { name: /Posted/ }))
+    const pane = await screen.findByRole('article')
+    fireEvent.click(within(pane).getByRole('button', { name: 'Edit the reply to Wei Ling Ong' }))
+    const box = within(pane).getByRole('textbox')
+    expect(box).toHaveValue('Thanks.')
+    fireEvent.change(box, { target: { value: 'Thanks, Wei Ling.' } })
+    fireEvent.click(within(pane).getByRole('button', { name: 'Post reply' }))
+    await waitFor(() =>
+      expect(screen.getByRole('article')).toHaveTextContent('Posted on Google· Just now'),
+    )
+    expect(screen.getByRole('article')).toHaveTextContent('Thanks, Wei Ling.')
+    expect(sent.at(-1)?.body).toEqual({ text: 'Thanks, Wei Ling.' })
+  })
+})
