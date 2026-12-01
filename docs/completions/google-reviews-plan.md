@@ -70,6 +70,6 @@ OpenRouter call: every test uses a fake.
    the moves' tests; web tests through `request()` and `ACCOUNT_ROUTES`. Playwright screenshots at
    1440x900, Pixel 7 (Chromium) and iPhone 15 (WebKit). Fresh reviews of the whole diff until one
    pass is clean.
-8. Changelog 2.84.0; the completion document is `google-reviews-phases-1-to-2.md`, and the
+8. Changelog 2.85.0; the completion document is `google-reviews-phases-1-to-2.md`, and the
    proposal and this plan move beside it.
 

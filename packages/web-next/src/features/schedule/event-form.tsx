@@ -20,23 +20,11 @@ import {
   useTeamEvents,
   type TeamEventFields,
 } from './team-events'
+import { TimeField } from './time-field'
+import { endAfter } from './time-model'
 
-const SELECT =
-  'h-8 cursor-pointer appearance-none rounded-full bg-surface px-3 text-[12.5px] font-medium tabular-nums outline-none transition-colors hover:bg-paper focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:h-10 max-md:px-4 max-md:text-[16px]'
 const INPUT =
   'h-9 w-full rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:h-11 max-md:text-[16px]'
-/** The times an event starts or ends at: every half hour of the day. */
-const TIMES = Array.from(
-  { length: 48 },
-  (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`,
-)
-/** An hour after a time, "HH:MM", at most 23:59: on any minute, not only the half hours. */
-function hourAfter(t: string): string {
-  const [h, m] = t.split(':').map(Number) as [number, number]
-  const at = Math.min(h * 60 + m + 60, 23 * 60 + 59)
-  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
-}
-
 /**
  * The editor of the team's own events, mounted once on the calendar: "+ New" opens it empty, an
  * event of the team's opens it filled. A dialog on a wide screen, a sheet on a phone.
@@ -132,34 +120,39 @@ export function Dialog({
     }
   }, [])
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[16vh]">
-      <button
-        type="button"
-        aria-label="Close"
-        tabIndex={-1}
-        onClick={onClose}
-        className="bb-fade absolute inset-0 bg-ink/20"
-      />
-      <div
-        ref={box}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="bb-menu relative flex w-[400px] flex-col gap-4 rounded-[16px] bg-page p-5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-[14px] font-medium">{title}</span>
-          <button
-            ref={shut}
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="-mr-2 flex size-8 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
-          >
-            <CloseIcon size={11} />
-          </button>
+    // The frame scrolls when what the dialog holds is taller than the window (a short laptop, the
+    // Time card open), so its last button stays in reach. The press-to-close layer is inside what
+    // scrolls, not fixed, so a wheel over it scrolls the frame too.
+    <div className="fixed inset-0 z-50 overflow-y-auto">
+      <div className="relative flex min-h-full items-start justify-center pt-[16vh] pb-6">
+        <button
+          type="button"
+          aria-label="Close"
+          tabIndex={-1}
+          onClick={onClose}
+          className="bb-fade absolute inset-0 bg-ink/20"
+        />
+        <div
+          ref={box}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          className="bb-menu relative flex w-[400px] flex-col gap-4 rounded-[16px] bg-page p-5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-medium">{title}</span>
+            <button
+              ref={shut}
+              type="button"
+              aria-label="Close"
+              onClick={onClose}
+              className="-mr-2 flex size-8 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
+            >
+              <CloseIcon size={11} />
+            </button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
     </div>,
     document.body,
@@ -188,6 +181,8 @@ export function EventForm({
     if (!editing) name.current?.focus({ preventScroll: true })
   }, [editing])
   const ready = draft.name.trim() !== ''
+  // An event over several days may end at an hour earlier than it started.
+  const overnight = several && draft.lastDay > draft.day
   const edit = (fields: Partial<TeamEventFields>) => setDraft((d) => ({ ...d, ...fields }))
   const free = () => ({})
   // In the all-brands view, or for another brand's event, the form says whose.
@@ -199,7 +194,7 @@ export function EventForm({
    */
   const fit = (d: TeamEventFields): TeamEventFields =>
     d.lastDay === d.day && d.start && d.end && d.end <= d.start
-      ? { ...d, end: hourAfter(d.start) }
+      ? { ...d, end: endAfter(d.start) }
       : d
   return (
     <form
@@ -289,51 +284,9 @@ export function EventForm({
             </span>
           </>
         )}
-        <span className="text-ink-4">Time</span>
-        <span className="flex items-center gap-2">
-          <select
-            aria-label="Start"
-            value={draft.start ?? ''}
-            onChange={(e) => {
-              const start = e.target.value || null
-              edit({
-                start,
-                // An end the event has stays where the event runs over a night: it may be earlier.
-                end: start
-                  ? draft.end && (draft.end > start || (several && draft.lastDay > draft.day))
-                    ? draft.end
-                    : hourAfter(start)
-                  : null,
-              })
-            }}
-            className={SELECT}
-          >
-            <option value="">All day</option>
-            {[...new Set([...TIMES, ...(draft.start ? [draft.start] : [])])].sort().map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-          {draft.start && (
-            <>
-              <span className="text-ink-4">to</span>
-              <select
-                aria-label="End"
-                value={draft.end ?? ''}
-                onChange={(e) => edit({ end: e.target.value || null })}
-                className={SELECT}
-              >
-                <option value="">No end</option>
-                {/* The end the event has, even off the half hours, is among the choices. */}
-                {[...new Set([...TIMES, ...(draft.end ? [draft.end] : [])])]
-                  .sort()
-                  .filter((t) => t > draft.start! || (several && draft.lastDay > draft.day))
-                  .map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-              </select>
-            </>
-          )}
-        </span>
+        {/* At the top of its row: the card the Time field opens grows under it. */}
+        <span className="flex h-8 items-center self-start text-ink-4 max-md:h-10">Time</span>
+        <TimeField start={draft.start} end={draft.end} overnight={overnight} onChange={edit} />
       </div>
       <div className="flex items-center justify-between pt-1">
         {onDelete ? (
