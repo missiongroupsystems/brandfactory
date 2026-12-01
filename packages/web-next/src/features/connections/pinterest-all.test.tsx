@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PINTEREST_ACCOUNT } from '@/data/brand-kit'
@@ -8,6 +8,7 @@ import { setCalendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
 
 import { CONNECT_DELAY, CONNECTED_HOLD, LEAVE } from './connect-sheet'
+import { setConnectionsAll } from './connections-all'
 import { ConnectionsPage } from './connections-page'
 import { connect, resetConnections } from './connections-store'
 import {
@@ -69,11 +70,14 @@ describe('Connections on All brands, in the demo', () => {
   beforeEach(() => {
     resetConnections()
     resetIdeas()
-    setCalendarPlace({ all: true })
+    setConnectionsAll(true)
     vi.useFakeTimers()
   })
   afterEach(() => {
-    setCalendarPlace({ all: false })
+    // Unmount under fake timers: the page's leave timer must not run in the next test.
+    cleanup()
+    vi.runOnlyPendingTimers()
+    setConnectionsAll(false)
     vi.useRealTimers()
   })
 
@@ -142,5 +146,23 @@ describe('Connections on All brands, in the demo', () => {
       vi.runOnlyPendingTimers()
     })
     expect(screen.getByRole('button', { name: 'Change Pinterest on every brand' })).toHaveFocus()
+  })
+})
+
+describe('Connections of one brand', () => {
+  afterEach(() => {
+    setCalendarPlace({ all: false })
+  })
+
+  it('shows every account of the brand, though the calendar shows all brands', () => {
+    // The calendar's All brands, then a "Connect" link from one brand's post.
+    setCalendarPlace({ all: true })
+    render(
+      <BrandProvider>
+        <Page />
+      </BrandProvider>,
+    )
+    expect(screen.getByText('Instagram')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /on every brand$/ })).toBeNull()
   })
 })

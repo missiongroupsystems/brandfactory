@@ -5,12 +5,15 @@ import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { keepSkipped } from '@/features/connections/pinterest-all'
-import { setCalendarPlace } from '@/features/schedule/calendar-view'
+import { pinterestFlow, setConnectionsAll } from '@/features/connections/connections-all'
 import { useBrand } from '@/features/schedule/posts-store'
 import { loadBrand } from '@/lib/remote'
 
 import { forgetLiveBoard } from './ideas-store'
 import { finishPinterest } from './pinterest'
+
+/** The flow kept for the sign-in does not change while this page shows. */
+const noChange = () => () => {}
 
 /**
  * Where Pinterest sends the browser back after the sign-in. The code goes to the server with the
@@ -25,6 +28,12 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
     code && state ? null : 'Pinterest was not connected.',
   )
   const sent = React.useRef(false)
+  // A failed Connect on All brands leads back to Connections, not to one brand's moodboard.
+  const fromAll = React.useSyncExternalStore(
+    noChange,
+    () => pinterestFlow() === 'all',
+    () => false,
+  )
 
   React.useEffect(() => {
     // Once only: a code works one time, and React runs effects twice in development.
@@ -44,7 +53,7 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
         (done) => {
           if ('brandIds' in done) {
             keepSkipped(done.skipped)
-            setCalendarPlace({ all: true })
+            setConnectionsAll(true)
             router.replace('/brand/connections')
             return
           }
@@ -67,9 +76,19 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
       {error ? (
         <>
           <p className="text-[14px] text-ink-2">{error}</p>
-          <Link href="/ideate" className="text-[13px] font-medium underline">
-            Back to the moodboard
-          </Link>
+          {fromAll ? (
+            <Link
+              href="/brand/connections"
+              onClick={() => setConnectionsAll(true)}
+              className="text-[13px] font-medium underline"
+            >
+              Back to Connections
+            </Link>
+          ) : (
+            <Link href="/ideate" className="text-[13px] font-medium underline">
+              Back to the moodboard
+            </Link>
+          )}
         </>
       ) : (
         <p className="text-[14px] text-ink-4">Connecting Pinterest…</p>

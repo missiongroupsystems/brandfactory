@@ -1,6 +1,11 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  connectionsAll,
+  keepPinterestFlow,
+  setConnectionsAll,
+} from '@/features/connections/connections-all'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
@@ -23,6 +28,11 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('the return from Pinterest', () => {
+  afterEach(() => {
+    setConnectionsAll(false)
+    keepPinterestFlow('brand')
+  })
+
   it('ends the server’s words with a full stop, and links back to the moodboard', async () => {
     render(
       <BrandProvider>
@@ -47,5 +57,19 @@ describe('the return from Pinterest', () => {
       </BrandProvider>,
     )
     expect(screen.getByText('Pinterest was not connected.')).toBeVisible()
+  })
+
+  it('leads back to Connections on All brands when a Connect on All brands fails', async () => {
+    // The person cancels at Pinterest: no code comes back.
+    keepPinterestFlow('all')
+    render(
+      <BrandProvider>
+        <PinterestReturn code={null} state={null} />
+      </BrandProvider>,
+    )
+    const back = await screen.findByRole('link', { name: 'Back to Connections' })
+    expect(back).toHaveAttribute('href', '/brand/connections')
+    back.click()
+    expect(connectionsAll()).toBe(true)
   })
 })

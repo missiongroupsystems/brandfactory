@@ -6,6 +6,7 @@
 
 import type { BrandId } from '@/data/brands'
 import type { Board, Reference } from '@/data/ideas'
+import { keepPinterestFlow } from '@/features/connections/connections-all'
 import { request } from '@/lib/remote'
 
 export interface PinterestSetup {
@@ -60,6 +61,7 @@ export const knownSetup = (brandId: BrandId) => setups.get(brandId)
 /** Sends the browser to Pinterest; it comes back to `/connect/pinterest`. */
 export async function startPinterest(brandId: BrandId) {
   const { url } = await request<{ url: string }>('POST', `/brands/${brandId}/pinterest/connect`)
+  keepPinterestFlow('brand')
   window.location.assign(url)
 }
 
