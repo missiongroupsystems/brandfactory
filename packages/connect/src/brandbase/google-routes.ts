@@ -443,8 +443,8 @@ export function googleRoutes(
         } finally {
           drafting.delete(key)
         }
-        if (out === 'budget' || out === 'unreached') {
-          // Nothing was asked: the press does not count.
+        // Nothing was asked of the model, or no answer came: the press does not use up an ask.
+        if (out === 'budget' || out === 'unreached' || out === 'down') {
           asks.counts.set(key, asked)
         }
         if (out === 'unreached') {

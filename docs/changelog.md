@@ -208,7 +208,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   loadout step's principal, a brand outside the ledger's reach, the cap per review's wording, a
   sign-in to renew read every 15 minutes, and one review id in two brands; the third found four
   low items (a draft for a review no longer linked, a reply left "sending", two reads that
-  failed and read as a cap, a log line); each is fixed.
+  failed and read as a cap, a log line); the fourth found a first read left part way, a reply
+  marked sent on old words, an ask spent with no answer and the job's list filled by failed
+  drafts; each is fixed.
 - **Gate.** 2254 tests by count: 1909 pass, 337 skipped without a Postgres server.
 
 ## 2.83.0 — 2026-12-01

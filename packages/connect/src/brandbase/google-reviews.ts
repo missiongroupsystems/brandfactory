@@ -137,8 +137,9 @@ export function reviewsJob(
           if (k.new) counts.added++
           else counts.changed++
         }
-        // A review stored unchanged on this page: every older review is stored too.
-        if (kept.length < got.reviews.length || !got.next) break
+        // A review stored unchanged on this page: every older review is stored too. Not on a
+        // first read, which may have stopped part way before: it goes on to its last page.
+        if ((row.syncedAt && kept.length < got.reviews.length) || !got.next) break
         page = got.next
       }
       await move('review.synced', { ...base, ok: true, error: null, total, average })
@@ -163,11 +164,16 @@ export function reviewsJob(
 
   async function drafts(counts: ReviewsRun) {
     if (!drafter) return
-    const due = (await move('review.draft_due', { limit: 50 })) as (DraftInput & {
+    const now = core.now().getTime()
+    // Reviews whose draft failed a moment ago are left out, so they cannot fill the list.
+    const skip = [...tried].filter(([, until]) => until > now).map(([key]) => key)
+    const due = (await move('review.draft_due', {
+      limit: 50,
+      skip: skip.slice(0, 500),
+    })) as (DraftInput & {
       brand: string
       id: string
     })[]
-    const now = core.now().getTime()
     let asked = 0
     for (const d of due) {
       if (asked === DRAFTS_PER_RUN) break

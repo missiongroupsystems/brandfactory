@@ -753,7 +753,8 @@
         {
           "call": "review.draft_due",
           "input": {
-            "limit": 5
+            "limit": 5,
+            "skip": []
           },
           "as": "stranger",
           "expect": {
@@ -1225,7 +1226,7 @@
       ]
     },
     {
-      "name": "a claim left on its way is sent once Google shows the reply, and only after two minutes",
+      "name": "a claim left on its way is sent once Google shows that reply in its words, and only after two minutes",
       "steps": [
         {
           "call": "account.link",
@@ -1300,6 +1301,46 @@
             ]
           },
           "now": "2026-10-06T04:01:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "job": {
+                    "status": "sending"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:02:00Z",
+                "replyText": "An older reply",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:02:10Z"
         },
         {
           "call": "review.list",
@@ -1776,7 +1817,8 @@
         {
           "call": "review.draft_due",
           "input": {
-            "limit": 10
+            "limit": 10,
+            "skip": []
           },
           "expect": {
             "result": [
@@ -1791,6 +1833,16 @@
                 "text": "Lovely pasta."
               }
             ]
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": ["casa/r1"]
+          },
+          "expect": {
+            "length": 0
           }
         },
         {
@@ -1825,7 +1877,8 @@
         {
           "call": "review.draft_due",
           "input": {
-            "limit": 10
+            "limit": 10,
+            "skip": []
           },
           "expect": {
             "length": 0
@@ -1982,7 +2035,8 @@
         {
           "call": "review.draft_due",
           "input": {
-            "limit": 10
+            "limit": 10,
+            "skip": []
           },
           "expect": {
             "length": 0

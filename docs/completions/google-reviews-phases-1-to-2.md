@@ -187,7 +187,12 @@ fresh review found no high or medium item, and four low ones: a draft could be a
 of a location no longer linked (`review.voice` now asks `review.linked`); a reply Google took whose
 record failed stayed "sending" (the next read marks it sent once Google shows the reply); a reach
 or ledger read that failed read as "not set up" or "used up" (both now say to try again); and one
-log line wrote a whole error. Each is fixed, with tests.
+log line wrote a whole error. Each is fixed, with tests. A fourth review found one medium item, a
+first read that stopped part way was never finished (a first read now goes on to its last page
+until one read succeeds), and three low ones: a reply left "sending" was marked sent when Google
+still showed the old reply (now only when Google's words are the claimed words); a press that
+reached no AI used up an ask; and drafts that failed a moment ago could fill the job's list (they
+are now left out). Each is fixed, with tests.
 
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.
