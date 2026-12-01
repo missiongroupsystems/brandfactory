@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.82.1** — 2026-12-01 — `claude/clever-sagan-fyed6e`: Connect on All brands failed in production with "No move on the core for POST /pinterest/connect-all": the web app's list of account routes (`core-routes.ts`) did not name the new route. Added, with a test that fails without it. No pack or server change. TESTCOUNT
+- **2.82.1** — 2026-12-01 — `claude/clever-sagan-fyed6e`: Connect on All brands failed in production with "No move on the core for POST /pinterest/connect-all": the web app's list of account routes (`core-routes.ts`) did not name the new route. Added, with a test that fails without it. No pack or server change. 2093 tests by count: 1780 pass, 313 skipped without a Postgres server.
 - **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
 - **2.81.1** — 2026-11-30 — `fix/visual-pass`: a visual pass of Schedule, Ideas, Creators, the brand page, Feed, Inbox and Connections at 1440 and 1024 px, on a Pixel 7 and an iPhone 15. Eight small fixes: the Inbox on a phone opens on its list (a message the person opened stays open), a moodboard pin's and an idea card's last line wraps instead of cutting the day, the engagement's Brand menu has the app's chevron, the Creators filters on a phone are as wide as their text, one logo alone has no main-logo ring, the all-brands day view's events are as wide as their name, the calendar link ends in an ellipsis, and Delete lines up with the form. No pack or server change. 2073 tests by count: 1761 pass, 312 skipped without a Postgres server.
 - **2.81.0** — 2026-11-30 — `feat/creators-database`: the Creators database (pack 1.28.0, migration `0034_creators_database.sql`, additive): the KOL sheet's fields, engagements and RSVPs as records by year, contact details for the company's people only, filters by niche and followers and a sort by engagement rate, a monthly Instagram stats job, "Not a creator" (the group's own and named F&B accounts hidden), and a CSV/XLSX import with a preview. 2068 tests by count: 1756 pass, 312 skipped without a Postgres server.
@@ -177,7 +177,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   the new route. The 2.82.0 tests stubbed `request`, so they missed it.
 - **Fix.** `ACCOUNT_ROUTES` names `POST /pinterest/connect-all`. `core-routes.test.ts` checks it; the
   test fails without the fix.
-- **Gate.** TESTCOUNT
+- **Gate.** 2093 tests by count: 1780 pass, 313 skipped without a Postgres server.
 
 ## 2.82.0 — 2026-12-01
 
