@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
 - **2.82.1** — 2026-12-01 — `fix/pinterest-connect-all-route`: three fixes to Connect on All brands. It failed in production with "No move on the core for POST /pinterest/connect-all" (the web app's list of account routes did not name the route). The calendar's All brands no longer carries over to Connections: Connections keeps its own All brands, which clears when the person leaves it, so a "Connect" link from one brand's post shows that brand's accounts. A cancelled or failed Connect on All brands leads back to Connections, not to one brand's moodboard. No pack or server change. 2097 tests by count: 1784 pass, 313 skipped without a Postgres server.
 - **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
 - **2.81.1** — 2026-11-30 — `fix/visual-pass`: a visual pass of Schedule, Ideas, Creators, the brand page, Feed, Inbox and Connections at 1440 and 1024 px, on a Pixel 7 and an iPhone 15. Eight small fixes: the Inbox on a phone opens on its list (a message the person opened stays open), a moodboard pin's and an idea card's last line wraps instead of cutting the day, the engagement's Brand menu has the app's chevron, the Creators filters on a phone are as wide as their text, one logo alone has no main-logo ring, the all-brands day view's events are as wide as their name, the calendar link ends in an ellipsis, and Delete lines up with the form. No pack or server change. 2073 tests by count: 1761 pass, 312 skipped without a Postgres server.
@@ -168,6 +169,41 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.83.0 — 2026-12-01
+
+- **Tab bar.** With Reviews and Bubbles a phone has seven tabs: the bar has a small side gutter and its labels do not wrap, so the outer labels stay off the screen edges on an iPhone SE.
+- **Why.** The client: "A Reviews page would be good: it lists all Google Reviews and, side by
+  side, the AI responses to post. AI responses are drafted in the tone of voice of the brand's
+  Brand Kit." The owner adds All brands, the app's own brand switcher, and its own page. Proposal,
+  plan and completion: `docs/completions/google-reviews-proposal.md`,
+  `docs/completions/google-reviews-plan.md`, `docs/completions/google-reviews-phases-1-to-1.md`.
+- **The page.** `src/app/reviews/page.tsx` and `src/features/reviews/`. The worst ratings that
+  need a reply come first. A review with no draft offers "Draft reply"; a draft offers
+  Regenerate and Post reply, "In {brand}'s voice"; a posted reply shows "Posted on Google". Two
+  filters: To reply, Posted, All, and "1–3 ★". The header counts what is left to reply to (every
+  brand's on All brands); the phone's tab bar has a Reviews tab with a star.
+- **All brands.** The switcher offers it on `/reviews`, with the page's own flag
+  (`reviews-all.ts`), cleared when the person leaves, as Connections does. Each review leads with
+  its brand's coin and name.
+- **The layout.** Three looks went up behind `?look=`: A, one row per review with its reply on
+  the right; B, a list and a pane, as the Inbox; C, cards by status. The owner picked B
+  (`list-and-pane.tsx`); A, C and the flag are deleted, with the code and tests only they used. A
+  phone shows the list first and opens a review full screen.
+- **Data.** `src/data/reviews.ts`: 22 invented reviews; each of the 15 open reviews has two drafts in the brand kit's
+  voice. Regenerate after the team's own words gives the first AI draft (`ReviewWork.shown`).
+  On the core the demo's reviews never show (`demoOf`); the page says reviews arrive with Google
+  Business Profile.
+- **Research, phase 2.** No Google Business Profile access exists on `main` or on the archive:
+  the archive's Google is Supabase sign-in only (`signInWithOAuth({ provider: 'google' })`). The
+  proposal lists what the owner must do (profile Manager access for tech@missiongroup.com, the
+  API access application, the APIs, the OAuth client with `business.manage`) and the endpoints,
+  limits and fit with the Pinterest account pattern.
+- **Header.** Seven nav items fit at 800 px: the gap is smaller below 1024 px and "brand base"
+  never wraps.
+- **Checks.** Playwright at 1440 × 900, on a Pixel 7 and an iPhone 15, for each look and then
+  for B alone; fresh reviews of the diff until one was clean.
+- **Gate.** 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
 
 ## 2.82.1 — 2026-12-01
 

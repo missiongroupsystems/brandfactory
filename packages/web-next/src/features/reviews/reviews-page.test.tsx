@@ -1,0 +1,250 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { connectionsAll } from '@/features/connections/connections-all'
+import { calendarPlace } from '@/features/schedule/calendar-view'
+import { BrandProvider } from '@/features/schedule/posts-store'
+
+import { setReviewsAll } from './reviews-all'
+import { ReviewsPage } from './reviews-page'
+import { resetReviews } from './reviews-store'
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/reviews',
+  useRouter: () => ({ push: vi.fn() }),
+}))
+
+/** A desktop by default; a phone for the tests that say so. */
+let phone = false
+window.matchMedia = ((query: string) =>
+  ({
+    matches: phone && query.includes('max-width'),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }) as unknown as MediaQueryList) as typeof window.matchMedia
+
+beforeEach(() => {
+  phone = false
+  resetReviews()
+  setReviewsAll(false)
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+const page = () =>
+  render(
+    <BrandProvider>
+      <ReviewsPage />
+    </BrandProvider>,
+  )
+
+/** The open review, in the pane beside the list (on a phone, full screen). */
+const pane = () => screen.getByRole('article')
+const list = () => within(screen.getByRole('list', { name: 'Reviews' }))
+const open = (author: string) =>
+  fireEvent.click(list().getByRole('button', { name: new RegExp(author) }))
+
+function wait() {
+  act(() => {
+    vi.advanceTimersByTime(1000)
+  })
+}
+
+function allBrands() {
+  fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'All brands' }))
+}
+
+describe('the Reviews page', () => {
+  it('lists the brand’s reviews that need a reply, worst first, and opens the first beside them', () => {
+    page()
+    expect(screen.getByRole('heading', { level: 1, name: 'Reviews' })).toBeInTheDocument()
+    expect(screen.getByText('5 to reply to')).toBeInTheDocument()
+    // Worst first: the two-star review that needs a reply, then the newest of the rest.
+    const names = list()
+      .getAllByText(/^(Wei Ling Ong|Daniel Koh|Hafiz Rahman|Priya Nair|James Whitfield)$/)
+      .map((e) => e.textContent)
+    expect(names.slice(0, 2)).toEqual(['Wei Ling Ong', 'Daniel Koh'])
+    expect(pane()).toHaveAccessibleName('Wei Ling Ong, Casa Vostra')
+    // Another brand's review is not on Casa Vostra's page.
+    expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
+    // The nav counts the same.
+    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews5')
+  })
+
+  it('drafts a reply in the brand’s voice, regenerates it, and posts the edit', () => {
+    page()
+    open('Wei Ling Ong')
+    const r = within(pane())
+    fireEvent.click(r.getByRole('button', { name: 'Draft reply' }))
+    wait()
+    const box = () =>
+      r.getByRole('textbox', { name: 'Reply to Wei Ling Ong' }) as HTMLTextAreaElement
+    expect(box().value).toMatch(/^Wei Ling, we are sorry/)
+    // The keyboard goes on from the new draft.
+    expect(document.activeElement).toBe(box())
+    expect(r.getByText('In Casa Vostra’s voice')).toBeInTheDocument()
+    fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
+    wait()
+    expect(box().value).toMatch(/^Wei Ling, thank you for telling us straight/)
+    fireEvent.change(box(), { target: { value: 'Wei Ling, sorry. Come back on us.' } })
+    fireEvent.click(r.getByRole('button', { name: 'Post reply' }))
+    expect(r.getByText('Posted on Google')).toBeInTheDocument()
+    expect(r.getByText('Wei Ling, sorry. Come back on us.')).toBeInTheDocument()
+    expect(screen.getByText('4 to reply to')).toBeInTheDocument()
+    // The posted reply takes the focus Post reply had.
+    expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
+  })
+
+  it('leaves the focus where the person went while the AI writes', () => {
+    page()
+    const draft = within(pane()).getByRole('button', { name: 'Draft reply' })
+    draft.focus()
+    fireEvent.click(draft)
+    const toggle = screen.getByRole('button', { name: '1–3 stars only' })
+    toggle.focus()
+    wait()
+    expect(document.activeElement).toBe(toggle)
+  })
+
+  it('reads the mean rating as its figure', () => {
+    page()
+    expect(screen.getByRole('img', { name: '3.6 out of 5 stars' })).toBeInTheDocument()
+  })
+
+  it('opens the review the person picks in the list', () => {
+    page()
+    open('Daniel Koh')
+    expect(pane()).toHaveAccessibleName('Daniel Koh, Casa Vostra')
+    expect(list().getByRole('button', { name: /Daniel Koh/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
+  it('shows every brand on All brands, each review marked with its brand', () => {
+    page()
+    allBrands()
+    expect(screen.getByRole('button', { name: 'All brands. Switch brand' })).toBeInTheDocument()
+    expect(screen.getByText('15 to reply to')).toBeInTheDocument()
+    const strip = within(screen.getByRole('list', { name: 'Brands' }))
+    for (const name of ['Casa Vostra', 'Temper', 'Carlitos'])
+      expect(strip.getByText(name)).toBeInTheDocument()
+    // The worst of all brands first: Carlitos' one-star review, its brand named on it.
+    expect(pane()).toHaveAccessibleName('Benjamin Ng, Carlitos')
+    expect(within(pane()).getByText('Carlitos')).toBeInTheDocument()
+    expect(list().getAllByRole('button')[0]).toHaveTextContent(/^Carlitos/)
+    // The nav says what the page says; the calendar's and Connections' All brands stay off.
+    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews15')
+    expect(calendarPlace().all).toBe(false)
+    expect(connectionsAll()).toBe(false)
+  })
+
+  it('leaves All brands for the brand picked in the switcher', () => {
+    page()
+    allBrands()
+    fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Temper' }))
+    expect(screen.getByRole('button', { name: 'Brand: Temper. Switch brand' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Brands' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
+  })
+
+  it('clears All brands when the person leaves the page', () => {
+    const { unmount } = page()
+    allBrands()
+    unmount()
+    // jsdom's address is not /reviews: the person has gone elsewhere.
+    act(() => {
+      vi.runAllTimers()
+    })
+    page()
+    expect(
+      screen.getByRole('button', { name: 'Brand: Casa Vostra. Switch brand' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the critical ratings alone', () => {
+    page()
+    fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
+    expect(screen.queryByText('Daniel Koh')).not.toBeInTheDocument()
+    expect(list().getByText('Wei Ling Ong')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1–3 stars only' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+})
+
+describe('the status tabs', () => {
+  it('put the posted last on All', () => {
+    page()
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
+    const names = list()
+      .getAllByText(/^(Wei Ling Ong|Michelle Goh)$/)
+      .map((e) => e.textContent)
+    expect(names[0]).toBe('Wei Ling Ong')
+    expect(names.at(-1)).toBe('Michelle Goh')
+  })
+
+  it('count what the rating filter leaves, and say so when nothing critical is there', () => {
+    page()
+    fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
+    // Casa Vostra's critical reviews to reply to: Wei Ling (2 stars) and James (3 stars).
+    expect(screen.getByRole('button', { name: /^To reply/ })).toHaveTextContent('To reply2')
+    expect(screen.getByText('5 to reply to')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Temper' }))
+    fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Posted/ }))
+    expect(screen.getByText('No 1–3 star reviews')).toBeInTheDocument()
+    expect(screen.getByText('None has a posted reply yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^All/ }))
+    expect(screen.queryByText('No 1–3 star reviews')).not.toBeInTheDocument()
+  })
+
+  it('keep a review posted here in "To reply" until the view changes, then show it under Posted', () => {
+    page()
+    open('Daniel Koh')
+    fireEvent.click(within(pane()).getByRole('button', { name: 'Post reply' }))
+    expect(within(pane()).getByText('Posted on Google')).toBeInTheDocument()
+    expect(list().getByText('Daniel Koh')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^Posted/ }))
+    expect(list().getByText('Sarah Lim')).toBeInTheDocument()
+    expect(list().getByText('Daniel Koh')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^To reply/ }))
+    expect(list().queryByText('Daniel Koh')).not.toBeInTheDocument()
+  })
+})
+
+describe('on a phone', () => {
+  it('shows the list first, opens a review full screen, and goes back to the list', () => {
+    phone = true
+    page()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    const row = list().getByRole('button', { name: /Daniel Koh/ })
+    row.focus()
+    fireEvent.click(row)
+    expect(pane()).toHaveAccessibleName('Daniel Koh, Casa Vostra')
+    // The full screen takes the focus, and the page under it is inert.
+    const back = screen.getByRole('button', { name: 'Reviews' })
+    expect(document.activeElement).toBe(back)
+    expect(row.closest('[inert]')).not.toBeNull()
+    fireEvent.click(back)
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(row.closest('[inert]')).toBeNull()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('closes the full screen on Escape', () => {
+    phone = true
+    page()
+    open('Daniel Koh')
+    expect(pane()).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+  })
+})
