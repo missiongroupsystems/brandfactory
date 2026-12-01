@@ -571,3 +571,167 @@ describe('Pinterest', () => {
     expect(t.pinterest.calls).toEqual([])
   })
 })
+
+/** Starts Connect on All brands for `brands` as `token` and finishes it with the account `code` names. */
+async function connectAll(t: T, brands: string[], code: string, token = 'member') {
+  const started = await t.call('POST', '/pinterest/connect-all', { brands }, token)
+  const state = started.data?.url ? new URL(started.data.url).searchParams.get('state')! : ''
+  const done = await t.call('POST', '/pinterest/callback', { code, state }, token)
+  return { started, state, done }
+}
+
+describe('Pinterest on all brands', () => {
+  it('links one account to every brand in one sign-in, and clears the old account and its boards', async () => {
+    const t = await setUp()
+    // Casa Vostra holds another account with a board picked; Osteria holds none.
+    await connect(t, 'casa', 'code-other')
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['222'] })
+    const before = t.pinterest.calls.length
+
+    const { started, done } = await connectAll(t, ['casa', 'osteria'], 'code-casa')
+    expect(started).toMatchObject({ status: 200, data: { skipped: [] } })
+    expect(new URL(started.data.url).searchParams.get('redirect_uri')).toBe(
+      'https://brandbase.test/connect/pinterest',
+    )
+    expect(done).toEqual({
+      status: 200,
+      data: { brandIds: ['casa', 'osteria'], skipped: [], username: 'casa' },
+    })
+    // One sign-in reads Pinterest twice, whatever the number of brands: the token and the account.
+    expect(t.pinterest.calls.slice(before)).toEqual(['POST /oauth/token', 'GET /user_account'])
+
+    const rows = await t.accounts()
+    expect(rows.map((r) => [r.brand_id, r.account_id, r.username, r.details])).toEqual([
+      ['casa', 'acct-casa', 'casa', {}],
+      ['osteria', 'acct-casa', 'casa', {}],
+    ])
+    // One copy of the sign-in's tokens per brand, each sealed to its own row.
+    const [casa, osteria] = rows
+    expect(casa!.tokens).not.toBe(osteria!.tokens)
+    expect(t.pinterest.app.openTokens(osteria!.tokens, 'pinterest:osteria:acct-casa').access).toBe(
+      t.pinterest.app.openTokens(casa!.tokens, 'pinterest:casa:acct-casa').access,
+    )
+    expect(() => t.pinterest.app.openTokens(osteria!.tokens, 'pinterest:casa:acct-casa')).toThrow()
+    expect((await t.stateOf('osteria')).pinterest).toEqual({ username: 'casa' })
+    // Pinterest stays off until each brand picks its boards.
+    expect((await t.call('GET', '/brands/osteria/pinterest')).data.boards).toHaveLength(2)
+
+    // A single brand still changes its own account afterwards; the others keep theirs.
+    await connect(t, 'osteria', 'code-other')
+    expect((await t.accounts()).map((r) => [r.brand_id, r.account_id])).toEqual([
+      ['casa', 'acct-casa'],
+      ['osteria', 'acct-other'],
+    ])
+  })
+
+  it('keeps the boards of a brand that already held the same account', async () => {
+    const t = await setUp()
+    await connect(t, 'casa', 'code-casa')
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['111'] })
+    await connectAll(t, ['casa', 'osteria'], 'code-casa')
+    const [casa] = await t.accounts()
+    expect(casa!.details).toEqual({ boards: ['111'] })
+  })
+
+  it('skips the brands the person cannot change, says which, and leaves them as they were', async () => {
+    const t = await setUp()
+    // Temper is company B's: the member does not reach it.
+    await connect(t, 'temper', 'code-other', 'both')
+    const temper = (await t.accounts())[0]
+    const { started, done } = await connectAll(t, ['temper', 'casa', 'nowhere'], 'code-casa')
+    expect(started.data.skipped).toEqual(['temper', 'nowhere'])
+    expect(done.data).toEqual({ brandIds: ['casa'], skipped: [], username: 'casa' })
+    expect((await t.accounts()).find((r) => r.brand_id === 'temper')).toEqual(temper)
+
+    // None to change is refused before Pinterest is asked.
+    const calls = t.pinterest.calls.length
+    const none = await t.call('POST', '/pinterest/connect-all', { brands: ['temper'] })
+    expect(none).toMatchObject({ status: 404, data: { code: 'NOT_FOUND' } })
+    expect(t.pinterest.calls).toHaveLength(calls)
+  })
+
+  it('skips a brand the person lost between the start and the return', async () => {
+    const t = await setUp()
+    const started = await t.call(
+      'POST',
+      '/pinterest/connect-all',
+      { brands: ['casa', 'temper'] },
+      'both',
+    )
+    expect(started.data.skipped).toEqual([])
+    const state = new URL(started.data.url).searchParams.get('state')!
+    await t.db.query(`delete from brandbase.org_members where user_id = 'both' and org_id = 'co-b'`)
+    const done = await t.call('POST', '/pinterest/callback', { code: 'code-casa', state }, 'both')
+    expect(done.data).toEqual({ brandIds: ['casa'], skipped: ['temper'], username: 'casa' })
+    expect((await t.accounts()).map((r) => r.brand_id)).toEqual(['casa'])
+
+    // Lost every brand: nothing is linked, and Pinterest's code is never spent.
+    const again = await t.call('POST', '/pinterest/connect-all', { brands: ['casa'] }, 'both')
+    const next = new URL(again.data.url).searchParams.get('state')!
+    await t.db.query(`delete from brandbase.org_members where user_id = 'both'`)
+    const calls = t.pinterest.calls.length
+    const lost = await t.call(
+      'POST',
+      '/pinterest/callback',
+      { code: 'code-casa', state: next },
+      'both',
+    )
+    expect(lost.status).toBe(404)
+    expect(t.pinterest.calls).toHaveLength(calls)
+  })
+
+  it('refuses a list of brands that is empty, repeats a brand, or names a bad id', async () => {
+    const t = await setUp()
+    for (const brands of [[], ['casa', 'casa'], ['casa', 'a b'], 'casa', [1]]) {
+      const res = await t.call('POST', '/pinterest/connect-all', { brands })
+      expect(res).toMatchObject({ status: 400, data: { code: 'VALIDATION' } })
+    }
+    expect(t.pinterest.calls).toEqual([])
+  })
+
+  it('refuses an all-brands link finished by anyone but the person who started it', async () => {
+    const t = await setUp()
+    const started = await t.call('POST', '/pinterest/connect-all', { brands: ['casa'] }, 'both')
+    const state = new URL(started.data.url).searchParams.get('state')!
+    const stolen = await t.call('POST', '/pinterest/callback', { code: 'code-other', state })
+    expect(stolen).toMatchObject({ status: 400, data: { code: 'PINTEREST_STATE' } })
+    expect(await t.accounts()).toEqual([])
+  })
+
+  it('refreshes once for every brand of one sign-in, even if Pinterest voids a spent refresh token', async () => {
+    const t = await setUp()
+    t.pinterest.voidOlderTokens()
+    // Temper holds the same account from its own sign-in: its tokens are its own.
+    await connect(t, 'temper', 'code-casa', 'both')
+    await connectAll(t, ['casa', 'osteria'], 'code-casa')
+    const temper = (await t.accounts()).find((r) => r.brand_id === 'temper')!
+    t.setNow(new Date(NOW.getTime() + 29.5 * DAY))
+    // One brand's read refreshes; the other brand's read later uses the tokens kept for it.
+    expect((await t.call('GET', '/brands/casa/pinterest')).status).toBe(200)
+    expect((await t.call('GET', '/brands/osteria/pinterest')).status).toBe(200)
+    // Two sign-ins, then one refresh for both brands.
+    expect(t.pinterest.calls.filter((c) => c === 'POST /oauth/token')).toHaveLength(3)
+    const rows = await t.accounts()
+    const open = (brand: string) =>
+      t.pinterest.app.openTokens(
+        rows.find((r) => r.brand_id === brand)!.tokens,
+        `pinterest:${brand}:acct-casa`,
+      )
+    expect(open('osteria').access).toBe(open('casa').access)
+    expect(open('casa').expiresAt).toBeGreaterThan(NOW.getTime() + 29.5 * DAY)
+    expect(rows.find((r) => r.brand_id === 'temper')).toEqual(temper)
+  })
+
+  it('refreshes once when two brands of one sign-in read at the same moment', async () => {
+    const t = await setUp()
+    t.pinterest.voidOlderTokens()
+    await connectAll(t, ['casa', 'osteria'], 'code-casa')
+    t.setNow(new Date(NOW.getTime() + 29.5 * DAY))
+    const [casa, osteria] = await Promise.all([
+      t.call('GET', '/brands/casa/pinterest'),
+      t.call('GET', '/brands/osteria/pinterest'),
+    ])
+    expect([casa.status, osteria.status]).toEqual([200, 200])
+    expect(t.pinterest.calls.filter((c) => c === 'POST /oauth/token')).toHaveLength(2)
+  })
+})

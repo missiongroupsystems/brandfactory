@@ -128,18 +128,21 @@ export const LEAVE = 240
  * Simulated: nothing leaves the browser. Allow links the source for the brand in the header,
  * shows it worked (the dots join into a line and a tick pops in), then `onConnected` carries on
  * with what the user was doing (the Drive picker, the invites).
+ * With `everyBrand` (Pinterest on All brands), one Allow links the source for every brand.
  * A dialog on a desktop, a sheet from the bottom on a phone.
  */
 export function ConnectSheet({
   source,
   onClose,
   onConnected = onClose,
+  everyBrand = false,
 }: {
   source: SourceKey
   onClose: () => void
   onConnected?: () => void
+  everyBrand?: boolean
 }) {
-  const { brand } = useBrand()
+  const { brand, brands } = useBrand()
   const info = SOURCES[source]
   // On the core it cannot connect yet: the sheet says so, and offers no pretend Allow.
   const unset = notAvailable(source)
@@ -175,7 +178,7 @@ export function ConnectSheet({
     if (step !== 'ask' || unset) return
     setStep('busy')
     timer.current = window.setTimeout(() => {
-      connect(brand.id, source)
+      for (const b of everyBrand ? brands : [brand]) connect(b.id, source)
       setStep('done')
       timer.current = window.setTimeout(() => {
         // The card settles away before the next thing opens, so the close reads as an ending.
@@ -260,23 +263,29 @@ export function ConnectSheet({
           </h2>
           {!unset && (
             <p className="text-[13.5px] text-ink-3">
-              {step === 'done'
-                ? `${brand.name} is linked as ${info.account(brand)}.`
-                : `For ${brand.name}, brand base wants to:`}
+              {everyBrand
+                ? step === 'done'
+                  ? `Every brand is linked as ${PINTEREST_ACCOUNT}.`
+                  : 'For every brand, brand base wants to:'
+                : step === 'done'
+                  ? `${brand.name} is linked as ${info.account(brand)}.`
+                  : `For ${brand.name}, brand base wants to:`}
             </p>
           )}
         </div>
         {/* On the core it asks for nothing: it cannot connect. */}
         {!unset && (
           <ul className="flex flex-col gap-2.5">
-            {info.asks(brand).map((line) => (
-              <li key={line} className="flex items-start gap-2.5 text-[14px] text-ink-2">
-                <span className="mt-[3px] flex size-4 shrink-0 items-center justify-center rounded-full bg-surface text-ink">
-                  <CheckIcon size={8} strokeWidth={2.2} />
-                </span>
-                {line}
-              </li>
-            ))}
+            {(everyBrand ? ['Read the pins on each brand’s boards'] : info.asks(brand)).map(
+              (line) => (
+                <li key={line} className="flex items-start gap-2.5 text-[14px] text-ink-2">
+                  <span className="mt-[3px] flex size-4 shrink-0 items-center justify-center rounded-full bg-surface text-ink">
+                    <CheckIcon size={8} strokeWidth={2.2} />
+                  </span>
+                  {line}
+                </li>
+              ),
+            )}
           </ul>
         )}
         <div

@@ -71,6 +71,12 @@ export async function linkAccount(
   }
 }
 
+/** Every brand `who` reaches that holds the account, with its sealed tokens. */
+export const accountHolders = (core: CoreDeps, who: Who, platform: Platform, accountId: string) =>
+  move(core, who, 'account.holders', { platform, accountId }) as Promise<
+    { brand: string; tokens: string }[]
+  >
+
 /** Keeps refreshed tokens, only while the brand still holds that same account. */
 export const keepTokens = (
   core: CoreDeps,

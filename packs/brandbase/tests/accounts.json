@@ -791,6 +791,104 @@
           }
         }
       ]
+    },
+    {
+      "name": "lists the brands that hold one Pinterest account with their tokens, only those the caller reaches",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "pinterest",
+            "accountId": "pin-1",
+            "username": "pin-1",
+            "tokens": "sealed-casa",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "pinterest",
+            "accountId": "pin-1",
+            "username": "pin-1",
+            "tokens": "sealed-temper",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "osteria",
+            "platform": "pinterest",
+            "accountId": "pin-2",
+            "username": "pin-2",
+            "tokens": "sealed-osteria",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "pinterest",
+            "accountId": "pin-1"
+          },
+          "as": "both",
+          "expect": {
+            "rows": [
+              {
+                "brand": "casa",
+                "tokens": "sealed-casa"
+              },
+              {
+                "brand": "temper",
+                "tokens": "sealed-temper"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "pinterest",
+            "accountId": "pin-1"
+          },
+          "expect": {
+            "rows": [
+              {
+                "brand": "casa",
+                "tokens": "sealed-casa"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "pinterest",
+            "accountId": "pin-9"
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "pinterest",
+            "accountId": "pin-1"
+          },
+          "as": "gone",
+          "expect": {
+            "status": 403,
+            "code": "ACCOUNT_DEACTIVATED"
+          }
+        }
+      ]
     }
   ]
 }

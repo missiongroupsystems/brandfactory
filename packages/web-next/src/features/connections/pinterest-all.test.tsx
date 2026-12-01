@@ -1,0 +1,124 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { PINTEREST_ACCOUNT } from '@/data/brand-kit'
+import { resetIdeas } from '@/features/ideate/ideas-store'
+import { setCalendarPlace } from '@/features/schedule/calendar-view'
+import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
+
+import { CONNECT_DELAY, CONNECTED_HOLD, LEAVE } from './connect-sheet'
+import { ConnectionsPage } from './connections-page'
+import { connect, resetConnections } from './connections-store'
+import {
+  notChanged,
+  replaced,
+  replaceLabel,
+  sharedAccount,
+  summary,
+  type BrandAccount,
+} from './pinterest-all'
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/brand/connections',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}))
+
+const row = (id: string, account: string | null): BrandAccount => ({ id, name: id, account })
+
+describe('the rules of Pinterest on All brands', () => {
+  it('names only the brands that hold an account, in order', () => {
+    const brands = [row('a', '@one'), row('b', null), row('c', '@two')]
+    expect(replaced(brands).map((b) => b.id)).toEqual(['a', 'c'])
+    expect(replaced([row('a', null)])).toEqual([])
+  })
+
+  it('counts the brands on the confirm button', () => {
+    expect(replaceLabel(1)).toBe('Replace on 1 brand')
+    expect(replaceLabel(3)).toBe('Replace on 3 brands')
+  })
+
+  it('says whether every brand holds one account, some do, or none does', () => {
+    expect(sharedAccount([row('a', '@one'), row('b', '@one')])).toBe('@one')
+    expect(sharedAccount([row('a', '@one'), row('b', null)])).toBeNull()
+    expect(sharedAccount([row('a', '@one'), row('b', '@two')])).toBeNull()
+    expect(summary([row('a', '@one'), row('b', '@one')])).toBe('@one on every brand')
+    expect(summary([row('a', '@one'), row('b', null), row('c', null)])).toBe('On 1 of 3 brands')
+    expect(summary([row('a', null), row('b', null)])).toBe('One account for every brand')
+  })
+
+  it('names the brands a Connect left as they were', () => {
+    const brands = [row('a', '@one'), row('b', '@old')]
+    expect(notChanged(brands, ['a']).map((b) => b.id)).toEqual(['b'])
+    expect(notChanged(brands, ['a', 'b'])).toEqual([])
+  })
+})
+
+/** The page with "All brands" picked in the switcher. */
+function Page() {
+  const { brands } = useBrand()
+  return brands.length > 0 ? <ConnectionsPage /> : null
+}
+
+describe('Connections on All brands, in the demo', () => {
+  beforeEach(() => {
+    resetConnections()
+    resetIdeas()
+    setCalendarPlace({ all: true })
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    setCalendarPlace({ all: false })
+    vi.useRealTimers()
+  })
+
+  const allow = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    act(() => {
+      vi.advanceTimersByTime(CONNECT_DELAY + CONNECTED_HOLD + LEAVE)
+    })
+  }
+
+  it('connects every brand in one sign-in, with no dialog while no brand has an account', () => {
+    render(
+      <BrandProvider>
+        <Page />
+      </BrandProvider>,
+    )
+    // Only Pinterest: the other accounts stay per brand.
+    expect(screen.queryByText('Instagram')).toBeNull()
+    expect(screen.getByText('One account for every brand')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getByText('For every brand, brand base wants to:')).toBeVisible()
+    allow()
+    const list = within(screen.getByRole('list', { name: 'Brands' }))
+    expect(list.getAllByText(PINTEREST_ACCOUNT)).toHaveLength(list.getAllByRole('listitem').length)
+    expect(screen.getByText(`${PINTEREST_ACCOUNT} on every brand`)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Change Pinterest on every brand' })).toBeVisible()
+  })
+
+  it('names the brands that lose their account first, and Cancel changes nothing', () => {
+    connect('casa-vostra', 'pinterest')
+    render(
+      <BrandProvider>
+        <Page />
+      </BrandProvider>,
+    )
+    expect(screen.getByText(/^On 1 of \d+ brands$/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Replace Pinterest?' })
+    const rows = within(within(dialog).getByRole('list')).getAllByRole('listitem')
+    expect(rows.map((r) => r.textContent)).toEqual([`Casa Vostra${PINTEREST_ACCOUNT}`])
+    // Cancel has the focus: the confirm clears accounts.
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Replace on 1 brand' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    allow()
+    expect(screen.getByText(`${PINTEREST_ACCOUNT} on every brand`)).toBeVisible()
+  })
+})

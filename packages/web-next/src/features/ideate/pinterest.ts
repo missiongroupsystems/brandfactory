@@ -63,9 +63,15 @@ export async function startPinterest(brandId: BrandId) {
   window.location.assign(url)
 }
 
-/** The end of the sign-in: the brand it started from, to open again. */
+/**
+ * The end of the sign-in: the brand it started from, to open again, or, for Connect on All
+ * brands, the brands that now hold the account and the ones skipped.
+ */
 export const finishPinterest = (code: string, state: string) =>
-  request<{ brandId: BrandId; username: string }>('POST', '/pinterest/callback', { code, state })
+  request<
+    | { brandId: BrandId; username: string }
+    | { brandIds: BrandId[]; skipped: BrandId[]; username: string }
+  >('POST', '/pinterest/callback', { code, state })
 
 /**
  * This brand reads these boards from now on, in this order; none turns Pinterest off and keeps the

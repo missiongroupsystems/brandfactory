@@ -4,11 +4,13 @@ import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
 import type { ConnectionStatus } from '@/data/connections'
+import { useCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
 import { TikTokPicture } from '@/features/publish/tiktok-inbox'
 
+import { AllConnections } from './all-connections'
 import { ConnectSheet, SOURCES, SourceMark } from './connect-sheet'
 import {
   connect,
@@ -48,10 +50,13 @@ const shownGroups = () =>
  * TikTok on the core once the server has its app, which leaves for TikTok's sign-in (inbox drafts,
  * and its videos on the Feed: `tiktok.ts`) and comes back here, and Instagram and Facebook on the core once the server posts
  * through Make, which take the account's id and name in a small sheet (`make.ts`), or leave for
- * Facebook's sign-in once the server has our own Meta app.
+ * Facebook's sign-in once the server has our own Meta app. On All brands it shows Pinterest only:
+ * one account for every brand (`AllConnections`).
  */
 export function ConnectionsPage() {
-  const { brand } = useBrand()
+  const { brand, brands } = useBrand()
+  // "All brands" in the header's switcher, as the calendar keeps it.
+  const all = useCalendarPlace().all && brands.length > 1
   const status = useConnections(brand.id)
   const [connecting, setConnecting] = React.useState<SourceKey | null>(null)
   const [making, setMaking] = React.useState<MakeKey | null>(null)
@@ -76,23 +81,27 @@ export function ConnectionsPage() {
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main
-        key={brand.id}
+        key={all ? 'all' : brand.id}
         className="bb-swap mx-auto flex w-full max-w-[640px] flex-col gap-10 px-4 pb-24 max-md:gap-8"
       >
         <h1 className="pt-6 font-display text-[56px] leading-none tracking-[-0.035em] max-md:pt-2 max-md:text-[34px]">
           Connections
         </h1>
 
-        {shownGroups().map((g) => (
-          <section key={g.label} aria-label={g.label} className="flex flex-col gap-3">
-            <h2 className={`${EYEBROW} px-1`}>{g.label}</h2>
-            <ul className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
-              {g.keys.map((key) => (
-                <Row key={key} source={key} status={status[key]} onConnect={() => open(key)} />
-              ))}
-            </ul>
-          </section>
-        ))}
+        {all ? (
+          <AllConnections />
+        ) : (
+          shownGroups().map((g) => (
+            <section key={g.label} aria-label={g.label} className="flex flex-col gap-3">
+              <h2 className={`${EYEBROW} px-1`}>{g.label}</h2>
+              <ul className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
+                {g.keys.map((key) => (
+                  <Row key={key} source={key} status={status[key]} onConnect={() => open(key)} />
+                ))}
+              </ul>
+            </section>
+          ))
+        )}
       </main>
       {connecting && <ConnectSheet source={connecting} onClose={() => setConnecting(null)} />}
       {making && <Making source={making} onClose={() => setMaking(null)} />}

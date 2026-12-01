@@ -1,0 +1,23 @@
+{
+  "name": "account.holders",
+  "description": "Every brand the caller reaches that holds this account on the platform, with its sealed tokens, by brand id. One Pinterest account may link to several brands (0035), and Connect on All brands seals one sign-in's tokens to each of them: a refresh for one brand keeps the new tokens for every brand that held the same ones. Internal: for packages/connect only, never a screen.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["platform", "accountId"],
+    "properties": {
+      "platform": {
+        "enum": ["pinterest", "tiktok", "instagram", "facebook"]
+      },
+      "accountId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    }
+  },
+  "before": ["account.exists", "account.active"],
+  "internal": true,
+  "returns": "many",
+  "sql": "select jsonb_build_object('brand', a.brand_id, 'tokens', a.tokens) as result from brandbase.accounts a where a.platform = :platform and a.account_id = :accountId order by a.brand_id"
+}
