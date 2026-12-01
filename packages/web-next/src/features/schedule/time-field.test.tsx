@@ -164,6 +164,18 @@ describe('the Time field and its two lists', () => {
     next.remove()
   })
 
+  it('a press whose release never came does not stop Tab from closing the card', () => {
+    setup({ start: '10:00', end: '11:00' })
+    fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'mouse' })
+    fireEvent.keyDown(document, { key: 'Tab' })
+    const next = document.createElement('button')
+    document.body.append(next)
+    act(() => next.focus())
+    expect(screen.queryByRole('listbox')).toBeNull()
+    next.remove()
+  })
+
   it('a right click outside leaves the card open', () => {
     setup({ start: '10:00', end: '11:00' })
     fireEvent.click(screen.getByRole('button', { name: /^Time,/ }))
