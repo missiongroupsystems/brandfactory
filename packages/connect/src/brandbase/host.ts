@@ -65,6 +65,12 @@ await serveCore((core) => {
       now: core.now,
       spentToday: async () => (await asJob('review.spend_today', {})) as Spent,
       record: (brand, usd) => asJob('review.spend_add', { brand, usd }),
+      // `account.read` refuses a brand the principal does not reach as not found.
+      reaches: (brand) =>
+        asJob('account.read', { brand, platform: 'google' }).then(
+          () => true,
+          () => false,
+        ),
     })
   }
   if (platforms.google && reviews) {

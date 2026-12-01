@@ -441,9 +441,14 @@ export function googleRoutes(
         } finally {
           drafting.delete(key)
         }
-        if (out === 'budget') {
+        if (out === 'budget' || out === 'unreached') {
           // Nothing was asked: the press does not count.
           asks.counts.set(key, asked)
+        }
+        if (out === 'unreached') {
+          throw new Refused(503, 'DRAFTS_OFF', 'AI drafts are not set up for this brand')
+        }
+        if (out === 'budget') {
           throw new Refused(
             503,
             'DRAFTS_BUDGET',

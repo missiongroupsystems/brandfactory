@@ -179,7 +179,7 @@ export function reviewsJob(
         counts.stopped = out
         break
       }
-      if (out === 'malformed') {
+      if (out === 'malformed' || out === 'unreached') {
         tried.set(key, now + RETRY_DRAFT_MS)
         continue
       }

@@ -2062,7 +2062,7 @@
       ]
     },
     {
-      "name": "a failure that will not pass by waiting puts nothing off, and a new sign-in clears an earlier wait",
+      "name": "a failure that a person must fix waits six hours, not doubling, and a new sign-in clears any wait",
       "steps": [
         {
           "call": "account.link",
@@ -2144,6 +2144,29 @@
             "result": [
               {
                 "failures": 0,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
                 "nextAt": null
               }
             ]

@@ -5,7 +5,7 @@ import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
 import { ReviewsPage } from './reviews-page'
-import { resetReviews } from './reviews-store'
+import { allReviews, loadReviews, resetReviews } from './reviews-store'
 
 // On the core, through the real `request()` and the web app's route table: only the network
 // (`fetch`) is a stand-in, so a route `core-routes.ts` does not send to the server fails here.
@@ -108,6 +108,16 @@ describe('Reviews on the core', () => {
       await screen.findByText('The reviews did not load. Try again in a minute.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
+  })
+
+  it('keeps apart one Google review that two brands linked to one location both hold', async () => {
+    answers[LIST] = [list([review('r1')]), list([review('r1')])]
+    await loadReviews('casa-vostra')
+    await loadReviews('temper')
+    expect(allReviews(['casa-vostra', 'temper']).map((r) => [r.id, r.googleId])).toEqual([
+      ['casa-vostra:r1', 'r1'],
+      ['temper:r1', 'r1'],
+    ])
   })
 
   it('says a linked brand with no reviews yet is waiting for Google, not broken', async () => {

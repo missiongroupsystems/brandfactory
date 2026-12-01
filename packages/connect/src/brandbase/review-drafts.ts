@@ -102,6 +102,8 @@ export type DraftOutcome =
   | 'down'
   /** The model's answer held no reply, or OpenRouter refused this input. */
   | 'malformed'
+  /** The ledger's principal does not reach the brand: no draft, since its spend would go uncounted. */
+  | 'unreached'
 
 /** The voice as the model reads it: the three parts, each kept short. */
 function voiceOf(v: DraftInput['voice']) {
@@ -164,6 +166,11 @@ export interface DrafterOptions {
   spentToday: () => Promise<Spent>
   /** Keeps one paid model call in the ledger (`review.spend_add`). */
   record: (brand: string, usd: number) => Promise<unknown>
+  /**
+   * Whether the ledger's principal reaches the brand. A brand it does not reach gets no draft: its
+   * spend could not be kept, and the caps would not hold after a restart.
+   */
+  reaches: (brand: string) => Promise<boolean>
   now: () => Date
   /** For tests: OpenRouter and nothing else. */
   fetch?: typeof fetch
@@ -213,6 +220,17 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       )
   }
 
+  /** Brands the ledger reaches, read at most every ten minutes. */
+  const reach = new Map<string, { ok: boolean; until: number }>()
+  async function reached(brand: string) {
+    const now = opts.now().getTime()
+    const known = reach.get(brand)
+    if (known && known.until > now) return known.ok
+    const ok = await opts.reaches(brand).catch(() => false)
+    reach.set(brand, { ok, until: now + 10 * 60_000 })
+    return ok
+  }
+
   return {
     perReview: config.perReview,
     dailyUsd: config.dailyUsd,
@@ -223,6 +241,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     },
 
     async write(input: DraftInput, brand: string): Promise<DraftOutcome> {
+      if (!(await reached(brand))) return 'unreached'
       const t = await today()
       if (
         !t ||

@@ -10,7 +10,7 @@ import { counts, type ReviewWork, type Work } from './model'
 /**
  * What the team did on the Reviews page, in memory and outside React, so the nav's count and the
  * page agree and a trip to another page keeps the work: each review's edited draft, the draft
- * Regenerate reached, and the posted reply. Keyed by review id, which is unique across brands. A
+ * Regenerate reached, and the posted reply. Keyed by review id, unique across brands (on the core the brand and Google’s id). A
  * reload starts over.
  *
  * In the demo the reviews are `data/reviews.ts`, and the AI and Google are simulated. On the core
@@ -81,7 +81,8 @@ const minutesSince = (at: string | null, now: number) =>
 /** A review from the core in the page's shape. */
 function reviewOf(brandId: string, r: CoreReview, now: number): Review {
   return {
-    id: r.id,
+    id: `${brandId}:${r.id}`,
+    googleId: r.id,
     brandId: brandId as Review['brandId'],
     author: r.author,
     stars: Math.min(5, Math.max(1, r.stars)) as Stars,
@@ -190,7 +191,7 @@ export function editDraft(id: string, text: string) {
 export async function askDraft(r: Review) {
   const got = await request<{ text: string; n: number }>(
     'POST',
-    `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.id)}/draft`,
+    `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.googleId ?? r.id)}/draft`,
   )
   keepReview(r, (x) => ({ ...x, drafts: [got.text] }))
   update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
@@ -245,7 +246,7 @@ export async function sendReply(r: Review, text: string): Promise<boolean> {
   try {
     const got = await request<{ reply: { text: string } }>(
       'POST',
-      `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.id)}/reply`,
+      `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.googleId ?? r.id)}/reply`,
       { text: reply },
     )
     keepReview(r, (x) => ({ ...x, job: undefined }))

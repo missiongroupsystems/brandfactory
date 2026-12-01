@@ -204,6 +204,7 @@ async function setup(
           op: 'review.spend_add',
           input: { brand, usd },
         }),
+      reaches: async (brand) => brand !== 'temper',
       fetch: or.fetch as unknown as typeof globalThis.fetch,
     })
   }
@@ -705,6 +706,23 @@ describe('Regenerate', () => {
     await vi.waitFor(async () => expect(await read()).toHaveLength(1))
     await t.call('DELETE', '/brands/casa/google')
     expect(await read()).toEqual([{ usd: '0.000300' }])
+  })
+
+  it('writes no draft for a brand the ledger’s principal does not reach, and asks nothing', async () => {
+    const t = await setup()
+    const start = await t.call('POST', '/google/connect-all', { brands: ['temper'] }, 'both')
+    const st = new URL(start.data.url as string).searchParams.get('state')!
+    await t.call('POST', '/google/callback', { code: 'code-111', state: st }, 'both')
+    await t.call('PUT', '/brands/temper/google/location', { account: '111', id: '9001' }, 'both')
+    t.g.state.reviews = [gReview('r1', 'TWO', '2026-10-05T10:00:00Z')]
+    await t.job(null).once()
+    expect(
+      await t.call('POST', '/brands/temper/reviews/r1/draft', undefined, 'both'),
+    ).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_OFF' },
+    })
+    expect(t.or!.fetch).not.toHaveBeenCalled()
   })
 
   it('is off without a key', async () => {

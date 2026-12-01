@@ -116,16 +116,20 @@ reviews, the reply; errors keep Google's status and status word only. `google-ro
 for one brand and for every brand, the callback, the brand's locations with a suggested match by
 name, the location, Disconnect, Post reply (claim, Google, record; a refusal keeps a short code,
 and Retry claims again; an edit replaces the reply) and Regenerate (one draft at a time per
-review; the day's asks count with the stored drafts). Refreshes are shared per grant in the
+review; the day's asks count with the stored drafts; no draft for a brand the ledger's principal
+does not reach). The web app keys a review by its brand and Google's id, since two brands may link
+one location. Refreshes are shared per grant in the
 process. A new sign-in renews the tokens of every brand the person reaches that holds the same
 account, since Google drops the oldest past 100 live refresh tokens per account and client. `google-reviews.ts`: the job, as `REVIEWS_AS` (else `META_WEBHOOK_AS`): one location
 at a time, 1 second between calls, 10 pages on a first read and 3 after, stop at the first page
 with a stored review; a limit, a server error or no answer backs off 15 minutes doubled to 6
-hours, any other failure waits for nothing; counts only in the log. A location's first read takes
+hours; any other failure (a sign-in to renew, a refusal) waits 6 hours, and a new sign-in clears
+the wait; counts only in the log. A location's first read takes
 its 500 newest reviews (10 pages), and the page lists at most 500; a review deleted on Google
 stays stored until the brand's location changes or the account is disconnected.
 `review-drafts.ts`: OpenRouter, `REVIEWS_DAILY_USD` (default 1), at most half of it for one brand,
-counted from the ledger after a restart, `REVIEWS_DRAFTS_PER_REVIEW` (default 5); the model gets
+counted from the ledger after a restart; `REVIEWS_DRAFTS_PER_REVIEW` (default 5) AI drafts a
+review in all, counted from its stored drafts and, in a day, its asks; the model gets
 the brand, its voice, the stars, the words and the reviewer's first name only. A draft is asked only while the day is under
 the cap, so the day can pass it by one answer's cost. `env.ts`: `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL` (all or none; the redirect must be an https
@@ -157,12 +161,16 @@ sets one, so the release changes nothing anyone sees before that):
 
 1. Run the Production workflow's `release` task with version 1.30.0.
 2. Run its `deploy` task.
-3. Run its `agent-loadout` task with these moves, so the job's principal (`REVIEWS_AS`, else
-   `META_WEBHOOK_AS`) may call them: `account.google_list account.retoken review.upsert
-   review.synced review.draft_due review.draft_add review.spend_add review.spend_today`. A
-   release does not widen an agent's loadout; without this step every run of the job is refused.
+3. Run its `agent-loadout` task with these moves: `account.read account.google_list
+   account.retoken review.upsert review.synced review.draft_due review.draft_add review.spend_add
+   review.spend_today`. A release does not widen an agent's loadout; without this step every run
+   of the job is refused, and Regenerate says the day's drafts are used up. The task widens the
+   agents that hold `inbox.meta_receive`, which is the webhook's principal: leave `REVIEWS_AS`
+   unset, so the job runs as `META_WEBHOOK_AS`. A `REVIEWS_AS` of another principal needs its
+   loadout set by hand (`core loadout`).
 4. The job's principal reads only the brands its person reaches: its person must be in every
-   company whose brands link Google.
+   company whose brands link Google. A brand it does not reach gets no AI draft (its spend could
+   not be kept).
 5. Run the `reviews` task to check: each brand, linked or not, its count, last read and error.
 
 **Review.** A fresh review of the whole diff (a separate cloud session) found: the job's principal
@@ -170,7 +178,11 @@ needs the new moves in its loadout (the release steps above); the reviews' and t
 were logged in the call log; Regenerate could be pressed in parallel past the cap per review, an
 answer with no reply did not count, and one company could spend the whole day's cap; a restart
 counted only kept drafts; every failure backed off, a sign-in to renew too; Google's limit of 100
-refresh tokens; and the changelog's test count. Each is fixed, with tests, or written down here.
+refresh tokens; and the changelog's test count. Each is fixed, with tests, or written down here. A
+second fresh review found: the `agent-loadout` step widens only the webhook's principal; a brand
+outside the ledger principal's reach could spend with no ledger row; the cap per review is for all
+time, not a day; a sign-in to renew was read again every 15 minutes; and one review id held by two
+brands shared its edits on All brands. Each is fixed, with tests, or written down here.
 
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.

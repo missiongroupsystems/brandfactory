@@ -31,6 +31,11 @@ export interface Review {
   drafts: string[]
   /** The brand's reply on Google, for a posted review. */
   reply?: { text: string; minutes: number }
+  /**
+   * On the core: Google's own review id. `id` is then the brand and that id, since two brands may
+   * link one location and so hold the same review.
+   */
+  googleId?: string
   /** On the core: the last Post reply, when it did not finish (failed: its reason code). */
   job?: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string }
 }
