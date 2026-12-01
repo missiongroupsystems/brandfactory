@@ -26,7 +26,7 @@ comes.
    reply, and the filters; in `reviews-remote.test.tsx`, the core shows no demo review.
 8. Playwright screenshots of each look, then of B alone, at 1440x900, on a Pixel 7 and on an
    iPhone 15; comparison images of the three looks; a fresh review of the diff until one is clean.
-9. Changelog entry and the completion document `docs/completions/google-reviews-phases-1-to-1.md`;
+9. Changelog entry and the completion document (now `docs/completions/google-reviews-phases-1-to-2.md`);
    this plan moves beside it.
 
 ## Phase 2: Google Business Profile for real
@@ -70,6 +70,6 @@ OpenRouter call: every test uses a fake.
    the moves' tests; web tests through `request()` and `ACCOUNT_ROUTES`. Playwright screenshots at
    1440x900, Pixel 7 (Chromium) and iPhone 15 (WebKit). Fresh reviews of the whole diff until one
    pass is clean.
-8. Changelog 2.84.0; the completion document becomes `google-reviews-phases-1-to-2.md`, and the
+8. Changelog 2.84.0; the completion document is `google-reviews-phases-1-to-2.md`, and the
    proposal and this plan move beside it.
 

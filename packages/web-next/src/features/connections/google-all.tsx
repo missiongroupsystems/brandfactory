@@ -45,20 +45,21 @@ export function GoogleAll() {
     <>
       <section aria-label="Google Business Profile" className="flex flex-col gap-3">
         <div className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
-          <div className="flex items-center gap-3.5 px-4 py-3.5 max-md:gap-3 max-md:px-3.5">
+          {/* On a phone the two buttons go under the name, so the name is never cut. */}
+          <div className="flex flex-wrap items-center gap-3.5 px-4 py-3.5 max-md:gap-3 max-md:px-3.5">
             <span
               className={`flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface ${held.length ? 'text-ink' : 'text-ink-4'}`}
             >
               <SourceMark source="gbp" size={16} />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
               <span className="truncate text-[14.5px] font-medium">Google Business Profile</span>
               <span className="truncate text-[12.5px] text-ink-4">{summary}</span>
             </span>
             {!googleOn() ? (
               <NotAvailable reason={reasonOf('Google Business Profile')} />
             ) : (
-              <span className="flex shrink-0 items-center gap-1">
+              <span className="ml-auto flex shrink-0 items-center gap-1">
                 {held.length > 0 && (
                   <button
                     type="button"

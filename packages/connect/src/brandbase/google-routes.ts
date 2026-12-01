@@ -33,8 +33,7 @@ const DIGITS = /^[0-9]{1,40}$/
 /** What the person reads, and what to do, for each way Google fails. */
 export const WORDS = {
   reconnect: 'Google needs you to connect Google Business Profile again',
-  refused:
-    'Google refused access to this profile. Check that the Google account still manages it. If it still fails, tell the Brand Base team',
+  refused: 'Google refused access to this profile. Check that the account still manages it',
   limited: 'Google is busy. Try again in a minute',
   notFound: 'Google no longer has this review or location',
   noAnswer: 'Google did not answer. The reply may be up already: try again to make sure',

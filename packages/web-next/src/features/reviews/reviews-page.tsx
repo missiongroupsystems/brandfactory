@@ -19,6 +19,7 @@ import {
   allReviews,
   loadReviews,
   reviewsLinked,
+  reviewsState,
   reviewsOf,
   sendReply,
   useBrandReviews,
@@ -88,9 +89,13 @@ function Reviews({ all, brand, brands }: { all: boolean; brand: Brand; brands: B
     setKeep((k) => new Set(k).add(r.id))
     void sendReply(r, text)
   }
+  // On the core, every brand shown has loaded (or failed to) before the page says anything.
+  const states = shown.map((b) => (remote ? reviewsState(b.id) : 'loaded'))
+  const loading = states.includes('loading')
+  const failed = !loading && states.every((s) => s === 'failed')
   // On the core, a brand with no location: nothing to read until it is connected.
-  const unlinked = remote && (all ? linked === 0 : own !== null && !own.linked)
-  const loading = remote && !all && own === null
+  const unlinked =
+    remote && !loading && !failed && (all ? linked === 0 : own !== null && !own.linked)
 
   return (
     <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
@@ -101,7 +106,7 @@ function Reviews({ all, brand, brands }: { all: boolean; brand: Brand; brands: B
             Reviews
           </h1>
           <p className="text-[15px] text-ink-3" aria-live="polite">
-            {loading || unlinked
+            {loading || unlinked || failed
               ? ''
               : reviews.length === 0
                 ? 'No reviews yet.'
@@ -121,7 +126,11 @@ function Reviews({ all, brand, brands }: { all: boolean; brand: Brand; brands: B
           </Link>
         </p>
       )}
-      {loading ? null : unlinked ? (
+      {loading ? null : failed ? (
+        <p role="alert" className="py-16 text-center text-[14px] text-ink-3">
+          The reviews did not load. Try again in a minute.
+        </p>
+      ) : unlinked ? (
         <ConnectGoogle all={all} />
       ) : reviews.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">

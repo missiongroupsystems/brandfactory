@@ -94,11 +94,22 @@ function reviewOf(brandId: string, r: CoreReview, now: number): Review {
   }
 }
 
+/** The brands whose last load failed: the page says so, not that nothing is linked. */
+const failedLoads = new Set<string>()
+
 /** Reads a brand's reviews from the core. */
 export async function loadReviews(brandId: string) {
   if (!remote) return
   loadedAt.set(brandId, Date.now())
-  const got = await request<CoreList>('GET', `/brands/${encodeURIComponent(brandId)}/reviews`)
+  let got: CoreList
+  try {
+    got = await request<CoreList>('GET', `/brands/${encodeURIComponent(brandId)}/reviews`)
+  } catch (err) {
+    failedLoads.add(brandId)
+    changed()
+    throw err
+  }
+  failedLoads.delete(brandId)
   const now = Date.now()
   loaded = {
     ...loaded,
@@ -126,6 +137,10 @@ export function useBrandReviews(brandId: string): BrandReviews | null {
   useWork()
   return remote ? (loaded[brandId] ?? null) : null
 }
+
+/** On the core: whether a brand's reviews have loaded, or failed to. */
+export const reviewsState = (brandId: string): 'loading' | 'failed' | 'loaded' =>
+  loaded[brandId] ? 'loaded' : failedLoads.has(brandId) ? 'failed' : 'loading'
 
 /** True on the core once a brand's reviews loaded with a location linked. */
 export const reviewsLinked = (brandId: string) => loaded[brandId]?.linked === true
@@ -258,6 +273,7 @@ export function resetReviews() {
   work = {}
   loaded = {}
   loadedAt.clear()
+  failedLoads.clear()
   listeners.forEach((l) => l())
 }
 

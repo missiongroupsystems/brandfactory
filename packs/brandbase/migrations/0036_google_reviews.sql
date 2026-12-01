@@ -1,4 +1,4 @@
--- brandbase 1.30.0: Google reviews (docs/executing/google-reviews-plan.md, phase 2). Each brand
+-- brandbase 1.30.0: Google reviews (docs/completions/google-reviews-plan.md, phase 2). Each brand
 -- links one Google Business Profile location through a Google sign-in (platform 'google', which
 -- may link to several brands, as Pinterest: one Google account usually manages every profile).
 -- A server job reads the location's reviews into `reviews`; an AI draft per review is kept in

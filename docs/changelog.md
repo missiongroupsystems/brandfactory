@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.84.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. TESTCOUNT
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
 - **2.82.1** — 2026-12-01 — `fix/pinterest-connect-all-route`: three fixes to Connect on All brands. It failed in production with "No move on the core for POST /pinterest/connect-all" (the web app's list of account routes did not name the route). The calendar's All brands no longer carries over to Connections: Connections keeps its own All brands, which clears when the person leaves it, so a "Connect" link from one brand's post shows that brand's accounts. A cancelled or failed Connect on All brands leads back to Connections, not to one brand's moodboard. No pack or server change. 2097 tests by count: 1784 pass, 313 skipped without a Postgres server.
 - **2.82.0** — 2026-12-01 — `feat/pinterest-all-brands`: one Pinterest account for every brand, connected in one sign-in from All brands on Connections (pack 1.29.0, no migration; a new internal move `account.holders`). When a brand holds an account, a dialog names each such brand with its logo and account first (Cancel, "Replace on N brands"); another account clears its boards. Each brand keeps its own sealed copy of the tokens, a refresh keeps the new tokens for every brand of the sign-in, and a single brand still changes its own account. The demo shows the same flow. 2092 tests by count: 1779 pass, 313 skipped without a Postgres server.
@@ -169,6 +170,34 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.84.0 — 2026-12-01
+
+- **Why.** Phase 2 of the client's Reviews page: the real Google reviews, and replies posted to
+  Google. Proposal, plan and completion: `docs/completions/google-reviews-proposal.md`,
+  `docs/completions/google-reviews-plan.md`, `docs/completions/google-reviews-phases-1-to-2.md`.
+- **Google's documentation, checked.** The proposal's API table and limits are now checked
+  against Google's live documentation, with links. Corrections: the access application also needs
+  a website on the profile and takes up to 14 days; a reply has a moderation state; the
+  "10 edits a minute" limit is the Business Information API's, not stated for replies; Google
+  keeps the refresh token on a refresh; a revoke ends the whole grant, so Disconnect never revokes.
+- **Pack 1.30.0.** Migration 0036: `google` accounts (shared by brands, as Pinterest), tables
+  `reviews`, `review_drafts`, `review_replies`, `review_syncs` with forced row rules by brand,
+  `review.list` and ten internal moves, four rules, `account.forget` drops a brand's reviews.
+  `tests/reviews.json`: 23 cases.
+- **Server.** `google.ts`, `google-routes.ts`, `google-reviews.ts`, `review-drafts.ts` in
+  `packages/connect/src/brandbase/`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `GOOGLE_REDIRECT_URL`; `REVIEWS_AS` (else `META_WEBHOOK_AS`); `REVIEWS_OPENROUTER_API_KEY`,
+  `REVIEWS_DAILY_USD` (default 1), `REVIEWS_DRAFTS_PER_REVIEW` (default 5). The log keeps counts
+  and Google's status words, never a review's words, a name or a token.
+- **Web.** The reviews store loads from the core (`review.list`); Draft reply, Regenerate and Post
+  reply go through the server's routes, which `ACCOUNT_ROUTES` names (tested through the real
+  `request()`). Connections: a Reviews group with Google Business Profile, a location picker, and
+  a Google card on All brands. `/connect/google` is the return page.
+- **Checks.** Playwright on a local core with a fake Google, at 1440 × 900, on a Pixel 7 and an
+  iPhone 15; two fixes from the screenshots (the refusal's reason on its own line, the Google
+  card's buttons under its name on a phone). Fresh reviews of the whole diff.
+- **Gate.** TESTCOUNT
 
 ## 2.83.0 — 2026-12-01
 

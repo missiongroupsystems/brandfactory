@@ -338,6 +338,12 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
         className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
         style={{ minHeight: ROWS * 22 + 18 }}
       />
+      {/* Why the last Post reply did not post: a whole line, above Retry. */}
+      {failed && !sending && (
+        <p role="alert" className="px-4 pt-1 text-[12.5px] leading-[1.45] text-fail-ink">
+          {failed}
+        </p>
+      )}
       <div className="flex items-center gap-1 py-2 pr-2 pl-2">
         {empty && (ai || !remote) ? (
           // Nothing to post yet: the one thing to do is let the AI write, in the brand's voice.
@@ -369,16 +375,10 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               </button>
             )}
             {status ||
-              (failed && !sending ? (
-                <span role="alert" className="min-w-0 truncate px-2 text-[12.5px] text-fail-ink">
-                  {failed}
+              (ai && !(failed && !sending) && (
+                <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
+                  In {brand.name}’s voice
                 </span>
-              ) : (
-                ai && (
-                  <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
-                    In {brand.name}’s voice
-                  </span>
-                )
               ))}
             {w?.editing && !sending && (
               <button

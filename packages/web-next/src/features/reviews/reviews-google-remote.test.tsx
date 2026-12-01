@@ -101,6 +101,15 @@ describe('Reviews on the core', () => {
     expect(screen.queryByRole('button', { name: 'Post reply' })).not.toBeInTheDocument()
   })
 
+  it('says the reviews did not load, never that the brand has no location', async () => {
+    answers[LIST] = { status: 503, body: { code: 'DOWN', message: 'the core is down' } }
+    page()
+    expect(
+      await screen.findByText('The reviews did not load. Try again in a minute.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
+  })
+
   it('says a linked brand with no reviews yet is waiting for Google, not broken', async () => {
     answers[LIST] = list([])
     page()

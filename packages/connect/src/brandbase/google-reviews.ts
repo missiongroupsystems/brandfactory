@@ -5,7 +5,7 @@ import { codeOf, googleAccess } from './google-routes'
 import { type DraftInput, type ReviewDrafter } from './review-drafts'
 
 /**
- * The Google reviews job (docs/executing/google-reviews-plan.md, phase 2). Every 15 minutes it
+ * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
  * reads each linked location's reviews, newest change first, and stores the new and the changed
  * (`review.upsert`); it stops at the first page that holds a review stored unchanged, since every
  * older one is too. Then it asks for one AI draft for each new review with no reply.

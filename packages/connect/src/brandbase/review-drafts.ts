@@ -1,6 +1,6 @@
 /**
  * AI drafts of the reply to a Google review, in the brand's Brand Kit voice, asked of a model
- * through OpenRouter (docs/executing/google-reviews-plan.md, phase 2). The reviews job asks for
+ * through OpenRouter (docs/completions/google-reviews-plan.md, phase 2). The reviews job asks for
  * one draft per new review; a person's Regenerate asks for another. Off without
  * `REVIEWS_OPENROUTER_API_KEY`: the page then offers no AI draft.
  *

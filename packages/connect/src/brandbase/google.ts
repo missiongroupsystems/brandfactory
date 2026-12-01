@@ -1,6 +1,6 @@
 import { deriveKey, openExpiring, seal, sealExpiring, unseal } from './crypto'
 
-// Google Business Profile (docs/executing/google-reviews-proposal.md, "The API calls"), checked
+// Google Business Profile (docs/completions/google-reviews-proposal.md, "The API calls"), checked
 // against Google's documentation on 1 December 2026.
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN = 'https://oauth2.googleapis.com/token'
