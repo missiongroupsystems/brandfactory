@@ -105,6 +105,7 @@ describe('Google Business Profile on Connections', () => {
         location: null,
         locations: LOCATIONS,
         suggested: '9001',
+        canPick: true,
       },
     }
     answers['PUT https://core.test/brands/casa-vostra/google/location'] = {
@@ -129,6 +130,28 @@ describe('Google Business Profile on Connections', () => {
       body: { account: '111', id: '9001' },
     })
     expect(within(row()).getByText('Casa Vostra Orchard')).toBeInTheDocument()
+  })
+
+  it('tells a member who may not pick the location who can, and offers no Save', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        locations: [],
+        suggested: null,
+        canPick: false,
+      },
+    }
+    page()
+    linked('casa-vostra', { name: 'Tech Mission', location: null })
+    fireEvent.click(within(row()).getByRole('button', { name: 'Pick location' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google location' })
+    expect(
+      await within(dialog).findByText(
+        'Only the person who connected Google, or an owner or admin of the company, picks the location.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
   })
 
   it('Disconnect forgets the brand’s account on the server', async () => {

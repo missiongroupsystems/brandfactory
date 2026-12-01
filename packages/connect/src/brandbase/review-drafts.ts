@@ -104,6 +104,8 @@ export type DraftOutcome =
   | 'malformed'
   /** The ledger's principal does not reach the brand: no draft, since its spend would go uncounted. */
   | 'unreached'
+  /** Another draft of this review is in flight (the job's or a person's). */
+  | 'busy'
 
 /** The voice as the model reads it: the three parts, each kept short. */
 function voiceOf(v: DraftInput['voice']) {
@@ -211,15 +213,23 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     spend.brands.set(brand, Math.max(0, (spend.brands.get(brand) ?? 0) + usd))
   }
 
-  /** Keeps one paid call in the ledger; a failure is logged, the count in memory still holds. */
-  function keep(brand: string, usd: number) {
-    if (usd <= 0) return
-    opts
-      .record(brand, Math.min(usd, 1))
-      .catch((err: unknown) =>
-        console.error('review drafts: a spend was not kept', (err as Error).message),
-      )
+  /**
+   * Keeps one paid call in the ledger, and answers whether it was kept. A failure is logged; the
+   * count in memory still holds, and the caller keeps no draft.
+   */
+  async function keep(brand: string, usd: number) {
+    if (usd <= 0) return true
+    try {
+      await opts.record(brand, Math.min(usd, 1))
+      return true
+    } catch (err) {
+      console.error('review drafts: a spend was not kept', (err as Error).message)
+      return false
+    }
   }
+
+  /** The reviews with a draft call in flight, by brand and id: the job and Regenerate share it. */
+  const inFlight = new Set<string>()
 
   /**
    * Whether the ledger reaches the brand: a definite answer is kept ten minutes; a read that
@@ -250,79 +260,92 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       return (await today())?.usd ?? null
     },
 
-    async write(input: DraftInput, brand: string): Promise<DraftOutcome> {
-      const reaches = await reached(brand)
-      if (reaches === null) return 'down'
-      if (!reaches) return 'unreached'
-      const t = await today()
-      // The ledger did not read: no draft until it does, and the person reads "try again".
-      if (!t) return 'down'
-      if (
-        t.usd + HOLD_USD > config.dailyUsd ||
-        (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
-      ) {
-        return 'budget'
-      }
-      charge(brand, HOLD_USD)
-      const data = {
-        brand: input.brandName,
-        voice: voiceOf(input.voice),
-        review: {
-          stars: input.stars,
-          reviewer: firstName(input.author, input.anonymous),
-          words: input.text.slice(0, 4000) || null,
-        },
-      }
-      let res: Response
+    /** One draft of a review's reply; `busy` while another draft of that review is in flight. */
+    async write(input: DraftInput, brand: string, reviewId: string): Promise<DraftOutcome> {
+      const key = `${brand}/${reviewId}`
+      if (inFlight.has(key)) return 'busy'
+      inFlight.add(key)
       try {
-        res = await send(`${config.upstream}/chat/completions`, {
-          method: 'POST',
-          headers: {
-            authorization: `Bearer ${config.apiKey}`,
-            'content-type': 'application/json',
-            'x-title': 'Brand Base reviews',
-          },
-          body: JSON.stringify({
-            model: config.model,
-            messages: [
-              { role: 'system', content: SYSTEM },
-              { role: 'user', content: JSON.stringify(data) },
-            ],
-            max_tokens: MAX_TOKENS,
-            temperature: 0.7,
-            response_format: { type: 'json_object' },
-            reasoning: { enabled: false },
-            usage: { include: true },
-            provider: { only: config.providers, allow_fallbacks: true, data_collection: 'deny' },
-          }),
-          signal: AbortSignal.timeout(ANSWER_MS),
-        })
-      } catch {
-        // No answer in time: it may still be paid for, so the hold stays, in the ledger too.
-        keep(brand, HOLD_USD)
-        return 'down'
+        return await writeOne(input, brand)
+      } finally {
+        inFlight.delete(key)
       }
-      if (!res.ok) {
-        // OpenRouter charges only for an answer.
-        charge(brand, -HOLD_USD)
-        void res.body?.cancel().catch(() => undefined)
-        return STOP.has(res.status) || res.status >= 500 ? 'down' : 'malformed'
-      }
-      const body = (await res.json().catch(() => null)) as {
-        choices?: { message?: { content?: unknown } }[]
-        usage?: { cost?: unknown }
-      } | null
-      const stated = body?.usage?.cost
-      const cost =
-        typeof stated === 'number' && Number.isFinite(stated) && stated >= 0
-          ? Math.min(stated, 1)
-          : HOLD_USD
-      // The hold becomes the answer's cost; the ledger keeps the call, a draft or not.
-      charge(brand, cost - HOLD_USD)
-      keep(brand, cost)
-      const text = replyOf(body?.choices?.[0]?.message?.content)
-      return text ? { text, cost } : 'malformed'
     },
+  }
+
+  async function writeOne(input: DraftInput, brand: string): Promise<DraftOutcome> {
+    const reaches = await reached(brand)
+    if (reaches === null) return 'down'
+    if (!reaches) return 'unreached'
+    const t = await today()
+    // The ledger did not read: no draft until it does, and the person reads "try again".
+    if (!t) return 'down'
+    if (
+      t.usd + HOLD_USD > config.dailyUsd ||
+      (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
+    ) {
+      return 'budget'
+    }
+    charge(brand, HOLD_USD)
+    const data = {
+      brand: input.brandName,
+      voice: voiceOf(input.voice),
+      review: {
+        stars: input.stars,
+        reviewer: firstName(input.author, input.anonymous),
+        words: input.text.slice(0, 4000) || null,
+      },
+    }
+    let res: Response
+    try {
+      res = await send(`${config.upstream}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${config.apiKey}`,
+          'content-type': 'application/json',
+          'x-title': 'Brand Base reviews',
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages: [
+            { role: 'system', content: SYSTEM },
+            { role: 'user', content: JSON.stringify(data) },
+          ],
+          max_tokens: MAX_TOKENS,
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          reasoning: { enabled: false },
+          usage: { include: true },
+          provider: { only: config.providers, allow_fallbacks: true, data_collection: 'deny' },
+        }),
+        signal: AbortSignal.timeout(ANSWER_MS),
+      })
+    } catch {
+      // No answer in time: it may still be paid for, so the hold stays, in the ledger too.
+      await keep(brand, HOLD_USD)
+      return 'down'
+    }
+    if (!res.ok) {
+      // OpenRouter charges only for an answer.
+      charge(brand, -HOLD_USD)
+      void res.body?.cancel().catch(() => undefined)
+      return STOP.has(res.status) || res.status >= 500 ? 'down' : 'malformed'
+    }
+    const body = (await res.json().catch(() => null)) as {
+      choices?: { message?: { content?: unknown } }[]
+      usage?: { cost?: unknown }
+    } | null
+    const stated = body?.usage?.cost
+    const cost =
+      typeof stated === 'number' && Number.isFinite(stated) && stated >= 0
+        ? Math.min(stated, 1)
+        : HOLD_USD
+    // The hold becomes the answer's cost; the ledger keeps the call, a draft or not.
+    charge(brand, cost - HOLD_USD)
+    // A spend the ledger did not keep would go uncounted after a restart: no draft is kept.
+    if (!(await keep(brand, cost))) return 'down'
+    const text = replyOf(body?.choices?.[0]?.message?.content)
+    return text ? { text, cost } : 'malformed'
   }
 }
 

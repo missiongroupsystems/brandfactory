@@ -107,7 +107,7 @@ correction says so.
 
 | Purpose | Call |
 |---|---|
-| Sign in | `https://accounts.google.com/o/oauth2/v2/auth` with `scope=https://www.googleapis.com/auth/business.manage`, `access_type=offline` (a refresh token), `prompt=consent` (a refresh token again on a second sign-in), `state` |
+| Sign in | `https://accounts.google.com/o/oauth2/v2/auth` with `scope=openid https://www.googleapis.com/auth/business.manage` (`openid` gives an ID token whose subject names the Google user), `access_type=offline` (a refresh token), `prompt=consent` (a refresh token again on a second sign-in), `state` |
 | Tokens | `POST https://oauth2.googleapis.com/token`, form body: `authorization_code` with `code` and `redirect_uri`, or `refresh_token`. The answer has `access_token`, `expires_in` (about an hour), `refresh_token` (code exchange only) and `scope` |
 | Accounts | `GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20` (20 is the maximum). The person's own account (`PERSONAL`) is always first: its `name` (`accounts/{id}`) is the sign-in's id |
 | Locations | `GET https://mybusinessbusinessinformation.googleapis.com/v1/accounts/{id}/locations?readMask=name,title,storefrontAddress&pageSize=100` (100 is the maximum; `readMask` is required). A location's `name` is `locations/{id}`. A `PERSONAL` account lists only the locations it owns directly, so every account of the sign-in is read |

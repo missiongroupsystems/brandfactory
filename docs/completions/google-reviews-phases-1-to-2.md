@@ -201,5 +201,30 @@ ids could pass Google's address length (as Pinterest's); Regenerate does not ref
 reply on Google (it is capped as any draft); and a review deleted on Google stays stored, and a
 reply to it says Google no longer has it.
 
+A review of PR #60 then found six items, each fixed with a test that failed first:
+
+- Any member who reached the brand could list every location of the stored sign-in and pick one.
+  Now only the person who signed in, or an owner or admin of the brand's company, lists and picks
+  (`account.google_manager`); anyone else sees the chosen location's name only.
+- The job and a person's Draft press could both pay for a first draft of one review. The drafter
+  now holds one lock per review, which both share: one draft call in flight for a review.
+- The cap per review counted every draft ever stored; it now counts the day's (`review.voice`).
+- The ledger write did not hold back the draft. The drafter now waits for it, and a draft whose
+  spend was not kept is not stored.
+- With no personal account, the sign-in took the first business account, which two people may
+  share. The sign-in now asks for `openid` too, and is named by the ID token's subject (the
+  Google user's own id); the ID token's issuer and audience are checked.
+- The job's list of reviews that wait after a failed draft never shrank; a wait that is over is
+  now forgotten.
+
+Known limits, not fixed:
+
+- Drafts asked at the same moment each hold only `HOLD_USD` ($0.005) until they answer. A
+  costlier `REVIEWS_MODEL` can pass the daily cap and the brand's share by the answers' cost
+  above the hold.
+- Two Post reply claims for one brand at the same moment can both pass the six-second pace.
+- A later read can miss a change of a reply's moderation state when Google does not change the
+  review's `updateTime`.
+
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.

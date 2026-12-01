@@ -19,6 +19,7 @@ import { type GoogleLocation, googleSetup, pickLocation, suggest } from './googl
 export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: () => void }) {
   const [locations, setLocations] = React.useState<GoogleLocation[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [locked, setLocked] = React.useState(false)
   const [picked, setPicked] = React.useState<Record<string, string>>({})
   const [saving, setSaving] = React.useState(false)
   const title = React.useId()
@@ -32,6 +33,7 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
     googleSetup(first.id).then(
       (setup) => {
         if (!live) return
+        setLocked(!setup.canPick)
         setLocations(setup.locations)
         // Each brand starts on its own location, else the one whose name is closest.
         setPicked(
@@ -116,6 +118,11 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
           <p role="alert" className="text-[13.5px] text-fail-ink">
             {error}
           </p>
+        ) : locked ? (
+          <p className="text-[13.5px] text-ink-3">
+            Only the person who connected Google, or an owner or admin of the company, picks the
+            location.
+          </p>
         ) : locations === null ? (
           <p className="text-[13.5px] text-ink-4">Reading the account’s locations…</p>
         ) : locations.length === 0 ? (
@@ -192,9 +199,9 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
             onClick={onClose}
             className="h-10 rounded-full px-4 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink max-md:h-12 max-md:text-[14px]"
           >
-            {locations?.length === 0 || error ? 'Close' : 'Later'}
+            {locations?.length === 0 || error || locked ? 'Close' : 'Later'}
           </button>
-          {locations && locations.length > 0 && !error && (
+          {locations && locations.length > 0 && !error && !locked && (
             <button
               type="button"
               disabled={!any || saving}

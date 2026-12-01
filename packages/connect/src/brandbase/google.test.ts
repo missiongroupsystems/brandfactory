@@ -15,7 +15,7 @@ describe('Google sign-in', () => {
       client_id: 'client-id',
       redirect_uri: 'https://brandbase.test/connect/google',
       response_type: 'code',
-      scope: 'https://www.googleapis.com/auth/business.manage',
+      scope: 'openid https://www.googleapis.com/auth/business.manage',
       access_type: 'offline',
       prompt: 'consent',
     })
@@ -57,6 +57,18 @@ describe('Google sign-in', () => {
     // The second sign-in's token, on both brands.
     expect(refresh[0]).toBe(refresh[1])
     expect(refresh[0]).not.toBe('refresh:111:1')
+  })
+
+  it('names a sign-in by the Google user, not by a shared business account', async () => {
+    const t = await setup()
+    t.g.state.noPersonal = true
+    await t.connect('casa', 'member', 'code-111')
+    await t.connect('osteria', 'member', 'code-333')
+    const rows = (await t.accounts()).filter((a) => a.platform === 'google')
+    expect(rows.map((r) => [r.brand_id, r.account_id])).toEqual([
+      ['casa', '111'],
+      ['osteria', '333'],
+    ])
   })
 
   it('refuses a state another person started, or one past ten minutes', async () => {
@@ -147,13 +159,20 @@ describe('the location a brand reads', () => {
         { account: '555', id: '9002', title: 'Temper Bar', address: '' },
       ],
       suggested: '9001',
+      canPick: true,
     })
   })
 
   it('answers no account for a brand with none, and reads nothing from Google', async () => {
     const t = await setup()
     const res = await t.call('GET', '/brands/casa/google')
-    expect(res.data).toEqual({ account: null, location: null, locations: [], suggested: null })
+    expect(res.data).toEqual({
+      account: null,
+      location: null,
+      locations: [],
+      suggested: null,
+      canPick: false,
+    })
     expect(t.g.calls).toEqual([])
   })
 
@@ -183,6 +202,33 @@ describe('the location a brand reads', () => {
       location: 'Casa Vostra Orchard',
       reviews: [],
     })
+  })
+
+  it('lists and picks locations only for the person who signed in, or an owner or admin', async () => {
+    const t = await setup()
+    await t.connect('casa', 'member')
+    await t.pick('casa', 'member')
+    t.g.calls.length = 0
+    // `both` is a plain member of casa's company: the location's name only, and no Google read.
+    const other = await t.call('GET', '/brands/casa/google', undefined, 'both')
+    expect(other.data).toEqual({
+      account: { name: 'Tech Mission' },
+      location: { account: '111', id: '9001', title: 'Casa Vostra Orchard' },
+      locations: [],
+      suggested: null,
+      canPick: false,
+    })
+    expect(
+      await t.call('PUT', '/brands/casa/google/location', { account: '555', id: '9002' }, 'both'),
+    ).toMatchObject({ status: 403, data: { code: 'FORBIDDEN' } })
+    expect(t.g.calls).toEqual([])
+    // The company's owner may.
+    const owner = await t.call('GET', '/brands/casa/google', undefined, 'owner')
+    expect(owner.data).toMatchObject({ canPick: true, locations: [{ id: '9001' }, { id: '9002' }] })
+    expect(
+      (await t.call('PUT', '/brands/casa/google/location', { account: '555', id: '9002' }, 'owner'))
+        .status,
+    ).toBe(200)
   })
 
   it('refuses a location before the brand has an account', async () => {

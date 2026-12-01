@@ -241,6 +241,35 @@ describe('Regenerate', () => {
     expect(t.or!.fetch).not.toHaveBeenCalled()
   })
 
+  it('the job and a person’s press share one lock: one draft call in flight for a review', async () => {
+    const or = fakeOpenRouter('Grazie!', 0.0003, 200)
+    const t = await withReview({ drafts: or })
+    const [press] = await Promise.all([
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+      // The job starts while the press waits for the model.
+      new Promise((r) => setTimeout(r, 50)).then(() => t.job().once()),
+    ])
+    expect(press.status).toBe(200)
+    expect(or.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts the cap per review by the day: the next day gives new drafts', async () => {
+    const t = await withReview()
+    for (let i = 0; i < 3; i++) await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(409)
+    t.setNow(new Date(NOW.getTime() + 24 * HOUR))
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(200)
+  })
+
+  it('keeps no draft when its spend could not be kept in the ledger', async () => {
+    const t = await withReview({ ledgerFails: true })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    vi.restoreAllMocks()
+    expect(res).toMatchObject({ status: 502, data: { code: 'DRAFTS_DOWN' } })
+    expect(await t.db.query('select * from brandbase.review_drafts')).toEqual([])
+  })
+
   it('is off without a key', async () => {
     const t = await withReview({ drafts: null })
     expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
@@ -378,6 +407,27 @@ describe('the reviews job', () => {
     or.fetch.mockClear()
     await t.job().once()
     expect(or.fetch).not.toHaveBeenCalled()
+  })
+
+  it('forgets a failed draft’s wait once it is over, so the list of waits cannot grow for good', async () => {
+    const or = fakeOpenRouter('')
+    const t = await setup({ drafts: or })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [gReview('a', 'FIVE', '2026-10-05T10:00:00Z')]
+    const job = t.job()
+    await job.once()
+    expect(job.waits).toBe(1)
+    // Google now shows a reply: the review is no longer due, and its wait is long over.
+    t.g.state.reviews = [
+      gReview('a', 'FIVE', '2026-10-05T10:00:00Z', {
+        updateTime: '2026-10-06T05:00:00Z',
+        reviewReply: { comment: 'Thanks', updateTime: '2026-10-06T05:00:00Z' },
+      }),
+    ]
+    t.setNow(new Date(NOW.getTime() + 25 * HOUR))
+    await job.once()
+    expect(job.waits).toBe(0)
   })
 
   it('skips a review Google gives no stars', async () => {

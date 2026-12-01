@@ -129,12 +129,12 @@ describe('the drafter and its ledger', () => {
       fetch: answer as unknown as typeof fetch,
     })
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    expect(await drafter.write(input, 'casa')).toBe('down')
+    expect(await drafter.write(input, 'casa', 'r1')).toBe('down')
     reachFails = false
-    expect(await drafter.write(input, 'casa')).toBe('down')
+    expect(await drafter.write(input, 'casa', 'r1')).toBe('down')
     expect(answer).not.toHaveBeenCalled()
     spentFails = false
-    expect(await drafter.write(input, 'casa')).toMatchObject({ text: 'Grazie!' })
+    expect(await drafter.write(input, 'casa', 'r1')).toMatchObject({ text: 'Grazie!' })
     errors.mockRestore()
   })
 })

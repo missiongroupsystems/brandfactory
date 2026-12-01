@@ -878,6 +878,227 @@
       ]
     },
     {
+      "name": "only the person who connected Google, or an owner or admin, lists and picks the location",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "owner"
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "member",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "member",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "member",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "both",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "temper"
+          },
+          "as": "member",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "member",
+          "expect": {
+            "result": [
+              {
+                "location": {
+                  "account": "111",
+                  "id": "9001",
+                  "title": "Casa Vostra Orchard"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the voice read counts the drafts of the day only",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Hi",
+            "cost": 0
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "drafts": 1
+            }
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "now": "2026-10-07T00:00:01Z",
+          "expect": {
+            "result": {
+              "drafts": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a location of another account than the one linked is not kept",
       "steps": [
         {

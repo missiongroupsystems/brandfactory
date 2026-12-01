@@ -40,6 +40,8 @@ export function fakeGoogle() {
     replyStatus: null as number | null,
     replyHangs: false,
     noRefreshToken: false,
+    /** The accounts list holds no PERSONAL account, only a shared location group. */
+    noPersonal: false,
     reviews: [] as Json[],
     replies: [] as { review: string; comment: string }[],
   }
@@ -81,7 +83,15 @@ export function fakeGoogle() {
         // A new refresh token for each sign-in, as `prompt=consent` gets.
         ...(!state.noRefreshToken && { refresh_token: `refresh:${acct}:${issued}` }),
         expires_in: 3599,
-        scope: 'https://www.googleapis.com/auth/business.manage',
+        scope: 'openid https://www.googleapis.com/auth/business.manage',
+        // The Google user's own id is the token's subject.
+        id_token: [
+          Buffer.from('{"alg":"RS256"}').toString('base64url'),
+          Buffer.from(
+            JSON.stringify({ sub: acct, iss: 'https://accounts.google.com', aud: 'client-id' }),
+          ).toString('base64url'),
+          'sig',
+        ].join('.'),
       })
     }
     const auth = new Headers(init?.headers).get('authorization') ?? ''
@@ -92,7 +102,7 @@ export function fakeGoogle() {
       url.pathname === '/v1/accounts'
     ) {
       // Two pages: the person's own account first, then a location group.
-      if (!url.searchParams.get('pageToken')) {
+      if (!url.searchParams.get('pageToken') && !state.noPersonal) {
         return json({
           accounts: [{ name: `accounts/${acct}`, accountName: 'Tech Mission', type: 'PERSONAL' }],
           nextPageToken: 'p2',
@@ -191,6 +201,8 @@ export async function setup(
     drafts?: ReturnType<typeof fakeOpenRouter> | null
     spent?: number
     brands?: Record<string, number>
+    /** The ledger refuses every write. */
+    ledgerFails?: boolean
   } = {},
 ) {
   const g = fakeGoogle()
@@ -203,15 +215,17 @@ export async function setup(
     holder.drafter = reviewDrafter(CONFIG, {
       now: () => late.t?.core.now() ?? NOW,
       spentToday: async () => ({ usd: opts.spent ?? 0, brands: opts.brands ?? {} }),
-      record: (brand, usd) =>
-        call(late.t!.core, {
+      record: async (brand, usd) => {
+        if (opts.ledgerFails) throw new Error('the ledger is down')
+        return call(late.t!.core, {
           authorization: undefined,
           as: 'both',
           internal: true,
           pack: 'brandbase',
           op: 'review.spend_add',
           input: { brand, usd },
-        }),
+        })
+      },
       reaches: async (brand) => brand !== 'temper',
       fetch: or.fetch as unknown as typeof globalThis.fetch,
     })

@@ -152,8 +152,7 @@ export function googleRoutes(
   const move = (c: Context, op: string, input: Record<string, unknown>) =>
     call(core, { authorization: who(c).authorization, pack: PACK, op, input, internal: true })
   const access = google && googleAccess(core, google)
-  /** The reviews with a draft on its way, and each review's draft asks today, by brand and id. */
-  const drafting = new Set<string>()
+  /** Each review's draft asks today, by brand and id. */
   const asks = { day: '', counts: new Map<string, number>() }
 
   const appOf = () => {
@@ -199,6 +198,17 @@ export function googleRoutes(
     }
     if (kept.length === 0) throw new Refused(404, 'NOT_FOUND', 'brand not found')
     return { kept, skipped }
+  }
+
+  /** Whether the person may list the sign-in's locations and pick one (`account.google_manager`). */
+  async function manages(c: Context, brand: string) {
+    try {
+      await move(c, 'account.google_manager', { brand })
+      return true
+    } catch (err) {
+      if (err instanceof Refused && err.status === 403) return false
+      throw err
+    }
   }
 
   /** The brand's account and its location, or a refusal that says to connect first. */
@@ -299,14 +309,30 @@ export function googleRoutes(
         )
       })
 
-      // The brand's account, the location it reads, and every location the account manages, with
-      // the one whose name is closest to the brand's.
+      // The brand's account and the location it reads. For the person who signed in, or an owner
+      // or admin of the brand's company, also every location the account manages, with the one
+      // whose name is closest to the brand's; anyone else sees the chosen location's name only.
       .get('/brands/:brand/google', async (c) => {
         const g = appOf()
         const brand = c.req.param('brand')
         const account = await readAccount(core, who(c), brand, 'google')
         if (!account)
-          return c.json({ account: null, location: null, locations: [], suggested: null })
+          return c.json({
+            account: null,
+            location: null,
+            locations: [],
+            suggested: null,
+            canPick: false,
+          })
+        if (!(await manages(c, brand))) {
+          return c.json({
+            account: { name: account.username },
+            location: locationOf(account),
+            locations: [],
+            suggested: null,
+            canPick: false,
+          })
+        }
         const token = await ask(() => access!(who(c), brand, account))
         const locations = await ask(() => g.locations(token))
         const brands = (await move(c, 'brand.list', {})) as { id: string; name: string }[]
@@ -316,6 +342,7 @@ export function googleRoutes(
           location: locationOf(account),
           locations,
           suggested: suggest(name ?? '', locations),
+          canPick: true,
         })
       })
 
@@ -336,6 +363,8 @@ export function googleRoutes(
         if (!account) {
           throw new Refused(409, 'GOOGLE_NO_ACCOUNT', 'connect Google Business Profile first')
         }
+        // The person who signed in, or an owner or admin, before anything is read from Google.
+        await move(c, 'account.google_manager', { brand })
         // Only a location this sign-in manages, with its name as Google gives it.
         const token = await ask(() => access!(who(c), brand, account))
         const found = (await ask(() => g.locations(token))).find(
@@ -432,20 +461,15 @@ export function googleRoutes(
             'this review has had all its AI drafts. Write the reply',
           )
         }
-        if (drafting.has(key)) {
-          throw new Refused(409, 'DRAFTING', 'a draft of this reply is on its way already')
-        }
-        drafting.add(key)
         asks.counts.set(key, asked + 1)
-        let out
-        try {
-          out = await drafter.write(input, brand)
-        } finally {
-          drafting.delete(key)
-        }
+        // The drafter's lock is the job's too: one draft call in flight for a review.
+        const out = await drafter.write(input, brand, id)
         // Nothing was asked of the model, or no answer came: the press does not use up an ask.
-        if (out === 'budget' || out === 'unreached' || out === 'down') {
+        if (out === 'budget' || out === 'unreached' || out === 'down' || out === 'busy') {
           asks.counts.set(key, asked)
+        }
+        if (out === 'busy') {
+          throw new Refused(409, 'DRAFTING', 'a draft of this reply is on its way already')
         }
         if (out === 'unreached') {
           throw new Refused(503, 'DRAFTS_OFF', 'AI drafts are not set up for this brand')

@@ -33,6 +33,8 @@ export interface GoogleSetup {
   location: { account: string; id: string; title: string } | null
   locations: GoogleLocation[]
   suggested: string | null
+  /** False for a member who did not sign in and is no owner or admin: the location's name only. */
+  canPick: boolean
 }
 
 /** True when the server has the Google client set up (`GET /platforms`). */

@@ -166,7 +166,9 @@ export function reviewsJob(
     if (!drafter) return
     const now = core.now().getTime()
     // Reviews whose draft failed a moment ago are left out, so they cannot fill the list.
-    const skip = [...tried].filter(([, until]) => until > now).map(([key]) => key)
+    // A wait that is over is forgotten: the review is due again, or gone (a reply, a new location).
+    for (const [key, until] of tried) if (until <= now) tried.delete(key)
+    const skip = [...tried.keys()]
     const due = (await move('review.draft_due', {
       limit: 50,
       skip: skip.slice(0, 500),
@@ -180,7 +182,9 @@ export function reviewsJob(
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
-      const out = await drafter.write(d, d.brand)
+      const out = await drafter.write(d, d.brand, d.id)
+      // A person's press is drafting this review now: it gets its draft from that.
+      if (out === 'busy') continue
       if (out === 'budget' || out === 'down') {
         counts.stopped = out
         break
@@ -230,6 +234,10 @@ export function reviewsJob(
   }
 
   return {
+    /** How many reviews wait after a failed draft (for tests and the log). */
+    get waits() {
+      return tried.size
+    },
     /** One run, unless one is on its way (then null). */
     async once(): Promise<ReviewsRun | null> {
       if (running) return null

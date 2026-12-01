@@ -8,6 +8,8 @@ const ACCOUNTS = 'https://mybusinessaccountmanagement.googleapis.com/v1'
 const INFORMATION = 'https://mybusinessbusinessinformation.googleapis.com/v1'
 const REVIEWS = 'https://mybusiness.googleapis.com/v4'
 export const SCOPE = 'https://www.googleapis.com/auth/business.manage'
+/** `openid` adds an ID token to the code exchange: its subject is the Google user's own id. */
+const SCOPES = `openid ${SCOPE}`
 /** How long a connect link stays good. */
 const STATE_TTL_MS = 10 * 60 * 1000
 /** Every call ends inside this, so a route answers inside the core's own limit. */
@@ -217,7 +219,29 @@ export function googleApp(config: GoogleConfig) {
     // A sign-in without a refresh token cannot read on its own: `access_type=offline` and
     // `prompt=consent` ask for one each time.
     if (!refresh) throw new GoogleReconnect('Google gave no refresh token')
-    return { access, refresh, expiresAt: now + expiresIn * 1000 } satisfies Tokens
+    const tokens: Tokens = { access, refresh, expiresAt: now + expiresIn * 1000 }
+    return { tokens, subject: subjectOf(body.id_token) }
+  }
+
+  /**
+   * The Google user's own id from the ID token of the code exchange. The token comes straight
+   * from Google's token endpoint over TLS, so its claims are read without its signature (OpenID
+   * Connect Core 3.1.3.7); its issuer and audience are checked.
+   */
+  function subjectOf(idToken: unknown): string | null {
+    const part = typeof idToken === 'string' ? idToken.split('.')[1] : undefined
+    if (!part) return null
+    let claims: Json
+    try {
+      claims = obj(JSON.parse(Buffer.from(part, 'base64url').toString('utf8')))
+    } catch {
+      return null
+    }
+    const iss = str(claims.iss)
+    if (iss !== 'https://accounts.google.com' && iss !== 'accounts.google.com') return null
+    if (str(claims.aud) !== config.clientId) return null
+    const sub = str(claims.sub)
+    return DIGITS.test(sub) ? sub : null
   }
 
   async function call<T>(access: string, url: string, what: string, init: RequestInit = {}) {
@@ -263,7 +287,7 @@ export function googleApp(config: GoogleConfig) {
         client_id: config.clientId,
         redirect_uri: config.redirectUrl,
         response_type: 'code',
-        scope: SCOPE,
+        scope: SCOPES,
         access_type: 'offline',
         prompt: 'consent',
         state,
@@ -281,23 +305,29 @@ export function googleApp(config: GoogleConfig) {
       JSON.parse(unseal(tokenKey, sealed, bound)) as Tokens,
 
     /**
-     * The code from the redirect, for the tokens and the person's own account: its id names the
-     * sign-in, its name shows on Connections.
+     * The code from the redirect, for the tokens and the Google user: the user's own id (the ID
+     * token's subject) names the sign-in, never a business account two people may share; the
+     * user's personal account's name shows on Connections.
      */
     async exchange(code: string, now: number) {
-      const tokens = await token(
+      const { tokens, subject } = await token(
         { grant_type: 'authorization_code', code, redirect_uri: config.redirectUrl },
         now,
         null,
       )
-      const all = await accounts(tokens.access)
-      const own = all.find((a) => a.type === 'PERSONAL') ?? all[0]
-      if (!own) throw new GoogleError(200, 'NO_ACCOUNT', 'accounts')
-      return { accountId: own.id, name: own.name.slice(0, 200) || 'Google account', tokens }
+      if (!subject) throw new GoogleError(200, 'NO_SUBJECT', 'token')
+      const own = (await accounts(tokens.access)).find((a) => a.type === 'PERSONAL')
+      return { accountId: subject, name: own?.name.slice(0, 200) || 'Google account', tokens }
     },
 
-    refresh: (tokens: Tokens, now: number) =>
-      token({ grant_type: 'refresh_token', refresh_token: tokens.refresh }, now, tokens.refresh),
+    refresh: async (tokens: Tokens, now: number) =>
+      (
+        await token(
+          { grant_type: 'refresh_token', refresh_token: tokens.refresh },
+          now,
+          tokens.refresh,
+        )
+      ).tokens,
 
     /**
      * Every location the person manages, each once, by name: a personal account lists only the

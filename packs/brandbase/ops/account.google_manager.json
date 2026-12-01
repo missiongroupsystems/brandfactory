@@ -1,0 +1,19 @@
+{
+  "name": "account.google_manager",
+  "description": "Whether the caller may list the locations of a brand's Google sign-in and pick one: the person who connected it, or an owner or admin of the brand's company; refused otherwise. Internal: packages/connect, before it lists the locations.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "account.google_manager"],
+  "internal": true,
+  "returns": "one",
+  "sql": "select jsonb_build_object('ok', true) as result"
+}
