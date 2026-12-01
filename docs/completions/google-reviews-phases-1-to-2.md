@@ -192,7 +192,14 @@ first read that stopped part way was never finished (a first read now goes on to
 until one read succeeds), and three low ones: a reply left "sending" was marked sent when Google
 still showed the old reply (now only when Google's words are the claimed words); a press that
 reached no AI used up an ask; and drafts that failed a moment ago could fill the job's list (they
-are now left out). Each is fixed, with tests.
+are now left out). Each is fixed, with tests. A fifth review found no high or medium item, and four
+low ones, written down here as known limits: a location with more than 500 reviews keeps only the
+newest 500, and more than 150 changes during a long wait may leave some unread until they change
+again (the page's mean is of the stored reviews; Google's own count and mean are in
+`review_syncs`); Connect on All brands seals the brand ids into Google's `state`, so very many long
+ids could pass Google's address length (as Pinterest's); Regenerate does not refuse a review with a
+reply on Google (it is capped as any draft); and a review deleted on Google stays stored, and a
+reply to it says Google no longer has it.
 
 **Not done.** Several locations for one brand. Deleting a reply. Google's push messages
 (Pub/Sub) in place of the 15-minute read. A real call to Google, which waits for API access.
