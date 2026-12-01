@@ -69,7 +69,9 @@ longer fails the refresh; the dialog keeps Tab inside and gives the focus back o
 "Not changed" shows the server's `skipped` once; the button's name holds its visible words. Round 2 found
 three, all fixed: every brand gets the refreshed tokens before the read brand's own failure
 fails the request; any failure of one brand's link (not only a refusal) skips and names it; a
-failed start gives the focus back to Connect.
+failed start gives the focus back to Connect. Round 3 found two low items, both fixed: a read whose
+refresh fails after another read stored new tokens uses the stored tokens; a read that joined a
+refresh no longer fails when the first read's own keep fails.
 
 ### Checked in a browser
 

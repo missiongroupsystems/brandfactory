@@ -108,13 +108,17 @@ export function accountRoutes(
   const person = (c: Context) => authenticate(core.auth, c.req.header('authorization'))
   const brandOf = (c: Context) => c.req.param('brand')!
   /** The refreshes on their way, by account and grant. */
-  const refreshing = new Map<string, Promise<{ next: Tokens; kept: Set<string> }>>()
+  const refreshing = new Map<
+    string,
+    Promise<{ next: Tokens; kept: Set<string>; failed: unknown }>
+  >()
 
   /**
    * Keeps refreshed tokens for the brand, and for every other brand the person reaches that held
    * the same tokens: Connect on All brands seals one sign-in to each brand, and Pinterest may void
    * a refresh token once it is spent, so a copy left behind would die. A brand with the tokens of
-   * its own sign-in keeps them. Answers the brands kept.
+   * its own sign-in keeps them. Answers the brands kept, and the read brand's own failure, if
+   * any: only that read fails, never a read that joined the refresh.
    */
   async function keepRefreshed(
     c: Context,
@@ -159,8 +163,7 @@ export function accountRoutes(
         console.error('pinterest tokens not kept for another brand', b, err.code)
       }
     }
-    if (failed) throw failed
-    return kept
+    return { kept, failed }
   }
 
   /** The brand's Pinterest access token, refreshed and stored first when it is about to run out. */
@@ -189,15 +192,34 @@ export function accountRoutes(
       .digest('base64url')
     const key = `${account.accountId}:${grant}`
     let running = refreshing.get(key)
+    const started = !running
     if (!running) {
       running = (async () => {
         const next = await ask(() => pinterest.refresh(tokens, now()))
-        const kept = await keepRefreshed(c, pinterest, brand, account.accountId, tokens, next)
-        return { next, kept }
+        const done = await keepRefreshed(c, pinterest, brand, account.accountId, tokens, next)
+        return { next, ...done }
       })().finally(() => refreshing.delete(key))
       refreshing.set(key, running)
     }
-    const { next, kept } = await running
+    let got
+    try {
+      got = await running
+    } catch (err) {
+      // A read that held the old tokens while another read's refresh finished and stored new
+      // ones: the stored tokens, not a second spend of the old refresh token.
+      const again = await readAccount(core, who(c), brand, 'pinterest')
+      if (again && again.accountId === account.accountId && again.tokens !== account.tokens) {
+        try {
+          const stored = pinterest.openTokens(again.tokens, seal)
+          if (stored.expiresAt - now() > REFRESH_MARGIN_MS) return stored.access
+        } catch {
+          // The stored tokens do not open: the refresh's own error stands.
+        }
+      }
+      throw err
+    }
+    const { next, kept, failed } = got
+    if (started && failed) throw failed
     // A refresh another person started may not reach this brand: this person keeps its copy.
     if (!kept.has(brand)) {
       await keepTokens(
