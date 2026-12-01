@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
+import { connectionsAll } from '@/features/connections/connections-all'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 import { watchChanges } from '@/lib/live'
 import {
@@ -196,7 +197,9 @@ function editing() {
  * failure leaves the screen as it is until the next try.
  */
 function reloadBrand(pathname?: string) {
-  const all = (pathname === '/' || pathname === '/brand/connections') && calendarPlace().all
+  const all =
+    (pathname === '/' && calendarPlace().all) ||
+    (pathname === '/brand/connections' && connectionsAll())
   const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
 }

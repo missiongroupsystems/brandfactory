@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
 import { NewBrandForm } from '@/features/brand/new-brand-form'
+import { setConnectionsAll, useConnectionsAll } from '@/features/connections/connections-all'
 import { useConnections } from '@/features/connections/connections-store'
 import { setCalendarPlace, useCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
@@ -21,9 +22,15 @@ export function BrandSwitcher() {
   const { brand, brands, setBrandId, companies, addBrand } = useBrand()
   const pathname = usePathname()
   const onCalendar = pathname === '/'
+  const onConnections = pathname === '/brand/connections'
   // A phone's calendar shows one brand: the row is hidden there, not on Connections.
-  const offerAll = (onCalendar || pathname === '/brand/connections') && brands.length > 1
-  const all = useCalendarPlace().all && offerAll
+  const offerAll = (onCalendar || onConnections) && brands.length > 1
+  // Each page keeps its own All brands: the calendar's does not carry over to Connections.
+  const calendarAll = useCalendarPlace().all
+  const connectionsAll = useConnectionsAll()
+  const all = (onConnections ? connectionsAll : calendarAll) && offerAll
+  const setAll = (on: boolean) =>
+    onConnections ? setConnectionsAll(on) : setCalendarPlace({ all: on })
   // "All brands" takes the first place in the menu; the brands follow it.
   const lead = offerAll ? 1 : 0
   const attention = Object.values(useConnections(brand.id)).includes('attention')
@@ -136,7 +143,7 @@ export function BrandSwitcher() {
               tabIndex={-1}
               onClick={() => {
                 close(true)
-                setCalendarPlace({ all: true })
+                setAll(true)
               }}
               className={`flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface ${onCalendar ? 'max-md:hidden' : ''}`}
             >
@@ -161,7 +168,7 @@ export function BrandSwitcher() {
                 tabIndex={-1}
                 onClick={() => {
                   close(true)
-                  if (all) setCalendarPlace({ all: false })
+                  if (all) setAll(false)
                   if (b.id !== brand.id) setBrandId(b.id)
                 }}
                 className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface"

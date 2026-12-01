@@ -6,6 +6,8 @@
 import type { BrandId } from '@/data/brands'
 import { request } from '@/lib/remote'
 
+import { keepPinterestFlow } from './connections-all'
+
 export interface BrandAccount {
   id: BrandId
   name: string
@@ -57,5 +59,6 @@ export async function startPinterestAll(brandIds: BrandId[]) {
     '/pinterest/connect-all',
     { brands: brandIds },
   )
+  keepPinterestFlow('all')
   window.location.assign(url)
 }
