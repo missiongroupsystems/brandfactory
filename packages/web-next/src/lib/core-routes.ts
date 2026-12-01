@@ -113,6 +113,8 @@ const ROUTES: Route[] = [
   ],
   ['POST', /^\/brands$/, (_m, body) => ({ op: 'brand.create', input: { ...body } })],
   ['GET', /^\/brands\/([^/]+)\/state$/, ([b]) => ({ op: 'brand.state', input: { brand: b } })],
+  // The brand's Google reviews, read by the server's job from its Google Business Profile.
+  ['GET', /^\/brands\/([^/]+)\/reviews$/, ([b]) => ({ op: 'review.list', input: { brand: b } })],
   [
     'POST',
     /^\/brands\/([^/]+)\/posts$/,
@@ -426,6 +428,13 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/brands\/[^/]+\/instagram\/accounts\/[^/]+$/],
   // Instagram capture: the capture account's handle.
   ['GET', /^\/capture$/],
+  // Google Business Profile: the sign-in, the brand's location, Post reply and Regenerate.
+  ['POST', /^\/brands\/[^/]+\/google\/connect$/],
+  ['POST', /^\/google\/(callback|connect-all)$/],
+  ['GET', /^\/brands\/[^/]+\/google$/],
+  ['PUT', /^\/brands\/[^/]+\/google\/location$/],
+  ['DELETE', /^\/brands\/[^/]+\/google$/],
+  ['POST', /^\/brands\/[^/]+\/reviews\/[^/]+\/(reply|draft)$/],
 ]
 
 /** Whether a route is one of the accounts' routes on the server. */

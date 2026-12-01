@@ -1,0 +1,43 @@
+{
+  "name": "account.google_location",
+  "description": "Keeps the Google Business Profile location a brand's reviews come from, one of the locations its linked Google account manages (packages/connect checks that with Google first). Only the person who connected the account, or an owner or admin of the brand's company, picks it. Google Business Profile shows as connected; reviews and the read state of another location go. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "accountId", "location"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "accountId": {
+        "type": "string",
+        "pattern": "^[0-9]{1,40}$"
+      },
+      "location": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["account", "id", "title"],
+        "properties": {
+          "account": {
+            "type": "string",
+            "pattern": "^[0-9]{1,40}$"
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9]{1,40}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      }
+    }
+  },
+  "before": ["brand.reachable", "account.google_manager"],
+  "internal": true,
+  "returns": "many",
+  "sql": "with a as (update brandbase.accounts a set details = a.details || jsonb_build_object('location', :location::jsonb), updated_at = now() where a.brand_id = :brand and a.platform = 'google' and a.account_id = :accountId returning a.*), k as (insert into brandbase.connections as c (brand_id, key, status) select a.brand_id, 'gbp', 'connected' from a on conflict (brand_id, key) do update set status = excluded.status, updated_at = now()), r as (delete from brandbase.reviews x using a where x.brand_id = a.brand_id and x.location <> (:location::jsonb ->> 'id')), s as (delete from brandbase.review_syncs x using a where x.brand_id = a.brand_id and x.location <> (:location::jsonb ->> 'id')) select jsonb_build_object('location', a.details -> 'location') as result from a"
+}

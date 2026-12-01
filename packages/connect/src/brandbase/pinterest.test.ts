@@ -553,6 +553,8 @@ describe('Pinterest', () => {
       instagram: false,
       facebook: false,
       meta: false,
+      gbp: false,
+      reviewDrafts: false,
     })
   })
 

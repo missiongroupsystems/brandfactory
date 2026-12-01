@@ -1,13 +1,18 @@
+import { Refused } from '@brandfactory/core/src/errors'
 import { serveCore } from '@brandfactory/core/src/server'
 import { calendarFeedRoutes } from './calendar-feed'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
+import { reviewsFromEnv, reviewsJob, startReviews } from './google-reviews'
 import { socialConnector } from './make'
 import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
+import { draftsFromEnv, reviewDrafter, type Spent } from './review-drafts'
 import { accountRoutes } from './routes'
+import { call } from '@brandfactory/core/src/run'
+import { PACK } from './accounts'
 
 /**
  * The server: the core, with the brands' own accounts beside it. The routes run the Pinterest
@@ -16,13 +21,19 @@ import { accountRoutes } from './routes'
  * `social` connector posts due Instagram and Facebook jobs through our own Meta app for an account
  * linked by its sign-in, through Make otherwise, and refuses every other account. With an
  * OpenRouter key, a job tags the roster's creators every five minutes. Each person's calendar feed
- * (`calendar-feed.ts`) is an iCalendar address a calendar app reads.
+ * (`calendar-feed.ts`) is an iCalendar address a calendar app reads. With a Google client, each
+ * brand links a Business Profile location, and a job reads its reviews every 15 minutes, with an
+ * AI draft of each new review's reply when an OpenRouter key is set (`google-reviews.ts`).
  */
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
 const tags = tagsFromEnv()
 // The creators' monthly Instagram stats: off with CREATOR_STATS=off or no principal (creator-stats.ts).
 const stats = platforms.meta ? statsFromEnv() : undefined
+// Google reviews: the job's principal (off without one), and the AI drafts (off without
+// REVIEWS_OPENROUTER_API_KEY, capped at REVIEWS_DAILY_USD a day).
+const reviews = platforms.google ? reviewsFromEnv() : undefined
+const drafts = platforms.google ? draftsFromEnv() : undefined
 
 await serveCore((core) => {
   const signedReadUrl =
@@ -38,6 +49,38 @@ await serveCore((core) => {
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
   if (stats) startCreatorStats(creatorStats(core, platforms.meta, stats))
+  // The spend ledger, read and written as the job's principal, which must reach every brand
+  // with drafts: the day's spend after a restart counts from it. Without the principal, drafts
+  // stay off.
+  if (drafts && reviews) {
+    const asJob = (op: string, input: Record<string, unknown>) =>
+      call(core, {
+        authorization: undefined,
+        as: reviews.as,
+        internal: true,
+        pack: PACK,
+        op,
+        input,
+      })
+    platforms.drafts = reviewDrafter(drafts, {
+      now: core.now,
+      spentToday: async () => (await asJob('review.spend_today', {})) as Spent,
+      record: (brand, usd) => asJob('review.spend_add', { brand, usd }),
+      // `account.read` refuses a brand the principal does not reach as not found; any other
+      // failure is no answer.
+      reaches: (brand) =>
+        asJob('account.read', { brand, platform: 'google' }).then(
+          () => true,
+          (err: unknown) => {
+            if (err instanceof Refused && err.status === 404) return false
+            throw err
+          },
+        ),
+    })
+  }
+  if (platforms.google && reviews) {
+    startReviews(reviewsJob(core, platforms.google, reviews, platforms.drafts))
+  }
   return {
     connectors: {
       social: socialConnector({

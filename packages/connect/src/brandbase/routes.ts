@@ -14,6 +14,8 @@ import {
   readAccount,
   type Who,
 } from './accounts'
+import { type GoogleApp } from './google'
+import { googleRoutes } from './google-routes'
 import { type MakeApp } from './make'
 import { makeRoutes } from './make-routes'
 import { type MetaApp } from './meta'
@@ -25,6 +27,7 @@ import { metaRoutes } from './meta-routes'
 import { type MetaHooks, metaWebhookRoutes } from './meta-webhooks'
 import { type PinterestApp, PinterestReconnect, PinterestRefused, type Tokens } from './pinterest'
 import { type MakeReadings, readingsRoutes } from './readings'
+import { type ReviewDrafter } from './review-drafts'
 import { rosterPictureRoutes } from './roster-pictures'
 import { type TikTokApp } from './tiktok'
 import { tiktokRoutes } from './tiktok-routes'
@@ -49,6 +52,10 @@ export interface Platforms {
   metaHooks?: MetaHooks
   pinterest?: PinterestApp
   tiktok?: TikTokApp
+  /** Google Business Profile: each brand's location, its reviews and the replies. */
+  google?: GoogleApp
+  /** AI drafts of the replies to Google reviews (set by the host, which owns the day's cap). */
+  drafts?: ReviewDrafter
 }
 
 const reconnect = () =>
@@ -287,6 +294,9 @@ export function accountRoutes(
           facebook: Boolean(platforms.meta || platforms.make),
           // How Instagram and Facebook connect: Facebook's sign-in, or typed ids for Make.
           meta: Boolean(platforms.meta),
+          // Google Business Profile (the Connections key `gbp`), and its reviews' AI drafts.
+          gbp: Boolean(platforms.google),
+          reviewDrafts: Boolean(platforms.google && platforms.drafts),
         }),
       )
 
@@ -319,6 +329,9 @@ export function accountRoutes(
 
       // TikTok's sign-in and the send of a planned video to the brand's TikTok inbox.
       .route('/', tiktokRoutes(core, platforms.tiktok))
+
+      // Google Business Profile: the sign-in, each brand's location, Post reply and Regenerate.
+      .route('/', googleRoutes(core, platforms.google, platforms.drafts))
 
       // The start of a sign-in for a brand the person reaches (the account read refuses others).
       .post('/brands/:brand/pinterest/connect', async (c) => {

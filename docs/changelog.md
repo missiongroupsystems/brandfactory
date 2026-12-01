@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
 - **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. 2162 tests by count: 1849 pass, 313 skipped without a Postgres server.
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
 - **2.82.1** — 2026-12-01 — `fix/pinterest-connect-all-route`: three fixes to Connect on All brands. It failed in production with "No move on the core for POST /pinterest/connect-all" (the web app's list of account routes did not name the route). The calendar's All brands no longer carries over to Connections: Connections keeps its own All brands, which clears when the person leaves it, so a "Connect" link from one brand's post shows that brand's accounts. A cancelled or failed Connect on All brands leads back to Connections, not to one brand's moodboard. No pack or server change. 2097 tests by count: 1784 pass, 313 skipped without a Postgres server.
@@ -170,6 +171,52 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.85.0 — 2026-12-01
+
+- **Why.** Phase 2 of the client's Reviews page: the real Google reviews, and replies posted to
+  Google. Proposal, plan and completion: `docs/completions/google-reviews-proposal.md`,
+  `docs/completions/google-reviews-plan.md`, `docs/completions/google-reviews-phases-1-to-2.md`.
+- **Google's documentation, checked.** The proposal's API table and limits are now checked
+  against Google's live documentation, with links. Corrections: the access application also needs
+  a website on the profile and takes up to 14 days; a reply has a moderation state; the
+  "10 edits a minute" limit is the Business Information API's, not stated for replies; Google
+  keeps the refresh token on a refresh; a revoke ends the whole grant, so Disconnect never revokes.
+- **Pack 1.30.0.** Migration 0036: `google` accounts (shared by brands, as Pinterest), tables
+  `reviews`, `review_drafts`, `review_replies`, `review_syncs` with forced row rules by brand,
+  `review_spend` (a ledger of every paid model call), `review.list` and eleven internal moves, four
+  rules, `account.forget` drops a brand's reviews. `tests/reviews.json`: 27 cases.
+- **Server.** `google.ts`, `google-routes.ts`, `google-reviews.ts`, `review-drafts.ts` in
+  `packages/connect/src/brandbase/`. Env: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `GOOGLE_REDIRECT_URL`; `REVIEWS_AS` (else `META_WEBHOOK_AS`); `REVIEWS_OPENROUTER_API_KEY`,
+  `REVIEWS_DAILY_USD` (default 1), `REVIEWS_DRAFTS_PER_REVIEW` (default 5). The log keeps counts
+  and Google's status words, never a review's words, a name or a token.
+- **Web.** The reviews store loads from the core (`review.list`); Draft reply, Regenerate and Post
+  reply go through the server's routes, which `ACCOUNT_ROUTES` names (tested through the real
+  `request()`). Connections: a Reviews group with Google Business Profile, a location picker, and
+  a Google card on All brands. `/connect/google` is the return page.
+- **Caps.** `REVIEWS_DAILY_USD` a day in all, at most half of it for one brand, counted from the
+  ledger after a restart; `REVIEWS_DRAFTS_PER_REVIEW` AI drafts a review, one at a time.
+- **Release.** `release` 1.30.0, `deploy`, then `agent-loadout` with `account.read
+  account.google_list account.retoken review.upsert review.synced review.draft_due
+  review.draft_add review.spend_add review.spend_today` for the webhook's principal, which the job
+  runs as (leave `REVIEWS_AS` unset); nothing shows before the owner sets the Google client.
+- **Checks.** Playwright on a local core with a fake Google, at 1440 × 900, on a Pixel 7 and an
+  iPhone 15; two fixes from the screenshots (the refusal's reason on its own line, the Google
+  card's buttons under its name on a phone). Fresh reviews of the whole diff: the first found the
+  job's loadout, the words in the call log, Regenerate past its caps, the spend after a restart,
+  the backoff on every failure and Google's limit of 100 refresh tokens; the second found the
+  loadout step's principal, a brand outside the ledger's reach, the cap per review's wording, a
+  sign-in to renew read every 15 minutes, and one review id in two brands; the third found four
+  low items (a draft for a review no longer linked, a reply left "sending", two reads that
+  failed and read as a cap, a log line); the fourth found a first read left part way, a reply
+  marked sent on old words, an ask spent with no answer and the job's list filled by failed
+  drafts; each is fixed. The fifth found four low items, written down as known limits. A review
+  of the PR found six more, each fixed with a test: only the person who signed in, or an owner or
+  admin, lists and picks locations; one lock per review for the job and Regenerate; the cap per
+  review by the day; no draft without its ledger row; the sign-in named by the Google user
+  (`openid`); the job forgets waits that are over. Three are written down as known limits.
+- **Gate.** 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
 
 ## 2.84.0 — 2026-12-01
 

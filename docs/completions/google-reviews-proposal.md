@@ -11,7 +11,7 @@ where the team replies and each review shows its brand clearly; its own page, `/
 nav entry; a minimal, premium UI in the current theme with a strong hierarchy, above all on All
 brands.
 
-## Phase 1 (this branch): the page on demo data
+## Phase 1: the page on demo data (shipped, 2.83.0)
 
 UI only, in `packages/web-next`. No server, pack or Google call.
 
@@ -70,89 +70,126 @@ There is **no Google Business Profile access** anywhere, on `main` or on the arc
 
 ## Phase 2: reading and replying for real
 
-Not built in this phase. Nothing below was checked against Google in this session: the
-session's network does not reach `developers.google.com`, and no Google API was called. The
-endpoints and limits are from Google's public Business Profile documentation as known at the
-time of writing; check each against the live docs before phase 2 starts.
+The facts below were checked against Google's live documentation on 1 December 2026 (links in
+"Sources"). No Google API was called. Where the first draft of this proposal was wrong, the
+correction says so.
 
 ### What Google needs first (the owner)
 
 1. **Find who owns each brand's Business Profile** (Casa Vostra, Temper, Carlitos and the rest),
-   on business.google.com. Marketing or Dani may know.
-2. **Have that owner add tech@missiongroup.com as a Manager** on each profile (Business Profile
-   settings, People and access, Add, Manager). Do not create new profiles.
-3. **Apply for Business Profile API access** from tech@missiongroup.com, with project number
-   809586683205 (support.google.com, "Application For Basic API Access"). Google expects the
-   profile the application names to be verified and active for about 60 days (not every brand's). Approval takes days to weeks. Until
-   then the project's quota for these APIs is 0 requests a minute, so no call can succeed.
-4. **Enable the APIs** on project `brandbase-512413`: My Business Account Management API, My
-   Business Business Information API, and the Google My Business API (its listed name; the v4 API that still serves
-   reviews). Optionally My Business Notifications API, for new-review messages.
+   on business.google.com. Do not create new profiles: a duplicate can get the real listing
+   merged or suspended.
+2. **Have that owner add tech@missiongroup.com as a Manager** on each profile (Business Profile,
+   People and access, Add, Manager).
+3. **Apply for API access** from tech@missiongroup.com once it manages a profile: the GBP API
+   contact form, "Application for Basic API Access", with project number 809586683205. Google
+   asks for a profile that is **verified and active for 60 days or more** and **a website for the
+   business listed on that profile**, and the email must be an owner or manager of that profile.
+   Google reviews requests within 14 days. Until approval the quota in the Cloud Console reads
+   0 requests a minute; approved, it reads 300. (Correction: the first draft did not name the
+   website rule or the 14 days.)
+4. **Enable the APIs** on project `brandbase-512413`. Google lists seven: Google My Business API
+   (v4.9, which serves reviews), My Business Account Management API, My Business Business
+   Information API, My Business Notifications API, My Business Verifications API, My Business
+   Lodging API and My Business Place Actions API. This feature calls only the first three. The
+   Google My Business API shows in the Console only after approval. If tech@missiongroup.com is a
+   Workspace account, Google Business Profile must be on for it in the Workspace admin console,
+   or every call answers 403 PERMISSION_DENIED.
 5. **Create the OAuth client** (Web application) with the redirect
-   `https://branding.missionsystems.ai/connect/google` and scope
-   `https://www.googleapis.com/auth/business.manage`. The consent screen is Internal, so only
-   missiongroup.com accounts can sign in and Google needs no app verification; a manager account
-   outside that Workspace would need the consent screen made External and the sensitive scope
-   verified.
-6. **Put the client id and secret on Fly** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-   `GOOGLE_REDIRECT_URL`) through the clipboard method. `TOKEN_ENCRYPTION_KEY` already exists.
+   `https://branding.missionsystems.ai/connect/google`. The consent screen stays Internal: then
+   only missiongroup.com accounts can sign in. Caution: an External consent screen in "Testing"
+   gets refresh tokens that expire in 7 days, so every brand would need a new sign-in each week.
+6. **Put the client on Fly** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URL`),
+   and the drafts' key (`REVIEWS_OPENROUTER_API_KEY`, with `REVIEWS_DAILY_USD`), through the
+   clipboard method. `TOKEN_ENCRYPTION_KEY` already exists.
 
-### The API calls
+### The API calls (checked)
 
 | Purpose | Call |
 |---|---|
-| Sign in | `https://accounts.google.com/o/oauth2/v2/auth` with `scope=…/business.manage`, `access_type=offline`, `prompt=consent` (for a refresh token), a sealed `state` |
-| Tokens | `POST https://oauth2.googleapis.com/token` (code, then refresh; access tokens live 1 hour) |
-| Accounts the person manages | `GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts` |
-| Locations of an account | `GET https://mybusinessbusinessinformation.googleapis.com/v1/accounts/{accountId}/locations?readMask=name,title,storefrontAddress` |
-| A location's reviews | `GET https://mybusiness.googleapis.com/v4/accounts/{accountId}/locations/{locationId}/reviews?pageSize=50&orderBy=updateTime desc` (also `averageRating`, `totalReviewCount`, `nextPageToken`) |
-| Several locations at once | `POST https://mybusiness.googleapis.com/v4/accounts/{accountId}/locations:batchGetReviews` |
-| Post or edit a reply | `PUT https://mybusiness.googleapis.com/v4/accounts/{accountId}/locations/{locationId}/reviews/{reviewId}/reply` with `{ "comment": "…" }` (at most 4096 bytes) |
-| Delete a reply | `DELETE …/reviews/{reviewId}/reply` |
-| New-review messages (optional) | `PATCH https://mybusinessnotifications.googleapis.com/v1/accounts/{accountId}/notificationSetting` with a Pub/Sub topic and `NEW_REVIEW`, `UPDATED_REVIEW` |
+| Sign in | `https://accounts.google.com/o/oauth2/v2/auth` with `scope=openid https://www.googleapis.com/auth/business.manage` (`openid` gives an ID token whose subject names the Google user), `access_type=offline` (a refresh token), `prompt=consent` (a refresh token again on a second sign-in), `state` |
+| Tokens | `POST https://oauth2.googleapis.com/token`, form body: `authorization_code` with `code` and `redirect_uri`, or `refresh_token`. The answer has `access_token`, `expires_in` (about an hour), `refresh_token` (code exchange only) and `scope` |
+| Accounts | `GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20` (20 is the maximum). The person's own account (`PERSONAL`) is always first: its `name` (`accounts/{id}`) is the sign-in's id |
+| Locations | `GET https://mybusinessbusinessinformation.googleapis.com/v1/accounts/{id}/locations?readMask=name,title,storefrontAddress&pageSize=100` (100 is the maximum; `readMask` is required). A location's `name` is `locations/{id}`. A `PERSONAL` account lists only the locations it owns directly, so every account of the sign-in is read |
+| Reviews | `GET https://mybusiness.googleapis.com/v4/accounts/{a}/locations/{l}/reviews?pageSize=50&orderBy=updateTime desc` (50 is the maximum; `updateTime desc` is the default). The answer has `reviews`, `averageRating`, `totalReviewCount` and `nextPageToken` (absent on the last page). Only a verified location answers |
+| Post or edit a reply | `PUT https://mybusiness.googleapis.com/v4/accounts/{a}/locations/{l}/reviews/{r}/reply` with `{ "comment": "…" }`: it makes the reply or replaces it. The comment is at most **4096 bytes** |
+| Delete a reply | `DELETE …/reviews/{r}/reply` (not used in this phase) |
+| Several locations | `POST https://mybusiness.googleapis.com/v4/accounts/{a}/locations:batchGetReviews`, up to 50 locations a call (not used: one brand has one location) |
 
-A review carries `reviewId`, `reviewer` (`displayName`, `profilePhotoUrl`, `isAnonymous`),
-`starRating` (`ONE` … `FIVE`), `comment` (absent for stars only), `createTime`, `updateTime` and
-`reviewReply` (`comment`, `updateTime`).
+All of these need `https://www.googleapis.com/auth/business.manage`.
 
-**Limits.** Once access is granted the default is 300 requests a minute per project for these
-APIs, and edits to one location (a reply is one) are limited to about 10 a minute. A sweep of
-every brand every 15 minutes, one paged list per location, stays far inside that. Push
-messages through Pub/Sub would need a Google Cloud topic and a subscriber on the core; polling
-is enough to start.
+**A review** has `name`, `reviewId`, `reviewer` (`displayName`, `profilePhotoUrl`, `isAnonymous`;
+an anonymous reviewer has no real name or photo), `starRating` (`ONE` … `FIVE`, or
+`STAR_RATING_UNSPECIFIED`), `comment` (absent for stars only), `createTime`, `updateTime`,
+`reviewReply`, `reviewMediaItems` and `reviewReplyUrl`. **A reply** has `comment`, `updateTime`,
+and two fields the first draft did not name: `reviewReplyState` (`PENDING`, `REJECTED`,
+`APPROVED`: Google moderates replies) and `policyViolation` (set when the reply is rejected).
+
+**Limits (checked).** The quota page lists 300 queries a minute for each Business Profile API,
+and the FAQ says an approved project gets "a standard default quota for all seven APIs". The page
+names no separate figure for the v4 Google My Business API (reviews and replies). "Edits: 10 per
+minute per Google Business Profile (cannot be increased)" is listed under the Business
+Information API. Correction: the first draft said this limit covers replies; the docs do not say
+so. This feature keeps inside both all the same: the sync reads one location at a time with a
+gap between calls, and a brand posts at most one reply every 6 seconds. Over quota, Google
+answers 429; Google asks for exponential backoff with jitter.
+
+**Tokens (checked).** Google keeps the refresh token on a refresh (the answer has no new one), so
+the tokens of one sign-in stay good for every brand that holds a copy. A refresh token stops
+working when the person revokes access, after six months unused, past 100 live refresh tokens per
+account per client (the oldest goes, without warning), or in a "Testing" External app after 7
+days. **Revoking a token removes the whole grant of the project** for that person, so a
+Disconnect of one brand must not revoke at Google: the other brands of the same sign-in would
+lose access. Disconnect drops our copy only, as Pinterest's does.
 
 ### How it fits the code
 
-- **Account link, as Pinterest's.** `packages/connect/src/brandbase/google.ts` mirrors
-  `pinterest.ts`: a sealed, expiring `state` (`sealExpiring`) naming who signed in and for which
-  brand (or every brand, as Pinterest's Connect on All brands does in `pinterest-all-brands`),
-  the code exchange, tokens sealed per brand with `seal` and `bound('google', brandId,
-  accountId)`, and a refresh that keeps new tokens for every brand of the sign-in. Routes beside
-  the others in `routes.ts` (`GET /google/connect`, `GET /connect/google` return, `POST
-  /google/location` to pick the brand's location). `accounts.ts` gains `'google'` in
-  `Platform`; the account lives in the pack's `brandbase.accounts`, read and written only
-  through the pack's internal moves, with the chosen location id in `details`. One Google
-  account usually manages every brand's profile, so the All brands sign-in is the common case.
-- **Pack migration** (`packs/brandbase/migrations/00xx_reviews.sql`, additive): a
-  `brandbase.reviews` table (brand, Google review id, location, author, photo, stars, text,
-  created and updated at, Google's reply and its time) under the same row rules as the inbox's
-  messages, a `review_drafts` row per review (the draft, its author, AI or person, and the
-  voice it was written from) and a reply job (`queued`, `sent`, `failed`) as the Inbox's Meta
-  replies keep. Moves: `review.list`, `review.draft`, `review.reply`, and internal
-  `review.upsert` for the sweep. Each move needs `tests/*.json` cases in the pack.
-- **Sweep**: a server job beside the Meta poll (`meta-poll.ts`) lists each linked location's
-  reviews by `updateTime`, upserts them, and asks for drafts for new ones.
-- **Drafts**: the model reads the brand kit's voice (summary, words to use and avoid, example
-  lines) and the review, as Bubbles and the creator tags already call OpenRouter, behind a daily
-  spend cap (`REVIEWS_DAILY_USD`), off without its key.
-- **Web**: the store reads `review.list` through `remote.ts` and writes Post through
-  `review.reply`; `core-routes.ts` maps the routes. The page and its layout stay as phase 1 left
-  them.
+- **Account link** (`packages/connect/src/brandbase/google.ts`, routes in `google-routes.ts`):
+  as Pinterest's. A sealed, expiring `state` names the person and the brand, or every brand
+  (Connect on All brands). The code exchange gives the tokens and the person's account; the
+  tokens are sealed per brand with `bound('google', brand, account)`. A brand then picks one of
+  the sign-in's locations (a picker that suggests the location whose name is closest to the
+  brand's). The account lives in the pack's `brandbase.accounts` (platform `google`, which may
+  link to several brands, as Pinterest), the location in its `details`.
+- **Pack 1.30.0, migration `0036_google_reviews.sql`** (additive): `reviews` (Google's review id,
+  brand, location, stars, author, words, created and updated time, Google's reply with its time
+  and state), `review_drafts` (each AI draft and its cost), `review_replies` (the reply job:
+  `sending`, `sent`, `failed`, with a short reason code) and `review_syncs` (per brand: the
+  location, the last sync, the count, the last error code, when the next try may run). Each table
+  has row-level security keyed by the brand, as the others.
+- **Sync** (`google-reviews.ts`): a server job every 15 minutes, as one principal
+  (`REVIEWS_AS`, else `META_WEBHOOK_AS`), reads each linked location's reviews newest change
+  first and stops at the first page that holds a review it has already stored unchanged. It
+  stores them, backs off on 429 and server errors, and logs counts only.
+- **Drafts**: after a sync, one AI draft for each new review with no reply, through OpenRouter,
+  in the brand kit's voice. A daily cap in dollars (`REVIEWS_DAILY_USD`, default 1) and a cap per
+  review (`REVIEWS_DRAFTS_PER_REVIEW`, default 5). Regenerate uses the same path. Off without
+  `REVIEWS_OPENROUTER_API_KEY`: the page then offers no AI draft and says nothing is broken.
+- **Reply**: Post reply claims the reply job, sends it to Google, and records what came back. A
+  failure keeps the words, shows a short reason, and offers Retry. Nothing posts without a
+  person's click.
+- **Web**: on the core the Reviews page loads `GET /brands/:b/reviews` (`review.list`) and keeps
+  the phase 1 layout. A brand with no location linked shows "Connect Google Business Profile",
+  which leads to Connections. Connections gets a Google Business Profile row, and the All brands
+  card gets a Google section beside Pinterest's.
 
 ### Open questions
 
 - Who owns the profiles, and are they all under one Google account?
-- One location per brand, or brands with several outlets (then the page groups by location
-  inside a brand)?
-- May a reply post with no human edit, or must a person always press Post (phase 1: always a
-  person)?
+- One location per brand, or brands with several outlets? This phase links one location per
+  brand; a brand with several outlets is a later phase.
+
+### Sources
+
+- Reviews list: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/list
+- Review resource and reply state: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews
+- Update reply: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/updateReply
+- Batch reviews: https://developers.google.com/my-business/reference/rest/v4/accounts.locations/batchGetReviews
+- Accounts list: https://developers.google.com/my-business/reference/accountmanagement/rest/v1/accounts/list
+- Locations list: https://developers.google.com/my-business/reference/businessinformation/rest/v1/accounts.locations/list
+- Quotas: https://developers.google.com/my-business/content/limits
+- Access rules: https://developers.google.com/my-business/content/prereqs
+- APIs to enable: https://developers.google.com/my-business/content/basic-setup
+- FAQ (14 days, seven APIs): https://developers.google.com/my-business/content/faq
+- OAuth for web servers: https://developers.google.com/identity/protocols/oauth2/web-server
+- Refresh token expiry: https://developers.google.com/identity/protocols/oauth2

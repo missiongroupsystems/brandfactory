@@ -13,6 +13,9 @@ name: Production
 #            the last hour of the server's log lines about Meta's webhooks and Pinterest (counts, no one's words)
 #   pinterest  read only: as the release person, each brand's Pinterest setup read through the
 #            server (brand, HTTP status and error code only), then the server's Pinterest log lines
+#   reviews  read only: as the release person, each brand's Google reviews as the pack keeps them
+#            (brand, linked or not, the review count, the last read and its error code; never a
+#            review's words or a name), then the server's Google reviews log lines (counts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -30,7 +33,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [check, release, deploy, meta, pinterest, agent-loadout, roster-pictures]
+        options: [check, release, deploy, meta, pinterest, reviews, agent-loadout, roster-pictures]
       version:
         description: The pack version to release (release only), e.g. 1.16.0
         required: false
@@ -201,7 +204,7 @@ jobs:
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
-        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest'
+        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an
       # object and a count, or an account id, never a message.
@@ -247,6 +250,41 @@ jobs:
           sleep 5
           echo "Pinterest lines in the server log:"
           flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i pinterest | tail -n 60 || echo "  none"
+
+      # Read only: one `review.list` per brand, as the screens read it. It prints the brand, whether
+      # a location is linked, the count, the last good read and the last error code, nothing else.
+      - name: Reviews
+        if: inputs.task == 'reviews'
+        working-directory: packages/core
+        env:
+          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
+          unset CORE_PASSWORD
+          node -e '
+          const token = JSON.parse(require("fs").readFileSync(require("os").homedir() + "/.config/brandbase-core/session.json", "utf8")).token
+          const headers = { authorization: "Bearer " + token, "content-type": "application/json" }
+          const base = "https://brandfactory.fly.dev"
+          ;(async () => {
+            const platforms = await (await fetch(base + "/platforms")).json().catch(() => ({}))
+            console.log("Google set up:", Boolean(platforms.gbp), "AI drafts:", Boolean(platforms.reviewDrafts))
+            const res = await fetch(base + "/ops/brandbase/brand.list", { method: "POST", headers, body: "{}" })
+            if (!res.ok) throw new Error("brand.list answered " + res.status)
+            const rows = []
+            for (const b of await res.json()) {
+              const r = await fetch(base + "/ops/brandbase/review.list", { method: "POST", headers, body: JSON.stringify({ brand: b.id }) })
+              const body = await r.json().catch(() => ({}))
+              rows.push(r.ok
+                ? { brand: b.id, linked: body.linked, reviews: body.reviews.length, lastSync: body.sync?.at ?? "-", error: body.sync?.error ?? "-" }
+                : { brand: b.id, linked: "-", reviews: "-", lastSync: "-", error: r.status + " " + String(body.code ?? "") })
+            }
+            console.table(rows)
+          })().catch((e) => { console.error(e.message); process.exit(1) })'
+          echo "Google reviews lines in the server log:"
+          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "google reviews|google:|review drafts" | tail -n 60 || echo "  none"
 
       - name: Deploy
         if: inputs.task == 'deploy'

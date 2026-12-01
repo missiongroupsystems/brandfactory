@@ -8,6 +8,8 @@ import { CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
+import { draftsOn } from '@/features/connections/google'
+import { remote, report } from '@/lib/remote'
 
 import {
   draftOf,
@@ -19,7 +21,7 @@ import {
   type ReviewWork,
   type Show,
 } from './model'
-import { editDraft, regenerate, writeDraft } from './reviews-store'
+import { askDraft, cancelEdit, editDraft, editReply, regenerate, writeDraft } from './reviews-store'
 
 export const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
 /** How long the AI takes to write a draft (simulated), as the Inbox's `WRITE_MS`. */
@@ -203,6 +205,7 @@ export function PostedReply({
   const text = replyOf(r, w)
   const fresh = w?.posted !== undefined
   const root = React.useRef<HTMLDivElement>(null)
+  // On the core a reply can be edited: Post reply replaces it on Google.
   React.useEffect(() => {
     if (focus) root.current?.focus()
   }, [focus])
@@ -221,6 +224,16 @@ export function PostedReply({
         </span>
         <span className="font-medium text-ink">Posted on Google</span>
         <span className="text-ink-4">· {googleAgo(repliedMinutes(r, w))}</span>
+        {remote && (
+          <button
+            type="button"
+            aria-label={`Edit the reply to ${r.author}`}
+            onClick={() => editReply(r, text ?? '')}
+            className="ml-auto rounded-full px-2 py-0.5 text-[12.5px] text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+          >
+            Edit
+          </button>
+        )}
       </span>
       <p className="text-[14px] leading-[1.55] text-ink-2">
         <span className="sr-only">Reply from {brand.name}: </span>
@@ -251,23 +264,44 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} focus={posting} />
   const text = draftOf(r, w)
   const empty = !text.trim()
+  // On the core, AI drafts need the server's OpenRouter key; without one the team writes its own.
+  const ai = remote ? draftsOn() : r.drafts.length > 0
+  const sending = w?.sending === true
+  const failed = w?.failed ?? (r.job?.status === 'failed' ? failedWords(r.job.reason) : null)
 
   /**
    * The AI writes (simulated). The box stays where it is, read only meanwhile, and takes the
    * focus after, so a keyboard goes on from the new draft to Post reply: only where the focus
    * still is on the button pressed (or nowhere), never away from what the person went to meanwhile.
    */
-  function write(fn: () => void) {
+  function write(fn: () => Promise<void> | void) {
     const id = ++job.current
     const from = document.activeElement
     setWriting(true)
-    window.setTimeout(() => {
-      if (job.current !== id) return
-      fn()
+    const done = () => {
       setWriting(false)
       setRise(true)
       const now = document.activeElement
       if (now === from || now === document.body || now === null) box.current?.focus()
+    }
+    if (remote) {
+      // The server writes it: as long as it takes, and its refusal in words.
+      void Promise.resolve()
+        .then(fn)
+        .then(
+          () => job.current === id && done(),
+          (err: unknown) => {
+            if (job.current !== id) return
+            setWriting(false)
+            report(err instanceof Error && err.message ? sentence(err.message) : 'No draft came.')
+          },
+        )
+      return
+    }
+    window.setTimeout(() => {
+      if (job.current !== id) return
+      void fn()
+      done()
     }, WRITE_MS)
   }
 
@@ -295,25 +329,31 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
         ref={box}
         id={`reply-${r.id}`}
         value={text}
-        readOnly={writing}
-        aria-busy={writing}
+        readOnly={writing || sending}
+        aria-busy={writing || sending}
         onChange={(e) => editDraft(r.id, e.target.value)}
         onAnimationEnd={() => setRise(false)}
-        placeholder="Write a reply, or let AI draft one"
+        placeholder={ai ? 'Write a reply, or let AI draft one' : 'Write a reply'}
         rows={ROWS}
         className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
         style={{ minHeight: ROWS * 22 + 18 }}
       />
+      {/* Why the last Post reply did not post: a whole line, above Retry. */}
+      {failed && !sending && (
+        <p role="alert" className="px-4 pt-1 text-[12.5px] leading-[1.45] text-fail-ink">
+          {failed}
+        </p>
+      )}
       <div className="flex items-center gap-1 py-2 pr-2 pl-2">
-        {empty ? (
+        {empty && (ai || !remote) ? (
           // Nothing to post yet: the one thing to do is let the AI write, in the brand's voice.
           <>
             {status}
             <button
               type="button"
               title={`Written in ${brand.name}’s voice: ${voice}`}
-              disabled={writing || r.drafts.length === 0}
-              onClick={() => write(() => writeDraft(r))}
+              disabled={writing || !ai}
+              onClick={() => write(() => (remote ? askDraft(r) : writeDraft(r)))}
               className="bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
             >
               <SparkIcon size={11} />
@@ -322,20 +362,32 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           </>
         ) : (
           <>
-            <button
-              type="button"
-              title={`Written in ${brand.name}’s voice: ${voice}`}
-              disabled={writing || r.drafts.length === 0}
-              onClick={() => write(() => regenerate(r))}
-              className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
-            >
-              <SparkIcon size={11} />
-              Regenerate
-            </button>
-            {status || (
-              <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
-                In {brand.name}’s voice
-              </span>
+            {ai && (
+              <button
+                type="button"
+                title={`Written in ${brand.name}’s voice: ${voice}`}
+                disabled={writing || sending}
+                onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
+                className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
+              >
+                <SparkIcon size={11} />
+                Regenerate
+              </button>
+            )}
+            {status ||
+              (ai && !(failed && !sending) && (
+                <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
+                  In {brand.name}’s voice
+                </span>
+              ))}
+            {w?.editing && !sending && (
+              <button
+                type="button"
+                onClick={() => cancelEdit(r.id)}
+                className="ml-auto h-8 shrink-0 rounded-full px-3 text-[13px] text-ink-3 transition-colors hover:text-ink"
+              >
+                Cancel
+              </button>
             )}
             <button
               type="button"
@@ -343,16 +395,38 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
                 setPosting(true)
                 onPost(text)
               }}
-              disabled={writing}
-              className="bb-press ml-auto h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
+              disabled={writing || sending || empty}
+              className={`bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30 ${w?.editing && !sending ? '' : 'ml-auto'}`}
             >
-              Post reply
+              {sending ? 'Posting…' : failed ? 'Retry' : 'Post reply'}
             </button>
           </>
         )}
       </div>
     </div>
   )
+}
+
+/** A sentence: a capital first, a stop last. */
+function sentence(text: string) {
+  const capital = text.charAt(0).toUpperCase() + text.slice(1)
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`
+}
+
+/** Why a Post reply that failed before this visit did not post, from its stored code. */
+function failedWords(code: string | null): string {
+  switch (code) {
+    case 'GOOGLE_RECONNECT':
+      return 'Google needs a new sign-in on Connections.'
+    case 'GOOGLE_REFUSED':
+      return 'Google refused the reply.'
+    case 'GOOGLE_LIMITED':
+      return 'Google was busy.'
+    case 'GOOGLE_NO_ANSWER':
+      return 'Google did not answer. It may be up already.'
+    default:
+      return 'The reply did not post.'
+  }
 }
 
 /** One star, for a rating printed as a number ("4.1 ★"). */

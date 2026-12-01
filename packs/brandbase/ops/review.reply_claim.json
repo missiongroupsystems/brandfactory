@@ -1,0 +1,30 @@
+{
+  "name": "review.reply_claim",
+  "description": "Claims a person's Post reply before it goes to Google: the reply is kept as sending, so a second press or a second tab gets nothing back; a claim that never finished frees it after two minutes. A brand sends at most one reply every six seconds. Internal: packages/connect, as the person who pressed Post reply.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "text"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_=.-]{1,400}$"
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "pattern": "\\S"
+      }
+    }
+  },
+  "before": ["brand.reachable", "review.found", "review.linked", "review.reply_pace"],
+  "internal": true,
+  "returns": "many",
+  "sql": "insert into brandbase.review_replies as j (brand_id, review_id, text, status, reason, sent_by, claimed_at, updated_at) values (:brand, :id, btrim(:text), 'sending', null, :actor, :now::timestamptz, :now::timestamptz) on conflict (brand_id, review_id) do update set text = excluded.text, status = 'sending', reason = null, sent_by = excluded.sent_by, claimed_at = excluded.claimed_at, updated_at = excluded.updated_at where j.status <> 'sending' or j.claimed_at < :now::timestamptz - interval '2 minutes' returning jsonb_build_object('id', j.review_id) as result",
+  "secret": ["text"]
+}

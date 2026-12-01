@@ -223,4 +223,21 @@ describe('the account routes', () => {
     expect(isAccountRoute('PUT', '/brands/b1/pinterest/pins')).toBe(false)
     expect(isAccountRoute('PUT', '/brands/b1/tiktok')).toBe(false)
   })
+
+  it('sends Google Business Profile’s routes to the server, and reads the reviews as a move', () => {
+    expect(isAccountRoute('POST', '/brands/b1/google/connect')).toBe(true)
+    expect(isAccountRoute('POST', '/google/connect-all')).toBe(true)
+    expect(isAccountRoute('POST', '/google/callback')).toBe(true)
+    expect(isAccountRoute('GET', '/brands/b1/google')).toBe(true)
+    expect(isAccountRoute('PUT', '/brands/b1/google/location')).toBe(true)
+    expect(isAccountRoute('DELETE', '/brands/b1/google')).toBe(true)
+    expect(isAccountRoute('POST', '/brands/b1/reviews/r1/reply')).toBe(true)
+    expect(isAccountRoute('POST', '/brands/b1/reviews/r1/draft')).toBe(true)
+    expect(isAccountRoute('GET', '/brands/b1/reviews/r1/reply')).toBe(false)
+    expect(isAccountRoute('POST', '/google/select')).toBe(false)
+    expect(coreCall('GET', '/brands/b1/reviews', undefined)).toEqual({
+      op: 'review.list',
+      input: { brand: 'b1' },
+    })
+  })
 })

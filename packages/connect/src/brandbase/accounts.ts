@@ -8,19 +8,24 @@ export const PACK = 'brandbase'
  * The platforms a brand links an account on. Instagram and Facebook are posted to through Make
  * (`make.ts`): their ids are typed in, with no sign-in of ours.
  */
-export type Platform = 'pinterest' | 'tiktok' | 'instagram' | 'facebook'
+export type Platform = 'pinterest' | 'tiktok' | 'instagram' | 'facebook' | 'google'
 export const NAME: Record<Platform, string> = {
   pinterest: 'Pinterest',
   tiktok: 'TikTok',
   instagram: 'Instagram',
   facebook: 'Facebook',
+  google: 'Google',
 }
 
 /**
  * Who an account move runs as: the signed-in person behind a route's request. The pack's row
  * rules decide which brands they reach.
  */
-export type Who = { authorization: string | undefined }
+export type Who = {
+  authorization: string | undefined
+  /** A server job's principal, in place of a person's session (the reviews job's `REVIEWS_AS`). */
+  as?: string
+}
 
 /** A brand's account as `account.read` answers it, with its sealed tokens. */
 export interface Account {
@@ -36,7 +41,14 @@ export const bound = (platform: Platform, brandId: string, accountId: string) =>
 
 /** One of the pack's internal account moves, as `who`. */
 const move = (core: CoreDeps, who: Who, op: string, input: Record<string, unknown>) =>
-  call(core, { authorization: who.authorization, pack: PACK, op, input, internal: true })
+  call(core, {
+    authorization: who.authorization,
+    as: who.as,
+    pack: PACK,
+    op,
+    input,
+    internal: true,
+  })
 
 /** The brand's account on a platform, or null. Refused as not-found when `who` cannot reach it. */
 export async function readAccount(

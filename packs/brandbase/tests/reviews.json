@@ -1,0 +1,3483 @@
+{
+  "name": "reviews",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "cases": [
+    {
+      "name": "links a Google account, picks a location, and the page reads it: linked, its name, no reviews yet; the state names the account and the location, never the tokens",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "linked": false,
+              "location": null,
+              "reviews": []
+            }
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "expect": {
+            "result": [
+              {
+                "location": {
+                  "account": "111",
+                  "id": "9001",
+                  "title": "Casa Vostra Orchard"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "linked": true,
+              "location": "Casa Vostra Orchard",
+              "sync": null,
+              "reviews": []
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "google": {
+                "name": "Tech Mission",
+                "location": "Casa Vostra Orchard"
+              }
+            }
+          }
+        },
+        {
+          "sql": "select status from brandbase.connections where brand_id = 'casa' and key = 'gbp'",
+          "expect": {
+            "rows": [
+              {
+                "status": "connected"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%sealed-g-1%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "one Google account links to several brands, each in its own row",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.accounts where platform = 'google' and account_id = '111'",
+          "expect": {
+            "rows": [
+              {
+                "n": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps new and changed reviews, and answers nothing for a review stored unchanged",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r2",
+                "stars": 2,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta.",
+                "createdAt": "2026-10-03T10:00:00Z",
+                "updatedAt": "2026-10-03T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "new": true
+              },
+              {
+                "id": "r2",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r2",
+                "stars": 2,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta.",
+                "createdAt": "2026-10-03T10:00:00Z",
+                "updatedAt": "2026-10-03T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta, again.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-04T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "new": false
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Cold pasta%' or input::text like '%Wei Ling%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r2",
+                  "stars": 2,
+                  "text": "Cold pasta.",
+                  "createdAt": "2026-10-03T10:00:00.000Z",
+                  "reply": null,
+                  "draft": null,
+                  "job": null
+                },
+                {
+                  "id": "r1",
+                  "text": "Lovely pasta, again.",
+                  "updatedAt": "2026-10-04T10:00:00.000Z"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps a review's reply on Google, with Google's moderation state",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": "Thank you!",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": {
+                    "text": "Thank you!",
+                    "at": "2026-10-02T10:00:00.000Z",
+                    "state": "APPROVED"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps no review of a location the brand does not link",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9999",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.reviews",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps no review for a brand before a location is picked",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a member of one company reaches no other company's reviews",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "temper",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "both"
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "temper",
+            "location": "9001",
+            "items": [
+              {
+                "id": "t1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "as": "both"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "temper"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "temper",
+            "location": "9001",
+            "items": [
+              {
+                "id": "t2",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "temper",
+            "id": "t1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "temper",
+            "id": "t1",
+            "text": "Hi"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "temper",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "as": "both",
+          "expect": {
+            "length": 1,
+            "result": [
+              {
+                "brand": "temper",
+                "accountId": "111",
+                "location": {
+                  "account": "111",
+                  "id": "9001",
+                  "title": "Casa Vostra Orchard"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "answers not-found to a brand of another company, and to someone with no account",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "temper",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "both"
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "temper",
+            "location": "9001",
+            "items": [
+              {
+                "id": "t1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "as": "both"
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "temper",
+            "id": "t1",
+            "text": "Hi",
+            "cost": 0
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "temper",
+            "id": "t1",
+            "status": "sent",
+            "reason": null,
+            "reply": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "temper",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "temper",
+            "usd": 0.001
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 5,
+            "skip": []
+          },
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a new location drops the old location's reviews and its read state",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9002",
+              "title": "Casa Vostra Tanjong Pagar"
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.reviews",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.review_syncs",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "location": "Casa Vostra Tanjong Pagar",
+              "reviews": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "only the person who connected Google, or an owner or admin, lists and picks the location",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "owner"
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "member",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "member",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "member",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "both",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.google_manager",
+          "input": {
+            "brand": "temper"
+          },
+          "as": "member",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          },
+          "as": "member",
+          "expect": {
+            "result": [
+              {
+                "location": {
+                  "account": "111",
+                  "id": "9001",
+                  "title": "Casa Vostra Orchard"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the voice read counts the drafts of the day only",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Hi",
+            "cost": 0
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "drafts": 1
+            }
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "now": "2026-10-07T00:00:01Z",
+          "expect": {
+            "result": {
+              "drafts": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a location of another account than the one linked is not kept",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "location": {
+              "account": "222",
+              "id": "9001",
+              "title": "X"
+            }
+          },
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Post reply: claimed once, then sent with Google's reply; a second press meanwhile gets nothing",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "  Thank you, Wei Ling.  "
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Again"
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": null,
+                  "job": {
+                    "status": "sending",
+                    "text": "Thank you, Wei Ling."
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "status": "sent",
+            "reason": null,
+            "reply": {
+              "text": "Thank you, Wei Ling.",
+              "at": "2026-10-06T04:00:01Z",
+              "state": "PENDING"
+            }
+          },
+          "expect": {
+            "result": [
+              {
+                "status": "sent"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "status": "failed",
+            "reason": "LATE",
+            "reply": null
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": {
+                    "text": "Thank you, Wei Ling.",
+                    "at": "2026-10-06T04:00:01.000Z",
+                    "state": "PENDING"
+                  },
+                  "job": {
+                    "status": "sent",
+                    "reason": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Wei Ling.%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a failed reply keeps its reason and the words, and a Retry claims it again; an edit replaces the reply",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "status": "failed",
+            "reason": "GOOGLE_REFUSED",
+            "reply": null
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": null,
+                  "job": {
+                    "status": "failed",
+                    "reason": "GOOGLE_REFUSED",
+                    "text": "Thanks"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          },
+          "now": "2026-10-06T04:00:10Z",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "status": "sent",
+            "reason": null,
+            "reply": null
+          },
+          "now": "2026-10-06T04:00:11Z"
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks, and see you soon"
+          },
+          "now": "2026-10-06T04:01:00Z",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "review.reply_done",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "status": "sent",
+            "reason": null,
+            "reply": null
+          },
+          "now": "2026-10-06T04:01:01Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": {
+                    "text": "Thanks, and see you soon",
+                    "at": "2026-10-06T04:01:01.000Z",
+                    "state": null
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a claim left on its way is sent once Google shows that reply in its words, and only after two minutes",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:00:30Z",
+                "replyText": "Thanks",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:01:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "job": {
+                    "status": "sending"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:02:00Z",
+                "replyText": "An older reply",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:02:10Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "job": {
+                    "status": "sending"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-06T04:02:30Z",
+                "replyText": "Thanks",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          },
+          "now": "2026-10-06T04:03:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "reply": {
+                    "text": "Thanks"
+                  },
+                  "job": {
+                    "status": "sent"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a claim that never finished frees the review after two minutes",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          },
+          "now": "2026-10-06T04:01:59Z",
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          },
+          "now": "2026-10-06T04:02:01Z",
+          "expect": {
+            "length": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "a brand sends at most one reply every six seconds",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r2",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r2",
+            "text": "Thanks"
+          },
+          "now": "2026-10-06T04:00:05Z",
+          "expect": {
+            "status": 409,
+            "code": "REVIEW_PACE"
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r2",
+            "text": "Thanks"
+          },
+          "now": "2026-10-06T04:00:07Z",
+          "expect": {
+            "length": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a reply once the brand links another Google account, which has no location yet",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "222",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-2",
+            "details": {}
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          },
+          "expect": {
+            "status": 409,
+            "code": "GOOGLE_NOT_LINKED"
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "status": 409,
+            "code": "GOOGLE_NOT_LINKED"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "linked": false,
+              "reviews": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a reply, a draft and a voice read for a review not stored",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "nope",
+            "text": "Thanks"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "review not found"
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "nope"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "nope",
+            "text": "Hi",
+            "cost": 0
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI drafts: numbered, the latest on the page, counted in the voice read and in the day's spend; a drafted review is no longer due",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}') on conflict (brand_id) do update set voice = excluded.voice"
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "old",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-08-01T10:00:00Z",
+                "updatedAt": "2026-08-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "done",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": "Thanks",
+                "replyAt": "2026-10-02T10:00:00Z",
+                "replyState": "APPROVED"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": []
+          },
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "id": "r1",
+                "brandName": "Casa Vostra",
+                "voice": {
+                  "summary": "Warm and cheeky."
+                },
+                "stars": 4,
+                "text": "Lovely pasta."
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": ["casa/r1"]
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": " Grazie, Wei Ling! ",
+            "cost": 0.0004
+          },
+          "expect": {
+            "result": {
+              "text": "Grazie, Wei Ling!",
+              "n": 1
+            }
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thank you, Wei Ling.",
+            "cost": 0.0006
+          },
+          "expect": {
+            "result": {
+              "n": 2
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": []
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "brandName": "Casa Vostra",
+              "drafts": 2,
+              "replied": false
+            }
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "draft": {
+                    "text": "Thank you, Wei Ling.",
+                    "n": 2
+                  }
+                },
+                {},
+                {}
+              ]
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Grazie, Wei Ling%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "expect": {
+            "result": {
+              "usd": 0,
+              "brands": {}
+            }
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.0004
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.0006
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "expect": {
+            "result": {
+              "usd": 0.001,
+              "brands": {
+                "casa": 0.001
+              }
+            }
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "now": "2026-10-07T00:00:01Z",
+          "expect": {
+            "result": {
+              "usd": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a review being replied to is not due for a draft",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": []
+          },
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a review has at most 20 AI drafts",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "sql": "insert into brandbase.review_drafts (brand_id, review_id, n, text, made_by) select 'casa', 'r1', g, 'draft', 'member' from generate_series(1, 20) g"
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "One more",
+            "cost": 0
+          },
+          "expect": {
+            "status": 409,
+            "code": "DRAFT_CAP"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a read's failures put the next try off, doubled each time, and a good read clears them",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1,
+                "nextAt": "2026-10-06T04:15:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 2,
+                "nextAt": "2026-10-06T04:30:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_5XX",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 3,
+                "nextAt": "2026-10-06T05:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "failures": 3,
+                "nextAt": "2026-10-06T05:00:00.000Z",
+                "syncedAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "sync": {
+                "at": null,
+                "error": "GOOGLE_5XX"
+              }
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 12,
+            "average": 4.4
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "sync": {
+                "at": "2026-10-06T04:00:00.000Z",
+                "error": null
+              }
+            }
+          }
+        },
+        {
+          "sql": "select total, average::text from brandbase.review_syncs",
+          "expect": {
+            "rows": [
+              {
+                "total": 12,
+                "average": "4.40"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a failure that a person must fix waits six hours, not doubling, and a new sign-in clears any wait",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1,
+                "nextAt": "2026-10-06T04:15:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "failures": 0,
+                "nextAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_RECONNECT",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "nextAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "sync": {
+                "error": "GOOGLE_RECONNECT"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the wait after failures stops at six hours",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.review_syncs (brand_id, location, failures) values ('casa', '9001', 9)"
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 10,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disconnect forgets the account, its reviews, drafts, replies and read state, and turns Google Business Profile off",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Grazie",
+            "cost": 0
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Thanks"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          }
+        },
+        {
+          "call": "review.spend_add",
+          "input": {
+            "brand": "casa",
+            "usd": 0.001
+          }
+        },
+        {
+          "call": "account.forget",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111"
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "sql": "select (select count(*) from brandbase.reviews)::int as r, (select count(*) from brandbase.review_drafts)::int as d, (select count(*) from brandbase.review_replies)::int as j, (select count(*) from brandbase.review_syncs)::int as s",
+          "expect": {
+            "rows": [
+              {
+                "r": 0,
+                "d": 0,
+                "j": 0,
+                "s": 0
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select status from brandbase.connections where brand_id = 'casa' and key = 'gbp'",
+          "expect": {
+            "rows": [
+              {
+                "status": "off"
+              }
+            ]
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "google": null
+            }
+          }
+        },
+        {
+          "call": "review.spend_today",
+          "input": {},
+          "expect": {
+            "result": {
+              "usd": 0.001
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a review with no stars Google gives, and a page of more than 50",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Orchard"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 0,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r0",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r2",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r3",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r4",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r5",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r6",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r7",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r8",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r9",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r10",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r11",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r12",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r13",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r14",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r15",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r16",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r17",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r18",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r19",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r20",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r21",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r22",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r23",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r24",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r25",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r26",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r27",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r28",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r29",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r30",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r31",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r32",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r33",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r34",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r35",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r36",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r37",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r38",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r39",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r40",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r41",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r42",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r43",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r44",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r45",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r46",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r47",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r48",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r49",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r50",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "review.draft_add",
+  "description": "Keeps a new AI draft of a review's reply, numbered after the last, with what it cost; at most 20 a review. Internal: the reviews job and Regenerate.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "text", "cost"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_=.-]{1,400}$"
+      },
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "pattern": "\\S"
+      },
+      "cost": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    }
+  },
+  "before": ["brand.reachable", "review.found", "review.draft_room"],
+  "internal": true,
+  "returns": "one",
+  "sql": "insert into brandbase.review_drafts (brand_id, review_id, n, text, cost_usd, made_by, created_at) select r.brand_id, r.review_id, coalesce((select max(d.n) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id), 0) + 1, btrim(:text), :cost::numeric, :actor, :now::timestamptz from brandbase.reviews r where r.brand_id = :brand and r.review_id = :id returning jsonb_build_object('text', text, 'n', n) as result",
+  "secret": ["text"]
+}

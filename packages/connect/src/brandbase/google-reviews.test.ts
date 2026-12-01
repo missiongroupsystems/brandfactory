@@ -1,0 +1,443 @@
+import { describe, expect, it, vi } from 'vitest'
+import { bound } from './accounts'
+import { fakeOpenRouter, gReview, HOUR, setup, type Json } from './google-fakes'
+import { NOW } from './test-core'
+
+describe('Post reply', () => {
+  async function withReview() {
+    const t = await setup()
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [
+      gReview('r1', 'TWO', '2026-10-05T10:00:00Z'),
+      gReview('r2', 'FIVE', '2026-10-04T10:00:00Z'),
+    ]
+    await t.job(null).once()
+    t.g.calls.length = 0
+    return t
+  }
+
+  it('sends the reply to Google and keeps Google’s answer on the review', async () => {
+    const t = await withReview()
+    const res = await t.call('POST', '/brands/casa/reviews/r1/reply', {
+      text: '  Sorry, Wei Ling.  ',
+    })
+    expect(res.data).toEqual({
+      status: 'sent',
+      reply: { text: 'Sorry, Wei Ling.', at: '2026-10-06T04:00:02.000Z', state: 'PENDING' },
+    })
+    expect(t.g.state.replies).toEqual([{ review: 'r1', comment: 'Sorry, Wei Ling.' }])
+    const r1 = (await t.list()).reviews.find((r: { id: string }) => r.id === 'r1')
+    expect(r1).toMatchObject({
+      reply: { text: 'Sorry, Wei Ling.', state: 'PENDING' },
+      job: { status: 'sent' },
+    })
+  })
+
+  it('an edit replaces the reply', async () => {
+    const t = await withReview()
+    await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'Sorry.' })
+    t.setNow(new Date(NOW.getTime() + 60_000))
+    const res = await t.call('POST', '/brands/casa/reviews/r1/reply', {
+      text: 'Sorry, Wei Ling. Come back.',
+    })
+    expect(res.status).toBe(200)
+    expect(t.g.state.replies.map((r) => r.comment)).toEqual([
+      'Sorry.',
+      'Sorry, Wei Ling. Come back.',
+    ])
+    const r1 = (await t.list()).reviews.find((r: { id: string }) => r.id === 'r1')
+    expect(r1.reply.text).toBe('Sorry, Wei Ling. Come back.')
+  })
+
+  it('a refusal keeps a short reason and the words, never Google’s message, and a Retry sends it', async () => {
+    const t = await withReview()
+    t.g.state.replyStatus = 403
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const res = await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'Sorry.' })
+    expect(res).toMatchObject({ status: 502, data: { code: 'GOOGLE_REFUSED' } })
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('secret words')
+    errors.mockRestore()
+    const r1 = (await t.list()).reviews.find((r: { id: string }) => r.id === 'r1')
+    expect(r1).toMatchObject({
+      reply: null,
+      job: { status: 'failed', reason: 'GOOGLE_REFUSED', text: 'Sorry.' },
+    })
+    t.g.state.replyStatus = null
+    t.setNow(new Date(NOW.getTime() + 10_000))
+    expect((await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'Sorry.' })).status).toBe(
+      200,
+    )
+  })
+
+  it('no answer from Google says the reply may be up, and allows a Retry', async () => {
+    const t = await withReview()
+    t.g.state.replyHangs = true
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const res = await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'Sorry.' })
+    vi.restoreAllMocks()
+    expect(res).toMatchObject({ status: 504, data: { code: 'GOOGLE_NO_ANSWER' } })
+    const r1 = (await t.list()).reviews.find((r: { id: string }) => r.id === 'r1')
+    expect(r1.job).toMatchObject({ status: 'failed', reason: 'GOOGLE_NO_ANSWER' })
+  })
+
+  it('a second press while the first is on its way sends nothing', async () => {
+    const t = await withReview()
+    await t.call('POST', '/ops/brandbase/brand.state', { brand: 'casa' })
+    // The first press's claim, held.
+    const { call } = await import('@brandfactory/core/src/run')
+    await call(t.core, {
+      authorization: 'Bearer member',
+      pack: 'brandbase',
+      op: 'review.reply_claim',
+      input: { brand: 'casa', id: 'r1', text: 'Sorry.' },
+      internal: true,
+    })
+    const res = await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'Sorry.' })
+    expect(res).toMatchObject({ status: 409, data: { code: 'SENDING' } })
+    expect(t.g.state.replies).toEqual([])
+  })
+
+  it('refuses a reply past Google’s 4096 bytes, an empty one, and one for a brand with no location', async () => {
+    const t = await withReview()
+    expect(
+      (await t.call('POST', '/brands/casa/reviews/r1/reply', { text: 'é'.repeat(2049) })).status,
+    ).toBe(400)
+    expect((await t.call('POST', '/brands/casa/reviews/r1/reply', { text: '   ' })).status).toBe(
+      400,
+    )
+    expect(await t.call('POST', '/brands/osteria/reviews/r1/reply', { text: 'Hi' })).toMatchObject({
+      status: 409,
+      data: { code: 'GOOGLE_NOT_LINKED' },
+    })
+    expect((await t.call('POST', '/brands/temper/reviews/r1/reply', { text: 'Hi' })).status).toBe(
+      404,
+    )
+    expect(t.g.state.replies).toEqual([])
+  })
+})
+
+describe('Regenerate', () => {
+  async function withReview(opts: Parameters<typeof setup>[0] = {}) {
+    const t = await setup(opts)
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [gReview('r1', 'TWO', '2026-10-05T10:00:00Z')]
+    await t.job(null).once()
+    return t
+  }
+
+  it('writes a draft in the brand’s voice and keeps it with its cost', async () => {
+    const t = await withReview()
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toEqual({ text: 'Grazie, Wei Ling! See you soon.', n: 1 })
+    const sent = t.or!.bodies[0] as { messages: { content: string }[]; max_tokens: number }
+    const input = JSON.parse(sent.messages[1]!.content) as Json
+    // The reviewer's first name only; the words and stars; the brand and its voice.
+    expect(input).toMatchObject({
+      brand: 'Casa Vostra',
+      review: { stars: 2, reviewer: 'Wei', words: 'Words of r1' },
+    })
+    expect(JSON.stringify(input)).not.toContain('Ong')
+    expect(sent.max_tokens).toBe(400)
+    expect((await t.list()).reviews[0].draft).toEqual({
+      text: 'Grazie, Wei Ling! See you soon.',
+      n: 1,
+    })
+    expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
+      { c: '0.000300' },
+    ])
+  })
+
+  it('stops at the cap per review', async () => {
+    const t = await withReview()
+    for (let i = 0; i < 3; i++)
+      expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(200)
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 409,
+      data: { code: 'DRAFT_CAP' },
+    })
+    expect(t.or!.fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops at the day’s cap, counted from the stored drafts after a restart', async () => {
+    const t = await withReview({ spent: 0.999 })
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_BUDGET' },
+    })
+    expect(t.or!.fetch).not.toHaveBeenCalled()
+  })
+
+  it('one draft at a time per review: a second press meanwhile asks nothing', async () => {
+    const t = await withReview({ drafts: fakeOpenRouter('Grazie!', 0.0003, 200) })
+    const [a, b] = await Promise.all([
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+    ])
+    expect([a.status, b.status].sort()).toEqual([200, 409])
+    expect([a.data.code, b.data.code]).toContain('DRAFTING')
+    expect(t.or!.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('an answer with no reply still counts against the cap per review', async () => {
+    const or = fakeOpenRouter('')
+    const t = await withReview({ drafts: or })
+    for (let i = 0; i < 3; i++) {
+      expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+        status: 502,
+        data: { code: 'DRAFTS_EMPTY' },
+      })
+    }
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 409,
+      data: { code: 'DRAFT_CAP' },
+    })
+    expect(or.fetch).toHaveBeenCalledTimes(3)
+    // Each paid call is in the ledger, though no draft was kept (written beside the answer).
+    await vi.waitFor(async () => {
+      const spent = await t.db.query<{ n: number }>(
+        'select count(*)::int as n from brandbase.review_spend',
+      )
+      expect(spent[0]!.n).toBe(3)
+    })
+  })
+
+  it('one brand may spend at most half of the day’s cap', async () => {
+    const t = await withReview({ spent: 0.5, brands: { casa: 0.5 } })
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_BUDGET' },
+    })
+    expect(t.or!.fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps each paid call in the ledger, which outlives a Disconnect', async () => {
+    const t = await withReview()
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const read = () =>
+      t.db.query<{ usd: string }>(
+        "select usd::text from brandbase.review_spend where brand_id = 'casa'",
+      )
+    await vi.waitFor(async () => expect(await read()).toHaveLength(1))
+    await t.call('DELETE', '/brands/casa/google')
+    expect(await read()).toEqual([{ usd: '0.000300' }])
+  })
+
+  it('writes no draft for a brand the ledger’s principal does not reach, and asks nothing', async () => {
+    const t = await setup()
+    const start = await t.call('POST', '/google/connect-all', { brands: ['temper'] }, 'both')
+    const st = new URL(start.data.url as string).searchParams.get('state')!
+    await t.call('POST', '/google/callback', { code: 'code-111', state: st }, 'both')
+    await t.call('PUT', '/brands/temper/google/location', { account: '111', id: '9001' }, 'both')
+    t.g.state.reviews = [gReview('r1', 'TWO', '2026-10-05T10:00:00Z')]
+    await t.job(null).once()
+    expect(
+      await t.call('POST', '/brands/temper/reviews/r1/draft', undefined, 'both'),
+    ).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_OFF' },
+    })
+    expect(t.or!.fetch).not.toHaveBeenCalled()
+  })
+
+  it('the job and a person’s press share one lock: one draft call in flight for a review', async () => {
+    const or = fakeOpenRouter('Grazie!', 0.0003, 200)
+    const t = await withReview({ drafts: or })
+    const [press] = await Promise.all([
+      t.call('POST', '/brands/casa/reviews/r1/draft'),
+      // The job starts while the press waits for the model.
+      new Promise((r) => setTimeout(r, 50)).then(() => t.job().once()),
+    ])
+    expect(press.status).toBe(200)
+    expect(or.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('counts the cap per review by the day: the next day gives new drafts', async () => {
+    const t = await withReview()
+    for (let i = 0; i < 3; i++) await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(409)
+    t.setNow(new Date(NOW.getTime() + 24 * HOUR))
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(200)
+  })
+
+  it('keeps no draft when its spend could not be kept in the ledger', async () => {
+    const t = await withReview({ ledgerFails: true })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    vi.restoreAllMocks()
+    expect(res).toMatchObject({ status: 502, data: { code: 'DRAFTS_DOWN' } })
+    expect(await t.db.query('select * from brandbase.review_drafts')).toEqual([])
+  })
+
+  it('is off without a key', async () => {
+    const t = await withReview({ drafts: null })
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 503,
+      data: { code: 'DRAFTS_OFF' },
+    })
+  })
+})
+
+describe('the reviews job', () => {
+  it('reads every page on a first read, then stops at the first page with a review stored unchanged', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = Array.from({ length: 120 }, (_, i) =>
+      gReview(`r${i}`, 'FOUR', new Date(Date.UTC(2026, 8, 1) + i * HOUR).toISOString()),
+    )
+    const infos = vi.spyOn(console, 'info').mockImplementation(() => undefined)
+    const first = await t.job().once()
+    expect(first).toMatchObject({ brands: 1, read: 1, added: 120, changed: 0, failed: 0 })
+    expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(3)
+    // The log holds counts only.
+    expect(JSON.stringify(infos.mock.calls)).not.toMatch(/Words of|Wei Ling|access:|refresh:/)
+    infos.mockRestore()
+    t.g.calls.length = 0
+    // One review changed on Google (its reply), one new: the first page holds both, and stored ones.
+    t.g.state.reviews[5] = {
+      ...t.g.state.reviews[5]!,
+      updateTime: '2026-10-06T03:00:00Z',
+      reviewReply: {
+        comment: 'Thanks',
+        updateTime: '2026-10-06T03:00:00Z',
+        reviewReplyState: 'APPROVED',
+      },
+    }
+    t.g.state.reviews.push(gReview('new', 'ONE', '2026-10-06T03:30:00Z'))
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    const second = await t.job().once()
+    expect(second).toMatchObject({ read: 1, added: 1, changed: 1 })
+    expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(1)
+    const list = await t.list()
+    expect(list.reviews).toHaveLength(121)
+    expect(list.reviews[0]).toMatchObject({ id: 'new', stars: 1 })
+    expect(list.reviews.find((r: { id: string }) => r.id === 'r5').reply).toMatchObject({
+      text: 'Thanks',
+      state: 'APPROVED',
+    })
+    expect(list.sync.error).toBe(null)
+    const [sync] = await t.db.query<{ total: number }>('select total from brandbase.review_syncs')
+    expect(sync!.total).toBe(121)
+  })
+
+  it('finishes a first read that stopped part way, on the next run', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = Array.from({ length: 120 }, (_, i) =>
+      gReview(`r${i}`, 'FOUR', new Date(Date.UTC(2026, 8, 1) + i * HOUR).toISOString()),
+    )
+    t.g.state.failPage = '50'
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await t.job().once()).toMatchObject({ added: 50, failed: 1 })
+    vi.restoreAllMocks()
+    t.g.state.failPage = null
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, added: 70, failed: 0 })
+    expect((await t.list()).reviews).toHaveLength(120)
+  })
+
+  it('backs off a location Google limits, and reads it again once the wait is over', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviewsStatus = 429
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await t.job().once()).toMatchObject({ read: 0, failed: 1 })
+    expect((await t.list()).sync).toEqual({ at: null, error: 'GOOGLE_LIMITED' })
+    t.g.calls.length = 0
+    t.setNow(new Date(NOW.getTime() + 10 * 60_000))
+    expect(await t.job().once()).toMatchObject({ waiting: 1, read: 0 })
+    expect(t.g.calls).toEqual([])
+    t.g.state.reviewsStatus = null
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, failed: 0 })
+    vi.restoreAllMocks()
+  })
+
+  it('refreshes a token that runs out, as its principal, and keeps it', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.setNow(new Date(NOW.getTime() + 2 * HOUR))
+    expect(await t.job().once()).toMatchObject({ read: 1 })
+    expect(t.g.calls.filter((c) => c.includes('/token'))).toHaveLength(2)
+    const [row] = (await t.accounts()).filter((a) => a.platform === 'google')
+    const open = t.g.app.openTokens(row!.tokens, bound('google', 'casa', '111'))
+    expect(open.expiresAt).toBe(NOW.getTime() + 2 * HOUR + 3599 * 1000)
+  })
+
+  it('a dead token is recorded as one to connect again', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.refreshRefused = true
+    t.setNow(new Date(NOW.getTime() + 2 * HOUR))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await t.job().once()
+    vi.restoreAllMocks()
+    expect((await t.list()).sync.error).toBe('GOOGLE_RECONNECT')
+  })
+
+  it('drafts each new review with words or stars and no reply, once, and stops at the day’s cap', async () => {
+    const or = fakeOpenRouter('Thank you!', 0.2)
+    const t = await setup({ drafts: or })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [
+      gReview('a', 'FIVE', '2026-10-05T10:00:00Z'),
+      gReview('b', 'ONE', '2026-10-05T11:00:00Z'),
+      gReview('c', 'THREE', '2026-10-05T12:00:00Z'),
+      gReview('d', 'FOUR', '2026-10-05T13:00:00Z'),
+      gReview('replied', 'FIVE', '2026-10-05T09:00:00Z', {
+        reviewReply: { comment: 'Thanks', updateTime: '2026-10-05T09:30:00Z' },
+      }),
+    ]
+    const run = await t.job().once()
+    // $0.20 each, newest first: one brand may spend half of the $1 day; a draft is asked while the
+    // brand is under its share (it may pass it by one answer's cost), then the cap stops the run.
+    expect(run).toMatchObject({ added: 5, drafted: 3, stopped: 'budget' })
+    const drafted = await t.db.query<{ review_id: string }>(
+      'select review_id from brandbase.review_drafts order by review_id',
+    )
+    expect(drafted.map((d) => d.review_id)).toEqual(['b', 'c', 'd'])
+    // The next run asks nothing more of the drafted ones, and the cap still holds.
+    or.fetch.mockClear()
+    await t.job().once()
+    expect(or.fetch).not.toHaveBeenCalled()
+  })
+
+  it('forgets a failed draft’s wait once it is over, so the list of waits cannot grow for good', async () => {
+    const or = fakeOpenRouter('')
+    const t = await setup({ drafts: or })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [gReview('a', 'FIVE', '2026-10-05T10:00:00Z')]
+    const job = t.job()
+    await job.once()
+    expect(job.waits).toBe(1)
+    // Google now shows a reply: the review is no longer due, and its wait is long over.
+    t.g.state.reviews = [
+      gReview('a', 'FIVE', '2026-10-05T10:00:00Z', {
+        updateTime: '2026-10-06T05:00:00Z',
+        reviewReply: { comment: 'Thanks', updateTime: '2026-10-06T05:00:00Z' },
+      }),
+    ]
+    t.setNow(new Date(NOW.getTime() + 25 * HOUR))
+    await job.once()
+    expect(job.waits).toBe(0)
+  })
+
+  it('skips a review Google gives no stars', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [
+      gReview('a', 'STAR_RATING_UNSPECIFIED', '2026-10-05T10:00:00Z'),
+      gReview('b', 'FIVE', '2026-10-05T10:00:00Z'),
+    ]
+    expect(await t.job().once()).toMatchObject({ added: 1, skipped: 1 })
+  })
+})

@@ -10,6 +10,12 @@ export interface ReviewWork {
   shown?: boolean
   /** The reply posted in this visit. */
   posted?: string
+  /** The posted reply is open in the box again: Post reply replaces it. */
+  editing?: boolean
+  /** On the core: the reply is on its way to Google. */
+  sending?: boolean
+  /** On the core: why the last Post reply did not post, in one short line. */
+  failed?: string
 }
 
 export type Work = Readonly<Record<string, ReviewWork>>
@@ -24,7 +30,7 @@ export const CRITICAL = 3
 
 /** Where a review's reply stands now, from what it loaded with and what the team did. */
 export function statusOf(r: Review, w?: ReviewWork): ReviewStatus {
-  if (r.status === 'posted' || w?.posted !== undefined) return 'posted'
+  if ((r.status === 'posted' || w?.posted !== undefined) && !w?.editing) return 'posted'
   if (w?.draft !== undefined) return w.draft.trim() ? 'drafted' : 'needs-reply'
   return r.status
 }
@@ -32,6 +38,8 @@ export function statusOf(r: Review, w?: ReviewWork): ReviewStatus {
 /** The draft to show in the reply box: the team's, else an AI draft that waits, else nothing. */
 export function draftOf(r: Review, w?: ReviewWork): string {
   if (w?.draft !== undefined) return w.draft
+  // A Post reply that failed before this visit keeps the words it sent.
+  if (r.job?.status === 'failed') return r.job.text
   return r.status === 'drafted' ? (r.drafts[0] ?? '') : ''
 }
 
@@ -67,7 +75,8 @@ export function filtered(
 ): Review[] {
   return reviews.filter((r) => {
     if (rating === 'critical' && r.stars > CRITICAL) return false
-    const posted = statusOf(r, work[r.id]) === 'posted'
+    // A posted reply open to edit stays where it was.
+    const posted = statusOf(r, work[r.id]) === 'posted' || work[r.id]?.editing === true
     if (show === 'to-reply') return !posted || keep.has(r.id)
     if (show === 'posted') return posted
     return true

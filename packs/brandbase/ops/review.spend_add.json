@@ -1,0 +1,24 @@
+{
+  "name": "review.spend_add",
+  "description": "Keeps what one model call for a brand's AI draft cost, in dollars, in the spend ledger: every paid call, a draft kept or not. The ledger outlives the drafts, so the day's caps hold after a restart, a Disconnect or a new location. Internal: packages/connect.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "usd"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "usd": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "one",
+  "sql": "insert into brandbase.review_spend (brand_id, usd, at) values (:brand, :usd::numeric, :now::timestamptz) returning jsonb_build_object('usd', usd::float8) as result"
+}

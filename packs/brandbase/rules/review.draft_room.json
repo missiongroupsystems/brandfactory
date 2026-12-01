@@ -1,0 +1,7 @@
+{
+  "id": "review.draft_room",
+  "sql": "select (select count(*) from brandbase.review_drafts d where d.brand_id = :brand and d.review_id = :id) < 20 as ok",
+  "status": 409,
+  "code": "DRAFT_CAP",
+  "message": "this review has had all its AI drafts"
+}

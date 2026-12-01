@@ -19,6 +19,16 @@ import {
   useConnections,
   type SourceKey,
 } from './connections-store'
+import {
+  connectGoogle,
+  disconnectGoogle,
+  googleOn,
+  peekPickerNext,
+  takePickerNext,
+  useGoogleAccount,
+  useGoogleAccounts,
+} from './google'
+import { LocationPicker } from './google-picker'
 import { connectMeta, makeOn, type MakeKey, metaOn, unlinkMake, useMakeAccount } from './make'
 import { MakeSheet } from './make-sheet'
 import { NotAvailable, notAvailable, reasonOf, SHOWN_ON_CORE } from './not-available'
@@ -30,8 +40,9 @@ const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
 const GROUPS: Array<{ label: string; keys: SourceKey[] }> = [
   { label: 'Publishing', keys: ['ig', 'tt', 'fb'] },
   { label: 'Moodboard', keys: ['pinterest'] },
+  { label: 'Reviews', keys: ['gbp'] },
   { label: 'Files and calendar', keys: ['drive', 'lark'] },
-  { label: 'Insights', keys: ['web', 'gbp', 'res'] },
+  { label: 'Insights', keys: ['web', 'res'] },
 ]
 
 /** The groups with only what the live app shows (`SHOWN_ON_CORE`); a group left empty goes. */
@@ -69,9 +80,17 @@ export function ConnectionsPage() {
   const status = useConnections(brand.id)
   const [connecting, setConnecting] = React.useState<SourceKey | null>(null)
   const [making, setMaking] = React.useState<MakeKey | null>(null)
+  // Back from Google's sign-in: each brand picks the location its reviews come from.
+  const [picking, setPicking] = React.useState<'brand' | 'all' | null>(peekPickerNext)
+  React.useEffect(() => void takePickerNext(), [])
 
   function open(key: SourceKey) {
-    if (makeOn(key) && metaOn()) {
+    if (key === 'gbp' && googleOn()) {
+      // A real sign-in: the browser leaves for Google and comes back to `/connect/google`.
+      connectGoogle(brand.id).catch((err: unknown) =>
+        report(err instanceof Error && err.message ? err.message : 'That did not work.'),
+      )
+    } else if (makeOn(key) && metaOn()) {
       // A real sign-in: the browser leaves for Facebook and comes back to `/connect/meta`.
       connectMeta(brand.id).catch((err: unknown) =>
         report(err instanceof Error && err.message ? err.message : 'That did not work.'),
@@ -105,7 +124,13 @@ export function ConnectionsPage() {
               <h2 className={`${EYEBROW} px-1`}>{g.label}</h2>
               <ul className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
                 {g.keys.map((key) => (
-                  <Row key={key} source={key} status={status[key]} onConnect={() => open(key)} />
+                  <Row
+                    key={key}
+                    source={key}
+                    status={status[key]}
+                    onConnect={() => open(key)}
+                    onPick={() => setPicking('brand')}
+                  />
                 ))}
               </ul>
             </section>
@@ -114,18 +139,30 @@ export function ConnectionsPage() {
       </main>
       {connecting && <ConnectSheet source={connecting} onClose={() => setConnecting(null)} />}
       {making && <Making source={making} onClose={() => setMaking(null)} />}
+      {picking && <Picking all={picking === 'all' && all} onClose={() => setPicking(null)} />}
     </div>
   )
+}
+
+/** The location picker: the brand in the header, or on All brands every brand the sign-in linked. */
+function Picking({ all, onClose }: { all: boolean; onClose: () => void }) {
+  const { brand, brands } = useBrand()
+  const accounts = useGoogleAccounts()
+  const linked = all ? brands.filter((b) => accounts[b.id]) : [brand]
+  if (linked.length === 0) return null
+  return <LocationPicker brands={linked} onClose={onClose} />
 }
 
 function Row({
   source,
   status: stored,
   onConnect,
+  onPick,
 }: {
   source: SourceKey
   status: ConnectionStatus
   onConnect: () => void
+  onPick: () => void
 }) {
   const { brand } = useBrand()
   const info = SOURCES[source]
@@ -136,16 +173,32 @@ function Row({
   // Instagram and Facebook through Make: the id and name an owner or admin typed.
   const make = makeOn(source)
   const linked = useMakeAccount(brand.id, source === 'fb' ? 'fb' : 'ig')
-  const status: ConnectionStatus = tiktok
-    ? account
-      ? 'connected'
+  // Google Business Profile on the core, once the server has the Google client: the account, and
+  // the location its reviews come from (none yet asks for one).
+  const google = source === 'gbp' && googleOn()
+  const gAccount = useGoogleAccount(brand.id)
+  const status: ConnectionStatus = google
+    ? gAccount
+      ? gAccount.location
+        ? 'connected'
+        : 'attention'
       : 'off'
-    : make
-      ? linked
+    : tiktok
+      ? account
         ? 'connected'
         : 'off'
-      : stored
-  const name = tiktok ? (account?.name ?? null) : make ? (linked?.name ?? null) : linkedName
+      : make
+        ? linked
+          ? 'connected'
+          : 'off'
+        : stored
+  const name = google
+    ? (gAccount?.location ?? null)
+    : tiktok
+      ? (account?.name ?? null)
+      : make
+        ? (linked?.name ?? null)
+        : linkedName
   return (
     <li className="flex items-center gap-3.5 border-t border-line px-4 py-3.5 first:border-t-0 max-md:gap-3 max-md:px-3.5">
       <span
@@ -168,33 +221,52 @@ function Row({
           )}
           <span className={`truncate ${status === 'attention' ? 'text-fail-ink' : ''}`}>
             {status === 'off'
-              ? tiktok
-                ? 'Videos to the TikTok inbox'
-                : make
-                  ? (metaOn() ? META_BRINGS : MAKE_BRINGS)[source as MakeKey]
-                  : info.brings
+              ? google
+                ? 'Reviews, and the replies you post'
+                : tiktok
+                  ? 'Videos to the TikTok inbox'
+                  : make
+                    ? (metaOn() ? META_BRINGS : MAKE_BRINGS)[source as MakeKey]
+                    : info.brings
               : status === 'attention'
-                ? 'Signed out · sign in again'
+                ? google
+                  ? 'Pick a location'
+                  : 'Signed out · sign in again'
                 : (name ?? info.account(brand))}
           </span>
         </span>
       </span>
-      {notAvailable(source) && !tiktok && !make ? (
+      {google && status === 'attention' ? (
+        <button
+          type="button"
+          onClick={onPick}
+          className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-page hover:opacity-85"
+        >
+          Pick location
+        </button>
+      ) : notAvailable(source) && !tiktok && !make && !google ? (
         <NotAvailable reason={reasonOf(info.name)} />
       ) : status === 'connected' ? (
         <RowMenu
           name={info.name}
-          reconnect={make && !metaOn() ? 'Change' : 'Reconnect'}
-          onReconnect={onConnect}
+          reconnect={google ? 'Change location' : make && !metaOn() ? 'Change' : 'Reconnect'}
+          onReconnect={google ? onPick : onConnect}
+          onSignIn={google ? onConnect : undefined}
           onDisconnect={() =>
-            tiktok || make
-              ? (tiktok
-                  ? disconnectTikTok(brand.id)
-                  : unlinkMake(brand.id, source as MakeKey)
-                ).catch((err: unknown) =>
+            google
+              ? disconnectGoogle(brand.id).catch((err: unknown) =>
                   report(err instanceof Error && err.message ? err.message : 'That did not work.'),
                 )
-              : disconnect(brand.id, source)
+              : tiktok || make
+                ? (tiktok
+                    ? disconnectTikTok(brand.id)
+                    : unlinkMake(brand.id, source as MakeKey)
+                  ).catch((err: unknown) =>
+                    report(
+                      err instanceof Error && err.message ? err.message : 'That did not work.',
+                    ),
+                  )
+                : disconnect(brand.id, source)
           }
         />
       ) : (
@@ -236,11 +308,14 @@ function RowMenu({
   reconnect = 'Reconnect',
   onReconnect,
   onDisconnect,
+  onSignIn,
 }: {
   name: string
   reconnect?: string
   onReconnect: () => void
   onDisconnect: () => void
+  /** A new sign-in, beside the main action (Google: another account). */
+  onSignIn?: () => void
 }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
@@ -298,6 +373,7 @@ function RowMenu({
           className="bb-menu absolute top-10 right-0 z-30 flex w-[160px] origin-top-right flex-col rounded-[12px] bg-page p-1.5 shadow-pop"
         >
           {item(reconnect, onReconnect)}
+          {onSignIn && item('Use another account', onSignIn)}
           {item('Disconnect', onDisconnect, true)}
         </div>
       )}

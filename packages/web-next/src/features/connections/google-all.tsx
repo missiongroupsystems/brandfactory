@@ -1,0 +1,126 @@
+'use client'
+
+import * as React from 'react'
+
+import { BrandMark } from '@/components/brand-mark'
+import { useBrand } from '@/features/schedule/posts-store'
+import { report } from '@/lib/remote'
+
+import { ReplaceDialog } from './all-connections'
+import { SourceMark } from './connect-sheet'
+import { connectGoogleAll, googleOn, useGoogleAccounts } from './google'
+import { LocationPicker } from './google-picker'
+import { NotAvailable, reasonOf } from './not-available'
+
+/**
+ * Connections on All brands, on the core: one Google sign-in for every brand, then each brand's
+ * location in one picker. Each brand's row shows the location its reviews come from. A brand that
+ * holds an account now is named in a dialog first, since another account clears its location.
+ */
+export function GoogleAll() {
+  const { brands } = useBrand()
+  const accounts = useGoogleAccounts()
+  const [asking, setAsking] = React.useState(false)
+  const [leaving, setLeaving] = React.useState(false)
+  const [picking, setPicking] = React.useState(false)
+  const button = React.useRef<HTMLButtonElement>(null)
+  const held = brands.filter((b) => accounts[b.id])
+  const placed = held.filter((b) => accounts[b.id]?.location)
+  const summary =
+    held.length === 0
+      ? 'One sign-in for every brand'
+      : `${placed.length} of ${brands.length} brands read their reviews`
+
+  function start() {
+    setAsking(false)
+    setLeaving(true)
+    connectGoogleAll(brands.map((b) => b.id)).catch((err: unknown) => {
+      setLeaving(false)
+      window.setTimeout(() => button.current?.focus())
+      report(err instanceof Error && err.message ? err.message : 'That did not work.')
+    })
+  }
+
+  return (
+    <>
+      <section aria-label="Google Business Profile" className="flex flex-col gap-3">
+        <div className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
+          {/* On a phone the two buttons go under the name, so the name is never cut. */}
+          <div className="flex flex-wrap items-center gap-3.5 px-4 py-3.5 max-md:gap-3 max-md:px-3.5">
+            <span
+              className={`flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface ${held.length ? 'text-ink' : 'text-ink-4'}`}
+            >
+              <SourceMark source="gbp" size={16} />
+            </span>
+            <span className="flex min-w-[180px] flex-1 flex-col gap-0.5">
+              <span className="truncate text-[14.5px] font-medium">Google Business Profile</span>
+              <span className="truncate text-[12.5px] text-ink-4">{summary}</span>
+            </span>
+            {!googleOn() ? (
+              <NotAvailable reason={reasonOf('Google Business Profile')} />
+            ) : (
+              <span className="ml-auto flex shrink-0 items-center gap-1">
+                {held.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPicking(true)}
+                    className="h-8 rounded-full px-3 text-[12.5px] font-medium text-ink-2 transition-colors hover:text-ink"
+                  >
+                    Locations
+                  </button>
+                )}
+                <button
+                  ref={button}
+                  type="button"
+                  aria-label={
+                    leaving
+                      ? 'Connecting…'
+                      : `${held.length ? 'Change' : 'Connect'} Google Business Profile on every brand`
+                  }
+                  disabled={leaving}
+                  onClick={() => (held.length > 0 ? setAsking(true) : start())}
+                  className="bb-press h-8 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
+                >
+                  {leaving ? 'Connecting…' : held.length ? 'Change' : 'Connect'}
+                </button>
+              </span>
+            )}
+          </div>
+          <ul
+            aria-label="Each brand’s location"
+            className="flex flex-col border-t border-line px-4 py-1.5"
+          >
+            {brands.map((b) => {
+              const a = accounts[b.id]
+              return (
+                <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
+                  <BrandMark brandId={b.id} size={22} />
+                  <span className="min-w-0 flex-1 truncate text-[13.5px]">{b.name}</span>
+                  <span
+                    className={`max-w-[50%] truncate text-[12.5px] ${a?.location ? 'text-ink-3' : a ? 'text-fail-ink' : 'text-ink-5'}`}
+                  >
+                    {a?.location ?? (a ? 'Pick a location' : 'Not connected')}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </section>
+      {asking && (
+        <ReplaceDialog
+          title="Replace Google Business Profile?"
+          lead="Another account clears their locations."
+          brands={held.map((b) => ({
+            id: b.id,
+            name: b.name,
+            account: accounts[b.id]?.name ?? null,
+          }))}
+          onCancel={() => setAsking(false)}
+          onConfirm={start}
+        />
+      )}
+      {picking && <LocationPicker brands={held} onClose={() => setPicking(false)} />}
+    </>
+  )
+}
