@@ -107,7 +107,7 @@ the backoff) and `review_spend` (the ledger of every paid model call, which a Di
 `review.draft_room` (20 drafts a review at most). `account.*` take `google`; `account.forget` drops
 the brand's reviews, drafts, replies and read state; `brand.state` names the Google account and
 its location; `account.link` clears a Google brand's wait after failures. Tests:
-`packs/brandbase/tests/reviews.json` (25 cases).
+`packs/brandbase/tests/reviews.json` (27 cases).
 
 **Server** (`packages/connect/src/brandbase/`). `google.ts`: the sign-in URL
 (`business.manage`, `access_type=offline`, `prompt=consent`), the sealed state, the code exchange
