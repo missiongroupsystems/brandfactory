@@ -405,6 +405,7 @@ const ROUTES: Route[] = [
 const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['POST', /^\/brands\/[^/]+\/pinterest\/connect$/],
   ['POST', /^\/pinterest\/callback$/],
+  ['POST', /^\/pinterest\/connect-all$/],
   ['GET', /^\/brands\/[^/]+\/pinterest(\/pins)?$/],
   ['PUT', /^\/brands\/[^/]+\/pinterest$/],
   ['DELETE', /^\/brands\/[^/]+\/pinterest$/],
