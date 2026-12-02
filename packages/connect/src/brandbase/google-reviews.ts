@@ -194,7 +194,13 @@ export function reviewsJob(
         continue
       }
       try {
-        await move('review.draft_add', { brand: d.brand, id: d.id, text: out.text, cost: out.cost })
+        await move('review.draft_add', {
+          brand: d.brand,
+          id: d.id,
+          text: out.text,
+          cost: out.cost,
+          template: out.template ?? null,
+        })
         counts.drafted++
         tried.delete(key)
       } catch (err) {

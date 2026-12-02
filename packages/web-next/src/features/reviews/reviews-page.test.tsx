@@ -75,7 +75,7 @@ describe('the Reviews page', () => {
     expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews5')
   })
 
-  it('drafts a reply in the brand’s voice, regenerates it, and posts the edit', () => {
+  it('drafts a reply by the brand’s template, names the template, regenerates it, and posts the edit', () => {
     page()
     open('Wei Ling Ong')
     const r = within(pane())
@@ -83,13 +83,24 @@ describe('the Reviews page', () => {
     wait()
     const box = () =>
       r.getByRole('textbox', { name: 'Reply to Wei Ling Ong' }) as HTMLTextAreaElement
-    expect(box().value).toMatch(/^Wei Ling, we are sorry/)
+    expect(box().value).toMatch(/^Thank you for taking the time to share your detailed feedback/)
+    expect(box().value).toContain('raffles@casavostra.sg')
     // The keyboard goes on from the new draft.
     expect(document.activeElement).toBe(box())
-    expect(r.getByText('In Casa Vostra’s voice')).toBeInTheDocument()
+    // The template it followed, quietly beside "Draft ready"; no "In … voice" line.
+    expect(
+      r.getByText('· Exceptionally negative review · Casa Vostra template'),
+    ).toBeInTheDocument()
+    expect(r.queryByText('In Casa Vostra’s voice')).not.toBeInTheDocument()
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
     wait()
-    expect(box().value).toMatch(/^Wei Ling, thank you for telling us straight/)
+    expect(box().value).toMatch(
+      /^Thank you for taking the time to share your feedback with us, Wei/,
+    )
+    expect(r.getByText('· Poor service · Casa Vostra template')).toBeInTheDocument()
+    // The team's own edit follows no template: the name goes.
+    fireEvent.change(box(), { target: { value: 'Wei, sorry.' } })
+    expect(r.queryByText(/Casa Vostra template/)).not.toBeInTheDocument()
     fireEvent.change(box(), { target: { value: 'Wei Ling, sorry. Come back on us.' } })
     fireEvent.click(r.getByRole('button', { name: 'Post reply' }))
     expect(r.getByText('Posted on Google')).toBeInTheDocument()

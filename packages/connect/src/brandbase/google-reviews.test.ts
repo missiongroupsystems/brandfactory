@@ -130,7 +130,7 @@ describe('Regenerate', () => {
   it('writes a draft in the brand’s voice and keeps it with its cost', async () => {
     const t = await withReview()
     const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
-    expect(res.data).toEqual({ text: 'Grazie, Wei Ling! See you soon.', n: 1 })
+    expect(res.data).toEqual({ text: 'Grazie, Wei Ling! See you soon.', n: 1, template: null })
     const sent = t.or!.bodies[0] as { messages: { content: string }[]; max_tokens: number }
     const input = JSON.parse(sent.messages[1]!.content) as Json
     // The reviewer's first name only; the words and stars; the brand and its voice.
@@ -143,6 +143,7 @@ describe('Regenerate', () => {
     expect((await t.list()).reviews[0].draft).toEqual({
       text: 'Grazie, Wei Ling! See you soon.',
       n: 1,
+      template: null,
     })
     expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
       { c: '0.000300' },

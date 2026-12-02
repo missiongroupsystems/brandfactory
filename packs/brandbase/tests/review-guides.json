@@ -1,0 +1,1073 @@
+{
+  "name": "review-guides",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "cases": [
+    {
+      "name": "saves a guide for review replies as version 1, cleaned, and reads it back with its versions",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}')"
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "guide": null,
+              "versions": []
+            }
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "  Warm and personal.  ",
+              "pairs": [
+                {
+                  "adopt": " Warm thanks ",
+                  "avoid": "Excessive enthusiasm"
+                },
+                {
+                  "adopt": " ",
+                  "avoid": ""
+                }
+              ],
+              "email": " hello@casa.test ",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                },
+                {
+                  "label": "Empty",
+                  "email": "  "
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": " Food ",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": " Ciao, {Name}! We loved that you enjoyed the [specific dish if any]. "
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 3,
+                  "maxStars": 1,
+                  "text": "Hi, please email [relevant outlet email]."
+                },
+                {
+                  "id": "blank",
+                  "sentiment": "mixed",
+                  "label": "Nothing",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "   "
+                }
+              ]
+            },
+            "base": 0,
+            "note": " From the doc "
+          },
+          "expect": {
+            "result": {
+              "guide": {
+                "tone": "Warm and personal.",
+                "pairs": [
+                  {
+                    "adopt": "Warm thanks",
+                    "avoid": "Excessive enthusiasm"
+                  }
+                ],
+                "email": "hello@casa.test",
+                "emails": [
+                  {
+                    "label": "Raffles City",
+                    "email": "raffles@casa.test",
+                    "location": null
+                  }
+                ],
+                "cases": [
+                  {
+                    "id": "food",
+                    "sentiment": "positive",
+                    "label": "Food",
+                    "when": "",
+                    "noText": false,
+                    "minStars": 1,
+                    "maxStars": 5,
+                    "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                  },
+                  {
+                    "id": "no-text",
+                    "sentiment": "negative",
+                    "label": "Rating without review",
+                    "when": "No written review",
+                    "noText": true,
+                    "minStars": 1,
+                    "maxStars": 3,
+                    "text": "Hi, please email [relevant outlet email]."
+                  }
+                ]
+              },
+              "version": {
+                "n": 1,
+                "by": "member@example.com",
+                "note": "From the doc"
+              }
+            }
+          }
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "guide": {
+                "tone": "Warm and personal.",
+                "pairs": [
+                  {
+                    "adopt": "Warm thanks",
+                    "avoid": "Excessive enthusiasm"
+                  }
+                ],
+                "email": "hello@casa.test",
+                "emails": [
+                  {
+                    "label": "Raffles City",
+                    "email": "raffles@casa.test",
+                    "location": null
+                  }
+                ],
+                "cases": [
+                  {
+                    "id": "food",
+                    "sentiment": "positive",
+                    "label": "Food",
+                    "when": "",
+                    "noText": false,
+                    "minStars": 1,
+                    "maxStars": 5,
+                    "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                  },
+                  {
+                    "id": "no-text",
+                    "sentiment": "negative",
+                    "label": "Rating without review",
+                    "when": "No written review",
+                    "noText": true,
+                    "minStars": 1,
+                    "maxStars": 3,
+                    "text": "Hi, please email [relevant outlet email]."
+                  }
+                ]
+              },
+              "versions": [
+                {
+                  "n": 1,
+                  "note": "From the doc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "kit": {
+                "reviewGuide": {
+                  "tone": "Warm and personal.",
+                  "pairs": [
+                    {
+                      "adopt": "Warm thanks",
+                      "avoid": "Excessive enthusiasm"
+                    }
+                  ],
+                  "email": "hello@casa.test",
+                  "emails": [
+                    {
+                      "label": "Raffles City",
+                      "email": "raffles@casa.test",
+                      "location": null
+                    }
+                  ],
+                  "cases": [
+                    {
+                      "id": "food",
+                      "sentiment": "positive",
+                      "label": "Food",
+                      "when": "",
+                      "noText": false,
+                      "minStars": 1,
+                      "maxStars": 5,
+                      "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                    },
+                    {
+                      "id": "no-text",
+                      "sentiment": "negative",
+                      "label": "Rating without review",
+                      "when": "No written review",
+                      "noText": true,
+                      "minStars": 1,
+                      "maxStars": 3,
+                      "text": "Hi, please email [relevant outlet email]."
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a save on top of a version the editor did not open, and takes one on top of the latest",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}')"
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            },
+            "base": 0
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            },
+            "base": 0
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Quieter.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            },
+            "base": 1
+          },
+          "expect": {
+            "result": {
+              "guide": {
+                "tone": "Quieter."
+              },
+              "version": {
+                "n": 2
+              }
+            }
+          }
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "versions": [
+                {
+                  "n": 2
+                },
+                {
+                  "n": 1
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses two templates with one id, an email that is not one, and a sentiment it does not know",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}')"
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                },
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                }
+              ]
+            }
+          },
+          "expect": {
+            "status": 400,
+            "code": "BAD_GUIDE"
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "not an email",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            }
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "angry",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                }
+              ]
+            }
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "guide": null,
+              "versions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a member of another company neither reads nor saves the guide, and a brand with no kit has none",
+      "steps": [
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('temper', 'co-b', '{\"summary\": \"Polished.\", \"words\": [], \"examples\": []}', '[]', '{}')"
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "temper"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "temper",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            }
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "temper",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            }
+          },
+          "as": "b-owner",
+          "expect": {
+            "result": {
+              "version": {
+                "n": 1
+              }
+            }
+          }
+        },
+        {
+          "call": "kit.review_guide",
+          "input": {
+            "brand": "osteria"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the drafts read the guide, the review's location and its name; a draft keeps the template it followed, and the page shows it",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Raffles City"
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}') on conflict (brand_id) do nothing"
+        },
+        {
+          "call": "kit.review_guide_save",
+          "input": {
+            "brand": "casa",
+            "guide": {
+              "tone": "Warm and personal.",
+              "pairs": [
+                {
+                  "adopt": "Warm thanks",
+                  "avoid": "Excessive enthusiasm"
+                }
+              ],
+              "email": "hello@casa.test",
+              "emails": [
+                {
+                  "label": "Raffles City",
+                  "email": "raffles@casa.test",
+                  "location": null
+                }
+              ],
+              "cases": [
+                {
+                  "id": "food",
+                  "sentiment": "positive",
+                  "label": "Food",
+                  "when": "",
+                  "noText": false,
+                  "minStars": 1,
+                  "maxStars": 5,
+                  "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                },
+                {
+                  "id": "no-text",
+                  "sentiment": "negative",
+                  "label": "Rating without review",
+                  "when": "No written review",
+                  "noText": true,
+                  "minStars": 1,
+                  "maxStars": 3,
+                  "text": "Hi, please email [relevant outlet email]."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 5,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "guide": {
+                "tone": "Warm and personal.",
+                "pairs": [
+                  {
+                    "adopt": "Warm thanks",
+                    "avoid": "Excessive enthusiasm"
+                  }
+                ],
+                "email": "hello@casa.test",
+                "emails": [
+                  {
+                    "label": "Raffles City",
+                    "email": "raffles@casa.test",
+                    "location": null
+                  }
+                ],
+                "cases": [
+                  {
+                    "id": "food",
+                    "sentiment": "positive",
+                    "label": "Food",
+                    "when": "",
+                    "noText": false,
+                    "minStars": 1,
+                    "maxStars": 5,
+                    "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                  },
+                  {
+                    "id": "no-text",
+                    "sentiment": "negative",
+                    "label": "Rating without review",
+                    "when": "No written review",
+                    "noText": true,
+                    "minStars": 1,
+                    "maxStars": 3,
+                    "text": "Hi, please email [relevant outlet email]."
+                  }
+                ]
+              },
+              "location": "9001",
+              "locationTitle": "Casa Vostra Raffles City"
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 5,
+            "skip": []
+          },
+          "as": "both",
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "guide": {
+                  "tone": "Warm and personal.",
+                  "pairs": [
+                    {
+                      "adopt": "Warm thanks",
+                      "avoid": "Excessive enthusiasm"
+                    }
+                  ],
+                  "email": "hello@casa.test",
+                  "emails": [
+                    {
+                      "label": "Raffles City",
+                      "email": "raffles@casa.test",
+                      "location": null
+                    }
+                  ],
+                  "cases": [
+                    {
+                      "id": "food",
+                      "sentiment": "positive",
+                      "label": "Food",
+                      "when": "",
+                      "noText": false,
+                      "minStars": 1,
+                      "maxStars": 5,
+                      "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
+                    },
+                    {
+                      "id": "no-text",
+                      "sentiment": "negative",
+                      "label": "Rating without review",
+                      "when": "No written review",
+                      "noText": true,
+                      "minStars": 1,
+                      "maxStars": 3,
+                      "text": "Hi, please email [relevant outlet email]."
+                    }
+                  ]
+                },
+                "location": "9001",
+                "locationTitle": "Casa Vostra Raffles City"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Ciao, Wei!",
+            "cost": 0,
+            "template": " Food "
+          },
+          "expect": {
+            "result": {
+              "n": 1,
+              "template": "Food"
+            }
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Grazie, Wei!",
+            "cost": 0
+          },
+          "expect": {
+            "result": {
+              "n": 2,
+              "template": null
+            }
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "draft": {
+                    "n": 2,
+                    "template": null
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Ciao again, Wei!",
+            "cost": 0,
+            "template": "Food"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "draft": {
+                    "n": 3,
+                    "text": "Ciao again, Wei!",
+                    "template": "Food"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a brand with no guide gives the drafts null, so they keep the Brand Kit voice",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Raffles City"
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo) values ('casa', 'co-a', '{\"summary\": \"Warm and cheeky.\", \"words\": [], \"examples\": []}', '[]', '{}') on conflict (brand_id) do nothing"
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 5,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "guide": null,
+              "voice": {
+                "summary": "Warm and cheeky."
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

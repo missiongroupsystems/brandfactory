@@ -17,6 +17,7 @@ import {
   repliedMinutes,
   replyOf,
   statusOf,
+  templateOf,
   type Rating,
   type ReviewWork,
   type Show,
@@ -146,10 +147,13 @@ export function ReviewText({ r, clamp = false }: { r: Review; clamp?: boolean })
 export function StatusMark({
   r,
   w,
+  brand,
   compact = false,
 }: {
   r: Review
   w?: ReviewWork
+  /** With the brand, a draft by its guide names its template, quietly: "Food · Petra template". */
+  brand?: Brand
   /** The mark alone, its words for a screen reader and the tooltip: a narrow list's rows. */
   compact?: boolean
 }) {
@@ -166,16 +170,20 @@ export function StatusMark({
         {words('Posted')}
       </span>
     )
-  if (s === 'drafted')
+  if (s === 'drafted') {
+    const template = brand && !compact ? templateOf(r, w) : null
+    const from = template && `${template} · ${brand!.name} template`
     return (
       <span
-        title="Draft ready"
-        className="flex shrink-0 items-center whitespace-nowrap gap-1 text-[12px] text-ink-3"
+        title={from ? `Draft ready · ${from}` : 'Draft ready'}
+        className="flex min-w-0 items-center whitespace-nowrap gap-1 text-[12px] text-ink-3"
       >
         <SparkIcon size={compact ? 10 : 9} />
         {words('Draft ready')}
+        {from && <span className="max-w-[360px] truncate text-ink-4">· {from}</span>}
       </span>
     )
+  }
   return (
     <span
       title="Needs reply"
@@ -375,7 +383,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               </button>
             )}
             {status ||
-              (ai && !(failed && !sending) && (
+              (ai && !(failed && !sending) && !templateOf(r, w) && (
                 <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
                   In {brand.name}’s voice
                 </span>

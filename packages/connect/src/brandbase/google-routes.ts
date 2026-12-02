@@ -440,7 +440,8 @@ export function googleRoutes(
         return c.json({ status: 'sent', reply })
       })
 
-      // Regenerate (and Draft reply): a new AI draft in the brand's voice, under the day's caps.
+      // Regenerate (and Draft reply): a new AI draft in the brand's voice, or by its guide for review
+      // replies, under the day's caps.
       // One draft at a time per review, and the review's asks today count with its stored drafts,
       // so parallel presses and answers with no reply cannot pass the cap per review.
       .post('/brands/:brand/reviews/:id/draft', async (c) => {
@@ -488,7 +489,13 @@ export function googleRoutes(
           throw new Refused(502, 'DRAFTS_EMPTY', 'the AI gave no reply. Try again')
         }
         return c.json(
-          await move(c, 'review.draft_add', { brand, id, text: out.text, cost: out.cost }),
+          await move(c, 'review.draft_add', {
+            brand,
+            id,
+            text: out.text,
+            cost: out.cost,
+            template: out.template ?? null,
+          }),
         )
       })
   )

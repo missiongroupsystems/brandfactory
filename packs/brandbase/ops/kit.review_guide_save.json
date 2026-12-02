@@ -1,0 +1,130 @@
+{
+  "name": "kit.review_guide_save",
+  "description": "Makes a guide for the brand's review replies its own, as a new version numbered in the same statement: every text trimmed, a blank pair, email or template left out. `base` is the version the editor opened (0 for none): a save on top of a newer one is refused, so two editors cannot overwrite each other. A guide with no templates leaves the drafts on the Brand Kit voice.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "guide"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "guide": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tone", "pairs", "email", "emails", "cases"],
+        "properties": {
+          "tone": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "pairs": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["adopt", "avoid"],
+              "properties": {
+                "adopt": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "avoid": {
+                  "type": "string",
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^\\s*([^\\s@]+@[^\\s@]+\\.[^\\s@]+)?\\s*$"
+          },
+          "emails": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "email"],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "email": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "pattern": "^\\s*([^\\s@]+@[^\\s@]+\\.[^\\s@]+)?\\s*$"
+                },
+                "location": {
+                  "type": ["string", "null"],
+                  "maxLength": 200
+                }
+              }
+            }
+          },
+          "cases": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "sentiment", "label", "text", "noText", "minStars", "maxStars"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,40}$"
+                },
+                "sentiment": {
+                  "enum": ["positive", "mixed", "negative"]
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "\\S"
+                },
+                "when": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "noText": {
+                  "type": "boolean"
+                },
+                "minStars": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "maxStars": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2000
+                }
+              }
+            }
+          }
+        }
+      },
+      "base": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 500
+      }
+    }
+  },
+  "before": ["brand.reachable", "kit.found", "kit.guide_current", "kit.guide_ids_free"],
+  "returns": "one",
+  "sql": "with next as (select brandbase.review_guide_edited(:guide::jsonb) as guide),\nversion as (\n  insert into brandbase.review_guide_versions (brand_id, n, by, note, guide, created_at)\n  select :brand, coalesce((select max(n) from brandbase.review_guide_versions where brand_id = :brand), 0) + 1,\n    (select coalesce(nullif(u.name, ''), u.email) from brandbase.users u where u.id = :actor),\n    btrim(coalesce(:note, '')), next.guide, :now::timestamptz\n  from next\n  returning *\n),\nkit as (\n  update brandbase.brand_kits x set review_guide = next.guide, version = x.version + 1, updated_at = now()\n  from next where x.brand_id = :brand\n  returning x.*\n)\nselect jsonb_build_object('guide', kit.review_guide,\n  'version', jsonb_build_object('n', v.n, 'by', v.by, 'note', v.note, 'createdAt', brandbase.iso(v.created_at))) as result\nfrom kit, version v"
+}

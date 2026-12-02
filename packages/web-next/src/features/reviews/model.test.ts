@@ -46,9 +46,12 @@ describe('the demo reviews', () => {
         expect(r.reply?.text).toBeTruthy()
         expect(r.reply!.minutes).toBeLessThanOrEqual(r.minutes)
       } else {
-        expect(r.drafts).toHaveLength(2)
+        // A rating with no words by the guide's template has the one reply: the template, filled.
+        expect(r.drafts).toHaveLength(!r.text && r.templates ? 1 : 2)
         expect(r.reply).toBeUndefined()
       }
+      // Each draft by a template names it.
+      if (r.templates) expect(r.templates).toHaveLength(r.drafts.length)
     }
   })
 

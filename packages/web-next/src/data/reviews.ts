@@ -27,8 +27,13 @@ export interface Review {
   minutes: number
   /** Where the reply stood when the page loaded. */
   status: ReviewStatus
-  /** Two replies in the brand's voice; empty once posted. */
+  /** Two replies in the brand's voice or by its guide; empty once posted. */
   drafts: string[]
+  /**
+   * For each draft, the name of the template of the brand's guide for review replies it followed
+   * (`review-guides.ts`); null, or none at all, for a draft in the Brand Kit voice.
+   */
+  templates?: Array<string | null>
   /** The brand's reply on Google, for a posted review. */
   reply?: { text: string; minutes: number }
   /**
@@ -55,9 +60,10 @@ const CASA_VOSTRA: Review[] = [
     minutes: 3 * H,
     status: 'needs-reply',
     drafts: [
-      'Wei Ling, we are sorry. Forty minutes and a lukewarm cacio e pepe is not Friday at Casa Vostra, and someone should have come back to your table. Send us a note at hello@casavostra.sg: we would like to cook you a proper one, hot from the pan, on us.',
-      'Wei Ling, thank you for telling us straight. Friday ran away from the kitchen and you paid for it, with a long wait and a pasta that should have left the pan hot. Marco is going through the night with the team. Come back hungry and let us put it right.',
+      'Thank you for taking the time to share your detailed feedback with us, Wei. We’re deeply sorry about your experience with the 40-minute wait and the lukewarm cacio e pepe. This is not the level of service we want to provide at Casa Vostra, and we would love to make this right with you. Please contact us with your details at raffles@casavostra.sg, and our team will be in touch. Thank you for your support of Casa Vostra, and we hope to have the chance to welcome you back.',
+      'Thank you for taking the time to share your feedback with us, Wei. We’re truly sorry your visit did not live up to expectations, particularly with the long wait and no one checking on your table. At Casa Vostra, we hope to make all our guests feel at home, and have addressed this with the team for improvements. We hope to have the opportunity to make this right and welcome you again.',
     ],
+    templates: ['Exceptionally negative review', 'Poor service'],
   },
   {
     id: 'cv-r-best-carbonara',
@@ -68,9 +74,10 @@ const CASA_VOSTRA: Review[] = [
     minutes: 9 * H,
     status: 'drafted',
     drafts: [
-      'Daniel, that is the kind of review that makes the 9am dough shift worth it. Rolled this morning, in the window, by hand. And yes, the tiramisu is for two. See you soon.',
-      'Best in Singapore? We will take it, Daniel. Next time, sit at the window bar and watch the tagliatelle go from flour to plate. Come hungry.',
+      'Ciao, Daniel! Thank you for the kind words – it warms our hearts to hear that you enjoyed the food, especially the carbonara. We’ll be sure to share this with our kitchen team. We look forward to seeing you again!',
+      'Ciao, Daniel! Thank you for taking the time to share your experience with us, and we’re glad to hear you enjoyed your time with us! It means a lot to hear that you enjoyed the carbonara and the pasta rolled in the window, and we look forward to welcoming you again soon.',
     ],
+    templates: ['Food', 'General positive review'],
   },
   {
     id: 'cv-r-stars-only',
@@ -80,10 +87,11 @@ const CASA_VOSTRA: Review[] = [
     text: '',
     minutes: 1 * D + 2 * H,
     status: 'needs-reply',
+    // A rating with no words: the guide's template with the name and the email, no model call.
     drafts: [
-      'Thank you for the four stars, Hafiz. Next time, tell us which pasta won you over.',
-      'Four stars, thank you Hafiz. We are already rolling the dough for the fifth.',
+      "Thank you for visiting, Hafiz, and for taking the time to share your experience with us. If there's anything else you'd like to share about your visit, we're always happy to hear from you at raffles@casavostra.sg. We hope to see you again soon!",
     ],
+    templates: ['Rating without review'],
   },
   {
     id: 'cv-r-birthday',
@@ -94,9 +102,10 @@ const CASA_VOSTRA: Review[] = [
     minutes: 2 * D + 5 * H,
     status: 'drafted',
     drafts: [
-      'Priya, happy birthday to your mum from all of us. Ten seconds of fire, a lot of basil and a candle in the tiramisu: that is a good night. Come back for the next one.',
-      'Priya, the team still talks about the singing. Thank you for bringing your mum to us. The oven is warm whenever you want to come back.',
+      'Thank you for celebrating with us, Priya! We’re glad to hear you enjoyed your experience and that we were able to make your mum’s birthday with us feel special. Thank you for taking the time to share your experience with us, and we look forward to welcoming you again!',
+      'Ciao, Priya! Thank you for the kind words – it warms our hearts to hear that you enjoyed the food, especially the margherita. We’ll be sure to share this with our kitchen team. We look forward to seeing you again!',
     ],
+    templates: ['Special occasion', 'Food'],
   },
   {
     id: 'cv-r-noisy',

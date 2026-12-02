@@ -187,6 +187,20 @@ export function fakeOpenRouter(
   return { fetch, bodies }
 }
 
+/** A stand-in for OpenRouter that answers with each content in turn, the last one after that. */
+export function fakeModel(contents: string[], cost = 0.0003) {
+  const bodies: Json[] = []
+  const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    expect(String(input)).toBe('https://openrouter.test/api/v1/chat/completions')
+    bodies.push(JSON.parse(String(init?.body)) as Json)
+    const content = contents[Math.min(bodies.length, contents.length) - 1]
+    return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { cost } }), {
+      status: 200,
+    })
+  })
+  return { fetch, bodies }
+}
+
 export const CONFIG = {
   apiKey: 'or-key',
   model: 'test/model',
