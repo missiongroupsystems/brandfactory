@@ -7,6 +7,7 @@ import type { Week } from '@/data/demo'
 import { chipStyle, setCalendarLook, SourceLegend, sourceOf, sourcesIn } from './calendar-look'
 import { openDetail, resetSources, type Sources, withSources } from './calendar-sources'
 import { EventChip } from './event-chip'
+import { EventChips } from './look-parts'
 import { EventDetail, whenOf } from './event-detail'
 import { blankWeek } from './month'
 import { BrandProvider } from './posts-store'
@@ -233,6 +234,25 @@ describe('the event detail', () => {
     expect(
       whenOf({ day: '2026-10-08', lastDay: '2026-10-08', time: '15:00', endTime: '16:00' }),
     ).toBe('Thu 8 Oct · 15:00–16:00')
+  })
+})
+
+describe('the chips', () => {
+  it('keys each Google event by its own id, so a daily one never shares a key', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(
+      <BrandProvider>
+        <EventChips
+          events={[
+            { layer: 'google', text: 'Standup · 09:00', col: 1, span: 1, googleId: 'cal/s_1' },
+            { layer: 'google', text: 'Standup · 09:00', col: 1, span: 1, googleId: 'cal/s_2' },
+          ]}
+        />
+      </BrandProvider>,
+    )
+    expect(screen.getAllByRole('button', { name: 'Standup · 09:00, details' })).toHaveLength(2)
+    expect(errors.mock.calls.flat().join(' ')).not.toContain('same key')
+    errors.mockRestore()
   })
 })
 

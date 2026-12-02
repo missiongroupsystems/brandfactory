@@ -167,6 +167,11 @@ list). Low, fixed with tests: a calendar that needs a new sign-in hid Disconnect
 now stays beside Reconnect), and one limit or a server error showed at once on Connections (only
 a failure that does not pass on its own shows now).
 
+A seventh fresh review found **no high or medium item**, and two low ones, each fixed with a test
+(the first failed before the fix): a daily Google event gave its chips one React key on every day
+(Google's id is now in the key), and Google's `dailyLimitExceeded` read as a refusal (it is a limit
+now).
+
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the
 feed, whose copies are skipped by UID). A production check task.

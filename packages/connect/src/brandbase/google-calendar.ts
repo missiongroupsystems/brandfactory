@@ -72,7 +72,12 @@ export class CalendarGone extends Error {
 }
 
 /** Calendar's own reasons for a 403 that is a limit, not a refusal. */
-const LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'quotaExceeded'])
+const LIMIT_REASONS = new Set([
+  'rateLimitExceeded',
+  'userRateLimitExceeded',
+  'quotaExceeded',
+  'dailyLimitExceeded',
+])
 
 /** A Calendar answer that failed: a 403 that is a limit reads as a limit. */
 export class CalendarError extends GoogleError {

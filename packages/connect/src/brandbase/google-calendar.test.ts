@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bound } from './accounts'
-import { eventOf, windowOf } from './google-calendar'
+import { CalendarError, eventOf, windowOf } from './google-calendar'
 import { gEvent, setupCalendar } from './google-calendar-fakes'
 import { CHANGE_PAGES, calendarJob, FULL_EVERY_MS } from './google-calendar-sync'
 import { NOW, serve } from './test-core'
@@ -446,6 +446,21 @@ describe('Google Calendar: the brand’s state', () => {
     expect(events).toHaveLength(3000)
     expect(events.at(-1)!.id).toBe('next')
     expect(events.some((e) => e.id === 'old-3000')).toBe(false)
+  })
+})
+
+describe('CalendarError', () => {
+  it('reads Google’s limits as a limit, a refusal as a refusal', () => {
+    for (const reason of [
+      'rateLimitExceeded',
+      'userRateLimitExceeded',
+      'quotaExceeded',
+      'dailyLimitExceeded',
+    ]) {
+      expect(new CalendarError(403, reason, 'events').code).toBe('GOOGLE_LIMITED')
+    }
+    expect(new CalendarError(403, 'forbidden', 'events').code).toBe('GOOGLE_REFUSED')
+    expect(new CalendarError(429, '-', 'events').code).toBe('GOOGLE_LIMITED')
   })
 })
 
