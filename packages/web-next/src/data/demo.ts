@@ -12,7 +12,7 @@ export type Format = 'reel' | 'carousel' | 'story'
  * now, so it is never quiet.
  */
 export type Stage = 'draft' | 'scheduled' | 'posted' | 'failed'
-export type LayerKey = 'city' | 'holiday' | 'ours' | 'shoot'
+export type LayerKey = 'city' | 'holiday' | 'ours' | 'shoot' | 'google'
 
 export const PHOTO = {
   crust: '/demo/crust.jpg',
@@ -206,6 +206,12 @@ export interface CalendarEvent {
   eventId?: string
   /** The team's own event this is (`team-events.ts`): it opens in the editor. */
   teamId?: string
+  /** A Google Calendar event (`layer: 'google'`): its calendar and Google's id, `calendar/id`. */
+  googleId?: string
+  /** A Google event's calendar colour, `#rrggbb`, as Google gives it. */
+  colour?: string
+  /** A Mission event that a Google event copies: it shows once, and its detail says so. */
+  alsoGoogle?: boolean
 }
 
 export interface Week {
@@ -366,6 +372,7 @@ export const LAYERS: Array<{ key: LayerKey; name: string }> = [
   { key: 'holiday', name: 'Holidays' },
   { key: 'ours', name: 'Our events' },
   { key: 'shoot', name: 'Shoots' },
+  { key: 'google', name: 'Google Calendar' },
 ]
 
 export const DEFAULT_LAYERS: Record<LayerKey, boolean> = {
@@ -373,6 +380,7 @@ export const DEFAULT_LAYERS: Record<LayerKey, boolean> = {
   holiday: true,
   ours: true,
   shoot: true,
+  google: true,
 }
 
 /** The ideas a new post can start from, in the composer. */

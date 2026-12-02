@@ -1,4 +1,5 @@
 import { googleApp } from './google'
+import { googleCalendarApp } from './google-calendar'
 import { type MakeApp } from './make'
 import { metaApp } from './meta'
 import { type MetaHooks } from './meta-webhooks'
@@ -109,6 +110,15 @@ export function platformsFromEnv(env: NodeJS.ProcessEnv = process.env): Platform
       : undefined,
     google: env.GOOGLE_CLIENT_ID
       ? googleApp({
+          clientId: env.GOOGLE_CLIENT_ID,
+          clientSecret: env.GOOGLE_CLIENT_SECRET!,
+          redirectUrl: env.GOOGLE_REDIRECT_URL!,
+          masterKey: masterKey!,
+        })
+      : undefined,
+    // The same OAuth client, with its own grant (calendar.readonly), state and tokens.
+    gcal: env.GOOGLE_CLIENT_ID
+      ? googleCalendarApp({
           clientId: env.GOOGLE_CLIENT_ID,
           clientSecret: env.GOOGLE_CLIENT_SECRET!,
           redirectUrl: env.GOOGLE_REDIRECT_URL!,

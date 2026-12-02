@@ -1,6 +1,6 @@
 {
   "name": "account.link",
-  "description": "Links a brand's account: after the platform's sign-in with its sealed tokens (Pinterest, TikTok), or, for Instagram and Facebook through Make, the id an owner or admin of the brand's company typed, with the word make for tokens (Make holds them). One per platform per brand. A Pinterest account may link to several brands, each in its own row with its own tokens (0035); an Instagram, Facebook or TikTok account another brand holds is refused. Linking the same account again keeps its Pinterest boards (and a Google location, whose next read then runs with no wait); another account starts clean. Internal: packages/connect calls it as the person.",
+  "description": "Links a brand's account: after the platform's sign-in with its sealed tokens (Pinterest, TikTok), or, for Instagram and Facebook through Make, the id an owner or admin of the brand's company typed, with the word make for tokens (Make holds them). One per platform per brand. A Pinterest account may link to several brands, each in its own row with its own tokens (0035); an Instagram, Facebook or TikTok account another brand holds is refused. Linking the same account again keeps its Pinterest boards (and a Google location, whose next read then runs with no wait); another account starts clean. A Google Calendar account (gcal) may link to several brands, as Google; linking another account drops the brand's picked calendars and their events, and linking the same one again clears their wait after failures. Internal: packages/connect calls it as the person.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -11,7 +11,7 @@
         "pattern": "^[A-Za-z0-9_-]{1,80}$"
       },
       "platform": {
-        "enum": ["pinterest", "tiktok", "instagram", "facebook", "google"]
+        "enum": ["pinterest", "tiktok", "instagram", "facebook", "google", "gcal"]
       },
       "accountId": {
         "type": "string",
@@ -35,6 +35,6 @@
   "before": ["brand.reachable", "account.make_managed"],
   "internal": true,
   "returns": "one",
-  "sql": "with a as (insert into brandbase.accounts as a (brand_id, platform, account_id, username, tokens, details, connected_by) values (:brand, :platform, :accountId, :username, :tokens, :details::jsonb, :actor) on conflict (brand_id, platform) do update set account_id = excluded.account_id, username = excluded.username, tokens = excluded.tokens, details = case when a.account_id = excluded.account_id then a.details || excluded.details else excluded.details end, connected_by = excluded.connected_by, updated_at = now() returning a.*), k as (insert into brandbase.connections as c (brand_id, key, status) select a.brand_id, x.key, case when x.linked then 'connected' else 'off' end from a, brandbase.account_connections(a.platform, a.details) x on conflict (brand_id, key) do update set status = excluded.status, updated_at = now()) , g as (update brandbase.review_syncs s set failures = 0, next_at = null, updated_at = now() from a where a.platform = 'google' and s.brand_id = a.brand_id) select jsonb_build_object('platform', a.platform, 'accountId', a.account_id, 'username', a.username, 'details', a.details) as result from a",
+  "sql": "with was as (select a.account_id from brandbase.accounts a where a.brand_id = :brand and a.platform = :platform), a as (insert into brandbase.accounts as a (brand_id, platform, account_id, username, tokens, details, connected_by) values (:brand, :platform, :accountId, :username, :tokens, :details::jsonb, :actor) on conflict (brand_id, platform) do update set account_id = excluded.account_id, username = excluded.username, tokens = excluded.tokens, details = case when a.account_id = excluded.account_id then a.details || excluded.details else excluded.details end, connected_by = excluded.connected_by, updated_at = now() returning a.*), k as (insert into brandbase.connections as c (brand_id, key, status) select a.brand_id, x.key, case when x.linked then 'connected' else 'off' end from a, brandbase.account_connections(a.platform, a.details) x on conflict (brand_id, key) do update set status = excluded.status, updated_at = now()) , g as (update brandbase.review_syncs s set failures = 0, next_at = null, updated_at = now() from a where a.platform = 'google' and s.brand_id = a.brand_id), cg as (delete from brandbase.gcal_calendars x where :platform = 'gcal' and x.brand_id = :brand and not exists (select 1 from was where was.account_id = :accountId)), cw as (update brandbase.gcal_calendars x set failures = 0, next_at = null where :platform = 'gcal' and x.brand_id = :brand and exists (select 1 from was where was.account_id = :accountId)) select jsonb_build_object('platform', a.platform, 'accountId', a.account_id, 'username', a.username, 'details', a.details) as result from a",
   "secret": ["tokens"]
 }

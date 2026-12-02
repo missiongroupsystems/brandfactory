@@ -15,7 +15,10 @@ import { dayNumber, MONTH_SHORT, monthOf, todayDate, weekdayOf } from '@/lib/dat
 import { AllBrands } from './all-brands'
 import { setCalendarPlace, useCalendarPlace, type CalendarMode } from './calendar-view'
 import { ALL_STAGES, itemsOf } from './calendar-items'
+import { SourceLegend, sourcesIn } from './calendar-look'
+import { useSources, withSources } from './calendar-sources'
 import { DayView } from './day-view'
+import { EventDetail } from './event-detail'
 import { EventEditor } from './event-form'
 import { FailedPill, onlyFailed } from './failed-menu'
 import { MoreMenu } from './filter-menu'
@@ -57,9 +60,11 @@ export function SchedulePage() {
   const shoots = useShoots(brand.id)
   // The team's own events sit on the "Our events" row; one opens in the editor.
   const teamEvents = useTeamEvents(brand.id)
+  // The Mission events and the Google Calendar events, each real event once.
+  const sources = useSources(brand.id)
   const weeks = React.useMemo(
-    () => withTeamEvents(withShoots(plain, shoots), teamEvents),
-    [plain, shoots, teamEvents],
+    () => withSources(withTeamEvents(withShoots(plain, shoots), teamEvents), sources),
+    [plain, shoots, teamEvents, sources],
   )
   // The day whose stories are open in the side panel.
   const [storyDay, setStoryDay] = React.useState<string | null>(null)
@@ -84,9 +89,12 @@ export function SchedulePage() {
       const own = weeksOfMonth(weeks, year, month)
       if (own.length > 0) return { ...monthTitle(year, month), weeks: own }
       const drawn = monthView(brand.id, year, month)
-      return { ...drawn, weeks: withTeamEvents(withShoots(drawn.weeks, shoots), teamEvents) }
+      return {
+        ...drawn,
+        weeks: withSources(withTeamEvents(withShoots(drawn.weeks, shoots), teamEvents), sources),
+      }
     },
-    [weeks, brand.id, shoots, teamEvents],
+    [weeks, brand.id, shoots, teamEvents, sources],
   )
   const shown = React.useMemo(() => monthOfOffset(offset), [monthOfOffset, offset])
   // The month grid starts on the 1st: it borrows the last week of the month before as its first row.
@@ -192,6 +200,12 @@ export function SchedulePage() {
     weeks.some((w) => w.days.some((d) => d.date === shownDay.date))
       ? shownDay.date
       : undefined
+  // The key to the event colours: the sources this view shows.
+  const legend = sourcesIn(
+    (view === 'month' ? shown.weeks : [shownWeek]).flatMap((w) =>
+      w.events.filter((e) => layers[e.layer]),
+    ),
+  )
   const dayEvents = shownWeek.events.filter(
     (e) => e.col - 1 <= day && day < e.col - 1 + e.span && layers[e.layer],
   )
@@ -235,6 +249,7 @@ export function SchedulePage() {
           onOpenStories={setStoryDay}
           onStages={(s) => setCalendarPlace({ stages: s })}
           onLayers={setLayers}
+          legend={<SourceLegend sources={legend} className="px-4 pb-3" />}
         />
       </div>
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-x-6 gap-y-4 px-10 pt-6 pb-7 max-md:hidden">
@@ -258,6 +273,7 @@ export function SchedulePage() {
           {!all && <FailedPill posts={failed} />}
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
+          {!all && <SourceLegend sources={legend} className="mr-3" />}
           <div className="w-[216px]">
             <Segmented<CalendarMode>
               label="View"
@@ -334,6 +350,7 @@ export function SchedulePage() {
       </div>
       {storyPanel}
       <EventEditor />
+      <EventDetail />
     </div>
   )
 }

@@ -1,0 +1,1521 @@
+{
+  "name": "gcal",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "cases": [
+    {
+      "name": "links Google Calendar, picks two calendars, keeps their events, and the state shows them in the brand's days; no event word or token reaches the call log",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              },
+              {
+                "id": "c_events@group.calendar.google.com",
+                "name": "Events",
+                "colour": "#d50000"
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              },
+              {
+                "id": "c_events@group.calendar.google.com",
+                "name": "Events",
+                "colour": "#d50000"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": ["0f8fad5b-d9cb-469f-a165-70867728950e"]
+              },
+              {
+                "id": "e2",
+                "uid": null,
+                "title": "Harvest weekend",
+                "status": "tentative",
+                "allDay": true,
+                "start": null,
+                "end": null,
+                "day": "2026-10-10",
+                "lastDay": "2026-10-11",
+                "link": null,
+                "refs": []
+              }
+            ],
+            "gone": []
+          },
+          "expect": {
+            "result": {
+              "calendar": true,
+              "kept": 2,
+              "removed": 0
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "googleCalendar": {
+                "name": "team@missiongroup.com",
+                "calendars": [
+                  {
+                    "id": "team@missiongroup.com",
+                    "name": "Team",
+                    "colour": "#039be5",
+                    "syncedAt": null,
+                    "error": null
+                  },
+                  {
+                    "id": "c_events@group.calendar.google.com",
+                    "name": "Events",
+                    "colour": "#d50000",
+                    "syncedAt": null,
+                    "error": null
+                  }
+                ]
+              },
+              "googleEvents": [
+                {
+                  "calendar": "team@missiongroup.com",
+                  "id": "e1",
+                  "uid": "e1@google.com",
+                  "title": "Wine dinner",
+                  "status": "confirmed",
+                  "allDay": false,
+                  "day": "2026-10-09",
+                  "lastDay": "2026-10-09",
+                  "time": "19:00",
+                  "endTime": "21:00",
+                  "link": "https://www.google.com/calendar/event?eid=e1",
+                  "refs": ["0f8fad5b-d9cb-469f-a165-70867728950e"]
+                },
+                {
+                  "calendar": "team@missiongroup.com",
+                  "id": "e2",
+                  "uid": null,
+                  "title": "Harvest weekend",
+                  "status": "tentative",
+                  "allDay": true,
+                  "day": "2026-10-10",
+                  "lastDay": "2026-10-11",
+                  "time": null,
+                  "endTime": null,
+                  "link": null,
+                  "refs": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "temper"
+          },
+          "as": "b-owner",
+          "expect": {
+            "result": {
+              "googleCalendar": null,
+              "googleEvents": []
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%Wine dinner%' or input::text like '%sealed-c-1%' or input::text like '%Harvest%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.connections where brand_id = 'casa' and key like 'gcal%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a Google Calendar account and a Google Business Profile account live side by side, and one Google Calendar account links to several brands",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Reviews",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "osteria",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-2",
+            "details": {}
+          }
+        },
+        {
+          "sql": "select brand_id, platform, account_id from brandbase.accounts order by brand_id, platform",
+          "expect": {
+            "rows": [
+              {
+                "brand_id": "casa",
+                "platform": "gcal",
+                "account_id": "222"
+              },
+              {
+                "brand_id": "casa",
+                "platform": "google",
+                "account_id": "111"
+              },
+              {
+                "brand_id": "osteria",
+                "platform": "gcal",
+                "account_id": "222"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.holders",
+          "input": {
+            "platform": "gcal",
+            "accountId": "222"
+          },
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "tokens": "sealed-c-1"
+              },
+              {
+                "brand": "osteria",
+                "tokens": "sealed-c-2"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.retoken",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "tokens": "sealed-c-3"
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "account.read",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal"
+          },
+          "expect": {
+            "result": [
+              {
+                "accountId": "222",
+                "tokens": "sealed-c-3"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "only the person who connected Google Calendar, or an owner or admin of the company, lists and picks the calendars",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.gcal_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "both",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "as": "both",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "account.gcal_manager",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "ok": true
+            }
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "account.gcal_manager",
+          "input": {
+            "brand": "osteria"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a brand out of reach is not found to every move, and a caller with no account lists nothing",
+      "steps": [
+        {
+          "call": "account.gcal_manager",
+          "input": {
+            "brand": "temper"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "temper",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "temper",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "temper",
+            "calendar": "team@missiongroup.com",
+            "ok": true,
+            "error": null,
+            "syncToken": "tok-1",
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "picks only while the brand links that account; a pick again keeps the events of a calendar kept, drops the others, and keeps Google's order",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "999",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              },
+              {
+                "id": "c_events@group.calendar.google.com",
+                "name": "Events",
+                "colour": "#d50000"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "t1",
+                "uid": "t1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=t1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "c_events@group.calendar.google.com",
+            "items": [
+              {
+                "id": "x1",
+                "uid": "x1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=x1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "c_events@group.calendar.google.com",
+                "name": "Events 2026",
+                "colour": "#d50000"
+              },
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "c_events@group.calendar.google.com",
+                "name": "Events 2026",
+                "colour": "#d50000"
+              },
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select calendar_id, event_id from brandbase.gcal_events order by event_id",
+          "expect": {
+            "rows": [
+              {
+                "calendar_id": "team@missiongroup.com",
+                "event_id": "t1"
+              },
+              {
+                "calendar_id": "c_events@group.calendar.google.com",
+                "event_id": "x1"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select calendar_id, event_id from brandbase.gcal_events order by event_id",
+          "expect": {
+            "rows": [
+              {
+                "calendar_id": "team@missiongroup.com",
+                "event_id": "t1"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "c_events@group.calendar.google.com",
+            "items": [
+              {
+                "id": "x2",
+                "uid": "x2@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=x2",
+                "refs": []
+              }
+            ],
+            "gone": []
+          },
+          "expect": {
+            "result": {
+              "calendar": false,
+              "kept": 0,
+              "removed": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps changes, removes the gone, keeps an event named in both lists, and gives the job each calendar with its tokens and read state",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": []
+              },
+              {
+                "id": "e2",
+                "uid": "e2@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e2",
+                "refs": []
+              },
+              {
+                "id": "e3",
+                "uid": "e3@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e3",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner (moved)",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T12:00:00Z",
+                "end": "2026-10-09T14:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": []
+              }
+            ],
+            "gone": ["e2", "e1", "nope"]
+          },
+          "expect": {
+            "result": {
+              "kept": 1,
+              "removed": 1
+            }
+          }
+        },
+        {
+          "sql": "select event_id, title, to_char(starts_at at time zone 'UTC', 'HH24:MI') as at from brandbase.gcal_events order by event_id",
+          "expect": {
+            "rows": [
+              {
+                "event_id": "e1",
+                "title": "Wine dinner (moved)",
+                "at": "12:00"
+              },
+              {
+                "event_id": "e3",
+                "title": "Wine dinner",
+                "at": "11:00"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "calendar": "team@missiongroup.com",
+                "accountId": "222",
+                "tokens": "sealed-c-1",
+                "syncToken": null,
+                "fullAt": null,
+                "nextAt": null,
+                "failures": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "as": "b-owner",
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "a good full read keeps the token and removes what it did not see; an incremental read removes nothing",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "old",
+                "uid": "old@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=old",
+                "refs": []
+              }
+            ],
+            "gone": []
+          },
+          "now": "2026-10-06T03:00:00Z"
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "kept",
+                "uid": "kept@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=kept",
+                "refs": []
+              }
+            ],
+            "gone": []
+          },
+          "now": "2026-10-06T04:00:05Z"
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": true,
+            "error": null,
+            "syncToken": "tok-0",
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": null,
+                "pruned": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": true,
+            "error": null,
+            "syncToken": "tok-1",
+            "full": true,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": null,
+                "pruned": 1
+              }
+            ]
+          },
+          "now": "2026-10-06T04:01:00Z"
+        },
+        {
+          "sql": "select event_id from brandbase.gcal_events",
+          "expect": {
+            "rows": [
+              {
+                "event_id": "kept"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "syncToken": "tok-1",
+                "fullAt": "2026-10-06T04:01:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "googleCalendar": {
+                "calendars": [
+                  {
+                    "syncedAt": "2026-10-06T04:01:00.000Z",
+                    "error": null
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from packs.op_calls where input::text like '%tok-1%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a failure that may pass waits 15 minutes, doubled each time, at most 6 hours; any other waits 6 hours; Gone drops the token; a new sign-in clears the wait",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": true,
+            "error": null,
+            "syncToken": "tok-1",
+            "full": true,
+            "started": "2026-10-06T04:00:00.000Z"
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1,
+                "nextAt": "2026-10-06T04:15:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_5XX",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 2,
+                "nextAt": "2026-10-06T04:30:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_NO_ANSWER",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 3,
+                "nextAt": "2026-10-06T05:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "update brandbase.gcal_calendars set failures = 9",
+          "expect": {
+            "rows": []
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "FAILED",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 10,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_RECONNECT",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 0,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "syncToken": "tok-1"
+              }
+            ]
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "googleCalendar": {
+                "calendars": [
+                  {
+                    "error": "GOOGLE_RECONNECT"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_GONE",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "syncToken": null,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-9",
+            "details": {}
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "tokens": "sealed-c-9",
+                "nextAt": null,
+                "failures": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "not-picked",
+            "ok": true,
+            "error": null,
+            "syncToken": "tok-1",
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "another Google account drops the brand's calendars and events; Disconnect drops them too, and the other brand of the sign-in keeps its own",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "osteria",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-2",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "osteria",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "osteria",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "o1",
+                "uid": "o1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=o1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "333",
+            "username": "other@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "sql": "select brand_id, event_id from brandbase.gcal_events order by brand_id",
+          "expect": {
+            "rows": [
+              {
+                "brand_id": "osteria",
+                "event_id": "o1"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select brand_id from brandbase.gcal_calendars order by brand_id",
+          "expect": {
+            "rows": [
+              {
+                "brand_id": "osteria"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.forget",
+          "input": {
+            "brand": "osteria",
+            "platform": "gcal",
+            "accountId": "222"
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.gcal_calendars",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.gcal_events",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "googleCalendar": {
+                "name": "other@missiongroup.com",
+                "calendars": []
+              },
+              "googleEvents": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the row rules keep each brand's calendars and events to the people who reach it",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "username": "team@missiongroup.com",
+            "tokens": "sealed-c-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.gcal_pick",
+          "input": {
+            "brand": "casa",
+            "accountId": "222",
+            "calendars": [
+              {
+                "id": "team@missiongroup.com",
+                "name": "Team",
+                "colour": "#039be5"
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.store",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "items": [
+              {
+                "id": "e1",
+                "uid": "e1@google.com",
+                "title": "Wine dinner",
+                "status": "confirmed",
+                "allDay": false,
+                "start": "2026-10-09T11:00:00Z",
+                "end": "2026-10-09T13:00:00Z",
+                "day": null,
+                "lastDay": null,
+                "link": "https://www.google.com/calendar/event?eid=e1",
+                "refs": []
+              }
+            ],
+            "gone": []
+          }
+        },
+        {
+          "sql": "insert into brandbase.gcal_calendars (brand_id, calendar_id, name) values ('temper', 'x', 'X')"
+        },
+        {
+          "sql": "insert into brandbase.gcal_events (brand_id, calendar_id, event_id, title, status, all_day, starts_at, ends_at, seen_at) values ('temper', 'x', 'y', 'Secret', 'confirmed', false, now(), now(), now())"
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "temper"
+          },
+          "as": "b-owner",
+          "expect": {
+            "result": {
+              "googleEvents": [
+                {
+                  "title": "Secret"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "as": "b-owner",
+          "expect": {
+            "status": 404
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "as": "b-owner",
+          "expect": {
+            "length": 0
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,8 @@ import type { Story } from './stories'
 /** What the schedule page hands the phone's agenda. */
 export interface LookProps {
   weeks: Week[]
+  /** The key to the event colours, under the title. */
+  legend?: React.ReactNode
   /** The month grid's rows: the borrowed first week, if any, and the weeks with outside days marked. */
   month: { lead?: Week; weeks: Week[] }
   /** A day in the borrowed first row: it opens in its own month. */

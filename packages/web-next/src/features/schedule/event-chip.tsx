@@ -5,12 +5,15 @@ import type * as React from 'react'
 
 import type { CalendarEvent } from '@/data/demo'
 
+import { chipStyle, SourceMark, useCalendarLook } from './calendar-look'
+import { openDetail } from './calendar-sources'
 import { useBrand } from './posts-store'
 import { openTeamEvent } from './team-events'
 
 /**
- * A calendar event in its layer's colours. A shoot's event is a link to its call sheet, and the
- * team's own event opens in its editor; every other event is a label.
+ * A calendar event in its source's colours (`calendar-look.tsx`). A shoot's event is a link to its
+ * call sheet, the team's own event opens in its editor, and a Mission or Google event opens its
+ * detail; a city event or a holiday is a label.
  */
 export function EventChip({
   event,
@@ -24,22 +27,28 @@ export function EventChip({
   children: React.ReactNode
 }) {
   const brandId = useBrand().brand.id
-  const colours = {
-    background: `var(--layer-${event.layer})`,
-    color: `var(--layer-${event.layer}-ink)`,
-    ...style,
-  }
-  if (event.teamId) {
+  const look = useCalendarLook()
+  const colours = { ...chipStyle(event, look), ...style }
+  const mark = <SourceMark e={event} />
+  const detail = event.eventId
+    ? { kind: 'mission' as const, id: event.eventId }
+    : event.googleId
+      ? { kind: 'google' as const, id: event.googleId }
+      : null
+  if (event.teamId || detail) {
     const teamId = event.teamId
     return (
       <button
         type="button"
         title={event.text}
-        aria-label={`Edit ${event.text}`}
-        onClick={() => openTeamEvent({ brandId, id: teamId })}
-        className={`${className} cursor-pointer text-left transition-[filter] hover:brightness-95`}
+        aria-label={teamId ? `Edit ${event.text}` : `${event.text}, details`}
+        onClick={() =>
+          teamId ? openTeamEvent({ brandId, id: teamId }) : openDetail({ brandId, ...detail! })
+        }
+        className={`${className} cursor-pointer gap-1.5 text-left transition-[filter] hover:brightness-95`}
         style={colours}
       >
+        {mark}
         {children}
       </button>
     )

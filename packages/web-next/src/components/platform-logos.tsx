@@ -1,6 +1,7 @@
 import {
   siFacebook,
   siGoogle,
+  siGooglecalendar,
   siGoogledrive,
   siInstagram,
   siPinterest,
@@ -35,6 +36,7 @@ const LOGOS = {
   // The services a brand links on the Connections page.
   drive: siGoogledrive,
   google: siGoogle,
+  gcal: siGooglecalendar,
   wix: siWix,
 } as const
 

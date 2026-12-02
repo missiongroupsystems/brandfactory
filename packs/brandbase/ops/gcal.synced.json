@@ -1,0 +1,45 @@
+{
+  "name": "gcal.synced",
+  "description": "Records how a read of one of a brand's Google calendars ended. A good read keeps Google's sync token for the next read and its time; a good full read also removes every event of the calendar it did not see (seen before it started). A failure keeps its short code: one that may pass (Google's limit, a server error, no answer) puts the next try off 15 minutes after the first, doubled each time, at most 6 hours; any other (a sign-in to renew, a refusal, a calendar Google no longer shows) waits 6 hours, and a new sign-in clears the wait (account.link). GOOGLE_GONE drops the sync token, so the next read is a full one. Only while the brand reads that calendar. Internal: the Google Calendar job.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "calendar", "ok", "error", "syncToken", "full", "started"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "calendar": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^[^\\s/]+$"
+      },
+      "ok": {
+        "type": "boolean"
+      },
+      "error": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Z0-9_]{1,40}$"
+      },
+      "syncToken": {
+        "type": ["string", "null"],
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "full": {
+        "type": "boolean"
+      },
+      "started": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "many",
+  "secret": ["syncToken"],
+  "sql": "with c as (update brandbase.gcal_calendars c set sync_token = case when :ok::boolean then :syncToken when :error = 'GOOGLE_GONE' then null else c.sync_token end, synced_at = case when :ok::boolean then :now::timestamptz else c.synced_at end, full_at = case when :ok::boolean and :full::boolean then :now::timestamptz else c.full_at end, error = case when :ok::boolean then null else :error end, failures = case when :ok::boolean or not (:error = any (array['GOOGLE_LIMITED', 'GOOGLE_5XX', 'GOOGLE_NO_ANSWER', 'FAILED'])) then 0 else c.failures + 1 end, next_at = case when :ok::boolean then null when not (:error = any (array['GOOGLE_LIMITED', 'GOOGLE_5XX', 'GOOGLE_NO_ANSWER', 'FAILED'])) then :now::timestamptz + interval '6 hours' else :now::timestamptz + interval '15 minutes' * least(power(2, c.failures), 24) end where c.brand_id = :brand and c.calendar_id = :calendar returning c.brand_id, c.calendar_id, c.failures, c.next_at), p as (delete from brandbase.gcal_events g using c where :ok::boolean and :full::boolean and g.brand_id = c.brand_id and g.calendar_id = c.calendar_id and g.seen_at < :started::timestamptz returning 1) select jsonb_build_object('failures', c.failures, 'nextAt', brandbase.iso(c.next_at), 'pruned', (select count(*) from p)) as result from c"
+}

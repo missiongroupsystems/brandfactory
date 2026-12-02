@@ -240,4 +240,16 @@ describe('the account routes', () => {
       input: { brand: 'b1' },
     })
   })
+
+  it('sends the Google Calendar routes to the server as they are', () => {
+    expect(isAccountRoute('POST', '/brands/b1/gcal/connect')).toBe(true)
+    expect(isAccountRoute('POST', '/gcal/connect-all')).toBe(true)
+    expect(isAccountRoute('POST', '/gcal/callback')).toBe(true)
+    expect(isAccountRoute('GET', '/brands/b1/gcal')).toBe(true)
+    expect(isAccountRoute('PUT', '/brands/b1/gcal/calendars')).toBe(true)
+    expect(isAccountRoute('DELETE', '/brands/b1/gcal')).toBe(true)
+    expect(isAccountRoute('GET', '/brands/b1/gcal/calendars')).toBe(false)
+    expect(isAccountRoute('PUT', '/brands/b1/gcal')).toBe(false)
+    expect(isAccountRoute('POST', '/gcal/select')).toBe(false)
+  })
 })

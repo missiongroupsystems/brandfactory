@@ -11,6 +11,15 @@ import { useAllShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, mondayOf, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
 import { itemsOf, postTime, STAGES, type StageFilter, type StageKey } from './calendar-items'
+import {
+  edgeOf,
+  type Source,
+  SourceLegend,
+  SourceMark,
+  sourceOf,
+  useCalendarLook,
+} from './calendar-look'
+import { openDetail, useAllSources, withSources } from './calendar-sources'
 import { setCalendarPlace, type CalendarMode } from './calendar-view'
 import { monthView } from './month'
 import { useBrand } from './posts-store'
@@ -32,6 +41,11 @@ export interface Item {
   title: string
   /** The post's stage, or `idea`, for its mark. */
   stage?: StageKey
+  /** An event's source (Mission, the team's, Google), and a Google calendar's colour. */
+  source?: Source
+  colour?: string
+  /** An event, for look B's mark. */
+  event?: CalendarEvent
   open?: () => void
 }
 
@@ -49,6 +63,7 @@ function useBrandWeeks(brands: Brand[], dates: string[]): Record<string, Week[]>
   const { weeksOf } = useBrand()
   const shoots = useAllShoots()
   const team = useAllTeamEvents()
+  const sources = useAllSources()
   return React.useMemo(
     () =>
       Object.fromEntries(
@@ -64,14 +79,16 @@ function useBrandWeeks(brands: Brand[], dates: string[]): Record<string, Week[]>
           const drawn = [...months.values()].flatMap(
             (m) => monthView(b.id as BrandId, m.year, m.month).weeks,
           )
-          return [
-            b.id,
-            withTeamEvents(withShoots([...own, ...drawn], shoots[b.id] ?? []), team[b.id] ?? []),
-          ]
+          const weeks = withTeamEvents(
+            withShoots([...own, ...drawn], shoots[b.id] ?? []),
+            team[b.id] ?? [],
+          )
+          const src = sources[b.id]
+          return [b.id, src ? withSources(weeks, src) : weeks]
         }),
       ),
     // weeksOf changes with every brand's weeks.
-    [brands, weeksOf, shoots, team, dates],
+    [brands, weeksOf, shoots, team, sources, dates],
   )
 }
 
@@ -97,6 +114,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
   const { brands, byId, setBrandId } = useBrand()
   const shoots = useAllShoots()
   const team = useAllTeamEvents()
+  const sources = useAllSources()
   const weeks = useBrandWeeks(brands, dates)
   return React.useMemo(() => {
     const items = new Map<string, Item[]>()
@@ -121,7 +139,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
         }
         const list: Item[] = []
         for (const [n, e] of here.events.entries()) {
-          if (!layers[e.layer] || (e.layer !== 'ours' && e.layer !== 'shoot')) continue
+          if (!layers[e.layer] || e.layer === 'city' || e.layer === 'holiday') continue
           if (e.shootId) {
             const s = (shoots[b.id] ?? []).find((x) => x.id === e.shootId)
             list.push({
@@ -135,14 +153,30 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
           } else {
             const teamId = e.teamId
             const own = teamId ? (team[b.id] ?? []).find((x) => x.id === teamId) : undefined
+            const google = e.googleId ? sourceTimes(e.text) : null
+            const mission = e.eventId
+              ? sources[b.id]?.mission.find((m) => m.id === e.eventId)
+              : undefined
+            const detail = e.eventId
+              ? { kind: 'mission' as const, id: e.eventId }
+              : e.googleId
+                ? { kind: 'google' as const, id: e.googleId }
+                : null
             list.push({
-              key: `event-${teamId ?? e.eventId ?? `${n}-${e.text}`}`,
+              key: `event-${teamId ?? e.eventId ?? e.googleId ?? `${n}-${e.text}`}`,
               brandId: b.id,
               kind: 'event',
-              // The team's event sorts by its start, which then leads the line, not its name.
+              // The team's event sorts by its start, which then leads the line, not its name; so
+              // does a Google event's.
               ...(own?.start && { time: own.start }),
-              title: own ? own.name : e.text,
+              ...(google?.time && { time: google.time }),
+              ...(mission?.time && mission.day === date && { time: mission.time }),
+              title: own ? own.name : (google?.title ?? e.text),
+              source: sourceOf(e) ?? undefined,
+              ...(e.colour && { colour: e.colour }),
+              event: e,
               ...(teamId && { open: () => openTeamEvent({ brandId: b.id, id: teamId }) }),
+              ...(detail && { open: () => openDetail({ brandId: b.id, ...detail }) }),
             })
           }
         }
@@ -187,7 +221,13 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
       )
     }
     return { items, shared }
-  }, [brands, weeks, dates, stages, layers, byId, shoots, team, router, setBrandId])
+  }, [brands, weeks, dates, stages, layers, byId, shoots, team, sources, router, setBrandId])
+}
+
+/** A Google event's chip text, "Menu review · 10:00", as its name and its start. */
+function sourceTimes(text: string): { title: string; time?: string } {
+  const m = /^(.*) · (\d{2}:\d{2})$/.exec(text)
+  return m ? { title: m[1]!, time: m[2]! } : { title: text }
 }
 
 const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
@@ -218,6 +258,11 @@ export function AllBrands({
   const key = days.map((d) => d.date).join()
   const dates = React.useMemo(() => (key ? key.split(',') : []), [key])
   const { items: all, shared } = useItems(dates, stages, layers)
+  // The key to the event colours: the sources of the events shown.
+  const legend = React.useMemo(() => {
+    const seen = new Set([...all.values()].flat().flatMap((i) => (i.source ? [i.source] : [])))
+    return (['mission', 'team', 'google'] as const).filter((s) => seen.has(s))
+  }, [all])
   const items = React.useMemo(() => {
     const keep = new Set<string>(shown.map((b) => b.id))
     return new Map([...all].map(([d, list]) => [d, list.filter((i) => keep.has(i.brandId))]))
@@ -225,7 +270,10 @@ export function AllBrands({
 
   return (
     <div className="mx-auto w-full max-w-[1440px] px-10 pb-24">
-      <BrandFilter hidden={hidden} />
+      <div className="flex flex-wrap items-start justify-between gap-x-6">
+        <BrandFilter hidden={hidden} />
+        <SourceLegend sources={legend} className="pt-2" />
+      </div>
       {view === 'day' ? (
         <DayList day={days[0]} items={items} shared={shared} />
       ) : (
@@ -267,12 +315,27 @@ function BrandFilter({ hidden }: { hidden: string[] }) {
 
 /** A post's stage dot, an idea's dashed square, a shoot's or an event's layer bar. */
 function KindMark({ item }: { item: Item }) {
+  const look = useCalendarLook()
+  if (
+    item.kind === 'event' &&
+    item.event &&
+    item.source &&
+    item.source !== 'team' &&
+    (look === 'b' || (look === 'c' && item.source === 'google'))
+  ) {
+    return <SourceMark e={item.event} size={9} />
+  }
   if (item.kind === 'shoot' || item.kind === 'event') {
     return (
       <span
         aria-hidden="true"
         className="h-3 w-[3px] shrink-0 rounded-full"
-        style={{ background: `var(--layer-${item.kind === 'shoot' ? 'shoot' : 'ours'}-ink)` }}
+        style={{
+          background:
+            item.kind === 'event' && item.source
+              ? edgeOf(item.source, item.colour, look)
+              : `var(--layer-${item.kind === 'shoot' ? 'shoot' : 'ours'}-ink)`,
+        }}
       />
     )
   }

@@ -8,13 +8,14 @@ export const PACK = 'brandbase'
  * The platforms a brand links an account on. Instagram and Facebook are posted to through Make
  * (`make.ts`): their ids are typed in, with no sign-in of ours.
  */
-export type Platform = 'pinterest' | 'tiktok' | 'instagram' | 'facebook' | 'google'
+export type Platform = 'pinterest' | 'tiktok' | 'instagram' | 'facebook' | 'google' | 'gcal'
 export const NAME: Record<Platform, string> = {
   pinterest: 'Pinterest',
   tiktok: 'TikTok',
   instagram: 'Instagram',
   facebook: 'Facebook',
   google: 'Google',
+  gcal: 'Google Calendar',
 }
 
 /**
