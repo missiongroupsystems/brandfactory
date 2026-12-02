@@ -718,7 +718,7 @@
       ]
     },
     {
-      "name": "the drafts read the guide, the review's location and its name; a draft keeps the template it followed, and the page shows it",
+      "name": "the drafts read the guide, the review's location and its name; a draft keeps the template it followed, free when no model was paid, and the page shows it",
       "steps": [
         {
           "call": "account.link",
@@ -932,7 +932,8 @@
           "expect": {
             "result": {
               "n": 1,
-              "template": "Food"
+              "template": "Food",
+              "free": true
             }
           }
         },
@@ -947,7 +948,8 @@
           "expect": {
             "result": {
               "n": 2,
-              "template": null
+              "template": null,
+              "free": false
             }
           }
         },
@@ -963,7 +965,8 @@
                   "id": "r1",
                   "draft": {
                     "n": 2,
-                    "template": null
+                    "template": null,
+                    "free": false
                   }
                 }
               ]
@@ -993,7 +996,8 @@
                   "draft": {
                     "n": 3,
                     "text": "Ciao again, Wei!",
-                    "template": "Food"
+                    "template": "Food",
+                    "free": true
                   }
                 }
               ]

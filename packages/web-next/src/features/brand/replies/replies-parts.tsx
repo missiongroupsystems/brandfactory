@@ -136,6 +136,7 @@ export function Field({
   onChange,
   placeholder,
   invalid = false,
+  maxLength = 200,
   className = '',
 }: {
   label: string
@@ -143,11 +144,14 @@ export function Field({
   onChange: (v: string) => void
   placeholder?: string
   invalid?: boolean
+  /** The pack's size for the field. */
+  maxLength?: number
   className?: string
 }) {
   return (
     <input
       aria-label={label}
+      maxLength={maxLength}
       aria-invalid={invalid || undefined}
       value={value}
       placeholder={placeholder}
@@ -278,6 +282,7 @@ export function EmailsFields({
             label={`Outlet ${i + 1}`}
             value={e.label}
             placeholder="Outlet"
+            maxLength={80}
             onChange={(v) => at(i, { label: v })}
             className="w-[34%] shrink-0"
           />
@@ -348,6 +353,7 @@ export function CaseFields({
       <div className="flex gap-2">
         <Field
           label="Template name"
+          maxLength={120}
           value={c.label}
           placeholder="Name, e.g. Compliments on food"
           onChange={(v) => set({ label: v })}

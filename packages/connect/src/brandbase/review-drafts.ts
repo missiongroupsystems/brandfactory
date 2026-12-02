@@ -269,10 +269,16 @@ export function guideOf(raw: unknown): Guide | null {
 export function emailFor(guide: Guide, location?: string | null, title?: string | null) {
   const byId = location ? guide.emails.find((e) => e.location === location) : undefined
   if (byId) return byId.email
-  const name = (title ?? '').toLowerCase()
-  const byName = name
-    ? guide.emails.find((e) => e.label && name.includes(e.label.toLowerCase()))
-    : undefined
+  // By name: the outlet's whole words in the location's name, the longest name first; an outlet
+  // tied to another location never.
+  const name = title ?? ''
+  const byName = guide.emails
+    .filter((e) => e.label && !e.location)
+    .filter((e) => {
+      const words = e.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')
+      return new RegExp(`(^|[^\\p{L}\\p{N}])${words}($|[^\\p{L}\\p{N}])`, 'iu').test(name)
+    })
+    .sort((a, b) => b.label.length - a.label.length)[0]
   return byName?.email ?? (guide.email || null)
 }
 
@@ -324,8 +330,12 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
   const left = placeholdersIn(reply)
   if (left.length > 0) return `it still holds the placeholder ${left[0]}`
   if (allowed) {
-    const known = new Set([...allowed].map((e) => e.toLowerCase()))
-    const foreign = emailsIn(reply).find((e) => !known.has(e.toLowerCase()))
+    // Each email the guide gives comes out first, whatever its capitals; any email left is not one.
+    let rest = reply
+    for (const e of allowed) {
+      rest = rest.replace(new RegExp(e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ')
+    }
+    const foreign = emailsIn(rest)[0]
     if (foreign) return `it writes the email ${foreign}, which the guide does not give`
   }
   return null
@@ -504,7 +514,9 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     let spent = 0
     for (let attempt = 1; ; attempt++) {
       const out = await ask(brand, messages, guide ? GUIDED_TOKENS : MAX_TOKENS)
-      if (typeof out === 'string') return out
+      // A second ask that finds no room or no answer: the first was paid for and gave no draft,
+      // so the press still counts against the review's asks.
+      if (typeof out === 'string') return attempt === 1 ? out : 'malformed'
       spent += out.cost
       const text = replyOf(out.content)
       if (!text) return 'malformed'

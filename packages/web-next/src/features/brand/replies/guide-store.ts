@@ -108,6 +108,9 @@ export const emailOk = (email: string) =>
 
 /** Why a guide cannot be saved, in one line; null when it can. */
 export function problemOf(g: ReviewGuide): string | null {
+  if (g.pairs.length > 30) return 'A guide keeps at most 30 pairs.'
+  if (g.emails.length > 20) return 'A guide keeps at most 20 outlet emails.'
+  if (g.cases.length > 60) return 'A guide keeps at most 60 templates.'
   if (!emailOk(g.email)) return 'The default email is not an email address.'
   const bad = g.emails.find((e) => !emailOk(e.email))
   if (bad) return `${bad.label || 'An outlet'}’s email is not an email address.`

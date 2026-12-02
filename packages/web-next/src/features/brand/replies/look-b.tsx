@@ -55,6 +55,7 @@ export function LookB(edit: GuideEdit) {
         <div className="flex flex-col gap-6 rounded-[18px] border border-line p-5">
           <Area
             label="Tone"
+            maxLength={2000}
             value={edit.draft.tone}
             rows={2}
             placeholder="How the replies sound"

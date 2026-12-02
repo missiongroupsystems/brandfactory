@@ -96,6 +96,7 @@ describe('drafts by the brand’s guide for review replies', () => {
       text: 'We’re deeply sorry about the cold carbonara, Wei. Please contact us at orchard@casa.test.',
       n: 1,
       template: 'Exceptionally negative review',
+      free: false,
     })
     const sent = model.bodies[0] as { messages: { content: string }[] }
     expect(sent.messages[0]!.content).toBe(GUIDE_SYSTEM)
@@ -133,6 +134,7 @@ describe('drafts by the brand’s guide for review replies', () => {
       n: 1,
       text: 'Thank you for visiting, Wei, and for the rating. Write to us at orchard@casa.test. We hope to see you again soon!',
       template: 'Rating without review',
+      free: true,
     })
     expect(await spent(t)).toBe(0)
     expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
@@ -207,17 +209,20 @@ describe('drafts by the brand’s guide for review replies', () => {
     expect(model.fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps no draft past the day’s cap: the second ask waits for the cap like the first', async () => {
+  it('keeps no draft past the day’s cap: the second ask waits for the cap like the first, and the paid press still counts', async () => {
     const model = fakeModel([answer('food', 'Ciao, [Name]!')], 0.5)
     const t = await withGuide(
       model,
       gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
     )
     // $0.50 a call: the first passes the brand's share of the $1 day, so no second call is made.
+    // The first was paid for and gave no draft: "no reply", and the press is one of the 3 asks.
     expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
-      status: 503,
-      data: { code: 'DRAFTS_BUDGET' },
+      status: 502,
+      data: { code: 'DRAFTS_EMPTY' },
     })
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFTS_BUDGET')
     expect(model.fetch).toHaveBeenCalledTimes(1)
   })
 
@@ -266,7 +271,7 @@ describe('drafts by the brand’s guide for review replies', () => {
       null,
     )
     const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
-    expect(res.data).toEqual({ text: 'Grazie, Wei!', n: 1, template: null })
+    expect(res.data).toEqual({ text: 'Grazie, Wei!', n: 1, template: null, free: false })
     const sent = model.bodies[0] as { messages: { content: string }[] }
     expect(sent.messages[0]!.content).toBe(SYSTEM)
     expect(JSON.parse(sent.messages[1]!.content)).toMatchObject({
@@ -293,6 +298,18 @@ describe('the guide’s parts', () => {
     expect(emailFor(guide, '9001', 'Casa Vostra RAFFLES CITY')).toBe('raffles@casa.test')
     expect(emailFor(guide, '9001', 'Casa Vostra Jewel')).toBe('hello@casa.test')
     expect(emailFor({ ...guide, email: '' }, '9001', 'Casa Vostra Jewel')).toBe(null)
+    // Whole words, the longest outlet name first; an outlet tied to another location never.
+    const close = guideOf({
+      ...GUIDE,
+      emails: [
+        { label: 'City', email: 'city@casa.test', location: null },
+        { label: 'Raffles City', email: 'raffles@casa.test', location: null },
+        { label: 'Orchard', email: 'orchard@casa.test', location: '7777' },
+      ],
+    }) as Guide
+    expect(emailFor(close, '9001', 'Casa Vostra Raffles City')).toBe('raffles@casa.test')
+    expect(emailFor(close, '9001', 'Casa Vostra Orchard')).toBe('hello@casa.test')
+    expect(emailFor(close, '9001', 'Casa Vostra Cityscape')).toBe('hello@casa.test')
   })
 
   it('fills the name and the email, and drops the name cleanly when there is none', () => {
@@ -322,5 +339,7 @@ describe('the guide’s parts', () => {
     expect(flawOf('Write to raffles@casa.test.', null)).toBe(null)
     // An email in other capitals is the same email.
     expect(flawOf('Write to Orchard@Casa.test.', allowed)).toBe(null)
+    // An email the guide gives is found whole, whatever its characters.
+    expect(flawOf("Write to o'neil@casa.test.", new Set(["o'neil@casa.test"]))).toBe(null)
   })
 })

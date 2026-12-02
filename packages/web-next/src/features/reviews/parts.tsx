@@ -176,7 +176,7 @@ export function StatusMark({
     return (
       <span
         title={from ? `Draft ready · ${from}` : 'Draft ready'}
-        className="flex min-w-0 items-center whitespace-nowrap gap-1 text-[12px] text-ink-3"
+        className={`flex items-center whitespace-nowrap gap-1 text-[12px] text-ink-3 ${from ? 'min-w-0' : 'shrink-0'}`}
       >
         <SparkIcon size={compact ? 10 : 9} />
         {words('Draft ready')}
@@ -370,8 +370,8 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           </>
         ) : (
           <>
-            {/* A rating with no words drafted by its template: Regenerate gives the same words. */}
-            {ai && !(r.text === '' && templateOf(r, w)) && (
+            {/* A template filled with no AI: Regenerate would give the same words. */}
+            {ai && !(r.fixed && text === r.drafts[0]) && (
               <button
                 type="button"
                 title={`Written in ${brand.name}’s voice: ${voice}`}

@@ -45,7 +45,7 @@ export function LookA(edit: GuideEdit) {
     >
       {draft ? (
         <Editing edit={edit} />
-      ) : !guide || guide.cases.length === 0 ? (
+      ) : !guide ? (
         <p className="text-[15px] text-ink-4">
           No templates yet. AI drafts of review replies follow the voice.
         </p>
@@ -61,6 +61,11 @@ export function LookA(edit: GuideEdit) {
             <h3 className={EYEBROW}>Contact</h3>
             <ContactsView guide={guide} />
           </div>
+          {guide.cases.length === 0 && (
+            <p className="text-[15px] text-ink-4">
+              No templates yet. AI drafts of review replies follow the voice.
+            </p>
+          )}
           {bySentiment(guide.cases).map((g) => (
             <div key={g.value} className="flex flex-col gap-3">
               <h3 className={EYEBROW}>
@@ -91,6 +96,7 @@ function Editing({ edit }: { edit: GuideEdit }) {
         <h3 className={EYEBROW}>Tone</h3>
         <Area
           label="Tone"
+          maxLength={2000}
           value={draft.tone}
           rows={2}
           placeholder="How the replies sound, in a sentence or two"

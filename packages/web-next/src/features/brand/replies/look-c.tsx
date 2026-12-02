@@ -111,6 +111,7 @@ export function LookC(edit: GuideEdit) {
               <div className="flex flex-col gap-6">
                 <Area
                   label="Tone"
+                  maxLength={2000}
                   value={edit.draft.tone}
                   rows={3}
                   placeholder="How the replies sound"

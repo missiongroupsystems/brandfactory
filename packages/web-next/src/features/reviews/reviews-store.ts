@@ -59,7 +59,7 @@ interface CoreReview {
   text: string
   createdAt: string
   reply: { text: string; at: string | null; state: string | null } | null
-  draft: { text: string; n: number; template?: string | null } | null
+  draft: { text: string; n: number; template?: string | null; free?: boolean } | null
   job: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string } | null
 }
 
@@ -91,6 +91,7 @@ function reviewOf(brandId: string, r: CoreReview, now: number): Review {
     status: r.reply ? 'posted' : r.draft ? 'drafted' : 'needs-reply',
     drafts: r.draft ? [r.draft.text] : [],
     templates: r.draft ? [r.draft.template ?? null] : [],
+    fixed: r.draft?.free === true,
     reply: r.reply ? { text: r.reply.text, minutes: minutesSince(r.reply.at, now) } : undefined,
     job: r.job ?? undefined,
   }
@@ -190,11 +191,21 @@ export function editDraft(id: string, text: string) {
 
 /** On the core: a new AI draft from the server, on the review and in its box. */
 export async function askDraft(r: Review) {
-  const got = await request<{ text: string; n: number; template?: string | null }>(
+  const got = await request<{
+    text: string
+    n: number
+    template?: string | null
+    free?: boolean
+  }>(
     'POST',
     `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.googleId ?? r.id)}/draft`,
   )
-  keepReview(r, (x) => ({ ...x, drafts: [got.text], templates: [got.template ?? null] }))
+  keepReview(r, (x) => ({
+    ...x,
+    drafts: [got.text],
+    templates: [got.template ?? null],
+    fixed: got.free === true,
+  }))
   update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
 }
 
