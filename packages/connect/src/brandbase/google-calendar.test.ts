@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bound } from './accounts'
 import { eventOf, windowOf } from './google-calendar'
 import { gEvent, setupCalendar } from './google-calendar-fakes'
-import { CHANGE_PAGES, FULL_EVERY_MS } from './google-calendar-sync'
+import { CHANGE_PAGES, calendarJob, FULL_EVERY_MS } from './google-calendar-sync'
 import { NOW, serve } from './test-core'
 
 const TEAM = 'team@missiongroup.com'
@@ -342,6 +342,59 @@ describe('Google Calendar: the job', () => {
     expect(text).not.toContain('Secret dinner')
     expect(text).not.toContain('access:')
     expect(text).not.toContain(TEAM)
+  })
+
+  it('a new sign-in on one brand clears the wait of every brand that takes its tokens', async () => {
+    const t = await setupCalendar()
+    await t.connect('casa')
+    await t.connect('osteria')
+    await t.pick([TEAM], 'casa')
+    await t.pick([TEAM], 'osteria')
+    t.g.state.status = 403
+    t.g.state.reason = 'forbidden'
+    await t.job().once()
+    await t.connect('casa')
+    expect((await t.calendars()).map((c) => [c.error, c.next_at])).toEqual([
+      [null, null],
+      [null, null],
+    ])
+    t.g.state.status = null
+    expect(await t.job().once()).toMatchObject({ read: 2, waiting: 0 })
+  })
+
+  it('a refresh of the tokens is no new sign-in: a wait stays', async () => {
+    const t = await ready()
+    t.g.state.status = 429
+    await t.job().once()
+    // Past the token's hour and the wait: the next read refreshes, and Google limits it again.
+    t.setNow(new Date(NOW.getTime() + 70 * MIN))
+    await t.job().once()
+    expect((await t.calendars()).map((c) => c.failures)).toEqual([2, 2])
+  })
+
+  it('a 410 on a full read is a failure that may pass', async () => {
+    const t = await ready()
+    t.g.state.status = 410
+    await t.job().once()
+    const cals = await t.calendars()
+    expect(cals.map((c) => c.error)).toEqual(['GOOGLE_GONE', 'GOOGLE_GONE'])
+    expect(cals[0]!.next_at!.getTime() - NOW.getTime()).toBe(15 * MIN)
+  })
+
+  it('asks every page of a read for one window, while the clock moves', async () => {
+    const t = await ready()
+    t.g.state.pageSize = 1
+    for (let i = 0; i < 3; i++) t.g.put(TEAM, gEvent(`w${i}`))
+    let at = NOW.getTime()
+    const sleep = async () => {
+      at += 1234
+      t.setNow(new Date(at))
+    }
+    const job = calendarJob(t.core, t.g.app, { as: 'both' }, { sleep })
+    await job.once()
+    const mins = new Set(t.g.queries.map((q) => q.get('timeMin')))
+    // One window for each calendar's read.
+    expect(mins.size).toBe(2)
   })
 
   it('a 403 rate limit backs off as a limit', async () => {

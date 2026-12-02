@@ -114,11 +114,11 @@ export function calendarJob(
    */
   async function pages(token: string, row: Picked, syncToken: string | null, counts: CalendarRun) {
     let page: string | null = null
+    // One window for every page of a read: Google takes a page token with the query it gave it.
+    const now = core.now().getTime()
     const most = syncToken ? CHANGE_PAGES : FULL_PAGES
     for (let i = 0; i < most; i++) {
-      const got = await paced(() =>
-        gcal.events(token, row.calendar, { syncToken, page, now: core.now().getTime() }),
-      )
+      const got = await paced(() => gcal.events(token, row.calendar, { syncToken, page, now }))
       counts.skipped += got.skipped
       if (got.items.length > 0 || got.gone.length > 0) {
         const stored = (await move('gcal.store', {

@@ -90,7 +90,10 @@ export const accountHolders = (core: CoreDeps, who: Who, platform: Platform, acc
     { brand: string; tokens: string }[]
   >
 
-/** Keeps refreshed tokens, only while the brand still holds that same account. */
+/**
+ * Keeps refreshed tokens, only while the brand still holds that same account. `fresh`: the tokens
+ * of a new sign-in, which clear a Google Calendar wait after failures as a link does.
+ */
 export const keepTokens = (
   core: CoreDeps,
   who: Who,
@@ -98,7 +101,15 @@ export const keepTokens = (
   platform: Platform,
   accountId: string,
   tokens: string,
-) => move(core, who, 'account.retoken', { brand, platform, accountId, tokens })
+  fresh = false,
+) =>
+  move(core, who, 'account.retoken', {
+    brand,
+    platform,
+    accountId,
+    tokens,
+    ...(fresh && { fresh: true }),
+  })
 
 /** Forgets the account read, never one linked since. */
 export const forgetAccount = (

@@ -185,6 +185,7 @@ export function googleCalendarRoutes(core: CoreDeps, gcal: GoogleCalendarApp | u
             'gcal',
             got.accountId,
             g.sealTokens(got.tokens, bound('gcal', h.brand, got.accountId)),
+            true,
           ).catch((err: unknown) =>
             console.error(
               'google calendar tokens not kept for another brand',

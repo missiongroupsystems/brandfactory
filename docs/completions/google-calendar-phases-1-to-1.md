@@ -20,7 +20,8 @@ all-day days, the Google link, the UUIDs of the text, and when a read last saw i
 internal: `account.gcal_manager` (rule `account.gcal_manager`: the person who signed in, or an
 owner or admin of the brand's company), `account.gcal_pick`, `gcal.list`, `gcal.store` (its items
 are `secret`), `gcal.synced` (its token is `secret`). `account.*` take `gcal`; `account.link` with
-another account drops the brand's calendars and events, and with the same one clears their wait;
+another account drops the brand's calendars and events, and with the same one clears their wait,
+as `account.retoken` with `fresh` does for the other brands of a new sign-in;
 `account.forget` drops them. `brand.state` adds `googleCalendar` (the account's name and the
 calendars, with each one's last read and error) and `googleEvents` (in the brand's days and
 times, at most 3000: the coming ones first, then the latest past). Tests: `packs/brandbase/tests/gcal.json` (10 cases).
@@ -129,6 +130,14 @@ written down as known limits:
   shows its title: Google's calendar list does not say a calendar's default visibility.
 - Any member who reaches a brand may connect another Google account for its calendar, or
   disconnect it, as for the reviews' Google sign-in; only the pick of calendars is limited.
+
+A third fresh review found one medium item and three low ones, each fixed with a test that failed
+first (one by reading only). Medium: a new sign-in cleared the wait after failures only on the
+brands it linked, not on the other brands that took its tokens (`account.retoken` now takes
+`fresh`, which a new sign-in sets and a refresh never does). Low: a 410 on a full read waited 6
+hours (`GOOGLE_GONE` is now a failure that may pass); each page of a read asked for its own window
+as the clock moved (one window for a whole read now); and the state's 3000 events told the coming
+from the past in UTC, not in the brand's zone (read only; fixed).
 
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the

@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.86.0** — 2026-12-02 — `feat/google-calendar`: Google Calendar into the calendar (pack 1.32.0, migration `0038_google_calendar.sql`, additive). Each brand links a Google account for its calendar by its own sign-in (`calendar.readonly`; one brand, or every brand from All brands) and picks up to ten calendars; a server job reads their events every 15 minutes, one way, with a sync token, a full read on Google's 410 and once a day, and backoff. Each real event shows once: our own feed's copies are skipped, and a Google copy of a Mission event (by its id, or by its title and start) shows as the Mission event with "Also in Google Calendar" in its new detail. Three looks for the three sources behind `?look=a|b|c`, for the owner to pick. No real Google call. TESTCOUNT
 - **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
 - **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. 2162 tests by count: 1849 pass, 313 skipped without a Postgres server.
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
@@ -171,6 +172,31 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.86.0 — 2026-12-02
+
+- **Why.** The owner asked for the team's Google Calendar events on the calendar, coloured so
+  Mission events and the team's own read apart at a glance, and each event once when Google holds
+  a copy of a Mission event. Proposal, plan and completion: `docs/completions/google-calendar-proposal.md`,
+  `docs/completions/google-calendar-plan.md`, `docs/completions/google-calendar-phases-1-to-1.md`.
+- **Pack 1.32.0**, migration `0038_google_calendar.sql` (additive): platform `gcal`; tables
+  `gcal_calendars` and `gcal_events` with forced row rules by brand; internal moves
+  `account.gcal_manager`, `account.gcal_pick`, `gcal.list`, `gcal.store`, `gcal.synced`;
+  `brand.state` adds `googleCalendar` and `googleEvents`.
+- **Server.** `google-calendar.ts` (the sign-in, the calendar list, a page of events),
+  `google-calendar-routes.ts` (six routes), `google-calendar-sync.ts` (the job). The Business
+  Profile client's OAuth calls are shared (`googleTokens`). `GET /platforms` says `gcal`.
+- **Web.** A Google Calendar row on Connections and a card on All brands, with the calendar
+  picker; `/connect/google` serves both Google sign-ins. `calendar-dedupe.ts` (each event once),
+  `calendar-sources.ts`, `calendar-look.tsx` (the three looks), an event detail for Mission and
+  Google events, and a Google Calendar layer in the filters. Demo data in `data/calendar-sources.ts`.
+- **Owner's steps.** Enable the Google Calendar API in project `brandbase-512413`; add the
+  `calendar.readonly` scope to the consent screen; release 1.32.0, deploy, and widen the job's
+  loadout (`gcal.list gcal.store gcal.synced account.retoken`). No new secret.
+- **Verify.** Pack cases (`tests/gcal.json`), route and job tests with a fake Google Calendar,
+  dedupe tests with near misses, web tests through `request()` and `ACCOUNT_ROUTES`; Playwright
+  screenshots at 1440 × 900, Pixel 7 and iPhone 15 for each look; fresh reviews of the whole diff.
+  TESTCOUNT
 
 ## 2.85.0 — 2026-12-01
 

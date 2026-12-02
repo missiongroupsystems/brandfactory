@@ -1006,7 +1006,7 @@
       ]
     },
     {
-      "name": "a failure that may pass waits 15 minutes, doubled each time, at most 6 hours; any other waits 6 hours; Gone drops the token; a new sign-in clears the wait",
+      "name": "a failure that may pass waits 15 minutes, doubled each time, at most 6 hours; any other waits 6 hours; Gone drops the token and may pass; a new sign-in clears the wait, a refresh does not",
       "steps": [
         {
           "call": "account.link",
@@ -1198,9 +1198,73 @@
             "result": [
               {
                 "syncToken": null,
-                "nextAt": "2026-10-06T10:00:00.000Z"
+                "nextAt": "2026-10-06T04:15:00.000Z",
+                "failures": 1
               }
             ]
+          }
+        },
+        {
+          "call": "account.retoken",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "tokens": "sealed-c-8"
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "tokens": "sealed-c-8",
+                "nextAt": "2026-10-06T04:15:00.000Z",
+                "failures": 1
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.retoken",
+          "input": {
+            "brand": "casa",
+            "platform": "gcal",
+            "accountId": "222",
+            "tokens": "sealed-c-7",
+            "fresh": true
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "gcal.list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "tokens": "sealed-c-7",
+                "nextAt": null,
+                "failures": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "GOOGLE_RECONNECT",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
           }
         },
         {
