@@ -185,6 +185,41 @@ describe('drafts by the brand’s guide for review replies', () => {
     expect(fetch).toHaveBeenCalledTimes(6)
   })
 
+  it('offers a rating with no words only the no-words templates that take its stars', async () => {
+    const model = fakeModel([
+      answer('serious', 'We’re sorry, Wei. Please contact us at orchard@casa.test.'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'TWO', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const input = JSON.parse(
+      (model.bodies[0] as { messages: { content: string }[] }).messages[1]!.content,
+    ) as Json
+    // The 4–5 star thank-you is not offered to a 2-star rating.
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
+  })
+
+  it('a free template answers past the cap of AI asks', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    // Three paid drafts today fill the cap of 3 (stored before the guide had its template).
+    for (let i = 0; i < 3; i++) {
+      await t.db.query(
+        `insert into brandbase.review_drafts (brand_id, review_id, n, text, made_by, created_at)
+         values ('casa', 'r1', $1, 'Paid', 'test', $2)`,
+        [i + 1, '2026-10-06T03:00:00Z'],
+      )
+    }
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data).toMatchObject({
+      free: true,
+    })
+  })
+
   it('asks the model for a rating with no words that no template covers', async () => {
     const model = fakeModel([
       answer('serious', 'We’re sorry, Wei. Please contact us at orchard@casa.test.'),

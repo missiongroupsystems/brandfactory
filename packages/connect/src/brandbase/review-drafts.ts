@@ -365,6 +365,21 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
   return null
 }
 
+/**
+ * A rating with no words that the brand's guide has a template for: that template with only the
+ * name and the email filled, at no cost; null when the review needs a model.
+ */
+export function freeDraft(input: DraftInput) {
+  const guide = guideOf(input.guide)
+  if (!guide || input.text.trim()) return null
+  const c = noTextCase(guide, input.stars)
+  const email = emailFor(guide, input.location, input.locationTitle)
+  const text = c && filled(c.text, firstName(input.author, input.anonymous), email)
+  return c && text
+    ? { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label, free: true as const }
+    : null
+}
+
 /** The most of the day's cap one brand may spend, so one brand cannot stop every other's drafts. */
 export const BRAND_SHARE = 0.5
 
@@ -485,25 +500,24 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
   }
 
   async function writeOne(input: DraftInput, brand: string): Promise<DraftOutcome> {
-    const guide = guideOf(input.guide)
+    const free = freeDraft(input)
+    if (free) return free
+    let guide = guideOf(input.guide)
     const name = firstName(input.author, input.anonymous)
     const words = input.text.trim()
     const email = guide ? emailFor(guide, input.location, input.locationTitle) : null
-    // A rating with no words: the guide's own template, with the name and the email, no model.
-    if (guide && !words) {
-      const c = noTextCase(guide, input.stars)
-      const text = c && filled(c.text, name, email)
-      if (c && text) {
-        return { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label, free: true }
-      }
-    }
     const reaches = await reached(brand)
     if (reaches === null) return 'down'
     if (!reaches) return 'unreached'
     const review = { stars: input.stars, reviewer: name, words: words.slice(0, 4000) || null }
     // A review with words never takes a template for a rating with none.
-    const worded = guide?.cases.filter((c) => !c.noText) ?? []
-    const offered = guide ? (words && worded.length > 0 ? worded : guide.cases) : []
+    // The templates for a review with words; for a rating with none, those and the no-words ones
+    // that take its stars. A guide with none to offer leaves the draft to the voice.
+    const offered =
+      guide?.cases.filter(
+        (c) => !c.noText || (!words && input.stars >= c.minStars && input.stars <= c.maxStars),
+      ) ?? []
+    if (offered.length === 0) guide = null
     const messages: { role: string; content: string }[] = guide
       ? [
           { role: 'system', content: GUIDE_SYSTEM },

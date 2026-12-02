@@ -2,7 +2,7 @@ import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, PACK } from './accounts'
 import { type GoogleApp, GoogleError, type GoogleReview } from './google'
 import { codeOf, googleAccess } from './google-routes'
-import { type DraftInput, guideOf, noTextCase, type ReviewDrafter } from './review-drafts'
+import { type DraftInput, freeDraft, HOLD_USD, type ReviewDrafter } from './review-drafts'
 
 /**
  * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
@@ -180,14 +180,12 @@ export function reviewsJob(
     let asked = 0
     /** The brands this run found at their share of the day's cap. */
     const spent = new Set<string>()
+    let dayOver = false
     for (const d of due) {
       if (asked === DRAFTS_PER_RUN) break
-      // A brand at its share gets only the drafts that ask no model: a rating with no words
-      // that its guide has a template for.
-      if (spent.has(d.brand)) {
-        const guide = d.text.trim() ? null : guideOf(d.guide)
-        if (!guide || !noTextCase(guide, d.stars)) continue
-      }
+      // A brand at its share, or every brand once the day is at its cap, gets only the drafts that
+      // ask no model: a rating with no words that its guide has a template for.
+      if ((dayOver || spent.has(d.brand)) && !freeDraft(d)) continue
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
@@ -203,6 +201,8 @@ export function reviewsJob(
       if (out === 'budget') {
         counts.stopped = out
         spent.add(d.brand)
+        const today = await drafter.spentToday()
+        dayOver = today === null || today + HOLD_USD > drafter.dailyUsd
         continue
       }
       if (out === 'malformed' || out === 'unreached') {

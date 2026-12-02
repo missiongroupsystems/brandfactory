@@ -262,8 +262,10 @@ const ROWS = 4
 
 export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
-  // A brand with templates gets drafts from them; one with none, in its voice.
-  const guided = (useGuide(brand.id).guide?.cases.length ?? 0) > 0
+  // A brand with templates gets drafts from them; one with none, in its voice. The demo's own
+  // drafts say which they are.
+  const hasGuide = (useGuide(brand.id).guide?.cases.length ?? 0) > 0
+  const guided = remote ? hasGuide : (r.templates ?? []).some(Boolean)
   const from = guided
     ? `From ${brand.name}’s review templates`
     : `Written in ${brand.name}’s voice: ${voice}`

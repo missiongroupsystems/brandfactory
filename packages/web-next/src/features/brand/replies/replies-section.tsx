@@ -87,6 +87,7 @@ function useGuideEdit(brandId: string): GuideEdit {
       // On the core the version is read first, so the edit knows what it builds on.
       if (state.n === null) {
         report('The review replies are still loading. Try again in a moment.')
+        loadGuide(brandId).catch((err: unknown) => console.error('review guide', err))
         return
       }
       setBase(state.n)

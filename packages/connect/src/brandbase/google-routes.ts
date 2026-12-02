@@ -22,7 +22,7 @@ import {
   MAX_REPLY_BYTES,
   type Tokens,
 } from './google'
-import { type DraftInput, type ReviewDrafter } from './review-drafts'
+import { type DraftInput, freeDraft, type ReviewDrafter } from './review-drafts'
 
 /** Refresh a Google access token when less than five minutes are left (it lasts about an hour). */
 export const REFRESH_MARGIN_MS = 5 * 60 * 1000
@@ -455,7 +455,8 @@ export function googleRoutes(
         const day = core.now().toISOString().slice(0, 10)
         if (asks.day !== day) Object.assign(asks, { day, counts: new Map<string, number>() })
         const asked = asks.counts.get(key) ?? 0
-        if (Math.max(input.drafts, asked) >= drafter.perReview) {
+        // A template filled with no model call costs nothing: no cap holds it back.
+        if (!freeDraft(input) && Math.max(input.drafts, asked) >= drafter.perReview) {
           throw new Refused(
             409,
             'DRAFT_CAP',
