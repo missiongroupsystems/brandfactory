@@ -2,7 +2,7 @@ import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, PACK } from './accounts'
 import { type GoogleApp, GoogleError, type GoogleReview } from './google'
 import { codeOf, googleAccess } from './google-routes'
-import { type DraftInput, type ReviewDrafter } from './review-drafts'
+import { type DraftInput, guideOf, noTextCase, type ReviewDrafter } from './review-drafts'
 
 /**
  * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
@@ -67,6 +67,7 @@ export interface ReviewsRun {
   skipped: number
   failed: number
   drafted: number
+  /** What stopped some drafts in the run: a cap, or OpenRouter or the ledger down. */
   stopped: 'budget' | 'down' | null
 }
 
@@ -181,7 +182,12 @@ export function reviewsJob(
     const spent = new Set<string>()
     for (const d of due) {
       if (asked === DRAFTS_PER_RUN) break
-      if (spent.has(d.brand) && d.text.trim()) continue
+      // A brand at its share gets only the drafts that ask no model: a rating with no words
+      // that its guide has a template for.
+      if (spent.has(d.brand)) {
+        const guide = d.text.trim() ? null : guideOf(d.guide)
+        if (!guide || !noTextCase(guide, d.stars)) continue
+      }
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
@@ -190,8 +196,8 @@ export function reviewsJob(
       if (out === 'busy') continue
       // The day is down: no other ask can go. A brand at its share (or the day at its cap) leaves
       // the other brands their turn: a rating with no words drafted by its template costs nothing.
-      if (out === 'down') {
-        counts.stopped = out
+      if (out === 'down' || out === 'lost') {
+        counts.stopped = 'down'
         break
       }
       if (out === 'budget') {

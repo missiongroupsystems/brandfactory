@@ -34,11 +34,6 @@ export interface Review {
    * (`review-guides.ts`); null, or none at all, for a draft in the Brand Kit voice.
    */
   templates?: Array<string | null>
-  /**
-   * The first draft is the guide's template for a rating with no words, filled with no AI:
-   * Regenerate would give the same words.
-   */
-  fixed?: boolean
   /** The brand's reply on Google, for a posted review. */
   reply?: { text: string; minutes: number }
   /**
@@ -97,7 +92,6 @@ const CASA_VOSTRA: Review[] = [
       "Thank you for visiting, Hafiz, and for taking the time to share your experience with us. If there's anything else you'd like to share about your visit, we're always happy to hear from you at raffles@casavostra.sg. We hope to see you again soon!",
     ],
     templates: ['Rating without review'],
-    fixed: true,
   },
   {
     id: 'cv-r-birthday',

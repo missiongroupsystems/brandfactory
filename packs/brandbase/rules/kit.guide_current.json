@@ -1,6 +1,6 @@
 {
   "id": "kit.guide_current",
-  "sql": "select :base::int is null or coalesce((select max(v.n) from brandbase.review_guide_versions v where v.brand_id = :brand), 0) = :base::int as ok",
+  "sql": "select coalesce((select max(v.n) from brandbase.review_guide_versions v where v.brand_id = :brand), 0) = :base::int as ok",
   "status": 409,
   "code": "STALE",
   "message": "someone saved the review replies since you opened them"

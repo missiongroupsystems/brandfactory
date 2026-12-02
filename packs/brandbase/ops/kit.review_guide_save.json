@@ -1,10 +1,10 @@
 {
   "name": "kit.review_guide_save",
-  "description": "Makes a guide for the brand's review replies its own, as a new version numbered in the same statement: every text trimmed, a blank pair, email or template left out. `base` is the version the editor opened (0 for none): a save on top of a newer one is refused, so two editors cannot overwrite each other. A guide with no templates leaves the drafts on the Brand Kit voice.",
+  "description": "Makes a guide for the brand's review replies its own, as a new version numbered in the same statement: every text trimmed, a blank pair, email or template left out. `base` is the version the editor opened (0 for none), always given: a save on top of a newer one is refused, so two editors cannot overwrite each other. A guide with no templates leaves the drafts on the Brand Kit voice.",
   "input": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["brand", "guide"],
+    "required": ["brand", "guide", "base"],
     "properties": {
       "brand": {
         "type": "string",

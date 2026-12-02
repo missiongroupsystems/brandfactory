@@ -466,7 +466,14 @@ export function googleRoutes(
         // The drafter's lock is the job's too: one draft call in flight for a review.
         const out = await drafter.write(input, brand, id)
         // Nothing was asked of the model, or no answer came: the press does not use up an ask.
-        if (out === 'budget' || out === 'unreached' || out === 'down' || out === 'busy') {
+        // A template filled with no model call costs nothing: it uses up no ask either.
+        if (
+          out === 'budget' ||
+          out === 'unreached' ||
+          out === 'down' ||
+          out === 'busy' ||
+          (typeof out === 'object' && out.free)
+        ) {
           asks.counts.set(key, asked)
         }
         if (out === 'busy') {
@@ -482,7 +489,7 @@ export function googleRoutes(
             'today’s AI drafts are used up. Write the reply, or try tomorrow',
           )
         }
-        if (out === 'down') {
+        if (out === 'down' || out === 'lost') {
           throw new Refused(502, 'DRAFTS_DOWN', 'the AI did not answer. Try again in a minute')
         }
         if (out === 'malformed') {

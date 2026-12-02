@@ -478,7 +478,8 @@
                   "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
                 }
               ]
-            }
+            },
+            "base": 0
           },
           "expect": {
             "status": 400,
@@ -527,7 +528,8 @@
                   "text": "Hi, please email [relevant outlet email]."
                 }
               ]
-            }
+            },
+            "base": 0
           },
           "expect": {
             "status": 400,
@@ -566,7 +568,8 @@
                   "text": "Ciao, {Name}! We loved that you enjoyed the [specific dish if any]."
                 }
               ]
-            }
+            },
+            "base": 0
           },
           "expect": {
             "status": 400,
@@ -645,7 +648,8 @@
                   "text": "Hi, please email [relevant outlet email]."
                 }
               ]
-            }
+            },
+            "base": 0
           },
           "expect": {
             "status": 404,
@@ -694,7 +698,8 @@
                   "text": "Hi, please email [relevant outlet email]."
                 }
               ]
-            }
+            },
+            "base": 0
           },
           "as": "b-owner",
           "expect": {
@@ -788,7 +793,8 @@
                   "text": "Hi, please email [relevant outlet email]."
                 }
               ]
-            }
+            },
+            "base": 0
           }
         },
         {
@@ -1077,6 +1083,18 @@
                   }
                 }
               ]
+            }
+          }
+        },
+        {
+          "call": "review.voice",
+          "input": {
+            "brand": "casa",
+            "id": "r1"
+          },
+          "expect": {
+            "result": {
+              "drafts": 2
             }
           }
         }

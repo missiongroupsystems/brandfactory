@@ -376,8 +376,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           </>
         ) : (
           <>
-            {/* A template filled with no AI: Regenerate would give the same words. */}
-            {ai && !(r.fixed && text === r.drafts[0]) && (
+            {ai && (
               <button
                 type="button"
                 title={from}

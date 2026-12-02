@@ -30,7 +30,11 @@ export function LookB(edit: GuideEdit) {
   const guide = edit.guide ?? BLANK_GUIDE
   const [tab, setTab] = React.useState<Sentiment>('positive')
   const [open, setOpen] = React.useState<string | null>(null)
-  const [editing, setEditing] = React.useState<{ id: string; c: ReplyCase } | null>(null)
+  const [editing, setEditing] = React.useState<{
+    id: string
+    c: ReplyCase
+    on: number | null
+  } | null>(null)
   const [basics, setBasics] = React.useState(false)
   const cases = guide.cases.filter((c) => c.sentiment === tab)
 
@@ -46,7 +50,7 @@ export function LookB(edit: GuideEdit) {
             ? guide.cases.map((x) => (x.id === id ? c : x))
             : [...guide.cases, c],
     }
-    if (await edit.save(next)) setEditing(null)
+    if (await edit.save(next, editing?.on ?? null)) setEditing(null)
   }
 
   return (
@@ -147,7 +151,7 @@ export function LookB(edit: GuideEdit) {
                 <CaseEditor
                   c={editing.c}
                   saving={edit.saving}
-                  onChange={(next) => setEditing({ id: c.id, c: next })}
+                  onChange={(next) => setEditing({ ...editing, c: next })}
                   onCancel={() => setEditing(null)}
                   onSave={() => void saveCase(c.id, editing.c)}
                   onRemove={() => void saveCase(c.id, null)}
@@ -179,7 +183,7 @@ export function LookB(edit: GuideEdit) {
                     <TemplateText text={c.text} />
                     <button
                       type="button"
-                      onClick={() => setEditing({ id: c.id, c })}
+                      onClick={() => setEditing({ id: c.id, c, on: edit.n })}
                       className={`${QUIET} -ml-3 self-start`}
                     >
                       Edit
@@ -194,7 +198,7 @@ export function LookB(edit: GuideEdit) {
               <CaseEditor
                 c={editing.c}
                 saving={edit.saving}
-                onChange={(next) => setEditing({ id: editing.id, c: next })}
+                onChange={(next) => setEditing({ ...editing, c: next })}
                 onCancel={() => setEditing(null)}
                 onSave={() => void saveCase(editing.id, editing.c)}
               />
@@ -207,7 +211,7 @@ export function LookB(edit: GuideEdit) {
             className={`${ADD} -ml-3`}
             onClick={() => {
               const c = newCase(guide, tab)
-              setEditing({ id: c.id, c })
+              setEditing({ id: c.id, c, on: edit.n })
             }}
           >
             + Add a {tab} template

@@ -91,7 +91,6 @@ function reviewOf(brandId: string, r: CoreReview, now: number): Review {
     status: r.reply ? 'posted' : r.draft ? 'drafted' : 'needs-reply',
     drafts: r.draft ? [r.draft.text] : [],
     templates: r.draft ? [r.draft.template ?? null] : [],
-    fixed: r.draft?.free === true,
     reply: r.reply ? { text: r.reply.text, minutes: minutesSince(r.reply.at, now) } : undefined,
     job: r.job ?? undefined,
   }
@@ -204,7 +203,6 @@ export async function askDraft(r: Review) {
     ...x,
     drafts: [got.text],
     templates: [got.template ?? null],
-    fixed: got.free === true,
   }))
   update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
 }

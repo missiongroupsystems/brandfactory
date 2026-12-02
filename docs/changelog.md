@@ -202,7 +202,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   under the same caps and ledger; a second bad answer keeps no draft. With no guide, the drafts
   are as before.
 - **Web.** The Reviews page shows the template beside "Draft ready" ("Food · Casa Vostra
-  template") and offers no Regenerate for a template filled with no AI. The Brand page has
+  template"); a template filled with no AI uses up none of the review's AI asks. The Brand page has
   "Review replies" after Voice, in three looks behind `?look=a|b|c`: A, the page (Edit turns the
   section into fields); B, tabs by sentiment with a row per template; C, an index of templates
   beside the one picked. No look is chosen yet.

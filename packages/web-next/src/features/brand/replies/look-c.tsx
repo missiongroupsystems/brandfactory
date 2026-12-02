@@ -32,6 +32,12 @@ export function LookC(edit: GuideEdit) {
   const guide = edit.guide ?? BLANK_GUIDE
   const [pick, setPick] = React.useState<Pick>('basics')
   const [draftCase, setDraftCase] = React.useState<ReplyCase | null>(null)
+  // The version the template edit opened on: its save builds on that one.
+  const [caseOn, setCaseOn] = React.useState<number | null>(null)
+  const editCase = (c: ReplyCase) => {
+    setCaseOn(edit.n)
+    setDraftCase(c)
+  }
   const picked = guide.cases.find((c) => c.id === pick)
   const fresh = draftCase && !guide.cases.some((c) => c.id === draftCase.id)
 
@@ -51,7 +57,7 @@ export function LookC(edit: GuideEdit) {
             ? guide.cases.map((x) => (x.id === id ? c : x))
             : [...guide.cases, c],
     }
-    if (await edit.save(next)) {
+    if (await edit.save(next, caseOn)) {
       setDraftCase(null)
       setPick(c === null ? 'basics' : id)
     }
@@ -98,7 +104,7 @@ export function LookC(edit: GuideEdit) {
             onClick={() => {
               const c = newCase(guide, 'positive')
               setPick(c.id)
-              setDraftCase(c)
+              editCase(c)
             }}
           >
             + New template
@@ -179,7 +185,7 @@ export function LookC(edit: GuideEdit) {
               <Head
                 title={SENTIMENTS.find((s) => s.value === picked.sentiment)!.label}
                 eyebrow
-                onEdit={() => setDraftCase(picked)}
+                onEdit={() => editCase(picked)}
               />
               <CaseView c={picked} />
             </div>

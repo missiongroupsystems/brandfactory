@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fakeModel, gReview, setup, type Json } from './google-fakes'
 import {
   emailFor,
@@ -150,6 +150,39 @@ describe('drafts by the brand’s guide for review replies', () => {
       (model.bodies[0] as { messages: { content: string }[] }).messages[1]!.content,
     ) as Json
     expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
+  })
+
+  it('a free template uses up none of the review’s asks', async () => {
+    const model = fakeModel([answer('food', 'Never asked.')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    // The cap is 3 asks a review: four presses of a free template all answer.
+    for (let i = 0; i < 4; i++) {
+      expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data).toMatchObject({
+        free: true,
+      })
+    }
+    expect(model.fetch).not.toHaveBeenCalled()
+  })
+
+  it('a paid answer with a flaw and no second answer says "try again", and the press counts', async () => {
+    const flawed = fakeModel([answer('food', 'Ciao, [Name]!')])
+    let calls = 0
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls++
+      return calls % 2 === 1 ? flawed.fetch(url, init) : new Response('{}', { status: 503 })
+    })
+    const t = await withGuide(
+      { fetch, bodies: flawed.bodies } as unknown as ReturnType<typeof fakeModel>,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    for (let i = 0; i < 3; i++) {
+      expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFTS_DOWN')
+    }
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFT_CAP')
+    expect(fetch).toHaveBeenCalledTimes(6)
   })
 
   it('asks the model for a rating with no words that no template covers', async () => {

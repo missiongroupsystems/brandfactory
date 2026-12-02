@@ -43,10 +43,11 @@ export interface GuideEdit extends GuideState {
   start: () => void
   cancel: () => void
   /**
-   * Saves the draft (and closes it), or a guide given (an edit of one template: an open draft
-   * stays open), as a new version; true once it is saved.
+   * Saves the draft (and closes it), or a guide given on top of version `on` (an edit of one
+   * template, opened on that version: an open draft stays open), as a new version; true once it
+   * is saved.
    */
-  save: (guide?: ReviewGuide) => Promise<boolean>
+  save: (guide?: ReviewGuide, on?: number | null) => Promise<boolean>
   /** Saves the draft's tone, pairs and emails onto the guide as it is now, and closes the draft. */
   saveBasics: () => Promise<boolean>
   saving: boolean
@@ -94,9 +95,9 @@ function useGuideEdit(brandId: string): GuideEdit {
     cancel: () => setDraftState(null),
     saving,
     savedAt,
-    save: (guide) =>
+    save: (guide, on) =>
       guide
-        ? send(guide, false, state.n)
+        ? send(guide, false, on === undefined ? state.n : on)
         : draft
           ? send(draft, true, base)
           : Promise.resolve(false),

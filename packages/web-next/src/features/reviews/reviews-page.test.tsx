@@ -110,7 +110,7 @@ describe('the Reviews page', () => {
     expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
   })
 
-  it('writes a rating with no words from its template, and offers no Regenerate for it', () => {
+  it('writes a rating with no words from its template, and Regenerate fills it again', () => {
     page()
     open('Hafiz Rahman')
     const r = within(pane())
@@ -119,8 +119,10 @@ describe('the Reviews page', () => {
     const box = r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' }) as HTMLTextAreaElement
     expect(box.value).toMatch(/^Thank you for visiting, Hafiz,/)
     expect(r.getByText('· Rating without review · Casa Vostra template')).toBeInTheDocument()
-    // The same template gives the same words: nothing to regenerate.
-    expect(r.queryByRole('button', { name: /Regenerate/ })).not.toBeInTheDocument()
+    // The template, filled again (after the team changed it, its new words).
+    fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
+    wait()
+    expect(r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' })).toHaveValue(box.value)
     expect(r.getByRole('button', { name: 'Post reply' })).toBeEnabled()
   })
 

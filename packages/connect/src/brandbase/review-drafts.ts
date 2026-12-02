@@ -127,6 +127,11 @@ export type DraftOutcome =
   | 'unreached'
   /** Another draft of this review is in flight (the job's or a person's). */
   | 'busy'
+  /**
+   * A paid answer that could not be kept, and no answer to the second ask (or no room for it):
+   * as `down`, but the press counts against the review's asks.
+   */
+  | 'lost'
 
 /** The voice as the model reads it: the three parts, each kept short. */
 function voiceOf(v: DraftInput['voice']) {
@@ -290,7 +295,8 @@ export function placeholdersIn(text: string): string[] {
   return text.match(/\[[^[\]\n]{1,120}\]|\{[^{}\n]{1,60}\}/g) ?? []
 }
 
-const EMAIL = /[^\s@<>()[\]{}"',;:]+@[^\s@<>()[\]{}"',;:]+\.[A-Za-z]{2,}/g
+const NOT_IN_EMAIL = `\\s@<>()[\\]{}"'‘’“”«»,;:*/—–`
+const EMAIL = new RegExp(`[^${NOT_IN_EMAIL}]+@[^${NOT_IN_EMAIL}]+\\.[A-Za-z]{2,}`, 'g')
 
 /** The email addresses a text writes. */
 export const emailsIn = (text: string) => text.match(EMAIL) ?? []
@@ -346,7 +352,10 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
       const quoted = e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       rest = rest.replace(
         // Its end: a space or a stop, never more of an address ("….sg.co").
-        new RegExp(`(^|[\\s<(\\[:;,"'])${quoted}(?=$|[\\s>)\\]"',;:!?]|\\.(?![A-Za-z0-9]))`, 'gi'),
+        new RegExp(
+          `(^|[${NOT_IN_EMAIL}])${quoted}(?=$|[${NOT_IN_EMAIL}!?]|\\.(?![A-Za-z0-9]))`,
+          'gi',
+        ),
         '$1 ',
       )
     }
@@ -536,7 +545,11 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       const out = await ask(brand, messages, guide ? GUIDED_TOKENS : MAX_TOKENS)
       // A second ask that finds no room or no answer: the first was paid for and gave no draft,
       // so the press still counts against the review's asks.
-      if (typeof out === 'string') return attempt === 1 ? out : 'malformed'
+      if (typeof out === 'string') {
+        if (attempt === 1) return out
+        // No room for it: the first answer was the try. No answer: try later, the press counts.
+        return out === 'down' ? 'lost' : 'malformed'
+      }
       spent += out.cost
       const text = replyOf(out.content)
       if (!text) return 'malformed'
