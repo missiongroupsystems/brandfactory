@@ -35,8 +35,13 @@ export interface GuideEdit extends GuideState {
   /** Opens an edit of the guide as it is now (an empty one for a brand with none). */
   start: () => void
   cancel: () => void
-  /** Saves the draft, or a guide given, as a new version; true once it is saved. */
+  /**
+   * Saves the draft (and closes it), or a guide given (an edit of one template: an open draft
+   * stays open), as a new version; true once it is saved.
+   */
   save: (guide?: ReviewGuide) => Promise<boolean>
+  /** Saves the draft's tone, pairs and emails onto the guide as it is now, and closes the draft. */
+  saveBasics: () => Promise<boolean>
   saving: boolean
   /** When the last save landed, for "Saved". */
   savedAt: number
@@ -48,6 +53,16 @@ function useGuideEdit(brandId: string): GuideEdit {
   const [draft, setDraftState] = React.useState<ReviewGuide | null>(null)
   const [saving, setSaving] = React.useState(false)
   const [savedAt, setSavedAt] = React.useState(0)
+  async function send(guide: ReviewGuide, closes: boolean) {
+    setSaving(true)
+    const ok = await saveGuide(brandId, guide)
+    setSaving(false)
+    if (ok) {
+      if (closes) setDraftState(null)
+      setSavedAt(Date.now())
+    }
+    return ok
+  }
   React.useEffect(() => {
     if (remote) loadGuide(brandId).catch((err: unknown) => console.error('review guide', err))
   }, [brandId])
@@ -60,17 +75,12 @@ function useGuideEdit(brandId: string): GuideEdit {
     cancel: () => setDraftState(null),
     saving,
     savedAt,
-    save: async (guide) => {
-      const next = guide ?? draft
-      if (!next) return false
-      setSaving(true)
-      const ok = await saveGuide(brandId, next)
-      setSaving(false)
-      if (ok) {
-        setDraftState(null)
-        setSavedAt(Date.now())
-      }
-      return ok
+    save: (guide) =>
+      guide ? send(guide, false) : draft ? send(draft, true) : Promise.resolve(false),
+    saveBasics: () => {
+      if (!draft) return Promise.resolve(false)
+      const { tone, pairs, email, emails } = draft
+      return send({ ...(state.guide ?? BLANK_GUIDE), tone, pairs, email, emails }, true)
     },
   }
 }

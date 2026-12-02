@@ -72,7 +72,7 @@ describe('Review replies on the Brand page', () => {
     const s = open('b')
     fireEvent.click(s.getByRole('tab', { name: /Negative/ }))
     fireEvent.click(s.getByRole('button', { name: /Dining limit/ }))
-    fireEvent.click(s.getByRole('button', { name: 'Edit', hidden: false, exact: true }))
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
       target: { value: 'Seating time' },
     })
@@ -121,6 +121,12 @@ describe('the guide’s rules on the page', () => {
     expect(problemOf({ ...guide, email: 'x' })).toMatch(/default email/)
     const unnamed = { ...newCase(guide, 'positive'), text: 'Thanks.' }
     expect(problemOf({ ...guide, cases: [unnamed] })).toMatch(/needs a name/)
+    // A row the person named is never dropped without a word.
+    const wordless = { ...newCase(guide, 'positive'), label: 'Birthdays' }
+    expect(problemOf({ ...guide, cases: [wordless] })).toBe('Birthdays needs its words.')
+    expect(
+      problemOf({ ...guide, emails: [{ label: 'Orchard', email: ' ', location: null }] }),
+    ).toBe('Orchard needs its email.')
   })
 
   it('gives each new template an id the guide does not hold, and reads its stars', () => {

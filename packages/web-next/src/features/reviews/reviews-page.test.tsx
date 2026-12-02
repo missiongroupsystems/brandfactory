@@ -110,6 +110,20 @@ describe('the Reviews page', () => {
     expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
   })
 
+  it('writes a rating with no words from its template, and offers no Regenerate for it', () => {
+    page()
+    open('Hafiz Rahman')
+    const r = within(pane())
+    fireEvent.click(r.getByRole('button', { name: 'Draft reply' }))
+    wait()
+    const box = r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' }) as HTMLTextAreaElement
+    expect(box.value).toMatch(/^Thank you for visiting, Hafiz,/)
+    expect(r.getByText('· Rating without review · Casa Vostra template')).toBeInTheDocument()
+    // The same template gives the same words: nothing to regenerate.
+    expect(r.queryByRole('button', { name: /Regenerate/ })).not.toBeInTheDocument()
+    expect(r.getByRole('button', { name: 'Post reply' })).toBeEnabled()
+  })
+
   it('leaves the focus where the person went while the AI writes', () => {
     page()
     const draft = within(pane()).getByRole('button', { name: 'Draft reply' })

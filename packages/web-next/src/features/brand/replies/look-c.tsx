@@ -133,7 +133,7 @@ export function LookC(edit: GuideEdit) {
                 </div>
                 <SaveBar
                   saving={edit.saving}
-                  onSave={() => void edit.save()}
+                  onSave={() => void edit.saveBasics()}
                   onCancel={edit.cancel}
                 />
               </div>

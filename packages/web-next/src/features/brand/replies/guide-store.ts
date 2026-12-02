@@ -26,7 +26,8 @@ export interface GuideState {
   at?: string
 }
 
-const EMPTY: GuideState = { guide: null, n: 0 }
+// On the core the version is not known until `loadGuide` reads it; a save waits for it.
+const EMPTY: GuideState = { guide: null, n: remote ? null : 0 }
 
 const initial = (): Record<string, GuideState> =>
   remote
@@ -110,19 +111,30 @@ export function problemOf(g: ReviewGuide): string | null {
   if (!emailOk(g.email)) return 'The default email is not an email address.'
   const bad = g.emails.find((e) => !emailOk(e.email))
   if (bad) return `${bad.label || 'An outlet'}’s email is not an email address.`
+  // A row the person named is not left out without a word.
+  const noEmail = g.emails.find((e) => e.label.trim() && !e.email.trim())
+  if (noEmail) return `${noEmail.label.trim()} needs its email.`
   if (g.cases.some((c) => c.text.trim() && !c.label.trim())) return 'Each template needs a name.'
+  const noWords = g.cases.find((c) => c.label.trim() && !c.text.trim())
+  if (noWords) return `${noWords.label.trim()} needs its words.`
   return null
 }
 
 /** Saves the guide as a new version. Answers true when it is saved. */
 export async function saveGuide(brandId: string, guide: ReviewGuide): Promise<boolean> {
-  const next = cleaned(guide)
-  const problem = problemOf(next)
+  const problem = problemOf(guide)
   if (problem) {
     report(problem)
     return false
   }
+  const next = cleaned(guide)
   const before = state[brandId] ?? EMPTY
+  if (remote && before.n === null) {
+    // The version this edit builds on is not read yet: a save now could be refused as stale.
+    report('The review replies are still loading. Try again in a moment.')
+    loadGuide(brandId).catch(() => undefined)
+    return false
+  }
   if (!remote) {
     set(brandId, { guide: next, n: (before.n ?? 0) + 1, by: 'You', at: undefined })
     return true
@@ -133,7 +145,7 @@ export async function saveGuide(brandId: string, guide: ReviewGuide): Promise<bo
       version: { n: number; by: string; createdAt: string }
     }>('PUT', `/brands/${encodeURIComponent(brandId)}/kit/review-guide`, {
       guide: next,
-      ...(before.n !== null && { base: before.n }),
+      base: before.n,
     })
     set(brandId, {
       guide: got.guide,
@@ -158,6 +170,9 @@ function sentence(text: string) {
 }
 
 // ── Pieces of a guide ────────────────────────────────────────────────────────────────────────
+
+/** A template's length, at most, as the pack takes it. */
+export const MAX_TEMPLATE = 1000
 
 export const SENTIMENTS: Array<{ value: Sentiment; label: string }> = [
   { value: 'positive', label: 'Positive' },

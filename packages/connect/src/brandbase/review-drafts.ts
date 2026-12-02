@@ -29,6 +29,10 @@ export const DEFAULT_DAILY_USD = 1
 export const DEFAULT_PER_REVIEW = 5
 const ANSWER_MS = 30_000
 const MAX_TOKENS = 400
+/** A guided reply follows a template of up to `MAX_TEMPLATE` characters: room for it in JSON. */
+const GUIDED_TOKENS = 700
+/** A template's length, at most (the pack's `kit.review_guide_save` holds the same). */
+export const MAX_TEMPLATE = 1000
 /** What a request is held at until its answer states its cost; one with no cost keeps it. */
 export const HOLD_USD = 0.005
 /** A draft's length, at most, in characters: Google takes 4096 bytes. */
@@ -235,7 +239,7 @@ export function guideOf(raw: unknown): Guide | null {
       noText: c.noText === true,
       minStars: starsOf(c.minStars, 1),
       maxStars: starsOf(c.maxStars, 5),
-      text: str(c.text, 2000),
+      text: str(c.text, MAX_TEMPLATE),
     }))
     .filter((c) => c.id && c.text)
     .slice(0, 60)
@@ -320,7 +324,8 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
   const left = placeholdersIn(reply)
   if (left.length > 0) return `it still holds the placeholder ${left[0]}`
   if (allowed) {
-    const foreign = emailsIn(reply).find((e) => !allowed.has(e))
+    const known = new Set([...allowed].map((e) => e.toLowerCase()))
+    const foreign = emailsIn(reply).find((e) => !known.has(e.toLowerCase()))
     if (foreign) return `it writes the email ${foreign}, which the guide does not give`
   }
   return null
@@ -498,17 +503,18 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       : null
     let spent = 0
     for (let attempt = 1; ; attempt++) {
-      const out = await ask(brand, messages)
+      const out = await ask(brand, messages, guide ? GUIDED_TOKENS : MAX_TOKENS)
       if (typeof out === 'string') return out
       spent += out.cost
       const text = replyOf(out.content)
       if (!text) return 'malformed'
-      const flaw = flawOf(text, allowed)
-      if (!flaw) {
-        const id = guide ? caseOf(out.content) : null
-        const template = guide?.cases.find((c) => c.id === id)?.label
-        return { text, cost: Math.min(spent, 1), ...(template && { template }) }
-      }
+      // A reply in the voice is kept as the model wrote it; a guided one is checked.
+      if (!guide) return { text, cost: Math.min(spent, 1) }
+      const id = caseOf(out.content)
+      const used = guide.cases.find((c) => c.id === id)
+      const flaw =
+        flawOf(text, allowed) ?? (used ? null : 'it names no template id from the list as "case"')
+      if (!flaw && used) return { text, cost: Math.min(spent, 1), template: used.label }
       // Asked once more, within the caps, with what was wrong.
       if (attempt === 2) return 'malformed'
       messages.push(
@@ -528,6 +534,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
   async function ask(
     brand: string,
     messages: { role: string; content: string }[],
+    maxTokens: number,
   ): Promise<{ content: unknown; cost: number } | 'budget' | 'down' | 'malformed'> {
     const t = await today()
     // The ledger did not read: no draft until it does, and the person reads "try again".
@@ -551,7 +558,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
         body: JSON.stringify({
           model: config.model,
           messages,
-          max_tokens: MAX_TOKENS,
+          max_tokens: maxTokens,
           temperature: 0.7,
           response_format: { type: 'json_object' },
           reasoning: { enabled: false },

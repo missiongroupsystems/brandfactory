@@ -82,7 +82,7 @@ export function LookB(edit: GuideEdit) {
               setBasics(false)
             }}
             onSave={async () => {
-              if (await edit.save()) setBasics(false)
+              if (await edit.saveBasics()) setBasics(false)
             }}
           />
         </div>

@@ -221,6 +221,43 @@ describe('drafts by the brand’s guide for review replies', () => {
     expect(model.fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('asks once more when the reply names no template of the guide', async () => {
+    const model = fakeModel([
+      JSON.stringify({ reply: 'Ciao, Wei! See you again!' }),
+      answer('food', 'Ciao, Wei! It warms our hearts that you enjoyed the food. See you again!'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({ template: 'Food' })
+    expect(model.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives a guided reply room for its template, and a reply in the voice the usual room', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect((model.bodies[0] as { max_tokens: number }).max_tokens).toBe(700)
+  })
+
+  it('keeps a reply in the voice as the model wrote it, brackets and all, with one call', async () => {
+    const model = fakeModel([JSON.stringify({ reply: 'Grazie, Wei! [See you soon]' })])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+      null,
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({ text: 'Grazie, Wei! [See you soon]', template: null })
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+    expect((model.bodies[0] as { max_tokens: number }).max_tokens).toBe(400)
+  })
+
   it('with no guide, drafts in the Brand Kit voice as before', async () => {
     const model = fakeModel([JSON.stringify({ reply: 'Grazie, Wei!' })])
     const t = await withGuide(
@@ -283,5 +320,7 @@ describe('the guide’s parts', () => {
     expect(flawOf('Thanks, {Name}.', allowed)).toContain('{Name}')
     expect(flawOf('Write to raffles@casa.test.', allowed)).toContain('raffles@casa.test')
     expect(flawOf('Write to raffles@casa.test.', null)).toBe(null)
+    // An email in other capitals is the same email.
+    expect(flawOf('Write to Orchard@Casa.test.', allowed)).toBe(null)
   })
 })

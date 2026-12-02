@@ -370,7 +370,8 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           </>
         ) : (
           <>
-            {ai && (
+            {/* A rating with no words drafted by its template: Regenerate gives the same words. */}
+            {ai && !(r.text === '' && templateOf(r, w)) && (
               <button
                 type="button"
                 title={`Written in ${brand.name}’s voice: ${voice}`}

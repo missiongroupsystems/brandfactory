@@ -6,7 +6,7 @@ import { CloseIcon } from '@/components/icons'
 import type { OutletEmail, ReplyCase, ReviewGuide, Sentiment } from '@/data/review-guides'
 
 import { EYEBROW } from '../kit-parts'
-import { emailOk, SENTIMENTS, whenOf } from './guide-store'
+import { emailOk, MAX_TEMPLATE, SENTIMENTS, whenOf } from './guide-store'
 
 /**
  * The pieces the three looks of "Review replies" share: a template's words with its placeholders
@@ -163,6 +163,7 @@ export function Area({
   onChange,
   placeholder,
   rows = 3,
+  maxLength,
   className = '',
 }: {
   label: string
@@ -170,6 +171,7 @@ export function Area({
   onChange: (v: string) => void
   placeholder?: string
   rows?: number
+  maxLength?: number
   className?: string
 }) {
   return (
@@ -177,6 +179,7 @@ export function Area({
       aria-label={label}
       value={value}
       rows={rows}
+      maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       className={`${FIELD} field-sizing-content w-full resize-none leading-[1.55] ${className}`}
@@ -366,6 +369,7 @@ export function CaseFields({
       </div>
       <Area
         label="Template"
+        maxLength={MAX_TEMPLATE}
         value={c.text}
         rows={3}
         placeholder="Thank you, [Name]! …"
@@ -400,7 +404,7 @@ export function CaseFields({
               value={c.maxStars}
               onChange={(n) => set({ maxStars: n })}
             />
-            <span className="text-ink-4">· sent as written, no AI</span>
+            <span className="text-ink-4">· the name and the email filled in</span>
           </>
         )}
       </div>
