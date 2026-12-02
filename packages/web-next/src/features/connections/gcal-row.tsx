@@ -56,7 +56,8 @@ export function GcalRow() {
   React.useEffect(() => void takeGcalPickerNext(), [])
   // A calendar Google stopped reading: the sign-in to renew, or the last read's refusal.
   const reconnect = calendars.some((c) => c.error === 'GOOGLE_RECONNECT')
-  const unread = calendars.find((c) => c.error && c.error !== 'GOOGLE_RECONNECT')
+  // Only a failure that does not pass on its own: a limit or no answer is read again soon.
+  const unread = calendars.find((c) => c.error && READ_ERROR[c.error])
   const status = account ? (calendars.length > 0 && !reconnect ? 'connected' : 'attention') : 'off'
   const connect = () => connectGcal(brand.id).then((now) => now && setPicking(true), failed)
 
@@ -80,7 +81,7 @@ export function GcalRow() {
                 : status === 'attention'
                   ? 'Pick calendars'
                   : unread
-                    ? `${unread.name} · not read: ${READ_ERROR[unread.error!] ?? 'Google did not answer'}`
+                    ? `${unread.name} · not read: ${READ_ERROR[unread.error!]}`
                     : calendars.length === 1
                       ? calendars[0]!.name
                       : `${calendarsWord(calendars.length)} · ${account!.name}`}
@@ -90,14 +91,22 @@ export function GcalRow() {
       {!gcalOn() ? (
         <NotAvailable reason={reasonOf('Google Calendar')} />
       ) : reconnect ? (
-        <button
-          type="button"
-          aria-label="Reconnect Google Calendar"
-          onClick={() => void connect()}
-          className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-page hover:opacity-85"
-        >
-          Reconnect
-        </button>
+        <span className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label="Reconnect Google Calendar"
+            onClick={() => void connect()}
+            className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-page hover:opacity-85"
+          >
+            Reconnect
+          </button>
+          <RowMenu
+            name="Google Calendar"
+            reconnect="Change calendars"
+            onReconnect={() => setPicking(true)}
+            onDisconnect={() => void disconnectGcal(brand.id).catch(failed)}
+          />
+        </span>
       ) : status === 'attention' ? (
         <button
           type="button"

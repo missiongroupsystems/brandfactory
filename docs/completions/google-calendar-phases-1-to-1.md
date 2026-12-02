@@ -160,6 +160,13 @@ is held for the review templates (1.31.0), and the migrator applies a missing mi
 order, so **0037 must keep `gcal` if it rebuilds `accounts_platform_check` or the
 `accounts_platform_account` index**.
 
+A sixth fresh review found one medium item and two low ones. Medium, fixed with a test that failed
+first: a picked calendar Google no longer lists stayed ticked out of sight, so a save could send
+an empty list (the picker now ticks only calendars the account lists, and never saves an empty
+list). Low, fixed with tests: a calendar that needs a new sign-in hid Disconnect (the row's menu
+now stays beside Reconnect), and one limit or a server error showed at once on Connections (only
+a failure that does not pass on its own shows now).
+
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the
 feed, whose copies are skipped by UID). A production check task.

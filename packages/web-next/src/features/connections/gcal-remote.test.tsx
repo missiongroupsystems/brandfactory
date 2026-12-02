@@ -159,6 +159,16 @@ describe('Google Calendar on Connections, on the core', () => {
     page()
     expect(within(row()).getByText('Connect Google Calendar again')).toBeInTheDocument()
     expect(within(row()).getByRole('button', { name: 'Reconnect Google Calendar' })).toBeTruthy()
+    // Disconnect stays in reach without a new sign-in.
+    expect(within(row()).getByRole('button', { name: 'More for Google Calendar' })).toBeTruthy()
+    cleanup()
+    // A limit passes on its own: the row says nothing of it.
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: TEAM.id, name: 'Team', colour: null, error: 'GOOGLE_LIMITED' }],
+    })
+    page()
+    expect(within(row()).getByText('Team')).toBeInTheDocument()
     cleanup()
     linked('casa-vostra', {
       name: TEAM.id,
@@ -293,6 +303,24 @@ describe('the calendar picker on All brands', () => {
     expect(sent.filter((r) => r.method === 'PUT').map((r) => r.url)).toEqual([
       'https://core.test/brands/casa-vostra/gcal/calendars',
     ])
+  })
+
+  it('a calendar Google no longer lists starts unticked, and no empty list is saved', async () => {
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: 'old@group.calendar.google.com', name: 'Old', colour: null }],
+    })
+    answers['GET https://core.test/brands/casa-vostra/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [TEAM, EVENTS], canPick: true },
+    }
+    page()
+    fireEvent.click(within(row()).getByRole('button', { name: 'More for Google Calendar' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change calendars' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the calendars' })
+    await within(dialog).findByRole('checkbox', { name: /Events/ })
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(sent.filter((r) => r.method === 'PUT')).toEqual([])
   })
 
   it('says to disconnect when a brand would read no calendar', async () => {

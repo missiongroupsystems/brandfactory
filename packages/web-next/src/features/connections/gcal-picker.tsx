@@ -51,7 +51,10 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
       setPicked(
         Object.fromEntries(
           Object.entries(ok).map(([id, setup]) => {
-            const own = sourcesOf(id).calendars.map((c) => c.id)
+            // Only the calendars the account still lists: one it no longer shows cannot be ticked.
+            const own = sourcesOf(id)
+              .calendars.map((c) => c.id)
+              .filter((c) => setup.calendars.some((x) => x.id === c))
             const name = brands.find((b) => b.id === id)?.name ?? ''
             return [id, own.length > 0 ? own : suggestCalendars(name, setup.calendars)]
           }),
@@ -97,10 +100,10 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
     setSaving(true)
     const failed: string[] = []
     for (const b of open) {
-      const ids = picked[b.id] ?? []
+      const list = setups[b.id]!.calendars
+      const ids = (picked[b.id] ?? []).filter((id) => list.some((c) => c.id === id))
       // Reading no calendar is Disconnect, not a pick: the brand keeps what it reads.
       if (ids.length === 0) continue
-      const list = setups[b.id]!.calendars
       try {
         // In the order the person picked them.
         await pickCalendars(
