@@ -1002,9 +1002,9 @@
                 {
                   "id": "r1",
                   "draft": {
-                    "n": 3,
-                    "text": "Ciao again, Wei!",
-                    "template": "Food",
+                    "n": 2,
+                    "text": "Grazie, Wei!",
+                    "template": null,
                     "free": false
                   }
                 }
@@ -1163,6 +1163,153 @@
                 "summary": "Warm and cheeky."
               }
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a free draft the same as the last is not kept again; once the rating gets words, it is no draft and the review is due",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "location": {
+              "account": "111",
+              "id": "9001",
+              "title": "Casa Vostra Raffles City"
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r2",
+                "stars": 5,
+                "author": "Hafiz Rahman",
+                "anonymous": false,
+                "text": "",
+                "createdAt": "2026-10-05T11:00:00Z",
+                "updatedAt": "2026-10-05T11:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r2",
+            "text": "Thank you, Hafiz!",
+            "cost": 0,
+            "template": "Rating without review",
+            "free": true
+          },
+          "expect": {
+            "result": {
+              "n": 1,
+              "free": true
+            }
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r2",
+            "text": "Thank you, Hafiz!",
+            "cost": 0,
+            "template": "Rating without review",
+            "free": true
+          },
+          "expect": {
+            "result": {
+              "n": 1,
+              "free": true
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 5,
+            "skip": []
+          },
+          "as": "both",
+          "expect": {
+            "result": []
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r2",
+                "stars": 2,
+                "author": "Hafiz Rahman",
+                "anonymous": false,
+                "text": "Cold food.",
+                "createdAt": "2026-10-05T11:00:00Z",
+                "updatedAt": "2026-10-06T01:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r2",
+                  "draft": null
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 5,
+            "skip": []
+          },
+          "as": "both",
+          "expect": {
+            "result": [
+              {
+                "id": "r2",
+                "text": "Cold food."
+              }
+            ]
           }
         }
       ]

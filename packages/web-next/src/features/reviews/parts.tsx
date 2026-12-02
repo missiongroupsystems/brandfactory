@@ -391,7 +391,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               </button>
             )}
             {status ||
-              (ai && !(failed && !sending) && !templateOf(r, w) && (
+              (ai && !(failed && !sending) && !guided && (
                 <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
                   In {brand.name}’s voice
                 </span>

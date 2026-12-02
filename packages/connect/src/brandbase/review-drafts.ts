@@ -372,12 +372,16 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
 export function freeDraft(input: DraftInput) {
   const guide = guideOf(input.guide)
   if (!guide || input.text.trim()) return null
-  const c = noTextCase(guide, input.stars)
   const email = emailFor(guide, input.location, input.locationTitle)
-  const text = c && filled(c.text, firstName(input.author, input.anonymous), email)
-  return c && text
-    ? { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label, free: true as const }
-    : null
+  const name = firstName(input.author, input.anonymous)
+  // Each template for these stars in turn, until one fills with no model.
+  for (const c of guide.cases) {
+    if (!c.noText || input.stars < c.minStars || input.stars > c.maxStars) continue
+    const text = filled(c.text, name, email)
+    if (text)
+      return { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label, free: true as const }
+  }
+  return null
 }
 
 /** The most of the day's cap one brand may spend, so one brand cannot stop every other's drafts. */

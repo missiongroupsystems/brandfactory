@@ -207,8 +207,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   section into fields); B, tabs by sentiment with a row per template; C, an index of templates
   beside the one picked. No look is chosen yet.
 - **Release.** `release` 1.31.0, then `deploy`. No new internal move and no new variable. After
-  the deploy, check that the four production brands got their guide, and link each Casa Vostra
-  outlet to its Google location or add a default email.
+  the deploy, check that the four production brands got their guide. Casa Vostra's outlet email
+  is found by the outlet's name in its linked Google location's name; check that name, or add a
+  default email on the Brand page (no screen ties an outlet to a location id yet).
 - **Checks.** Playwright at 1440 × 900 on the demo: the Reviews page with a positive template
   draft, a negative with the outlet's email and a rating with no words; each look on Casa Vostra
   and on Temper. Four fresh reviews of the whole diff; the last has no high or medium item.

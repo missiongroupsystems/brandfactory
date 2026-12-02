@@ -41,10 +41,10 @@ export function LookC(edit: GuideEdit) {
   const picked = guide.cases.find((c) => c.id === pick)
   const fresh = draftCase && !guide.cases.some((c) => c.id === draftCase.id)
 
+  // A move in the index keeps an open edit of the tone and contact: it waits under its item.
   function choose(p: Pick) {
     setPick(p)
     setDraftCase(null)
-    edit.cancel()
   }
 
   async function saveCase(c: ReplyCase | null, id: string) {

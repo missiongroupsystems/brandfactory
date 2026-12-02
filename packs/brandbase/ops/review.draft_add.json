@@ -1,6 +1,6 @@
 {
   "name": "review.draft_add",
-  "description": "Keeps a new AI draft of a review's reply, numbered after the last, with what it cost and the name of the template it followed (none for a draft in the Brand Kit voice), and whether it is a template filled with no model call (`free`, only at no cost); at most 20 a review. Internal: the reviews job and Regenerate.",
+  "description": "Keeps a new AI draft of a review's reply, numbered after the last, with what it cost and the name of the template it followed (none for a draft in the Brand Kit voice), and whether it is a template filled with no model call (`free`, only at no cost); a free draft the same as the last free one is not kept again, and answers as that one. At most 20 drafts a review that a model wrote, and 60 in all. Internal: the reviews job and Regenerate.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -37,6 +37,6 @@
   "before": ["brand.reachable", "review.found", "review.draft_room"],
   "internal": true,
   "returns": "one",
-  "sql": "insert into brandbase.review_drafts (brand_id, review_id, n, text, cost_usd, made_by, created_at, template, free) select r.brand_id, r.review_id, coalesce((select max(d.n) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id), 0) + 1, btrim(:text), :cost::numeric, :actor, :now::timestamptz, nullif(btrim(coalesce(:template, '')), ''), coalesce(:free::boolean, false) and :cost::numeric = 0 from brandbase.reviews r where r.brand_id = :brand and r.review_id = :id returning jsonb_build_object('text', text, 'n', n, 'template', template, 'free', free) as result",
+  "sql": "with last as (select d.text, d.n, d.template, d.free from brandbase.review_drafts d where d.brand_id = :brand and d.review_id = :id order by d.n desc limit 1), ins as (insert into brandbase.review_drafts (brand_id, review_id, n, text, cost_usd, made_by, created_at, template, free) select r.brand_id, r.review_id, coalesce((select max(d.n) from brandbase.review_drafts d where d.brand_id = r.brand_id and d.review_id = r.review_id), 0) + 1, btrim(:text), :cost::numeric, :actor, :now::timestamptz, nullif(btrim(coalesce(:template, '')), ''), coalesce(:free::boolean, false) and :cost::numeric = 0 from brandbase.reviews r where r.brand_id = :brand and r.review_id = :id and not (coalesce(:free::boolean, false) and :cost::numeric = 0 and exists (select 1 from last where last.free and last.text = btrim(:text))) returning text, n, template, free) select jsonb_build_object('text', text, 'n', n, 'template', template, 'free', free) as result from ins union all select jsonb_build_object('text', text, 'n', n, 'template', template, 'free', free) from last where not exists (select 1 from ins)",
   "secret": ["text"]
 }

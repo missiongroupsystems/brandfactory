@@ -89,7 +89,11 @@ export async function loadGuide(brandId: string) {
     `/brands/${encodeURIComponent(brandId)}/kit/review-guide`,
   )
   const [latest] = got.versions
-  set(brandId, { guide: got.guide, n: latest?.n ?? 0, by: latest?.by, at: latest?.createdAt })
+  const n = latest?.n ?? 0
+  // A read that left before a save landed is older than what the page holds: it changes nothing.
+  const held = state[brandId]?.n
+  if (held != null && n < held) return
+  set(brandId, { guide: got.guide, n, by: latest?.by, at: latest?.createdAt })
 }
 
 /** The guide as a save sends it: every text trimmed, blank parts left out (as the pack does). */

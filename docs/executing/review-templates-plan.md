@@ -41,6 +41,8 @@ migration `0037_review_guides.sql` (additive). No real OpenRouter call: every te
 
 1. Keep the look the owner picks; delete the others and the `?look=` flag.
 2. Release pack 1.31.0 and deploy; check on production that the seed loaded Petra, Casa Vostra,
-   Chin Mee Chin and Temper, and set each Casa Vostra outlet to its Google location (or add a
-   default email) on the Brand page.
+   Chin Mee Chin and Temper. Casa Vostra's outlet email is found by the outlet's name in its
+   linked location's name: check that name, or add a default email on the Brand page. A picker
+   that ties an outlet to a location id (`emails[].location`, which the drafter reads first) is
+   not built yet.
 3. Move this plan and the proposal to `docs/completions/` beside the completion document.
