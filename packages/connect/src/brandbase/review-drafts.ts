@@ -128,8 +128,8 @@ export type DraftOutcome =
   /** Another draft of this review is in flight (the job's or a person's). */
   | 'busy'
   /**
-   * A paid answer that could not be kept, and no answer to the second ask (or no room for it):
-   * as `down`, but the press counts against the review's asks.
+   * A paid answer that could not be kept, and no answer to the second ask: as `down`, but the
+   * press counts against the review's asks. (No room for the second ask is `malformed`.)
    */
   | 'lost'
 
