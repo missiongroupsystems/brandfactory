@@ -1,0 +1,122 @@
+# Google Calendar: phase 1
+
+Proposal: `google-calendar-proposal.md` (the API facts checked on developers.google.com on 2
+December 2026). Plan: `google-calendar-plan.md`.
+
+## Phase 1: Google Calendar into the calendar
+
+**What shipped.** Each brand links a Google account for its calendar through its own Google
+sign-in (platform `gcal`, apart from the reviews' `google`, so it may be another account), picks
+one to ten of the account's calendars, and their events show on the brand's calendar beside the
+Mission events and the team's own, each real event once. One way, read only: Brand Base writes
+nothing to Google. Built and tested against a fake Google: no real call was made.
+
+**Pack 1.32.0, migration `0038_google_calendar.sql`** (additive; 0037 is left to the review
+templates, 1.31.0). `gcal` joins the accounts' platforms and may link to several brands. Tables,
+each with forced row rules by brand: `gcal_calendars` (the picked calendars, Google's name and
+colour, the sync token, the last read and full read, the last error, the failures and the wait)
+and `gcal_events` (Google's id, the UID, the title, confirmed or tentative, an instant or the
+all-day days, the Google link, the UUIDs of the text, and when a read last saw it). Moves, all
+internal: `account.gcal_manager` (rule `account.gcal_manager`: the person who signed in, or an
+owner or admin of the brand's company), `account.gcal_pick`, `gcal.list`, `gcal.store` (its items
+are `secret`), `gcal.synced` (its token is `secret`). `account.*` take `gcal`; `account.link` with
+another account drops the brand's calendars and events, and with the same one clears their wait;
+`account.forget` drops them. `brand.state` adds `googleCalendar` (the account's name and the
+calendars, with each one's last read and error) and `googleEvents` (in the brand's days and
+times, at most 3000). Tests: `packs/brandbase/tests/gcal.json` (10 cases).
+
+**Server** (`packages/connect/src/brandbase/`). `google-calendar.ts`: the sign-in URL (`openid` and
+`calendar.readonly`, offline, consent), a sealed state that starts with `cal.`, the code exchange
+(the ID token's subject names the sign-in; the primary calendar's address shows), the refresh,
+the calendar list (`minAccessRole=reader`) and a page of events, each event as the pack keeps it
+(`eventOf`). `google.ts` now shares its OAuth calls (`googleTokens`) with it. Routes
+(`google-calendar-routes.ts`): `POST /brands/:b/gcal/connect`, `POST /gcal/connect-all`,
+`POST /gcal/callback`, `GET /brands/:b/gcal`, `PUT /brands/:b/gcal/calendars`,
+`DELETE /brands/:b/gcal`; `GET /platforms` says `gcal`. The job (`google-calendar-sync.ts`): every
+15 minutes as `GCAL_AS`, else `REVIEWS_AS`, else `META_WEBHOOK_AS` (off with
+`GOOGLE_CALENDAR=off`); a full read (60 days back, 180 ahead, `singleEvents`, 250 a page, at most
+20 pages) when there is no sync token or the last full read is a day old, else the changes since
+the sync token (at most 10 pages); Google's 410 or too many changes reads in full at once; a full
+read removes what it did not see; 250 ms between calls; backoff as the reviews job (a limit,
+including a 403 `rateLimitExceeded`, a server error or no answer: 15 minutes doubled, at most 6
+hours; any other failure: 6 hours; a new sign-in clears it); counts and codes only in the log.
+
+**Deconflict** (`packages/web-next/src/features/schedule/calendar-dedupe.ts`, pure, 16 tests):
+
+1. A Google event with one of our feed's UIDs (`team-`, `mission-`, `shoot-`, `post-` …
+   `@brandbase`) is a copy of a Brand Base event: never shown (the job does not keep it either).
+2. A Google event matches a Mission event by its id: the Google UID is the id, starts with
+   `<id>@`, or the id is one of the UUIDs in the Google event's description, location or source
+   address; and they share a day.
+3. Else by the same normalised title (case, accents, punctuation, `&`, a "(tentative)" tail do not
+   count) and a start within 15 minutes, or the same first day for all-day events. A timed event
+   never matches an all-day one. No title match, no match.
+4. On a match the Mission event shows, and its detail says "Also in Google Calendar".
+5. One Google event in two picked calendars (one UID, one day and time) shows once.
+
+Mission Events gives no UID, URL or description (the feed's spec on the archive branch), so rule 2
+works only when the person who copies an event to Google keeps the Mission id in it; rule 3 is the
+common one.
+
+**Web.** `ACCOUNT_ROUTES` names the six routes (tested). `schedule/calendar-sources.ts` holds each
+brand's Mission and Google events and the Google account and calendars, from each brand's state
+(the demo's own in the static demo, `data/calendar-sources.ts`); `withSources` puts them on the
+weeks. `EventChip` colours each source by the look; a Mission or Google event opens a detail
+(`event-detail.tsx`: source, time, room and guests, "Also in Google Calendar", "Open in Google
+Calendar"). A "Google Calendar" layer in the filters. Connections: a Google Calendar row (Connect,
+Pick calendars; Change calendars, Use another account, Disconnect) and, on All brands, a Google
+Calendar card (one sign-in, then each brand's calendars as chips). `/connect/google` serves both
+sign-ins and tells them apart by the state. The demo's Connect is a pretend sign-in with the
+demo's calendars.
+
+**The three looks** (`schedule/calendar-look.tsx`, `?look=a|b|c`, A without one). Holidays, city
+events and shoots keep their colours.
+
+- **A, colour by source**: Mission rose, the team's green, Google white with a thin line; a legend.
+- **B, edge and mark**: every source chip quiet grey, a coloured left edge, and an M or Google's G
+  before the name; no legend.
+- **C, Google's own colours**: Mission solid rose, the team's green, each Google event in a tint of
+  its calendar's colour with Google's G before it; a legend.
+
+The owner picks one; the other two and the flag go.
+
+**Visual check.** Playwright on the dev server with the static demo, at 1440 × 900 (Chromium), on a
+Pixel 7 (Chromium) and an iPhone 15 (WebKit): each look's week, the next week (all three sources),
+a Mission event's detail with "Also in Google Calendar", a Google event's detail, the day view and
+All brands; Connections with the row, its menu, the picker, a brand with no calendar, Connect, and
+All brands with its picker. Fixes from the screenshots: a Google calendar in green read as the
+team's green in look C (Google's G now leads each Google event in C), a Mission event on All brands
+had no time, All brands and the phone had no legend, and no demo week showed all three sources.
+
+**Release** (the owner's steps; the core shows nothing new until a brand connects):
+
+1. Enable the Google Calendar API in Google Cloud project `brandbase-512413`.
+2. Add the scope `https://www.googleapis.com/auth/calendar.readonly` to the OAuth consent screen
+   (Internal: no Google review).
+3. No new secret: the reviews' Google client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `GOOGLE_REDIRECT_URL`) is reused.
+4. Run the Production workflow's `release` task with version 1.32.0, then `deploy`.
+5. Run `agent-loadout` with `gcal.list gcal.store gcal.synced account.retoken`: without it the job
+   is refused. A `GCAL_AS` of another principal needs its loadout set by hand.
+
+**Review.** A fresh review of the whole diff (a separate cloud session) found no high item and
+three medium ones, each fixed with a test that failed first: a title or a calendar name cut in the
+middle of an emoji left half a character, which Postgres refuses as JSON, so a calendar never read
+again (now cut on whole characters); a Mission id in another event's text hid that event (a prep
+call that links the dinner; an id in the text now also needs the same title or the same start);
+and a private or confidential Google event showed its title to the whole brand (it is now "Busy",
+with no ids from its text). Low items fixed, with tests: a calendar hidden in Google's list could
+not be picked again (the list now asks for hidden calendars too); a new sign-in left the last
+error on the calendars; All brands read a Google event's time from its chip text (a title ending
+"· 10:00", and every day of a long event). Known limits, written down here:
+
+- A calendar with more than 5,000 events in the window (20 pages) is not read in full: it shows
+  what the read reached, keeps the error `GCAL_TOO_MANY` and tries again in 6 hours.
+- An owner or admin of the company may list the signed-in account's calendars, as for the
+  reviews' locations (`account.gcal_manager`).
+- A recurring series deleted in Google may stay until the next full read (a day at most) if Google
+  reports it as one cancelled entry and not one per instance.
+
+**Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
+15-minute read. Matching the team's own events to Google events (they reach Google through the
+feed, whose copies are skipped by UID). A production check task.

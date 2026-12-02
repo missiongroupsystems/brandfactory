@@ -158,6 +158,15 @@ describe('Google Calendar: the calendars a brand reads', () => {
     ).toEqual([EVENTS, TEAM])
   })
 
+  it('keeps a calendar the person hid in Google pickable, and cuts a long name on a whole character', async () => {
+    const t = await setupCalendar()
+    await t.connect()
+    t.g.state.calendars.push({ id: 'c_hidden', summary: `${'a'.repeat(299)}😀`, hidden: true })
+    const res = await t.pick([TEAM, 'c_hidden'])
+    expect(res.status).toBe(200)
+    expect(res.data.calendars[1].name).toBe(`${'a'.repeat(299)}😀`)
+  })
+
   it('refreshes a token about to run out and keeps the new one for that brand', async () => {
     const t = await setupCalendar()
     await t.connect()
@@ -396,6 +405,31 @@ describe('eventOf', () => {
         link: 'https://www.google.com/calendar/event?eid=a',
         refs: ['0f8fad5b-d9cb-469f-a165-70867728950e', '7c9e6679-7425-40de-944b-e07fc1f90ae7'],
       },
+    })
+  })
+
+  it('cuts a long title on a whole character, so the page stays JSON Postgres takes', () => {
+    // A slice by code units would end on half of the emoji.
+    const out = eventOf(gEvent('a', { summary: `${'a'.repeat(299)}😀 more` }), w)
+    expect(out).toMatchObject({ item: { title: `${'a'.repeat(299)}😀` } })
+    const two = eventOf(gEvent('a', { summary: `${'a'.repeat(298)}😀 more` }), w)
+    expect(two).toMatchObject({ item: { title: `${'a'.repeat(298)}😀` } })
+  })
+
+  it('a private or confidential event is busy time: no title, no ids from its text', () => {
+    for (const visibility of ['private', 'confidential']) {
+      const out = eventOf(
+        gEvent('a', {
+          visibility,
+          summary: 'Doctor',
+          description: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        }),
+        w,
+      )
+      expect(out).toMatchObject({ item: { title: 'Busy', refs: [] } })
+    }
+    expect(eventOf(gEvent('a', { visibility: 'public' }), w)).toMatchObject({
+      item: { title: 'Event a' },
     })
   })
 

@@ -111,7 +111,9 @@ export function fakeCalendar() {
     expect(url.host).toBe('www.googleapis.com')
     if (url.pathname === '/calendar/v3/users/me/calendarList') {
       expect(url.searchParams.get('minAccessRole')).toBe('reader')
-      return json({ items: state.calendars })
+      // Google leaves a calendar hidden in its list out unless it is asked for.
+      const all = url.searchParams.get('showHidden') === 'true'
+      return json({ items: state.calendars.filter((c) => all || c.hidden !== true) })
     }
     const ev = /^\/calendar\/v3\/calendars\/([^/]+)\/events$/.exec(url.pathname)
     if (ev && method === 'GET') {

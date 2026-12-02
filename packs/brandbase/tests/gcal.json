@@ -1228,6 +1228,23 @@
           }
         },
         {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "googleCalendar": {
+                "calendars": [
+                  {
+                    "error": null
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
           "call": "gcal.synced",
           "input": {
             "brand": "casa",

@@ -9,7 +9,7 @@ import {
   type Tokens,
 } from './google'
 
-// Google Calendar (docs/executing/google-calendar-proposal.md, "The API calls"), checked against
+// Google Calendar (docs/completions/google-calendar-proposal.md, "The API calls"), checked against
 // Google's documentation on 2 December 2026. Read only: nothing is written to Google.
 const AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth'
 const API = 'https://www.googleapis.com/calendar/v3'
@@ -101,6 +101,12 @@ export const OWN_UID = /^(shoot|team|mission|post)-[^@\s]+@brandbase$/i
 /** Event types that are no event on a brand's calendar. */
 const LEFT_OUT = new Set(['workingLocation', 'focusTime', 'birthday'])
 
+/** The first `n` characters of a text, never half of one (a cut emoji is JSON Postgres refuses). */
+export const cut = (s: string, n: number) => [...plain(s)].slice(0, n).join('')
+
+/** Event visibilities whose title and text stay with their owner: the calendar shows "Busy". */
+const PRIVATE = new Set(['private', 'confidential'])
+
 /** Calendar's reason (`errors[0].reason`), or the status word, from a failed answer. */
 async function reasonOf(res: Response) {
   const body = obj(await res.json().catch(() => null))
@@ -174,7 +180,9 @@ export function eventOf(raw: unknown, window: ReturnType<typeof windowOf>): Even
     if (to < window.from || from > window.to) return { kind: 'gone', id }
     timing = { allDay: false, start: from, end: to, day: null, lastDay: null }
   }
-  const text = [str(x.description), str(x.location), str(obj(x.source).url)].join(' ')
+  // A private event shows to the whole brand as busy time: no title, no ids from its text.
+  const hidden = PRIVATE.has(str(x.visibility))
+  const text = hidden ? '' : [str(x.description), str(x.location), str(obj(x.source).url)].join(' ')
   const refs = [...new Set((text.match(UUID) ?? []).map((u) => u.toLowerCase()))].slice(0, 5)
   const link = str(x.htmlLink)
   return {
@@ -182,7 +190,9 @@ export function eventOf(raw: unknown, window: ReturnType<typeof windowOf>): Even
     item: {
       id,
       uid,
-      title: plain(str(x.summary)).replace(/\s+/g, ' ').trim().slice(0, 300) || 'Busy',
+      title: hidden
+        ? 'Busy'
+        : cut(str(x.summary).replace(/\s+/g, ' ').trim(), 300).trim() || 'Busy',
       status: x.status === 'tentative' ? 'tentative' : 'confirmed',
       ...timing,
       link: LINK.test(link) && link.length <= 2000 ? link : null,
@@ -221,6 +231,8 @@ export function googleCalendarApp(config: GoogleConfig) {
     for (let i = 0; i < LIST_PAGES; i++) {
       const q = new URLSearchParams({
         minAccessRole: 'reader',
+        // A calendar hidden in Google's list may be one the brand reads already.
+        showHidden: 'true',
         maxResults: String(LIST_PAGE),
         ...(page && { pageToken: page }),
       })
@@ -232,7 +244,7 @@ export function googleCalendarApp(config: GoogleConfig) {
         const colour = str(e.backgroundColor).toLowerCase()
         out.set(id, {
           id,
-          name: plain(str(e.summaryOverride) || str(e.summary) || id).slice(0, 300),
+          name: cut(str(e.summaryOverride) || str(e.summary) || id, 300),
           colour: COLOUR.test(colour) ? colour : null,
           primary: e.primary === true,
         })
@@ -283,7 +295,7 @@ export function googleCalendarApp(config: GoogleConfig) {
       )
       if (!subject || !DIGITS.test(subject)) throw new GoogleError(200, 'NO_SUBJECT', 'token')
       const primary = (await calendars(tokens.access)).find((c) => c.primary)
-      return { accountId: subject, name: primary?.id.slice(0, 200) || 'Google account', tokens }
+      return { accountId: subject, name: cut(primary?.id ?? '', 200) || 'Google account', tokens }
     },
 
     refresh: async (tokens: Tokens, now: number) =>

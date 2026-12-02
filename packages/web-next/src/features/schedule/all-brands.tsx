@@ -19,7 +19,7 @@ import {
   sourceOf,
   useCalendarLook,
 } from './calendar-look'
-import { openDetail, useAllSources, withSources } from './calendar-sources'
+import { googleOf, missionOf, openDetail, useAllSources, withSources } from './calendar-sources'
 import { setCalendarPlace, type CalendarMode } from './calendar-view'
 import { monthView } from './month'
 import { useBrand } from './posts-store'
@@ -138,6 +138,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
           )
         }
         const list: Item[] = []
+        const src = sources[b.id]
         for (const [n, e] of here.events.entries()) {
           if (!layers[e.layer] || e.layer === 'city' || e.layer === 'holiday') continue
           if (e.shootId) {
@@ -153,10 +154,8 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
           } else {
             const teamId = e.teamId
             const own = teamId ? (team[b.id] ?? []).find((x) => x.id === teamId) : undefined
-            const google = e.googleId ? sourceTimes(e.text) : null
-            const mission = e.eventId
-              ? sources[b.id]?.mission.find((m) => m.id === e.eventId)
-              : undefined
+            const google = e.googleId && src ? googleOf(src, e.googleId) : undefined
+            const mission = e.eventId && src ? missionOf(src, e.eventId) : undefined
             const detail = e.eventId
               ? { kind: 'mission' as const, id: e.eventId }
               : e.googleId
@@ -169,7 +168,8 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
               // The team's event sorts by its start, which then leads the line, not its name; so
               // does a Google event's.
               ...(own?.start && { time: own.start }),
-              ...(google?.time && { time: google.time }),
+              // A timed event's start, on its first day only.
+              ...(google?.time && google.day === date && { time: google.time }),
               ...(mission?.time && mission.day === date && { time: mission.time }),
               title: own ? own.name : (google?.title ?? e.text),
               source: sourceOf(e) ?? undefined,
@@ -222,12 +222,6 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
     }
     return { items, shared }
   }, [brands, weeks, dates, stages, layers, byId, shoots, team, sources, router, setBrandId])
-}
-
-/** A Google event's chip text, "Menu review · 10:00", as its name and its start. */
-function sourceTimes(text: string): { title: string; time?: string } {
-  const m = /^(.*) · (\d{2}:\d{2})$/.exec(text)
-  return m ? { title: m[1]!, time: m[2]! } : { title: text }
 }
 
 const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']

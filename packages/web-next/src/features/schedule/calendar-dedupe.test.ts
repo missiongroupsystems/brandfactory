@@ -91,6 +91,25 @@ describe('sameById', () => {
     )
     expect(sameById(google({ uid: ID.toUpperCase() }), mission())).toBe(true)
     expect(sameById(google({ refs: [ID], title: 'DBS lunch (hold)' }), mission())).toBe(true)
+    // The UID alone is enough, at any time of the day.
+    expect(sameById(google({ uid: ID, title: 'Other', time: '08:00' }), mission())).toBe(true)
+  })
+
+  it('the id in the text of another event at another time is no match', () => {
+    // A prep call at 10:00 whose description links the 19:30 Mission event.
+    const prep = google({ refs: [ID], title: 'Prep call', time: '10:00' })
+    expect(sameById(prep, mission())).toBe(false)
+    expect(dedupe([mission()], [prep]).google).toEqual([prep])
+    // The id in the text with the same start, or with the same title, is a copy.
+    expect(
+      sameById(google({ refs: [ID], title: 'DBS lunch (hold)', time: '19:40' }), mission()),
+    ).toBe(true)
+    expect(sameById(google({ refs: [ID], time: '21:00' }), mission())).toBe(true)
+    const day = mission({ allDay: true, time: null })
+    expect(sameById(google({ refs: [ID], allDay: true, time: null, title: 'Hold' }), day)).toBe(
+      true,
+    )
+    expect(sameById(google({ refs: [ID], title: 'Hold' }), day)).toBe(false)
   })
 
   it('a near miss is no match', () => {

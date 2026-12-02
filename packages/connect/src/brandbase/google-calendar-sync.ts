@@ -5,7 +5,7 @@ import { CalendarGone, type GoogleCalendarApp } from './google-calendar'
 import { codeOf, googleAccess } from './google-routes'
 
 /**
- * The Google Calendar job (docs/executing/google-calendar-plan.md). Every 15 minutes it reads each
+ * The Google Calendar job (docs/completions/google-calendar-plan.md). Every 15 minutes it reads each
  * picked calendar of each brand, one way, into the pack (`gcal.store`):
  *
  * - A full read (no sync token yet, or the last full read is a day old, so the window moves with

@@ -1,4 +1,4 @@
--- brandbase 1.32.0: Google Calendar into the calendar (docs/executing/google-calendar-plan.md).
+-- brandbase 1.32.0: Google Calendar into the calendar (docs/completions/google-calendar-plan.md).
 -- Each brand links a Google account for its calendar through its own Google sign-in (platform
 -- 'gcal', apart from the reviews' 'google', so it may be another account), which may link to
 -- several brands. The brand picks one or more of the account's calendars (`gcal_calendars`, with
