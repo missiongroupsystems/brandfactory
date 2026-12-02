@@ -9,7 +9,7 @@ import type { Brand } from '@/data/brands'
 import { sourcesOf } from '@/features/schedule/calendar-sources'
 import { report } from '@/lib/remote'
 
-import { type GcalEntry, gcalSetup, MAX_CALENDARS, pickCalendars, suggestCalendars } from './gcal'
+import { type GcalSetup, gcalSetup, MAX_CALENDARS, pickCalendars, suggestCalendars } from './gcal'
 
 /**
  * Picks the Google calendars each brand reads, from the calendars the signed-in Google account
@@ -18,9 +18,9 @@ import { type GcalEntry, gcalSetup, MAX_CALENDARS, pickCalendars, suggestCalenda
  * on. A dialog on a desktop, a sheet from the bottom on a phone.
  */
 export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: () => void }) {
-  const [calendars, setCalendars] = React.useState<GcalEntry[] | null>(null)
+  // Each brand's own setup: brands may link different Google accounts, each with its calendars.
+  const [setups, setSetups] = React.useState<Record<string, GcalSetup> | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  const [locked, setLocked] = React.useState(false)
   const [picked, setPicked] = React.useState<Record<string, string[]>>({})
   const [saving, setSaving] = React.useState(false)
   const title = React.useId()
@@ -29,18 +29,17 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
   const first = brands[0]
 
   React.useEffect(() => {
-    if (!first) return
     let live = true
-    gcalSetup(first.id).then(
-      (setup) => {
+    Promise.all(brands.map((b) => gcalSetup(b.id).then((s) => [b.id, s] as const))).then(
+      (all) => {
         if (!live) return
-        setLocked(!setup.canPick)
-        setCalendars(setup.calendars)
+        setSetups(Object.fromEntries(all))
         setPicked(
           Object.fromEntries(
-            brands.map((b) => {
-              const own = sourcesOf(b.id).calendars.map((c) => c.id)
-              return [b.id, own.length > 0 ? own : suggestCalendars(b.name, setup.calendars)]
+            all.map(([id, setup]) => {
+              const own = sourcesOf(id).calendars.map((c) => c.id)
+              const name = brands.find((b) => b.id === id)?.name ?? ''
+              return [id, own.length > 0 ? own : suggestCalendars(name, setup.calendars)]
             }),
           ),
         )
@@ -77,17 +76,24 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
     })
   }
 
+  /** The brands this person picks for, with calendars to pick from. */
+  const open = brands.filter((b) => setups?.[b.id]?.canPick && setups[b.id]!.calendars.length > 0)
+  const locked = brands.filter((b) => setups && !setups[b.id]?.canPick)
+
   async function save() {
-    if (!calendars) return
+    if (!setups) return
     setSaving(true)
     const failed: string[] = []
-    for (const b of brands) {
+    for (const b of open) {
       const ids = picked[b.id] ?? []
+      // Reading no calendar is Disconnect, not a pick: the brand keeps what it reads.
       if (ids.length === 0) continue
+      const list = setups[b.id]!.calendars
       try {
+        // In the order the person picked them.
         await pickCalendars(
           b.id,
-          calendars.filter((c) => ids.includes(c.id)),
+          ids.flatMap((id) => list.filter((c) => c.id === id)),
         )
       } catch {
         failed.push(b.name)
@@ -99,7 +105,13 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
   }
 
   const one = brands.length === 1
-  const any = brands.some((b) => (picked[b.id] ?? []).length > 0)
+  const any = open.some((b) => (picked[b.id] ?? []).length > 0)
+  // A brand that reads calendars now and would read none: Disconnect does that.
+  const emptied = open.filter(
+    (b) => (picked[b.id] ?? []).length === 0 && sourcesOf(b.id).calendars.length > 0,
+  )
+  const onlyLocked = setups !== null && open.length === 0 && locked.length > 0
+  const calendarsOf = (b: Brand) => setups?.[b.id]?.calendars ?? []
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0">
       <button
@@ -132,21 +144,21 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
           <p role="alert" className="text-[13.5px] text-fail-ink">
             {error}
           </p>
-        ) : locked ? (
+        ) : setups === null ? (
+          <p className="text-[13.5px] text-ink-4">Reading the account’s calendars…</p>
+        ) : one && onlyLocked ? (
           <p className="text-[13.5px] text-ink-3">
             Only the person who connected Google Calendar, or an owner or admin of the company,
             picks the calendars.
           </p>
-        ) : calendars === null ? (
-          <p className="text-[13.5px] text-ink-4">Reading the account’s calendars…</p>
-        ) : calendars.length === 0 ? (
+        ) : one && first && open.length === 0 ? (
           <p className="text-[13.5px] text-ink-3">This Google account reads no calendar.</p>
         ) : one && first ? (
           <ul
             aria-label="Calendars"
             className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1"
           >
-            {calendars.map((c) => {
+            {calendarsOf(first).map((c) => {
               const on = (picked[first.id] ?? []).includes(c.id)
               return (
                 <li key={c.id}>
@@ -187,34 +199,48 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
                   <BrandMark brandId={b.id} size={22} />
                   {b.name}
                 </span>
-                <span
-                  role="group"
-                  aria-label={`${b.name}’s calendars`}
-                  className="flex flex-wrap gap-1.5"
-                >
-                  {calendars.map((c) => {
-                    const on = (picked[b.id] ?? []).includes(c.id)
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggle(b.id, c.id)}
-                        className={`flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-[12.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-paper'}`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-2 shrink-0 rounded-full"
-                          style={{ background: c.colour ?? 'var(--ink-5)' }}
-                        />
-                        <span className="truncate">{c.name}</span>
-                      </button>
-                    )
-                  })}
-                </span>
+                {!setups[b.id]?.canPick ? (
+                  <p className="text-[12.5px] text-ink-4">
+                    {b.name}: only the person who connected it, or an owner or admin, picks.
+                  </p>
+                ) : calendarsOf(b).length === 0 ? (
+                  <p className="text-[12.5px] text-ink-4">This Google account reads no calendar.</p>
+                ) : (
+                  <span
+                    role="group"
+                    aria-label={`${b.name}’s calendars`}
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {calendarsOf(b).map((c) => {
+                      const on = (picked[b.id] ?? []).includes(c.id)
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggle(b.id, c.id)}
+                          className={`flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-[12.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-paper'}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="size-2 shrink-0 rounded-full"
+                            style={{ background: c.colour ?? 'var(--ink-5)' }}
+                          />
+                          <span className="truncate">{c.name}</span>
+                        </button>
+                      )
+                    })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+        )}
+        {emptied.length > 0 && (
+          <p className="text-[12.5px] text-ink-4">
+            {one ? '' : `${emptied.map((b) => b.name).join(', ')}: `}Disconnect Google Calendar to
+            read none.
+          </p>
         )}
 
         <div className="flex items-center justify-end gap-1 max-md:flex-col-reverse max-md:items-stretch max-md:gap-2">
@@ -223,12 +249,12 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
             onClick={onClose}
             className="h-10 rounded-full px-4 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink max-md:h-12 max-md:text-[14px]"
           >
-            {calendars?.length === 0 || error || locked ? 'Close' : 'Later'}
+            {error || open.length === 0 ? 'Close' : 'Later'}
           </button>
-          {calendars && calendars.length > 0 && !error && !locked && (
+          {!error && open.length > 0 && (
             <button
               type="button"
-              disabled={!any || saving}
+              disabled={!any || saving || (one && emptied.length > 0)}
               onClick={() => void save()}
               className="bb-press flex h-10 items-center justify-center rounded-full bg-ink px-5 text-[13px] font-medium text-page hover:opacity-85 disabled:opacity-40 max-md:h-12 max-md:text-[14px]"
             >

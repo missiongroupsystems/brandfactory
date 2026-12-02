@@ -60,6 +60,8 @@ const EVENTS = {
 }
 
 beforeEach(() => {
+  // On Connections: the page's own clean-up clears All brands once the person has left it.
+  window.history.replaceState(null, '', '/brand/connections')
   localStorage.setItem('brandbase.session', JSON.stringify({ access: 'member' }))
   vi.stubGlobal('fetch', fetchMock)
   server.gcal = true
@@ -183,6 +185,80 @@ describe('Google Calendar on Connections, on the core', () => {
     await waitFor(() => expect(assign).toHaveBeenCalled())
     expect(sent[0]).toMatchObject({ method: 'POST', url: 'https://core.test/gcal/connect-all' })
     expect((sent[0]!.body as { brands: string[] }).brands.length).toBeGreaterThan(1)
+  })
+})
+
+describe('the calendar picker on All brands', () => {
+  it('lists each brand’s own account’s calendars, saves in the order picked, and says what was not saved', async () => {
+    const OTHER = { id: 'other@example.com', name: 'Other', colour: null, primary: true }
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: TEAM.id, name: TEAM.name, colour: null }],
+    })
+    linked('temper', { name: OTHER.id, calendars: [{ id: OTHER.id, name: 'Other', colour: null }] })
+    linked('carlitos', { name: TEAM.id, calendars: [] })
+    answers['GET https://core.test/brands/casa-vostra/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [TEAM, EVENTS], canPick: true },
+    }
+    answers['GET https://core.test/brands/temper/gcal'] = {
+      body: { account: { name: OTHER.id }, calendars: [OTHER], canPick: true },
+    }
+    answers['GET https://core.test/brands/carlitos/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [], canPick: false },
+    }
+    answers['PUT https://core.test/brands/casa-vostra/gcal/calendars'] = {
+      body: { calendars: [] },
+    }
+    act(() => setConnectionsAll(true))
+    page()
+    const card = screen.getByRole('region', { name: 'Google Calendar' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Calendars' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s calendars' })
+    // Temper's own account, with its own calendar on.
+    await within(dialog).findByRole('group', { name: 'Temper’s calendars' })
+    const temper = () => screen.getByRole('group', { name: 'Temper’s calendars' })
+    expect(within(temper()).getByRole('button', { name: 'Other', pressed: true })).toBeTruthy()
+    expect(within(temper()).queryByRole('button', { name: /Events/ })).toBeNull()
+    // Carlitos's account is one this person may not pick for.
+    expect(screen.getByText(/Carlitos: only the person who connected/)).toBeTruthy()
+    // Casa Vostra: Events, then the team calendar off and on again, so the team comes last.
+    const casa = () => screen.getByRole('group', { name: 'Casa Vostra’s calendars' })
+    fireEvent.click(within(casa()).getByRole('button', { name: /Events/ }))
+    fireEvent.click(within(casa()).getByRole('button', { name: /team@missiongroup.com/ }))
+    fireEvent.click(within(casa()).getByRole('button', { name: /team@missiongroup.com/ }))
+    answers['PUT https://core.test/brands/temper/gcal/calendars'] = { body: { calendars: [] } }
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const puts = sent.filter((r) => r.method === 'PUT')
+    expect(puts).toEqual([
+      {
+        method: 'PUT',
+        url: 'https://core.test/brands/casa-vostra/gcal/calendars',
+        body: { calendars: [EVENTS.id, TEAM.id] },
+      },
+      {
+        method: 'PUT',
+        url: 'https://core.test/brands/temper/gcal/calendars',
+        body: { calendars: [OTHER.id] },
+      },
+    ])
+  })
+
+  it('says to disconnect when a brand would read no calendar', async () => {
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: TEAM.id, name: TEAM.name, colour: null }],
+    })
+    answers['GET https://core.test/brands/casa-vostra/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [TEAM], canPick: true },
+    }
+    page()
+    fireEvent.click(within(row()).getByRole('button', { name: 'More for Google Calendar' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change calendars' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the calendars' })
+    fireEvent.click(await within(dialog).findByRole('checkbox', { name: /team@missiongroup.com/ }))
+    expect(within(dialog).getByText(/Disconnect Google Calendar to read none/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 })
 

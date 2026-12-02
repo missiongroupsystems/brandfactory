@@ -1132,6 +1132,32 @@
           }
         },
         {
+          "sql": "update brandbase.gcal_calendars set failures = 2000",
+          "expect": {
+            "rows": []
+          }
+        },
+        {
+          "call": "gcal.synced",
+          "input": {
+            "brand": "casa",
+            "calendar": "team@missiongroup.com",
+            "ok": false,
+            "error": "FAILED",
+            "syncToken": null,
+            "full": false,
+            "started": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1000,
+                "nextAt": "2026-10-06T10:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
           "call": "gcal.synced",
           "input": {
             "brand": "casa",

@@ -139,6 +139,16 @@ hours (`GOOGLE_GONE` is now a failure that may pass); each page of a read asked 
 as the clock moved (one window for a whole read now); and the state's 3000 events told the coming
 from the past in UTC, not in the brand's zone (read only; fixed).
 
+A fourth fresh review found two medium items and two low ones, each fixed with a test that failed
+first. Medium: the All brands picker listed the first brand's Google account's calendars for every
+brand, though each brand may link its own account (each brand now has its own list, and a brand
+the person may not pick for says so); and after 1024 failures in a row the backoff's power of two
+overflowed, so the calendar was tried every 15 minutes with no error kept (the doubling now stops
+at 6 hours and the count at 1000). Low: a brand left with no calendar ticked kept its calendars with
+no word (the picker now says to disconnect to read none), and a save lost the order the person
+picked (it keeps it now). The reviews' own `review.synced` has the same power of two; it is not
+changed here.
+
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the
 feed, whose copies are skipped by UID). A production check task.
