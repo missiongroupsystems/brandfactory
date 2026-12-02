@@ -97,6 +97,27 @@ describe('Review replies on the Brand page', () => {
     expect(s.queryByText('Dining limit')).not.toBeInTheDocument()
   })
 
+  it('B: a template saved while the tone is open, then the tone saves too', async () => {
+    const s = open('b')
+    fireEvent.click(s.getByRole('button', { name: 'Edit tone and contact' }))
+    fireEvent.change(s.getByRole('textbox', { name: 'Tone' }), { target: { value: 'Warm.' } })
+    fireEvent.click(s.getByRole('button', { name: /^Food/ }))
+    fireEvent.click(s.getAllByRole('button', { name: 'Edit' }).at(-1)!)
+    fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
+      target: { value: 'The food' },
+    })
+    fireEvent.click(s.getAllByRole('button', { name: 'Save' }).at(-1)!)
+    await settle()
+    expect(s.getByText('The food')).toBeInTheDocument()
+    // The tone is still open with its words, and saves on top of the template.
+    expect(s.getByRole('textbox', { name: 'Tone' })).toHaveValue('Warm.')
+    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    await settle()
+    expect(s.getByText('Warm.')).toBeInTheDocument()
+    expect(s.getByText('The food')).toBeInTheDocument()
+    expect(s.getByText('v3')).toBeInTheDocument()
+  })
+
   it('C: the index picks a template, and a new one joins its sentiment', async () => {
     const s = open('c')
     fireEvent.click(s.getByRole('button', { name: 'Food quality' }))

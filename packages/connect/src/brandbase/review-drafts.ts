@@ -316,9 +316,13 @@ export function filled(text: string, name: string | null, email: string | null):
     .replace(new RegExp(`^\\s*${NAME}\\s*[,!.]?\\s*`), '')
     // "Thank you, [Name], for the stars" → "Thank you for the stars"
     .replace(new RegExp(`,\\s*${NAME},`, 'g'), '')
-    // "Thank you, [Name]!" → "Thank you!"; "Hi {Name}, we're" → "Hi, we're"
-    .replace(new RegExp(`,?\\s*${NAME}`, 'g'), '')
+    // "Thank you, [Name]!" → "Thank you!"
+    .replace(new RegExp(`,\\s*${NAME}(?=[!.?,])`, 'g'), '')
+    // "Hi {Name}, we're" → "Hi, we're"
+    .replace(new RegExp(`\\b(Hi|Hello|Hey|Ciao|Hola)\\s+${NAME}`, 'gi'), '$1')
     .trim()
+  // A name anywhere else ("Dear [Name],", "We hope [Name] enjoyed it"): the model writes it.
+  if (new RegExp(NAME).test(out)) return null
   return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
@@ -488,6 +492,9 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     if (reaches === null) return 'down'
     if (!reaches) return 'unreached'
     const review = { stars: input.stars, reviewer: name, words: words.slice(0, 4000) || null }
+    // A review with words never takes a template for a rating with none.
+    const worded = guide?.cases.filter((c) => !c.noText) ?? []
+    const offered = guide ? (words && worded.length > 0 ? worded : guide.cases) : []
     const messages: { role: string; content: string }[] = guide
       ? [
           { role: 'system', content: GUIDE_SYSTEM },
@@ -498,7 +505,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
               tone: guide.tone,
               adoptAvoid: guide.pairs,
               email,
-              templates: guide.cases.map((c) => ({
+              templates: offered.map((c) => ({
                 id: c.id,
                 sentiment: c.sentiment,
                 label: c.label,
@@ -536,7 +543,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       // A reply in the voice is kept as the model wrote it; a guided one is checked.
       if (!guide) return { text, cost: Math.min(spent, 1) }
       const id = caseOf(out.content)
-      const used = guide.cases.find((c) => c.id === id)
+      const used = offered.find((c) => c.id === id)
       const flaw =
         flawOf(text, allowed) ?? (used ? null : 'it names no template id from the list as "case"')
       if (!flaw && used) return { text, cost: Math.min(spent, 1), template: used.label }

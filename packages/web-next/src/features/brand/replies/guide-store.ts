@@ -52,9 +52,16 @@ if (remote) {
   onState((brandId, s) => {
     if (!s.kit) return
     const guide = (s.kit.reviewGuide ?? null) as ReviewGuide | null
-    set(brandId, { guide })
+    const before = state[brandId]
+    if (before && JSON.stringify(before.guide) === JSON.stringify(guide)) return
+    // Another guide than the one shown: its version is read again before an edit builds on it.
+    set(brandId, { guide, n: null })
+    loadGuide(brandId).catch((err: unknown) => console.error('review guide', err))
   })
 }
+
+/** The guide as it is now, outside React. */
+export const guideState = (brandId: string): GuideState => state[brandId] ?? EMPTY
 
 export function useGuide(brandId: string): GuideState {
   return React.useSyncExternalStore(

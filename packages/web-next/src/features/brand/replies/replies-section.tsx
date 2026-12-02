@@ -7,7 +7,14 @@ import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
 import { SavedWhisper } from '../kit-parts'
-import { BLANK_GUIDE, loadGuide, saveGuide, useGuide, type GuideState } from './guide-store'
+import {
+  BLANK_GUIDE,
+  guideState,
+  loadGuide,
+  saveGuide,
+  useGuide,
+  type GuideState,
+} from './guide-store'
 import { LookA } from './look-a'
 import { LookB } from './look-b'
 import { LookC } from './look-c'
@@ -61,6 +68,8 @@ function useGuideEdit(brandId: string): GuideEdit {
     setSaving(false)
     if (ok) {
       if (closes) setDraftState(null)
+      // An open draft builds on what this editor saved last, not on what it opened.
+      else setBase(guideState(brandId).n)
       setSavedAt(Date.now())
     }
     return ok

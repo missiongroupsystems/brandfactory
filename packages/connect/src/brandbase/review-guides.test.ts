@@ -108,11 +108,8 @@ describe('drafts by the brand’s guide for review replies', () => {
       email: 'orchard@casa.test',
       review: { stars: 1, reviewer: 'Wei', words: 'The carbonara was cold.' },
     })
-    expect((input.templates as Json[]).map((c) => c.id)).toEqual([
-      'food',
-      'serious',
-      'no-text-positive',
-    ])
+    // A review with words: the templates for a rating with none stay out.
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
     // Another outlet's email, and the reviewer's full name, never reach the model.
     expect(sent.messages[1]!.content).not.toContain('raffles@casa.test')
     expect(sent.messages[1]!.content).not.toContain('Ong')
@@ -140,6 +137,19 @@ describe('drafts by the brand’s guide for review replies', () => {
     expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
       { c: '0.000000' },
     ])
+  })
+
+  it('never offers a template for a rating with no words to a review with words', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Nice.' }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const input = JSON.parse(
+      (model.bodies[0] as { messages: { content: string }[] }).messages[1]!.content,
+    ) as Json
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
   })
 
   it('asks the model for a rating with no words that no template covers', async () => {
@@ -320,6 +330,13 @@ describe('the guide’s parts', () => {
     )
     expect(filled('Hi {Name}, we’re sorry.', null, null)).toBe('Hi, we’re sorry.')
     expect(filled('{Name}, thank you for the stars!', null, null)).toBe('Thank you for the stars!')
+    // A name the words need: no draft from the template, so the model writes it.
+    expect(filled('Dear [Name], thank you!', null, null)).toBe(null)
+    expect(filled('We hope [Name] enjoyed it.', null, null)).toBe(null)
+    // Every template of the doc for a rating with no words reads well with no name.
+    expect(filled('Thank you for visiting, {Name}, and for the rating.', null, null)).toBe(
+      'Thank you for visiting and for the rating.',
+    )
     expect(filled('Email [relevant outlet email].', 'Wei', 'a@b.sg')).toBe('Email a@b.sg.')
     // An email the guide does not give, or another placeholder: no draft from the template.
     expect(filled('Email [relevant outlet email].', 'Wei', null)).toBe(null)

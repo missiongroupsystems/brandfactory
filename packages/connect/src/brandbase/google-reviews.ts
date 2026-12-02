@@ -177,17 +177,27 @@ export function reviewsJob(
       id: string
     })[]
     let asked = 0
+    /** The brands this run found at their share of the day's cap. */
+    const spent = new Set<string>()
     for (const d of due) {
       if (asked === DRAFTS_PER_RUN) break
+      if (spent.has(d.brand) && d.text.trim()) continue
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
       const out = await drafter.write(d, d.brand, d.id)
       // A person's press is drafting this review now: it gets its draft from that.
       if (out === 'busy') continue
-      if (out === 'budget' || out === 'down') {
+      // The day is down: no other ask can go. A brand at its share (or the day at its cap) leaves
+      // the other brands their turn: a rating with no words drafted by its template costs nothing.
+      if (out === 'down') {
         counts.stopped = out
         break
+      }
+      if (out === 'budget') {
+        counts.stopped = out
+        spent.add(d.brand)
+        continue
       }
       if (out === 'malformed' || out === 'unreached') {
         tried.set(key, now + RETRY_DRAFT_MS)
