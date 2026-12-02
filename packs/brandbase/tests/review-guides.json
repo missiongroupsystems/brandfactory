@@ -718,7 +718,7 @@
       ]
     },
     {
-      "name": "the drafts read the guide, the review's location and its name; a draft keeps the template it followed, free when no model was paid, and the page shows it",
+      "name": "the drafts read the guide, the review's location and its name; a draft keeps the template it followed, and is free only for a template filled at no cost while the review has no words",
       "steps": [
         {
           "call": "account.link",
@@ -927,7 +927,8 @@
             "id": "r1",
             "text": "Ciao, Wei!",
             "cost": 0,
-            "template": " Food "
+            "template": " Food ",
+            "free": true
           },
           "expect": {
             "result": {
@@ -980,7 +981,8 @@
             "id": "r1",
             "text": "Ciao again, Wei!",
             "cost": 0,
-            "template": "Food"
+            "template": "Food",
+            "free": true
           }
         },
         {
@@ -997,7 +999,81 @@
                     "n": 3,
                     "text": "Ciao again, Wei!",
                     "template": "Food",
+                    "free": false
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r1",
+            "text": "Paid, Wei!",
+            "cost": 0.001,
+            "template": "Food",
+            "free": true
+          },
+          "expect": {
+            "result": {
+              "n": 4,
+              "free": false
+            }
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r2",
+                "stars": 5,
+                "author": "Hafiz Rahman",
+                "anonymous": false,
+                "text": "",
+                "createdAt": "2026-10-05T11:00:00Z",
+                "updatedAt": "2026-10-05T11:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_add",
+          "input": {
+            "brand": "casa",
+            "id": "r2",
+            "text": "Thank you, Hafiz!",
+            "cost": 0,
+            "template": "Rating without review",
+            "free": true
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r2",
+                  "draft": {
                     "free": true
+                  }
+                },
+                {
+                  "id": "r1",
+                  "draft": {
+                    "n": 4,
+                    "free": false
                   }
                 }
               ]

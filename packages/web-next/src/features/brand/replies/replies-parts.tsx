@@ -347,7 +347,15 @@ export function CaseFields({
   /** Offer the sentiment too (a look that does not group by it). */
   sentiment?: boolean
 }) {
-  const set = (next: Partial<ReplyCase>) => onChange({ ...c, ...next })
+  const set = (next: Partial<ReplyCase>) => {
+    const after = { ...c, ...next }
+    const madeHint = whenOf({ ...c, when: '' })
+    // The hint the rule wrote for itself follows the rule; the team's own words stay.
+    if (('noText' in next || 'minStars' in next || 'maxStars' in next) && c.when === madeHint) {
+      after.when = whenOf({ ...after, when: '' })
+    }
+    onChange(after)
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">

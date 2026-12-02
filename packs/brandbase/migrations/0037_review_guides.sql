@@ -20,8 +20,10 @@ CREATE TABLE brandbase.review_guide_versions (
   PRIMARY KEY (brand_id, n)
 );
 
--- The template an AI draft followed, by its name; null for a draft in the Brand Kit voice.
+-- The template an AI draft followed, by its name; null for a draft in the Brand Kit voice. `free`:
+-- the template for a rating with no words, filled with no model call.
 ALTER TABLE brandbase.review_drafts ADD COLUMN template text;
+ALTER TABLE brandbase.review_drafts ADD COLUMN free boolean NOT NULL DEFAULT false;
 
 -- A guide as a save gives it, cleaned: every text trimmed, a blank pair, email or template gone,
 -- a star range in order. The move's input schema holds the shapes and the sizes.

@@ -8,6 +8,7 @@ import { CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
+import { useGuide } from '@/features/brand/replies/guide-store'
 import { draftsOn } from '@/features/connections/google'
 import { remote, report } from '@/lib/remote'
 
@@ -261,6 +262,11 @@ const ROWS = 4
 
 export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
+  // A brand with templates gets drafts from them; one with none, in its voice.
+  const guided = (useGuide(brand.id).guide?.cases.length ?? 0) > 0
+  const from = guided
+    ? `From ${brand.name}’s review templates`
+    : `Written in ${brand.name}’s voice: ${voice}`
   const [writing, setWriting] = React.useState(false)
   // A new draft rises in; the class comes off when its motion ends, so the next can play it again.
   const [rise, setRise] = React.useState(false)
@@ -324,7 +330,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           />
         ))}
       </span>
-      Writing in {brand.name}’s voice
+      {guided ? `Writing from ${brand.name}’s templates` : `Writing in ${brand.name}’s voice`}
     </span>
   )
 
@@ -359,7 +365,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
             {status}
             <button
               type="button"
-              title={`Written in ${brand.name}’s voice: ${voice}`}
+              title={from}
               disabled={writing || !ai}
               onClick={() => write(() => (remote ? askDraft(r) : writeDraft(r)))}
               className="bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
@@ -374,7 +380,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
             {ai && !(r.fixed && text === r.drafts[0]) && (
               <button
                 type="button"
-                title={`Written in ${brand.name}’s voice: ${voice}`}
+                title={from}
                 disabled={writing || sending}
                 onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
                 className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"

@@ -7,7 +7,7 @@ import { BrandProvider } from '@/features/schedule/posts-store'
 import { BrandPage } from '../brand-page'
 import { resetBrandKit } from '../brand-store'
 import { resetVoiceVersions } from '../voice/versions'
-import { cleaned, newCase, problemOf, resetGuides, whenOf } from './guide-store'
+import { cleaned, newCase, problemOf, resetGuides, saveGuide, whenOf } from './guide-store'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/brand',
@@ -51,6 +51,21 @@ describe('Review replies on the Brand page', () => {
     await settle()
     expect(s.getByText('hello@casavostra.sg')).toBeInTheDocument()
     expect(s.getByText('v2')).toBeInTheDocument()
+  })
+
+  it('A: an edit opened before someone else saved is refused, and keeps its words', async () => {
+    const s = open('a')
+    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+    // Someone saves v2 meanwhile.
+    await act(() => saveGuide('casa-vostra', REVIEW_GUIDES['casa-vostra']!, 1))
+    fireEvent.change(s.getByRole('textbox', { name: 'Default email' }), {
+      target: { value: 'hello@casavostra.sg' },
+    })
+    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    await settle()
+    // Still open, with the words typed: the person decides what to keep.
+    expect(s.getByRole('textbox', { name: 'Default email' })).toHaveValue('hello@casavostra.sg')
+    expect(await saveGuide('casa-vostra', REVIEW_GUIDES['casa-vostra']!, 1)).toBe(false)
   })
 
   it('A: will not save an email that is not one', async () => {
@@ -114,6 +129,21 @@ describe('the guide’s rules on the page', () => {
     expect(next.pairs).toEqual([])
     expect(next.emails).toHaveLength(4)
     expect(next.cases).toHaveLength(guide.cases.length)
+  })
+
+  it('a no-words rule takes its own hint along, and leaves the team’s own words', () => {
+    const s = open('a')
+    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+    const hints = () =>
+      (s.getAllByRole('textbox', { name: 'Applies when' }) as HTMLInputElement[]).map(
+        (f) => f.value,
+      )
+    expect(hints()).toContain('No written review; 4–5 stars')
+    fireEvent.change(s.getAllByRole('combobox', { name: 'From stars' })[0]!, {
+      target: { value: '5' },
+    })
+    expect(hints()).toContain('No written review; 5 stars')
+    expect(hints()).not.toContain('No written review; 4–5 stars')
   })
 
   it('says why a guide cannot be saved', () => {

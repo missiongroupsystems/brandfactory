@@ -112,8 +112,11 @@ export interface DraftInput {
 }
 
 export type DraftOutcome =
-  /** `template`: the name of the guide's template the draft followed; none for the voice. */
-  | { text: string; cost: number; template?: string }
+  /**
+   * `template`: the name of the guide's template the draft followed; none for the voice. `free`:
+   * the template for a rating with no words, filled with no model call.
+   */
+  | { text: string; cost: number; template?: string; free?: boolean }
   /** The day's cap is reached. */
   | 'budget'
   /** OpenRouter refused our key, credit or a limit, or did not answer, or the ledger did not read: try later. */
@@ -307,14 +310,16 @@ export function filled(text: string, name: string | null, email: string | null):
     if (isEmail(p) && email) out = out.split(p).join(email)
     else return null
   }
-  if (name) out = out.replace(new RegExp(NAME, 'g'), name)
-  else
-    out = out
-      // "Thank you, [Name], for the stars" → "Thank you for the stars"
-      .replace(new RegExp(`,\\s*${NAME},`, 'g'), '')
-      // "Thank you, [Name]!" → "Thank you!"; "Hi {Name}, we're" → "Hi, we're"
-      .replace(new RegExp(`,?\\s*${NAME}`, 'g'), '')
-  return out.trim()
+  if (name) return out.replace(new RegExp(NAME, 'g'), name).trim()
+  out = out
+    // "{Name}, thank you" → "Thank you"
+    .replace(new RegExp(`^\\s*${NAME}\\s*[,!.]?\\s*`), '')
+    // "Thank you, [Name], for the stars" → "Thank you for the stars"
+    .replace(new RegExp(`,\\s*${NAME},`, 'g'), '')
+    // "Thank you, [Name]!" → "Thank you!"; "Hi {Name}, we're" → "Hi, we're"
+    .replace(new RegExp(`,?\\s*${NAME}`, 'g'), '')
+    .trim()
+  return out.charAt(0).toUpperCase() + out.slice(1)
 }
 
 /** The guide's template for a rating with no words, for these stars; undefined for none. */
@@ -330,10 +335,16 @@ export function flawOf(reply: string, allowed: ReadonlySet<string> | null): stri
   const left = placeholdersIn(reply)
   if (left.length > 0) return `it still holds the placeholder ${left[0]}`
   if (allowed) {
-    // Each email the guide gives comes out first, whatever its capitals; any email left is not one.
+    // Each email the guide gives comes out first, whole and whatever its capitals; any email
+    // left is not one the guide gives.
     let rest = reply
     for (const e of allowed) {
-      rest = rest.replace(new RegExp(e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ' ')
+      const quoted = e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      rest = rest.replace(
+        // Its end: a space or a stop, never more of an address ("….sg.co").
+        new RegExp(`(^|[\\s<(\\[:;,"'])${quoted}(?=$|[\\s>)\\]"',;:!?]|\\.(?![A-Za-z0-9]))`, 'gi'),
+        '$1 ',
+      )
     }
     const foreign = emailsIn(rest)[0]
     if (foreign) return `it writes the email ${foreign}, which the guide does not give`
@@ -469,7 +480,9 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     if (guide && !words) {
       const c = noTextCase(guide, input.stars)
       const text = c && filled(c.text, name, email)
-      if (c && text) return { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label }
+      if (c && text) {
+        return { text: text.slice(0, MAX_DRAFT), cost: 0, template: c.label, free: true }
+      }
     }
     const reaches = await reached(brand)
     if (reaches === null) return 'down'

@@ -123,8 +123,15 @@ export function problemOf(g: ReviewGuide): string | null {
   return null
 }
 
-/** Saves the guide as a new version. Answers true when it is saved. */
-export async function saveGuide(brandId: string, guide: ReviewGuide): Promise<boolean> {
+/**
+ * Saves the guide as a new version, on top of version `base`: the one the edit opened on (a save
+ * on top of a newer one is refused). Answers true when it is saved.
+ */
+export async function saveGuide(
+  brandId: string,
+  guide: ReviewGuide,
+  base: number | null,
+): Promise<boolean> {
   const problem = problemOf(guide)
   if (problem) {
     report(problem)
@@ -132,13 +139,17 @@ export async function saveGuide(brandId: string, guide: ReviewGuide): Promise<bo
   }
   const next = cleaned(guide)
   const before = state[brandId] ?? EMPTY
-  if (remote && before.n === null) {
+  if (remote && base === null) {
     // The version this edit builds on is not read yet: a save now could be refused as stale.
     report('The review replies are still loading. Try again in a moment.')
     loadGuide(brandId).catch(() => undefined)
     return false
   }
   if (!remote) {
+    if (base !== before.n) {
+      report('Someone saved the review replies since you opened them.')
+      return false
+    }
     set(brandId, { guide: next, n: (before.n ?? 0) + 1, by: 'You', at: undefined })
     return true
   }
@@ -148,7 +159,7 @@ export async function saveGuide(brandId: string, guide: ReviewGuide): Promise<bo
       version: { n: number; by: string; createdAt: string }
     }>('PUT', `/brands/${encodeURIComponent(brandId)}/kit/review-guide`, {
       guide: next,
-      base: before.n,
+      base,
     })
     set(brandId, {
       guide: got.guide,

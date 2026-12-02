@@ -200,6 +200,7 @@ export function reviewsJob(
           text: out.text,
           cost: out.cost,
           template: out.template ?? null,
+          free: out.free === true,
         })
         counts.drafted++
         tried.delete(key)

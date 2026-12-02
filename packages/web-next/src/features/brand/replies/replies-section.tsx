@@ -4,7 +4,7 @@ import * as React from 'react'
 
 import type { ReviewGuide } from '@/data/review-guides'
 import { useBrand } from '@/features/schedule/posts-store'
-import { remote } from '@/lib/remote'
+import { remote, report } from '@/lib/remote'
 
 import { SavedWhisper } from '../kit-parts'
 import { BLANK_GUIDE, loadGuide, saveGuide, useGuide, type GuideState } from './guide-store'
@@ -51,11 +51,13 @@ function useGuideEdit(brandId: string): GuideEdit {
   const { brand } = useBrand()
   const state = useGuide(brandId)
   const [draft, setDraftState] = React.useState<ReviewGuide | null>(null)
+  // The version the draft opened on: its save builds on that one, never on a newer one.
+  const [base, setBase] = React.useState<number | null>(null)
   const [saving, setSaving] = React.useState(false)
   const [savedAt, setSavedAt] = React.useState(0)
-  async function send(guide: ReviewGuide, closes: boolean) {
+  async function send(guide: ReviewGuide, closes: boolean, on: number | null) {
     setSaving(true)
-    const ok = await saveGuide(brandId, guide)
+    const ok = await saveGuide(brandId, guide, on)
     setSaving(false)
     if (ok) {
       if (closes) setDraftState(null)
@@ -71,16 +73,28 @@ function useGuideEdit(brandId: string): GuideEdit {
     brandName: brand.name,
     draft,
     setDraft: (fn) => setDraftState((d) => (d ? fn(d) : d)),
-    start: () => setDraftState(structuredClone(state.guide ?? BLANK_GUIDE)),
+    start: () => {
+      // On the core the version is read first, so the edit knows what it builds on.
+      if (state.n === null) {
+        report('The review replies are still loading. Try again in a moment.')
+        return
+      }
+      setBase(state.n)
+      setDraftState(structuredClone(state.guide ?? BLANK_GUIDE))
+    },
     cancel: () => setDraftState(null),
     saving,
     savedAt,
     save: (guide) =>
-      guide ? send(guide, false) : draft ? send(draft, true) : Promise.resolve(false),
+      guide
+        ? send(guide, false, state.n)
+        : draft
+          ? send(draft, true, base)
+          : Promise.resolve(false),
     saveBasics: () => {
       if (!draft) return Promise.resolve(false)
       const { tone, pairs, email, emails } = draft
-      return send({ ...(state.guide ?? BLANK_GUIDE), tone, pairs, email, emails }, true)
+      return send({ ...(state.guide ?? BLANK_GUIDE), tone, pairs, email, emails }, true, base)
     },
   }
 }

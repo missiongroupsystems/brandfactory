@@ -319,6 +319,7 @@ describe('the guide’s parts', () => {
       'Thank you for the five stars!',
     )
     expect(filled('Hi {Name}, we’re sorry.', null, null)).toBe('Hi, we’re sorry.')
+    expect(filled('{Name}, thank you for the stars!', null, null)).toBe('Thank you for the stars!')
     expect(filled('Email [relevant outlet email].', 'Wei', 'a@b.sg')).toBe('Email a@b.sg.')
     // An email the guide does not give, or another placeholder: no draft from the template.
     expect(filled('Email [relevant outlet email].', 'Wei', null)).toBe(null)
@@ -341,5 +342,8 @@ describe('the guide’s parts', () => {
     expect(flawOf('Write to Orchard@Casa.test.', allowed)).toBe(null)
     // An email the guide gives is found whole, whatever its characters.
     expect(flawOf("Write to o'neil@casa.test.", new Set(["o'neil@casa.test"]))).toBe(null)
+    // An email that holds a given one is still another email.
+    expect(flawOf('Write to xorchard@casa.test.co.', allowed)).toContain('xorchard@casa.test.co')
+    expect(flawOf('Write to orchard@casa.test.co.', allowed)).toContain('orchard@casa.test.co')
   })
 })
