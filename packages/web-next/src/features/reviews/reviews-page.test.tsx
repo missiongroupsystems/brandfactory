@@ -119,7 +119,7 @@ describe('the Reviews page', () => {
     const box = r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' }) as HTMLTextAreaElement
     expect(box.value).toMatch(/^Thank you for visiting, Hafiz,/)
     expect(r.getByText('· Rating without review · Casa Vostra template')).toBeInTheDocument()
-    // The template, filled again (after the team changed it, its new words).
+    // The demo fills the same template again: the same words.
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
     wait()
     expect(r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' })).toHaveValue(box.value)

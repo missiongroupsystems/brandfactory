@@ -1168,7 +1168,7 @@
       ]
     },
     {
-      "name": "a free draft the same as the last is not kept again; once the rating gets words, it is no draft and the review is due",
+      "name": "a free draft the same as the last is not kept again; a rating of only spaces keeps it; once the rating gets words, it is no draft and the review is due",
       "steps": [
         {
           "call": "account.link",
@@ -1245,6 +1245,57 @@
             "result": {
               "n": 1,
               "free": true
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 5,
+            "skip": []
+          },
+          "as": "both",
+          "expect": {
+            "result": []
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r2",
+                "stars": 5,
+                "author": "Hafiz Rahman",
+                "anonymous": false,
+                "text": "  ",
+                "createdAt": "2026-10-05T11:00:00Z",
+                "updatedAt": "2026-10-06T00:30:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r2",
+                  "draft": {
+                    "n": 1,
+                    "free": true
+                  }
+                }
+              ]
             }
           }
         },

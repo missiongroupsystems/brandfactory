@@ -197,7 +197,9 @@ One line each — full write-ups are under the matching `##` heading further dow
   outlet's for the review's location (by its id, else by the outlet's name in the location's
   name), else the default. A review with words is never offered a template for a rating with none.
   A rating with no words takes its template with only the name and the email filled, and asks no
-  model (no spend, also when the day's cap is reached). A reply that keeps a `[…]` or `{…}`
+  model (no spend, also when the day's cap is reached; the drafts still need
+  `REVIEWS_OPENROUTER_API_KEY` to be on). One press may make two paid calls (the second ask); the
+  cap of asks a review counts presses, and the day's dollar cap counts every call. A reply that keeps a `[…]` or `{…}`
   placeholder, writes an email the guide does not give, or names no template, is asked once more
   under the same caps and ledger; a second bad answer keeps no draft. With no guide, the drafts
   are as before.
