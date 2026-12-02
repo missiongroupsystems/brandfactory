@@ -133,7 +133,8 @@ export async function pickCalendars(brandId: BrandId, picked: GcalEntry[]) {
     )
     kept = res.calendars
   }
-  setGoogleCalendar(brandId, was.account ?? DEMO_ACCOUNT, kept)
+  // The demo's pretend account only in the demo: on the core the brand's own stays.
+  setGoogleCalendar(brandId, was.account ?? (remote ? null : DEMO_ACCOUNT), kept)
   // The first read of a new calendar comes with the next state.
   if (remote) void loadBrand(brandId).catch(() => undefined)
 }

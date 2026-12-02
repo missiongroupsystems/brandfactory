@@ -376,6 +376,26 @@ describe('Google Calendar: the job', () => {
   })
 })
 
+describe('Google Calendar: the brand’s state', () => {
+  it('holds at most 3000 events, the coming ones first, then the latest past', async () => {
+    const t = await setupCalendar()
+    await t.connect()
+    await t.pick()
+    await t.db.exec(`
+      insert into brandbase.gcal_events (brand_id, calendar_id, event_id, title, status, all_day, starts_at, ends_at, seen_at)
+      select 'casa', '${TEAM}', 'old-' || n, 'Old', 'confirmed', false,
+        timestamptz '2026-10-06 04:00Z' - n * interval '1 minute', timestamptz '2026-10-06 04:00Z' - n * interval '1 minute', now()
+      from generate_series(1, 3000) n;
+      insert into brandbase.gcal_events (brand_id, calendar_id, event_id, title, status, all_day, starts_at, ends_at, seen_at)
+      values ('casa', '${TEAM}', 'next', 'Next week', 'confirmed', false, '2026-10-13 04:00Z', '2026-10-13 05:00Z', now());
+    `)
+    const events = (await t.stateOf('casa')).googleEvents as { id: string }[]
+    expect(events).toHaveLength(3000)
+    expect(events.at(-1)!.id).toBe('next')
+    expect(events.some((e) => e.id === 'old-3000')).toBe(false)
+  })
+})
+
 describe('eventOf', () => {
   const w = windowOf(NOW.getTime())
 

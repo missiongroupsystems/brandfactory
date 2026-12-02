@@ -59,7 +59,8 @@ Today the Mission events and the team's events share one colour (the "Our events
    - A Google event whose UID is one of our feed's (`shoot-`, `team-`, `mission-`, `post-` ending
      `@brandbase`) is a copy of a Brand Base event: it is never shown (and the job does not keep it).
    - A Google event matches a Mission event by a stable id first: the Mission event's id is the
-     Google UID, starts it (`<id>@…`), or is one of the UUIDs in its text.
+     Google UID or starts it (`<id>@…`); or it is one of the UUIDs in its text, with the same title
+     or the very same start (another event may only link the Mission event). They share a day.
    - Else by the title and the time: the same normalised title (case, accents, punctuation and a
      "(tentative)" tail ignored) and a start within 15 minutes for timed events, or the same first
      day for all-day events. A timed event never matches an all-day one. No title match, no match.

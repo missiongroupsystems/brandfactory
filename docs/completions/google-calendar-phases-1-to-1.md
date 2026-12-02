@@ -23,7 +23,7 @@ are `secret`), `gcal.synced` (its token is `secret`). `account.*` take `gcal`; `
 another account drops the brand's calendars and events, and with the same one clears their wait;
 `account.forget` drops them. `brand.state` adds `googleCalendar` (the account's name and the
 calendars, with each one's last read and error) and `googleEvents` (in the brand's days and
-times, at most 3000). Tests: `packs/brandbase/tests/gcal.json` (10 cases).
+times, at most 3000: the coming ones first, then the latest past). Tests: `packs/brandbase/tests/gcal.json` (10 cases).
 
 **Server** (`packages/connect/src/brandbase/`). `google-calendar.ts`: the sign-in URL (`openid` and
 `calendar.readonly`, offline, consent), a sealed state that starts with `cal.`, the code exchange
@@ -45,9 +45,10 @@ hours; any other failure: 6 hours; a new sign-in clears it); counts and codes on
 
 1. A Google event with one of our feed's UIDs (`team-`, `mission-`, `shoot-`, `post-` …
    `@brandbase`) is a copy of a Brand Base event: never shown (the job does not keep it either).
-2. A Google event matches a Mission event by its id: the Google UID is the id, starts with
-   `<id>@`, or the id is one of the UUIDs in the Google event's description, location or source
-   address; and they share a day.
+2. A Google event matches a Mission event by its id: the Google UID is the id or starts with
+   `<id>@`; or the id is one of the UUIDs in the Google event's description, location or source
+   address and the two have the same title or the very same start (another event may link the
+   Mission event: a briefing before the dinner). Either way they share a day.
 3. Else by the same normalised title (case, accents, punctuation, `&`, a "(tentative)" tail do not
    count) and a start within 15 minutes, or the same first day for all-day events. A timed event
    never matches an all-day one. No title match, no match.
@@ -116,6 +117,18 @@ error on the calendars; All brands read a Google event's time from its chip text
   reviews' locations (`account.gcal_manager`).
 - A recurring series deleted in Google may stay until the next full read (a day at most) if Google
   reports it as one cancelled entry and not one per instance.
+
+A second fresh review found one medium item and four low ones. Medium: the state held the 3000
+oldest events, so a busy calendar lost its coming ones (it now keeps the coming ones first; a test
+failed first). Low, fixed with tests that failed first: an id in the text with a start 15 minutes
+apart still hid a briefing that links its dinner (an id in the text now needs the same title or
+the very same start); on the core a pick could show the demo's account name for a moment. Low,
+written down as known limits:
+
+- An event whose visibility is the calendar's default, on a calendar whose default is private,
+  shows its title: Google's calendar list does not say a calendar's default visibility.
+- Any member who reaches a brand may connect another Google account for its calendar, or
+  disconnect it, as for the reviews' Google sign-in; only the pick of calendars is limited.
 
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the

@@ -100,10 +100,17 @@ describe('sameById', () => {
     const prep = google({ refs: [ID], title: 'Prep call', time: '10:00' })
     expect(sameById(prep, mission())).toBe(false)
     expect(dedupe([mission()], [prep]).google).toEqual([prep])
-    // The id in the text with the same start, or with the same title, is a copy.
+    // A briefing 15 minutes before, linking the dinner, is no copy either.
+    expect(sameById(google({ refs: [ID], title: 'FOH briefing', time: '19:15' }), mission())).toBe(
+      false,
+    )
+    // The id in the text with the very same start, or with the same title, is a copy.
     expect(
-      sameById(google({ refs: [ID], title: 'DBS lunch (hold)', time: '19:40' }), mission()),
+      sameById(google({ refs: [ID], title: 'DBS lunch (hold)', time: '19:30' }), mission()),
     ).toBe(true)
+    expect(
+      sameById(google({ refs: [ID], title: 'DBS lunch (hold)', time: '19:31' }), mission()),
+    ).toBe(false)
     expect(sameById(google({ refs: [ID], time: '21:00' }), mission())).toBe(true)
     const day = mission({ allDay: true, time: null })
     expect(sameById(google({ refs: [ID], allDay: true, time: null, title: 'Hold' }), day)).toBe(

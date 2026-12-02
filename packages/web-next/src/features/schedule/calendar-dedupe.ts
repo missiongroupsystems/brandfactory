@@ -8,7 +8,7 @@
  *    `post-…`) is a copy of a Brand Base event: it never shows.
  * 2. A Google event that is a copy of a Mission event, by a stable id: the Mission event's id is
  *    the Google event's UID or starts it (`<id>@…`), or it is one of the UUIDs in its text and the
- *    two have the same title or the same start (another event may link the Mission event); and
+ *    two have the same title or the very same start (another event may link the Mission event); and
  *    the two share a day (a recurring series that names the id never hides more than that day).
  * 3. Else by the title and the time: the same normalised title (case, accents, punctuation, `&`
  *    and a "(tentative)" tail do not count), and a start within 15 minutes for timed events, or
@@ -84,12 +84,14 @@ function minutesOf(day: string, time: string): number {
 
 const overlap = (g: GoogleEvent, m: MissionEvent) => g.day <= m.lastDay && g.lastDay >= m.day
 
-/** The same start (15 minutes) for timed events, the same first day for all-day ones. */
-function sameStart(g: GoogleEvent, m: MissionEvent): boolean {
+/**
+ * The same start, within `slack` minutes, for timed events; the same first day for all-day ones.
+ */
+function sameStart(g: GoogleEvent, m: MissionEvent, slack = START_SLACK_MIN): boolean {
   if (g.allDay !== m.allDay) return false
   if (g.allDay) return g.day === m.day
   if (!g.time || !m.time) return false
-  return Math.abs(minutesOf(g.day, g.time) - minutesOf(m.day, m.time)) <= START_SLACK_MIN
+  return Math.abs(minutesOf(g.day, g.time) - minutesOf(m.day, m.time)) <= slack
 }
 
 const sameTitle = (g: GoogleEvent, m: MissionEvent) => {
@@ -99,15 +101,15 @@ const sameTitle = (g: GoogleEvent, m: MissionEvent) => {
 
 /**
  * Rule 2: the Mission event's own id as the Google event's UID, on a shared day; or the id in the
- * Google event's text, with the same title or the same start (another event can link it: a prep
- * call that names the dinner it prepares).
+ * Google event's text, with the same title or the very same start (another event can link it: a
+ * briefing a quarter of an hour before the dinner it prepares).
  */
 export function sameById(g: GoogleEvent, m: MissionEvent): boolean {
   const id = m.id.trim().toLowerCase()
   if (id.length < MIN_ID || !overlap(g, m)) return false
   const uid = (g.uid ?? '').trim().toLowerCase()
   if (uid === id || uid.startsWith(`${id}@`)) return true
-  return g.refs.some((r) => r.toLowerCase() === id) && (sameTitle(g, m) || sameStart(g, m))
+  return g.refs.some((r) => r.toLowerCase() === id) && (sameTitle(g, m) || sameStart(g, m, 0))
 }
 
 /** Rule 3: the same title and the same start (15 minutes), or the same first day all day. */
