@@ -25,6 +25,13 @@ import { RowMenu } from './row-menu'
 const failed = (err: unknown) =>
   report(err instanceof Error && err.message ? err.message : 'That did not work.')
 
+/** Why a calendar was not read, in a few words (the job's codes, `gcal.synced`). */
+const READ_ERROR: Record<string, string> = {
+  GOOGLE_REFUSED: 'Google refused',
+  GOOGLE_NOT_FOUND: 'Google no longer shows it',
+  GCAL_TOO_MANY: 'too many events',
+}
+
 const calendarsWord = (n: number) => `${n} calendar${n === 1 ? '' : 's'}`
 
 function Mark({ on }: { on: boolean }) {
@@ -47,7 +54,10 @@ export function GcalRow() {
   // Back from Google's sign-in: the brand picks its calendars.
   const [picking, setPicking] = React.useState(() => peekGcalPickerNext() === 'brand')
   React.useEffect(() => void takeGcalPickerNext(), [])
-  const status = account ? (calendars.length > 0 ? 'connected' : 'attention') : 'off'
+  // A calendar Google stopped reading: the sign-in to renew, or the last read's refusal.
+  const reconnect = calendars.some((c) => c.error === 'GOOGLE_RECONNECT')
+  const unread = calendars.find((c) => c.error && c.error !== 'GOOGLE_RECONNECT')
+  const status = account ? (calendars.length > 0 && !reconnect ? 'connected' : 'attention') : 'off'
   const connect = () => connectGcal(brand.id).then((now) => now && setPicking(true), failed)
 
   return (
@@ -65,16 +75,29 @@ export function GcalRow() {
           <span className={`truncate ${status === 'attention' ? 'text-fail-ink' : ''}`}>
             {status === 'off'
               ? 'Your Google events, on the calendar'
-              : status === 'attention'
-                ? 'Pick calendars'
-                : calendars.length === 1
-                  ? calendars[0]!.name
-                  : `${calendarsWord(calendars.length)} · ${account!.name}`}
+              : reconnect
+                ? 'Connect Google Calendar again'
+                : status === 'attention'
+                  ? 'Pick calendars'
+                  : unread
+                    ? `${unread.name} · not read: ${READ_ERROR[unread.error!] ?? 'Google did not answer'}`
+                    : calendars.length === 1
+                      ? calendars[0]!.name
+                      : `${calendarsWord(calendars.length)} · ${account!.name}`}
           </span>
         </span>
       </span>
       {!gcalOn() ? (
         <NotAvailable reason={reasonOf('Google Calendar')} />
+      ) : reconnect ? (
+        <button
+          type="button"
+          aria-label="Reconnect Google Calendar"
+          onClick={() => void connect()}
+          className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-page hover:opacity-85"
+        >
+          Reconnect
+        </button>
       ) : status === 'attention' ? (
         <button
           type="button"

@@ -11,6 +11,10 @@ import { report } from '@/lib/remote'
 
 import { type GcalSetup, gcalSetup, MAX_CALENDARS, pickCalendars, suggestCalendars } from './gcal'
 
+/** A failure as one line: the server's words, or a plain line when it gave none. */
+const messageOf = (err: unknown) =>
+  err instanceof Error && err.message.trim() ? err.message : 'That did not work. Try again.'
+
 /**
  * Picks the Google calendars each brand reads, from the calendars the signed-in Google account
  * reads. One brand: a list to tick, the brand's own calendars ticked. Several (after Connect on
@@ -21,6 +25,7 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
   // Each brand's own setup: brands may link different Google accounts, each with its calendars.
   const [setups, setSetups] = React.useState<Record<string, GcalSetup> | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const [failures, setFailures] = React.useState<Record<string, string>>({})
   const [picked, setPicked] = React.useState<Record<string, string[]>>({})
   const [saving, setSaving] = React.useState(false)
   const title = React.useId()
@@ -30,22 +35,29 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
 
   React.useEffect(() => {
     let live = true
-    Promise.all(brands.map((b) => gcalSetup(b.id).then((s) => [b.id, s] as const))).then(
-      (all) => {
-        if (!live) return
-        setSetups(Object.fromEntries(all))
-        setPicked(
-          Object.fromEntries(
-            all.map(([id, setup]) => {
-              const own = sourcesOf(id).calendars.map((c) => c.id)
-              const name = brands.find((b) => b.id === id)?.name ?? ''
-              return [id, own.length > 0 ? own : suggestCalendars(name, setup.calendars)]
-            }),
-          ),
-        )
-      },
-      (err: unknown) => live && setError(err instanceof Error ? err.message : 'That did not work.'),
-    )
+    // Each brand on its own: one brand's account that fails leaves the others to pick.
+    void Promise.allSettled(brands.map((b) => gcalSetup(b.id))).then((all) => {
+      if (!live) return
+      const ok: Record<string, GcalSetup> = {}
+      const failed: Record<string, string> = {}
+      all.forEach((r, i) => {
+        const b = brands[i]!
+        if (r.status === 'fulfilled') ok[b.id] = r.value
+        else failed[b.id] = messageOf(r.reason)
+      })
+      setSetups(ok)
+      setFailures(failed)
+      if (brands.length === 1 && failed[brands[0]!.id]) setError(failed[brands[0]!.id]!)
+      setPicked(
+        Object.fromEntries(
+          Object.entries(ok).map(([id, setup]) => {
+            const own = sourcesOf(id).calendars.map((c) => c.id)
+            const name = brands.find((b) => b.id === id)?.name ?? ''
+            return [id, own.length > 0 ? own : suggestCalendars(name, setup.calendars)]
+          }),
+        ),
+      )
+    })
     return () => {
       live = false
     }
@@ -78,7 +90,7 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
 
   /** The brands this person picks for, with calendars to pick from. */
   const open = brands.filter((b) => setups?.[b.id]?.canPick && setups[b.id]!.calendars.length > 0)
-  const locked = brands.filter((b) => setups && !setups[b.id]?.canPick)
+  const locked = brands.filter((b) => setups?.[b.id] && !setups[b.id]!.canPick)
 
   async function save() {
     if (!setups) return
@@ -140,7 +152,7 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
           </p>
         </div>
 
-        {error ? (
+        {error !== null ? (
           <p role="alert" className="text-[13.5px] text-fail-ink">
             {error}
           </p>
@@ -199,7 +211,11 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
                   <BrandMark brandId={b.id} size={22} />
                   {b.name}
                 </span>
-                {!setups[b.id]?.canPick ? (
+                {failures[b.id] ? (
+                  <p className="text-[12.5px] text-fail-ink">
+                    {b.name}: {failures[b.id]}
+                  </p>
+                ) : !setups[b.id]?.canPick ? (
                   <p className="text-[12.5px] text-ink-4">
                     {b.name}: only the person who connected it, or an owner or admin, picks.
                   </p>
@@ -249,9 +265,9 @@ export function CalendarPicker({ brands, onClose }: { brands: Brand[]; onClose: 
             onClick={onClose}
             className="h-10 rounded-full px-4 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink max-md:h-12 max-md:text-[14px]"
           >
-            {error || open.length === 0 ? 'Close' : 'Later'}
+            {error !== null || open.length === 0 ? 'Close' : 'Later'}
           </button>
-          {!error && open.length > 0 && (
+          {error === null && open.length > 0 && (
             <button
               type="button"
               disabled={!any || saving || (one && emptied.length > 0)}

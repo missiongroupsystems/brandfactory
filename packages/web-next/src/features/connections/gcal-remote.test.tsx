@@ -151,6 +151,23 @@ describe('Google Calendar on Connections, on the core', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 
+  it('says when Google needs a new sign-in, or did not let a calendar read', () => {
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: TEAM.id, name: 'Team', colour: null, error: 'GOOGLE_RECONNECT' }],
+    })
+    page()
+    expect(within(row()).getByText('Connect Google Calendar again')).toBeInTheDocument()
+    expect(within(row()).getByRole('button', { name: 'Reconnect Google Calendar' })).toBeTruthy()
+    cleanup()
+    linked('casa-vostra', {
+      name: TEAM.id,
+      calendars: [{ id: TEAM.id, name: 'Team', colour: null, error: 'GOOGLE_REFUSED' }],
+    })
+    page()
+    expect(within(row()).getByText('Team · not read: Google refused')).toBeInTheDocument()
+  })
+
   it('disconnects, sent to the server', async () => {
     linked('casa-vostra', {
       name: TEAM.id,
@@ -241,6 +258,40 @@ describe('the calendar picker on All brands', () => {
         url: 'https://core.test/brands/temper/gcal/calendars',
         body: { calendars: [OTHER.id] },
       },
+    ])
+  })
+
+  it('a brand whose account fails says so, and the other brands still pick and save', async () => {
+    linked('casa-vostra', { name: TEAM.id, calendars: [] })
+    linked('temper', { name: TEAM.id, calendars: [] })
+    answers['GET https://core.test/brands/casa-vostra/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [TEAM], canPick: true },
+    }
+    answers['GET https://core.test/brands/temper/gcal'] = {
+      status: 409,
+      body: {
+        code: 'GOOGLE_RECONNECT',
+        message: 'Google needs you to connect Google Calendar again',
+      },
+    }
+    answers['PUT https://core.test/brands/casa-vostra/gcal/calendars'] = { body: { calendars: [] } }
+    act(() => setConnectionsAll(true))
+    page()
+    const card = screen.getByRole('region', { name: 'Google Calendar' })
+    fireEvent.click(within(card).getByRole('button', { name: 'Calendars' }))
+    await screen.findByRole('group', { name: 'Casa Vostra’s calendars' })
+    expect(
+      screen.getByText(/Temper: Google needs you to connect Google Calendar again/),
+    ).toBeTruthy()
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Casa Vostra’s calendars' })).getByRole('button', {
+        name: /team@missiongroup.com/,
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sent.filter((r) => r.method === 'PUT').map((r) => r.url)).toEqual([
+      'https://core.test/brands/casa-vostra/gcal/calendars',
     ])
   })
 

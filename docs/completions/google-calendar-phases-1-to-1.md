@@ -12,7 +12,7 @@ Mission events and the team's own, each real event once. One way, read only: Bra
 nothing to Google. Built and tested against a fake Google: no real call was made.
 
 **Pack 1.32.0, migration `0038_google_calendar.sql`** (additive; 0037 is left to the review
-templates, 1.31.0). `gcal` joins the accounts' platforms and may link to several brands. Tables,
+templates, 1.31.0, which must keep `gcal` in the accounts' platform check if it rebuilds it). `gcal` joins the accounts' platforms and may link to several brands. Tables,
 each with forced row rules by brand: `gcal_calendars` (the picked calendars, Google's name and
 colour, the sync token, the last read and full read, the last error, the failures and the wait)
 and `gcal_events` (Google's id, the UID, the title, confirmed or tentative, an instant or the
@@ -148,6 +148,17 @@ at 6 hours and the count at 1000). Low: a brand left with no calendar ticked kep
 no word (the picker now says to disconnect to read none), and a save lost the order the person
 picked (it keeps it now). The reviews' own `review.synced` has the same power of two; it is not
 changed here.
+
+A fifth fresh review found two medium items and three low ones; each fixed with a test that failed
+first, but the last. Medium: on All brands one brand whose Google account failed hid the picker for
+every brand (each brand now reads on its own and shows its own failure); and a calendar Google
+stopped reading said nothing on Connections (the row now says "Connect Google Calendar again" with
+Reconnect, or which calendar was not read and why). Low: a failure with no words left the picker on
+"Reading…" (it shows a plain line now); with Our events filtered out, a Mission event with a Google
+copy showed neither (the copy shows then); and the order of the migrations: 0038 lands while 0037
+is held for the review templates (1.31.0), and the migrator applies a missing migration in name
+order, so **0037 must keep `gcal` if it rebuilds `accounts_platform_check` or the
+`accounts_platform_account` index**.
 
 **Not done.** Writing to Google. Google's push notifications (`events.watch`) in place of the
 15-minute read. Matching the team's own events to Google events (they reach Google through the

@@ -62,9 +62,10 @@ export function SchedulePage() {
   const teamEvents = useTeamEvents(brand.id)
   // The Mission events and the Google Calendar events, each real event once.
   const sources = useSources(brand.id)
+  const [layers, setLayers] = React.useState(DEFAULT_LAYERS)
   const weeks = React.useMemo(
-    () => withSources(withTeamEvents(withShoots(plain, shoots), teamEvents), sources),
-    [plain, shoots, teamEvents, sources],
+    () => withSources(withTeamEvents(withShoots(plain, shoots), teamEvents), sources, layers.ours),
+    [plain, shoots, teamEvents, sources, layers.ours],
   )
   // The day whose stories are open in the side panel.
   const [storyDay, setStoryDay] = React.useState<string | null>(null)
@@ -80,7 +81,6 @@ export function SchedulePage() {
   React.useEffect(() => {
     if (noneFailed && failedOnly) setCalendarPlace({ stages: ALL_STAGES })
   }, [noneFailed, failedOnly])
-  const [layers, setLayers] = React.useState(DEFAULT_LAYERS)
 
   /** A month cut from the brand's weeks, or drawn on its own where the weeks do not reach. */
   const monthOfOffset = React.useCallback(
@@ -91,10 +91,14 @@ export function SchedulePage() {
       const drawn = monthView(brand.id, year, month)
       return {
         ...drawn,
-        weeks: withSources(withTeamEvents(withShoots(drawn.weeks, shoots), teamEvents), sources),
+        weeks: withSources(
+          withTeamEvents(withShoots(drawn.weeks, shoots), teamEvents),
+          sources,
+          layers.ours,
+        ),
       }
     },
-    [weeks, brand.id, shoots, teamEvents, sources],
+    [weeks, brand.id, shoots, teamEvents, sources, layers.ours],
   )
   const shown = React.useMemo(() => monthOfOffset(offset), [monthOfOffset, offset])
   // The month grid starts on the 1st: it borrows the last week of the month before as its first row.

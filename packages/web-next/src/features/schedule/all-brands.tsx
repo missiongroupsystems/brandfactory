@@ -59,7 +59,11 @@ const STAGE_COLOUR: Record<string, string> = {
  * shown that the brand's run of weeks does not reach is drawn on its own, as the one-brand
  * calendar draws it (`monthView`).
  */
-function useBrandWeeks(brands: Brand[], dates: string[]): Record<string, Week[]> {
+function useBrandWeeks(
+  brands: Brand[],
+  dates: string[],
+  missionShown: boolean,
+): Record<string, Week[]> {
   const { weeksOf } = useBrand()
   const shoots = useAllShoots()
   const team = useAllTeamEvents()
@@ -84,11 +88,11 @@ function useBrandWeeks(brands: Brand[], dates: string[]): Record<string, Week[]>
             team[b.id] ?? [],
           )
           const src = sources[b.id]
-          return [b.id, src ? withSources(weeks, src) : weeks]
+          return [b.id, src ? withSources(weeks, src, missionShown) : weeks]
         }),
       ),
     // weeksOf changes with every brand's weeks.
-    [brands, weeksOf, shoots, team, sources, dates],
+    [brands, weeksOf, shoots, team, sources, dates, missionShown],
   )
 }
 
@@ -115,7 +119,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
   const shoots = useAllShoots()
   const team = useAllTeamEvents()
   const sources = useAllSources()
-  const weeks = useBrandWeeks(brands, dates)
+  const weeks = useBrandWeeks(brands, dates, layers.ours)
   return React.useMemo(() => {
     const items = new Map<string, Item[]>()
     const shared = new Map<string, CalendarEvent[]>()

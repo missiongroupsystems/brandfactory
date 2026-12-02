@@ -122,15 +122,17 @@ export const missionOf = (s: Sources, id: string) => s.mission.find((m) => m.id 
 /**
  * The weeks with a brand's Mission events on the "Our events" row and its Google events on their
  * own, each cut to its week. A Mission event that a Google event copies is marked `alsoGoogle`;
- * the copy does not show. The weeks' own Mission and Google events give way to these.
+ * the copy does not show, unless the Mission events are filtered out (`missionShown`). The weeks' own Mission and Google events give way to these.
  */
-export function withSources(weeks: Week[], sources: Sources): Week[] {
-  const { google, alsoInGoogle } = dedupe(sources.mission, sources.google)
+export function withSources(weeks: Week[], sources: Sources, missionShown = true): Week[] {
+  // With "Our events" filtered out, a Mission event's Google copy is the one left to show it.
+  const mission = missionShown ? sources.mission : []
+  const { google, alsoInGoogle } = dedupe(mission, sources.google)
   const colours = new Map(sources.calendars.map((c) => [c.id, c.colour]))
   return weeks.map((week) => {
     const monday = week.days[0]!.date
     const sunday = addDays(monday, 6)
-    const mission = ourEvents(sources.mission, monday).map((e) =>
+    const missions = ourEvents(mission, monday).map((e) =>
       e.eventId && alsoInGoogle.has(e.eventId) ? { ...e, alsoGoogle: true } : e,
     )
     const own = google
@@ -149,7 +151,7 @@ export function withSources(weeks: Week[], sources: Sources): Week[] {
         }
       })
     const kept = week.events.filter((e) => !e.eventId && e.layer !== 'google')
-    return { ...week, events: [...kept, ...mission, ...own] }
+    return { ...week, events: [...kept, ...missions, ...own] }
   })
 }
 

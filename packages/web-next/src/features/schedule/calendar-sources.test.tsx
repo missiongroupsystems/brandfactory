@@ -119,6 +119,11 @@ describe('withSources', () => {
     ])
   })
 
+  it('with Our events filtered out, a Mission event’s Google copy shows in its place', () => {
+    const [a] = withSources([week('2026-10-05')], sources(), false)
+    expect(a!.events.map((e) => e.text)).toEqual(['Wine Pairing Night · 19:35', 'Wine trip'])
+  })
+
   it('replaces the weeks’ own Mission and Google events, and keeps the others', () => {
     const w = {
       ...week('2026-10-05'),
