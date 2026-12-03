@@ -187,7 +187,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   `influencer.brand_unlink`. `tests/influencers.json`: one new case.
 - **Web.** Routes `POST /roster/{id}/brands` and `DELETE /roster/{id}/brands/{brand}`;
   `linkBrand` and `unlinkBrand` in the roster store (a refusal reloads the roster; a remove
-  reloads it once the core answers); the read of one person refreshes `keptBrands`.
+  reloads it once the core answers); the read of one person refreshes `keptBrands`. A brand's menu row and remove badge wait while its link or unlink is on its way, so a second press cannot cross the first.
 - **Panel.** `creator-panel.tsx`, one look of cards (the owner's pick of three: look C's cards
   with look B's brand row; `?look=` and the other looks are gone): the head card (picture, name,
   handle and the key numbers), then the Brands card (logo tiles with names; "Add" in its title row
@@ -198,7 +198,8 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Release.** `release` 1.34.0, then `deploy`.
 - **Checks.** Playwright on static data at 1440 × 900 and iPhone 15, each of the three looks,
   then the pick at 1440 × 900: at rest, the menu open, after an add, the remove on hover, after a
-  remove, a creator with no brands. Gate: typecheck, lint, format:check and the build pass; 2326 tests by count: 1978 pass, 348 skipped without a Postgres server (two connect tests that timed out under machine load pass alone).
+  remove, a creator with no brands. Gate: typecheck, lint, format:check and the build pass; 2326 tests by count: 1978 pass, 348 skipped without a Postgres server (two connect tests that timed out under machine load pass alone). After the merge with main: web-next 1135 and the pack tests 324 pass (320 skipped), with typecheck, lint and format:check.
+
 ## 2.87.0 — 2026-12-02
 
 - **Why.** The owner asked for the team's Google Calendar events on the calendar, coloured so

@@ -39,6 +39,7 @@ import {
   editPerson,
   linkBrand,
   unlinkBrand,
+  useBrandOnWay,
   useEngagements,
   useNotes,
   useOrgOf,
@@ -236,6 +237,7 @@ function BrandAdd({
   const root = React.useRef<HTMLDivElement>(null)
   const menu = React.useRef<HTMLDivElement>(null)
   const close = React.useCallback(() => setOpen(false), [])
+  const onWay = useBrandOnWay()
   useMenu(open, close, root)
   // A menu with no rows takes the focus itself, so its Escape closes only the menu.
   React.useEffect(() => {
@@ -281,17 +283,20 @@ function BrandAdd({
           {brands.map((b) => {
             const on = person.brands.includes(b.id)
             const locked = on && kept.has(b.id)
+            // A press waits until the last one on this brand has its answer.
+            const waiting = onWay(person.id, b.id)
             return (
               <button
                 key={b.id}
                 type="button"
                 role="menuitemcheckbox"
                 aria-checked={on}
-                aria-disabled={locked || undefined}
+                aria-disabled={locked || waiting || undefined}
+                aria-busy={waiting || undefined}
                 tabIndex={-1}
                 title={locked ? KEPT_HINT : undefined}
                 onClick={() => {
-                  if (locked) return
+                  if (locked || waiting) return
                   if (on) unlinkBrand(person.id, b.id)
                   else linkBrand(person.id, b.id)
                 }}

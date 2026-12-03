@@ -81,7 +81,8 @@ const ana = (brands: string[], keptBrands: string[] = []) => ({
   categories: [],
 })
 
-type Answer = { status?: number; body: unknown }
+/** `wait`: the answer comes only once it settles, so a test can hold a request on its way. */
+type Answer = { status?: number; body: unknown; wait?: Promise<void> }
 /** The roster the core answers now, and the answers to the link moves. */
 let roster: unknown[] = []
 let answers: Record<string, Answer> = {}
@@ -99,6 +100,7 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   }
   const answer = answers[op] ?? (op in fixed ? { body: fixed[op] } : undefined)
   if (!answer) throw new Error(`unexpected request ${url}`)
+  await answer.wait
   return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 })
 })
 
@@ -188,6 +190,38 @@ describe('a creator’s brands on the core', { timeout: 20_000 }, () => {
     fireEvent.click(kept)
     await new Promise((r) => setTimeout(r, 0))
     expect(linkCalls()).toEqual([])
+  })
+
+  it('waits on a brand while its link is on its way: a second press sends nothing', async () => {
+    roster = [ana([])]
+    const panel = await openAna()
+    let answer = () => {}
+    const wait = new Promise<void>((r) => (answer = r))
+    answers['influencer.brand_link'] = { body: { id: ID, brands: ['temper'] }, wait }
+    answers['influencer.brand_unlink'] = { body: { id: ID, brands: [] } }
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    const temper = () => screen.getByRole('menuitemcheckbox', { name: 'Temper' })
+    fireEvent.click(temper())
+    await waitFor(() => expect(linkCalls()).toHaveLength(1))
+    expect(temper()).toHaveAttribute('aria-checked', 'true')
+    expect(temper()).toHaveAttribute('aria-disabled', 'true')
+    // A second press, in the menu or on the remove badge, sends no unlink behind the link.
+    fireEvent.click(temper())
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove Temper' }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(linkCalls()).toHaveLength(1)
+    expect(temper()).toHaveAttribute('aria-checked', 'true')
+    // The answer comes: the brand can be pressed again.
+    roster = [ana(['temper'])]
+    await act(async () => answer())
+    await waitFor(() => expect(temper()).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(temper())
+    await waitFor(() =>
+      expect(linkCalls().at(-1)).toEqual({
+        op: 'influencer.brand_unlink',
+        body: { id: ID, brand: 'temper' },
+      }),
+    )
   })
 
   it('shows what the core keeps after it refuses a link', async () => {

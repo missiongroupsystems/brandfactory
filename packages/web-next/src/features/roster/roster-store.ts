@@ -11,7 +11,16 @@ import {
   type RosterAccount,
   type RosterPerson,
 } from '@/data/roster'
-import { CORE_URL, currentBrand, onAccount, push, remote, request, settled } from '@/lib/remote'
+import {
+  CORE_URL,
+  currentBrand,
+  onAccount,
+  push,
+  remote,
+  request,
+  sent,
+  settled,
+} from '@/lib/remote'
 
 import { hiddenKey } from './model'
 
@@ -220,13 +229,56 @@ export function dropTag(id: string, tag: string) {
   sendTags(id, () => request('DELETE', `/roster/${id}/tags/${encodeURIComponent(tag)}`))
 }
 
+/** Each person's brand links and unlinks on their way, as `brandKey` spells them. */
+let brandsOnWay: ReadonlySet<string> = new Set()
+const brandKey = (id: string, brand: string) => `${id} ${brand}`
+const brandsOnWaySnapshot = () => brandsOnWay
+
+/** Whether a link or unlink of this brand is on its way for the person: its control waits. */
+export function useBrandOnWay(): (id: string, brand: string) => boolean {
+  const onWay = React.useSyncExternalStore(subscribe, brandsOnWaySnapshot, brandsOnWaySnapshot)
+  return React.useCallback((id, brand) => onWay.has(brandKey(id, brand)), [onWay])
+}
+
+/**
+ * Sends a brand's link or unlink. A second press on the same brand while the first is on its way
+ * does nothing, so the requests cannot cross and leave the screen apart from the core.
+ */
+function sendBrand(id: string, brand: string, apply: () => void, make: () => Promise<unknown>) {
+  // The demo sends nothing, so nothing is on its way.
+  if (!remote) return apply()
+  const key = brandKey(id, brand)
+  if (brandsOnWay.has(key)) return
+  brandsOnWay = new Set(brandsOnWay).add(key)
+  apply()
+  // `sent` answers once the request has its answer, or at once when it sends nothing.
+  void sent(currentBrand(), async () => {
+    try {
+      await make()
+    } catch (err) {
+      void loadRoster()
+      throw err
+    }
+  }).finally(() => {
+    const next = new Set(brandsOnWay)
+    next.delete(key)
+    brandsOnWay = next
+    emit()
+  })
+}
+
 /**
  * Links a person to a brand of their company (`influencer.brand_link`); one they have is not
  * added twice. A refusal (a brand of another company) loads the roster again.
  */
 export function linkBrand(id: string, brand: string) {
-  change(id, (p) => (p.brands.includes(brand) ? p : { ...p, brands: [...p.brands, brand] }))
-  send(() => request('POST', `/roster/${id}/brands`, { brand }))
+  sendBrand(
+    id,
+    brand,
+    () =>
+      change(id, (p) => (p.brands.includes(brand) ? p : { ...p, brands: [...p.brands, brand] })),
+    () => request('POST', `/roster/${id}/brands`, { brand }),
+  )
 }
 
 /**
@@ -235,11 +287,15 @@ export function linkBrand(id: string, brand: string) {
  * roster loads again once the core has answered, so the screen shows what it keeps.
  */
 export function unlinkBrand(id: string, brand: string) {
-  change(id, (p) => ({ ...p, brands: p.brands.filter((b) => b !== brand) }))
-  send(async () => {
-    await request('DELETE', `/roster/${id}/brands/${encodeURIComponent(brand)}`)
-    void loadRoster()
-  })
+  sendBrand(
+    id,
+    brand,
+    () => change(id, (p) => ({ ...p, brands: p.brands.filter((b) => b !== brand) })),
+    async () => {
+      await request('DELETE', `/roster/${id}/brands/${encodeURIComponent(brand)}`)
+      void loadRoster()
+    },
+  )
 }
 
 /** Each person's tag changes on their way. */
