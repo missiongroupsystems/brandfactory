@@ -84,10 +84,10 @@ describe('Review replies on the Brand page', () => {
     // A placeholder reads in its own quiet tint.
     expect(s.getAllByText('{Name}').length).toBeGreaterThan(0)
     fireEvent.click(s.getByRole('button', { name: 'Edit' }))
-    fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
+    fireEvent.change(s.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'Seating time' },
     })
-    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save template' }))
     await settle()
     expect(s.getByRole('button', { name: 'Seating time' })).toBeInTheDocument()
     expect(s.queryByRole('button', { name: 'Dining limit' })).not.toBeInTheDocument()
@@ -99,10 +99,10 @@ describe('Review replies on the Brand page', () => {
     fireEvent.change(s.getByRole('textbox', { name: 'Tone' }), { target: { value: 'Warm.' } })
     fireEvent.click(s.getByRole('button', { name: 'Food quality' }))
     fireEvent.click(s.getByRole('button', { name: 'Edit' }))
-    fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
+    fireEvent.change(s.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'The food' },
     })
-    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save template' }))
     await settle()
     expect(s.getByRole('button', { name: 'The food' })).toBeInTheDocument()
     // The tone waits under its item, with its words, and saves on top of the template.
@@ -118,15 +118,15 @@ describe('Review replies on the Brand page', () => {
   it('a new template joins its sentiment in the index', async () => {
     const s = open()
     fireEvent.click(s.getByRole('button', { name: 'Food quality' }))
-    expect(s.getByText(/We take great care of the quality of food/)).toBeInTheDocument()
-    fireEvent.click(s.getByRole('button', { name: '+ New template' }))
-    fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
+    expect(s.getByRole('heading', { name: 'Food quality' })).toBeInTheDocument()
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    fireEvent.change(s.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'Birthday cake' },
     })
-    fireEvent.change(s.getByRole('textbox', { name: 'Template' }), {
+    fireEvent.change(s.getByRole('textbox', { name: 'Template text' }), {
       target: { value: 'Thank you, {Name}, for celebrating with us.' },
     })
-    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save template' }))
     await settle()
     expect(s.getByRole('button', { name: 'Birthday cake' })).toBeInTheDocument()
   })
@@ -135,11 +135,13 @@ describe('Review replies on the Brand page', () => {
 describe('Review replies when the guide changes under it', () => {
   it('will not save a new template with no name and no words', async () => {
     const s = open()
-    fireEvent.click(s.getByRole('button', { name: '+ New template' }))
-    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save template' }))
     await settle()
-    // Still open: the save would have dropped it and shown nothing.
-    expect(s.getByRole('textbox', { name: 'Template name' })).toBeInTheDocument()
+    // Still open, and each missing part says so under its field.
+    expect(s.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-invalid', 'true')
+    expect(s.getByText('Give the template a name.')).toBeInTheDocument()
+    expect(s.getByText('Write the words of the reply.')).toBeInTheDocument()
     expect(s.queryByText('v2')).not.toBeInTheDocument()
   })
 
@@ -193,9 +195,8 @@ describe('the guide’s rules on the page', () => {
         (f) => f.value,
       )
     expect(hints()).toContain('No written review; 4–5 stars')
-    fireEvent.change(s.getAllByRole('combobox', { name: 'From stars' })[0]!, {
-      target: { value: '5' },
-    })
+    fireEvent.click(s.getByRole('button', { name: /^From stars/ }))
+    fireEvent.click(s.getByRole('menuitemradio', { name: '5 ★' }))
     expect(hints()).toContain('No written review; 5 stars')
     expect(hints()).not.toContain('No written review; 4–5 stars')
   })

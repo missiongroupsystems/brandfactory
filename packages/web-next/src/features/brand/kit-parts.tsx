@@ -12,6 +12,20 @@ export const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 upp
 export const QUIET =
   'flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] text-ink-3 transition-colors hover:bg-surface hover:text-ink'
 
+/** A section's own heading: sans, sentence case, in ink, read at a glance. */
+export const HEADING = 'text-[21px] leading-[1.25] font-semibold tracking-[-0.015em] text-ink'
+
+/** The one action beside a section's heading (Edit, Upload): a clear button, not a grey word. */
+export const ACTION =
+  'bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink'
+
+/** The anchor of a section, for the page's own nav: "Review replies" is `#review-replies`. */
+export const sectionId = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+/** Every section sits under the sticky header when the nav scrolls to it. */
+export const SECTION =
+  'flex scroll-mt-[calc(var(--header)+16px)] flex-col gap-6 border-t border-line pt-10 pb-12'
+
 export type Voice = BrandKit['voice']
 export type Colour = BrandKit['colours'][number]
 
@@ -25,9 +39,9 @@ export function Section({
   children: React.ReactNode
 }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-6 border-t border-line py-9">
-      <div className="-my-1.5 flex h-8 items-center justify-between">
-        <h2 className={EYEBROW}>{label}</h2>
+    <section id={sectionId(label)} aria-label={label} className={SECTION}>
+      <div className="flex min-h-8 items-center justify-between gap-4">
+        <h2 className={HEADING}>{label}</h2>
         {action}
       </div>
       {children}

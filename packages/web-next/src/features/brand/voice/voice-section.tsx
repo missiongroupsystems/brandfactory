@@ -8,7 +8,7 @@ import { useBrand } from '@/features/schedule/posts-store'
 import { demoOf } from '@/lib/remote'
 
 import { useBrandKit } from '../brand-store'
-import { EYEBROW, QUIET, Section, type Voice, VoiceView } from '../kit-parts'
+import { ACTION, EYEBROW, Section, type Voice, VoiceView } from '../kit-parts'
 import { voiceEdited } from '../model'
 import { LinesField, SummaryField, useTakeover, WordsField } from './editor'
 import { changesBetween, SAMPLES, type SampleKind } from './preview'
@@ -49,7 +49,7 @@ export function VoiceSection() {
           type="button"
           aria-label="Edit voice"
           onClick={() => setFlow({ base: voice, from: voice, next: n + 1 })}
-          className={`${QUIET} -mr-3`}
+          className={ACTION}
         >
           Edit
         </button>

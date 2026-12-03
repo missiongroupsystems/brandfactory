@@ -11,6 +11,7 @@ import { remote, report, upload as uploadFile } from '@/lib/remote'
 import { mediaItem } from '@/lib/remote-days'
 
 import { BrandLogo } from './brand-logo'
+import { SectionNav } from './brand-nav'
 import {
   addLogos,
   attachFile,
@@ -25,7 +26,7 @@ import {
   useBrandKit,
 } from './brand-store'
 import { ColoursEditable } from './kit-colours'
-import { EYEBROW, QUIET, Section } from './kit-parts'
+import { ACTION, HEADING, Section, SECTION, sectionId } from './kit-parts'
 import { removed, renamed, replaced, uploaded } from './model'
 import { storable } from './raster'
 import { RepliesSection } from './replies/replies-section'
@@ -85,23 +86,31 @@ export function BrandPage() {
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
-      <main
-        key={brand.id}
-        className="bb-swap mx-auto flex w-full max-w-[760px] flex-col px-4 pb-24"
-      >
-        <div className="flex flex-col gap-4 pt-6 pb-10 max-md:pt-2 max-md:pb-8">
-          <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-            {brand.name}
-          </h1>
-          <LineField key={brand.id} />
-        </div>
+      {/* The content keeps the app's centred column; the nav sits in the left margin beside it. */}
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,760px)_minmax(0,1fr)] max-[800px]:grid-cols-1">
+        <aside className="hidden justify-end pr-14 xl:flex">
+          <div className="sticky top-[calc(var(--header)+40px)] w-[180px] self-start pt-6">
+            <SectionNav />
+          </div>
+        </aside>
+        <main
+          key={brand.id}
+          className="bb-swap col-start-2 flex w-full min-w-0 flex-col px-4 pb-24 max-[800px]:col-start-1"
+        >
+          <div className="flex flex-col gap-4 pt-6 pb-10 max-md:pt-2 max-md:pb-8">
+            <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
+              {brand.name}
+            </h1>
+            <LineField key={brand.id} />
+          </div>
 
-        <VoiceSection />
-        <RepliesSection />
-        <ColoursEditable />
-        <LogoSection />
-        <Files />
-      </main>
+          <VoiceSection />
+          <RepliesSection />
+          <ColoursEditable />
+          <LogoSection />
+          <Files />
+        </main>
+      </div>
     </div>
   )
 }
@@ -238,7 +247,7 @@ function LogoSection() {
             ref={uploadButton}
             type="button"
             onClick={() => input.current?.click()}
-            className={`${QUIET} -mr-3`}
+            className={ACTION}
           >
             Upload
           </button>
@@ -415,10 +424,10 @@ function Files() {
   }
 
   return (
-    <section aria-label="Files" className="flex flex-col gap-4 border-t border-line py-9">
-      <div className="flex items-center justify-between">
-        <h2 className={EYEBROW}>Files</h2>
-        <button type="button" onClick={() => upload.current?.click()} className={`${QUIET} -mr-3`}>
+    <section id={sectionId('Files')} aria-label="Files" className={SECTION}>
+      <div className="flex min-h-8 items-center justify-between gap-4">
+        <h2 className={HEADING}>Files</h2>
+        <button type="button" onClick={() => upload.current?.click()} className={ACTION}>
           Upload
         </button>
         <input

@@ -3,10 +3,10 @@
 import * as React from 'react'
 
 import { CloseIcon } from '@/components/icons'
-import type { OutletEmail, ReplyCase, ReviewGuide, Sentiment } from '@/data/review-guides'
+import type { OutletEmail, ReplyCase, ReviewGuide } from '@/data/review-guides'
 
 import { EYEBROW } from '../kit-parts'
-import { emailOk, MAX_TEMPLATE, SENTIMENTS, whenOf } from './guide-store'
+import { emailOk, SENTIMENTS, whenOf } from './guide-store'
 
 /**
  * The pieces of "Review replies": a template's words with its placeholders marked, the fields,
@@ -17,14 +17,17 @@ import { emailOk, MAX_TEMPLATE, SENTIMENTS, whenOf } from './guide-store'
 
 const PLACEHOLDER = /(\[[^[\]\n]{1,120}\]|\{[^{}\n]{1,60}\})/g
 
-/** A template's words; each placeholder ("[dish names]", "{Name}") in a quiet tint. */
-function TemplateText({ text, className = '' }: { text: string; className?: string }) {
+/** A template's words; each placeholder ("[dish names]", "{Name}") a quiet chip. Paragraphs stay. */
+export function TemplateText({ text, className = '' }: { text: string; className?: string }) {
   const parts = text.split(PLACEHOLDER)
   return (
-    <p className={`whitespace-pre-line text-[15px] leading-[1.6] text-ink-2 ${className}`}>
+    <p className={`text-[16px] leading-[1.6] whitespace-pre-line text-ink ${className}`}>
       {parts.map((p, i) =>
         i % 2 === 1 ? (
-          <span key={i} className="rounded-[4px] bg-surface px-[3px] text-ink-3">
+          <span
+            key={i}
+            className="rounded-[6px] bg-surface px-1 py-px text-[0.9em] text-ink-3 [box-decoration-break:clone]"
+          >
             {p}
           </span>
         ) : (
@@ -34,6 +37,39 @@ function TemplateText({ text, className = '' }: { text: string; className?: stri
     </p>
   )
 }
+
+/** What the insert chips offer when a guide holds no placeholders of its own. */
+const USUAL_PLACEHOLDERS = ['[Name]', '[relevant outlet email]', '[specific issue]', '[dish names]']
+
+/**
+ * The placeholders a new template can insert with one press: the guide's own, the reviewer's
+ * name first, then the most used, at most `max`.
+ */
+export function knownPlaceholders(cases: ReplyCase[], max = 5): string[] {
+  const count = new Map<string, number>()
+  for (const c of cases) {
+    for (const p of c.text.match(PLACEHOLDER) ?? []) {
+      // A placeholder written as a whole instruction is not one to insert.
+      if (p.length > 28) continue
+      count.set(p, (count.get(p) ?? 0) + 1)
+    }
+  }
+  const named = (p: string) => /^[[{]name[\]}]$/i.test(p)
+  const ranked = [...count.entries()]
+    .sort((a, b) => Number(named(b[0])) - Number(named(a[0])) || b[1] - a[1])
+    .map(([p]) => p)
+  return (ranked.length > 0 ? ranked : USUAL_PLACEHOLDERS).slice(0, max)
+}
+
+/** True for a template whose name or words hold the search, in any case. */
+export function matches(c: ReplyCase, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  return c.label.toLowerCase().includes(q) || c.text.toLowerCase().includes(q)
+}
+
+/** A template's words on one line, for its row in the list. */
+export const previewOf = (c: ReplyCase) => c.text.replace(/\s+/g, ' ').trim()
 
 export function ToneView({ tone }: { tone: string }) {
   if (!tone) return null
@@ -91,11 +127,8 @@ export function bySentiment(cases: ReplyCase[]) {
 export function CaseView({ c }: { c: ReplyCase }) {
   const when = whenOf(c)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <h4 className="text-[14.5px] font-medium text-ink">{c.label}</h4>
-        {when && <span className="text-[12.5px] text-ink-4">{when}</span>}
-      </div>
+    <div className="flex flex-col gap-4">
+      {when && <p className="-mt-2 text-[13px] text-ink-4">{when}</p>}
       <TemplateText text={c.text} />
     </div>
   )
@@ -294,122 +327,6 @@ export function EmailsFields({
       >
         + Add an outlet
       </button>
-    </div>
-  )
-}
-
-/** Stars as a short list, for a template a rating with no words takes. */
-function StarsSelect({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number
-  onChange: (n: number) => void
-}) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="h-8 rounded-full bg-surface px-2.5 text-[12.5px] text-ink-2 outline-none"
-    >
-      {[1, 2, 3, 4, 5].map((n) => (
-        <option key={n} value={n}>
-          {n}★
-        </option>
-      ))}
-    </select>
-  )
-}
-
-/** One template's fields: its name, when it applies, its words, and the no-words rule. */
-export function CaseFields({
-  c,
-  onChange,
-  sentiment = false,
-}: {
-  c: ReplyCase
-  onChange: (c: ReplyCase) => void
-  /** Offer the sentiment too, so a template can move to another group. */
-  sentiment?: boolean
-}) {
-  const set = (next: Partial<ReplyCase>) => {
-    const after = { ...c, ...next }
-    const madeHint = whenOf({ ...c, when: '' })
-    // The hint the rule wrote for itself follows the rule; the team's own words stay.
-    if (('noText' in next || 'minStars' in next || 'maxStars' in next) && c.when === madeHint) {
-      after.when = whenOf({ ...after, when: '' })
-    }
-    onChange(after)
-  }
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <Field
-          label="Template name"
-          maxLength={120}
-          value={c.label}
-          placeholder="Name, e.g. Compliments on food"
-          onChange={(v) => set({ label: v })}
-        />
-        {sentiment && (
-          <select
-            aria-label="Sentiment"
-            value={c.sentiment}
-            onChange={(e) => set({ sentiment: e.target.value as Sentiment })}
-            className="h-[42px] shrink-0 rounded-[12px] border border-line bg-page px-3 text-[14px] text-ink-2 outline-none"
-          >
-            {SENTIMENTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      <Area
-        label="Template"
-        maxLength={MAX_TEMPLATE}
-        value={c.text}
-        rows={3}
-        placeholder="Thank you, [Name]! …"
-        onChange={(v) => set({ text: v })}
-      />
-      <Field
-        label="Applies when"
-        value={c.when}
-        placeholder="Applies when (optional)"
-        onChange={(v) => set({ when: v })}
-      />
-      <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-3">
-        <label className="flex h-8 items-center gap-2 pr-1">
-          <input
-            type="checkbox"
-            checked={c.noText}
-            onChange={(e) => set({ noText: e.target.checked })}
-            className="size-3.5 accent-[var(--ink)]"
-          />
-          For a rating with no words
-        </label>
-        {c.noText && (
-          <>
-            <StarsSelect
-              label="From stars"
-              value={c.minStars}
-              onChange={(n) => set({ minStars: n })}
-            />
-            <span>to</span>
-            <StarsSelect
-              label="To stars"
-              value={c.maxStars}
-              onChange={(n) => set({ maxStars: n })}
-            />
-            <span className="text-ink-4">· the name and the email filled in</span>
-          </>
-        )}
-      </div>
     </div>
   )
 }

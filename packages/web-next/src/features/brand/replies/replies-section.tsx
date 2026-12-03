@@ -2,11 +2,15 @@
 
 import * as React from 'react'
 
-import type { ReplyCase, ReviewGuide } from '@/data/review-guides'
+import { Fold } from '@/components/controls'
+import { ChevronIcon, CloseIcon, PlusIcon, SearchIcon } from '@/components/icons'
+import type { ReplyCase, ReviewGuide, Sentiment } from '@/data/review-guides'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
-import { EYEBROW, QUIET, SavedWhisper, Section } from '../kit-parts'
+import { useLook } from '../brand-nav'
+import { ACTION, SavedWhisper, Section } from '../kit-parts'
+import { Dropdown } from './dropdown'
 import {
   BLANK_GUIDE,
   guideState,
@@ -18,37 +22,63 @@ import {
   type GuideState,
 } from './guide-store'
 import {
-  ADD,
   Area,
-  bySentiment,
-  CaseFields,
   CaseView,
   ContactsView,
   EmailsFields,
+  knownPlaceholders,
+  matches,
   PairsFields,
   PairsView,
+  previewOf,
   SaveBar,
   ToneView,
 } from './replies-parts'
+import { TemplateForm } from './template-form'
 
 /** What the right column shows: 'basics' (the tone and contact), or one template by id. */
 type Item = string
 
+type Filter = 'all' | Sentiment
+
+const SUBHEAD = 'text-[14px] font-semibold text-ink'
+
+const sentimentLabel = (s: Sentiment) => SENTIMENTS.find((x) => x.value === s)!.label
+
 /**
  * "Review replies": the brand's own guide for its replies to Google reviews (its tone, the ways to
  * adopt and to avoid, the contact emails and one template per kind of review), which the AI drafts
- * on the Reviews page follow. An index: the templates' names on the left, under their sentiment,
- * as a book's contents; the one picked on the right, in full, with Edit in place. "Tone and
- * contact" leads the list.
+ * on the Reviews page follow. On the left, a search over the templates' names and words, "New",
+ * and the list: "Tone and contact" first, then the templates, each a name and a line of its words.
+ * Look A folds them by sentiment; look B filters one flat list by a sentiment menu. On the right,
+ * the one picked, in full, with Edit; a new template opens its form there.
  */
 export function RepliesSection() {
   const { brand } = useBrand()
+  const look = useLook()
   const edit = useGuideEdit(brand.id)
   const guide = edit.guide ?? BLANK_GUIDE
   const [picked, setPick] = React.useState<Item>('basics')
   const [draftCase, setDraftCase] = React.useState<ReplyCase | null>(null)
   // The version the template edit opened on: its save builds on that one.
   const [caseOn, setCaseOn] = React.useState<number | null>(null)
+  const [query, setQuery] = React.useState('')
+  // Look A: the sentiments folded shut. Look B: the sentiment the list shows.
+  const [shut, setShut] = React.useState<ReadonlySet<Sentiment>>(new Set())
+  const [filter, setFilter] = React.useState<Filter>('all')
+  const list = React.useRef<HTMLDivElement>(null)
+  const top = React.useRef<HTMLDivElement>(null)
+  // After a long form closes, the page may sit below the section: it comes back to its top.
+  const keepInView = () => {
+    const el = top.current?.closest('section')
+    if (!el) return
+    const header = Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--header'),
+    )
+    if (el.getBoundingClientRect().top >= (header || 0)) return
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+  }
   const editCase = (c: ReplyCase) => {
     setCaseOn(edit.n)
     setDraftCase(c)
@@ -56,20 +86,39 @@ export function RepliesSection() {
   const found = guide.cases.find((c) => c.id === picked)
   // A template that is gone (deleted elsewhere, or by a save) shows the tone and contact again.
   const pick = found || draftCase ? picked : 'basics'
-  const fresh = draftCase && !guide.cases.some((c) => c.id === draftCase.id)
+  const fresh = Boolean(draftCase && !guide.cases.some((c) => c.id === draftCase.id))
+  const placeholders = React.useMemo(() => knownPlaceholders(guide.cases), [guide.cases])
 
-  // A move in the index keeps an open edit of the tone and contact: it waits under its item.
+  // The item picked stays in view in the list, after a save as after a press. Only the list
+  // scrolls: the page stays where the person is.
+  React.useEffect(() => {
+    const box = list.current
+    const row = box?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (!box || !row) return
+    const top = row.offsetTop - box.offsetTop
+    if (top < box.scrollTop) box.scrollTop = top
+    else if (top + row.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = top + row.offsetHeight - box.clientHeight
+  }, [pick])
+
+  // A move in the list keeps an open edit of the tone and contact: it waits under its item.
   function choose(p: Item) {
     setPick(p)
     setDraftCase(null)
   }
 
+  /** Shows a template in the list, whatever the search, the folds or the filter hid. */
+  function reveal(c: ReplyCase) {
+    setShut((s) => {
+      const next = new Set(s)
+      next.delete(c.sentiment)
+      return next
+    })
+    setFilter((f) => (f === 'all' || f === c.sentiment ? f : 'all'))
+    if (!matches(c, query)) setQuery('')
+  }
+
   async function saveCase(c: ReplyCase | null, id: string) {
-    // A template with no name and no words would be dropped by the save: say so, keep it open.
-    if (c && !c.label.trim() && !c.text.trim()) {
-      report('A template needs a name and its words.')
-      return
-    }
     const next: ReviewGuide = {
       ...guide,
       cases:
@@ -82,87 +131,119 @@ export function RepliesSection() {
     if (await edit.save(next, caseOn)) {
       setDraftCase(null)
       setPick(c === null ? 'basics' : id)
+      if (c) reveal(c)
+      requestAnimationFrame(keepInView)
     }
   }
 
   function addNew() {
-    const c = newCase(guide, 'positive')
+    const c = newCase(guide, look === 'b' && filter !== 'all' ? filter : 'positive')
     setPick(c.id)
     editCase(c)
   }
 
-  const item = (on: boolean) =>
-    `w-full rounded-[10px] px-3 py-1.5 text-left text-[13.5px] leading-snug transition-colors ${on ? 'bg-surface font-medium text-ink' : 'text-ink-3 hover:bg-surface-2 hover:text-ink'}`
+  const shown = guide.cases.filter((c) => matches(c, query))
+  const searching = query.trim() !== ''
 
   return (
     <Section label="Review replies">
-      <div className="grid grid-cols-[220px_1fr] items-start gap-8 max-md:grid-cols-1 max-md:gap-6">
-        {/* A phone has no room for the index beside the item: one picker above it instead. */}
-        <div className="flex items-center gap-2 md:hidden">
-          <select
-            aria-label="Pick a template"
-            value={pick}
-            onChange={(e) => choose(e.target.value)}
-            className="h-[44px] min-w-0 flex-1 rounded-[12px] border border-line bg-page px-3 text-[15px] text-ink outline-none"
+      <div
+        ref={top}
+        className="grid scroll-mt-[calc(var(--header)+24px)] grid-cols-[264px_minmax(0,1fr)] items-start gap-10 max-md:grid-cols-1 max-md:gap-6"
+      >
+        <div className="flex flex-col gap-3 md:sticky md:top-[calc(var(--header)+24px)] md:max-h-[calc(100svh-var(--header)-48px)]">
+          <div className="flex items-center gap-2">
+            <SearchField value={query} onChange={setQuery} />
+            <button
+              type="button"
+              aria-label="New template"
+              aria-pressed={fresh || undefined}
+              onClick={addNew}
+              className="bb-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink pr-3.5 pl-3 text-[13px] font-medium text-page"
+            >
+              <PlusIcon size={12} />
+              New
+            </button>
+          </div>
+          {look === 'b' && (
+            <Dropdown
+              label="Sentiment"
+              prefix="Sentiment"
+              size="sm"
+              value={filter}
+              choices={[
+                { value: 'all', label: 'All', note: shown.length },
+                // A sentiment with no template is left out, unless it is the one in use.
+                ...SENTIMENTS.map((s) => ({
+                  value: s.value,
+                  label: s.label,
+                  note: shown.filter((c) => c.sentiment === s.value).length,
+                })).filter((s) => s.note > 0 || s.value === filter),
+              ]}
+              onChange={setFilter}
+            />
+          )}
+          <div
+            ref={list}
+            role="navigation"
+            aria-label="Templates"
+            className="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1 pb-2 max-md:max-h-[380px]"
           >
-            <option value="basics">Tone and contact</option>
-            {bySentiment(guide.cases).map((g) => (
-              <optgroup key={g.value} label={g.label}>
-                {g.cases.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-            {draftCase && fresh && <option value={draftCase.id}>New template</option>}
-          </select>
-          <button
-            type="button"
-            onClick={addNew}
-            className="h-[44px] shrink-0 rounded-full px-3 text-[14px] text-ink-2 transition-colors hover:text-ink"
-          >
-            + New
-          </button>
+            {!searching && (
+              <Row
+                label="Tone and contact"
+                line="The tone, the words to use, the emails"
+                on={pick === 'basics'}
+                onPick={() => choose('basics')}
+              />
+            )}
+            {shown.length === 0 ? (
+              searching ? (
+                <div className="flex flex-col items-start gap-2 px-3 py-6">
+                  <p className="text-[14px] text-ink-2">No template matches “{query.trim()}”.</p>
+                  <button
+                    type="button"
+                    onClick={() => setQuery('')}
+                    className="-ml-2 h-8 rounded-full px-2 text-[13px] text-ink-3 underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
+                  >
+                    Clear search
+                  </button>
+                </div>
+              ) : null
+            ) : look === 'a' ? (
+              <Groups
+                cases={shown}
+                searching={searching}
+                shut={shut}
+                onToggle={(s) =>
+                  setShut((before) => {
+                    const next = new Set(before)
+                    if (next.has(s)) next.delete(s)
+                    else next.add(s)
+                    return next
+                  })
+                }
+                pick={pick}
+                onPick={choose}
+              />
+            ) : (
+              <Flat
+                cases={shown.filter((c) => filter === 'all' || c.sentiment === filter)}
+                filter={filter}
+                pick={pick}
+                onPick={choose}
+              />
+            )}
+          </div>
         </div>
-        <nav
-          aria-label="Templates"
-          className="flex flex-col gap-4 max-md:hidden md:sticky md:top-[calc(var(--header)+24px)]"
-        >
-          <button
-            type="button"
-            aria-current={pick === 'basics' || undefined}
-            onClick={() => choose('basics')}
-            className={item(pick === 'basics')}
-          >
-            Tone and contact
-          </button>
-          {bySentiment(guide.cases).map((g) => (
-            <div key={g.value} className="flex flex-col gap-0.5">
-              <h3 className={`${EYEBROW} px-3 pb-1`}>{g.label}</h3>
-              {g.cases.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  title={c.label}
-                  aria-current={pick === c.id || undefined}
-                  onClick={() => choose(c.id)}
-                  className={item(pick === c.id)}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-          ))}
-          <button type="button" className={`${ADD} ml-0`} onClick={addNew}>
-            + New template
-          </button>
-        </nav>
 
         <div className="flex min-w-0 flex-col gap-6">
           {pick === 'basics' ? (
             edit.draft ? (
               <div className="flex flex-col gap-6">
+                <h3 className="text-[19px] leading-tight font-semibold tracking-[-0.01em]">
+                  Tone and contact
+                </h3>
                 <Area
                   label="Tone"
                   maxLength={2000}
@@ -172,14 +253,14 @@ export function RepliesSection() {
                   onChange={(v) => edit.setDraft((g) => ({ ...g, tone: v }))}
                 />
                 <div className="flex flex-col gap-3">
-                  <h3 className={EYEBROW}>Adopt and avoid</h3>
+                  <h4 className={SUBHEAD}>Adopt and avoid</h4>
                   <PairsFields
                     pairs={edit.draft.pairs}
                     onChange={(pairs) => edit.setDraft((g) => ({ ...g, pairs }))}
                   />
                 </div>
                 <div className="flex flex-col gap-3">
-                  <h3 className={EYEBROW}>Contact</h3>
+                  <h4 className={SUBHEAD}>Contact</h4>
                   <EmailsFields
                     email={edit.draft.email}
                     emails={edit.draft.emails}
@@ -203,41 +284,32 @@ export function RepliesSection() {
                 <ToneView tone={guide.tone} />
                 <PairsView pairs={guide.pairs} />
                 <div className="flex flex-col gap-3">
-                  <h3 className={EYEBROW}>Contact</h3>
+                  <h4 className={SUBHEAD}>Contact</h4>
                   <ContactsView guide={guide} />
                 </div>
               </div>
             )
           ) : draftCase ? (
-            <div className="flex flex-col gap-4">
-              <CaseFields c={draftCase} sentiment onChange={setDraftCase} />
-              <div className="flex items-center">
-                {!fresh && (
-                  <button
-                    type="button"
-                    onClick={() => void saveCase(null, draftCase.id)}
-                    className="h-8 text-[13px] text-ink-4 transition-colors hover:text-fail-ink"
-                  >
-                    Delete template
-                  </button>
-                )}
-                <div className="ml-auto">
-                  <SaveBar
-                    saving={edit.saving}
-                    onSave={() => void saveCase(draftCase, draftCase.id)}
-                    onCancel={() => {
-                      setDraftCase(null)
-                      if (fresh) setPick('basics')
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
+            <TemplateForm
+              key={draftCase.id}
+              c={draftCase}
+              fresh={fresh}
+              placeholders={placeholders}
+              saving={edit.saving}
+              onChange={setDraftCase}
+              onSave={() => void saveCase(draftCase, draftCase.id)}
+              onCancel={() => {
+                setDraftCase(null)
+                if (fresh) setPick('basics')
+                requestAnimationFrame(keepInView)
+              }}
+              onDelete={() => void saveCase(null, draftCase.id)}
+            />
           ) : found ? (
-            <div key={found.id} className="bb-rise flex flex-col gap-4">
+            <div key={found.id} className="bb-rise flex flex-col gap-5">
               <Head
-                title={SENTIMENTS.find((s) => s.value === found.sentiment)!.label}
-                eyebrow
+                kicker={`${sentimentLabel(found.sentiment)} review`}
+                title={found.label}
                 onEdit={() => editCase(found)}
               />
               <CaseView c={found} />
@@ -250,19 +322,191 @@ export function RepliesSection() {
   )
 }
 
+/** The search over the templates: it filters as the person types; Escape empties it. */
+function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const input = React.useRef<HTMLInputElement>(null)
+  return (
+    <label className="relative flex h-9 min-w-0 flex-1 items-center rounded-full bg-surface text-ink-4 transition-shadow focus-within:shadow-[0_0_0_1.5px_var(--line-strong)]">
+      <span className="pointer-events-none absolute left-3">
+        <SearchIcon size={13} />
+      </span>
+      <input
+        ref={input}
+        type="search"
+        aria-label="Search templates"
+        placeholder="Search templates"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && value) {
+            e.preventDefault()
+            e.stopPropagation()
+            onChange('')
+          }
+        }}
+        className="h-full w-full min-w-0 bg-transparent pr-8 pl-8 text-[13.5px] text-ink outline-none placeholder:text-ink-4 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            onChange('')
+            input.current?.focus()
+          }}
+          className="absolute right-1.5 flex size-6 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface-2 hover:text-ink"
+        >
+          <CloseIcon size={9} />
+        </button>
+      )}
+    </label>
+  )
+}
+
+/** One item of the list: its name in ink, and a line of its words under it. */
+function Row({
+  label,
+  line,
+  on,
+  onPick,
+}: {
+  label: string
+  line: string
+  on: boolean
+  onPick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-current={on || undefined}
+      onClick={onPick}
+      className={`flex w-full min-w-0 flex-col gap-0.5 rounded-[10px] px-3 py-2 text-left transition-colors ${on ? 'bg-surface' : 'hover:bg-surface-2'}`}
+    >
+      <span className={`truncate text-[14px] leading-snug text-ink ${on ? 'font-medium' : ''}`}>
+        {label}
+      </span>
+      <span className="truncate text-[12.5px] leading-snug text-ink-4">{line}</span>
+    </button>
+  )
+}
+
+/** Look A: the templates under their sentiment, each sentiment a group that folds. */
+function Groups({
+  cases,
+  searching,
+  shut,
+  onToggle,
+  pick,
+  onPick,
+}: {
+  cases: ReplyCase[]
+  searching: boolean
+  shut: ReadonlySet<Sentiment>
+  onToggle: (s: Sentiment) => void
+  pick: Item
+  onPick: (p: Item) => void
+}) {
+  return (
+    <>
+      {SENTIMENTS.map((s) => {
+        const mine = cases.filter((c) => c.sentiment === s.value)
+        if (mine.length === 0) return null
+        // A search shows every match: no group stays shut on one.
+        const open = searching || !shut.has(s.value)
+        return (
+          <div key={s.value} className="flex flex-col pt-2">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`${s.label}, ${mine.length} ${mine.length === 1 ? 'template' : 'templates'}`}
+              disabled={searching}
+              onClick={() => onToggle(s.value)}
+              className="flex h-8 items-center gap-2 rounded-[8px] px-3 text-left text-[13px] font-semibold text-ink-2 transition-colors hover:bg-surface-2 disabled:hover:bg-transparent"
+            >
+              <span
+                className="flex text-ink-4 transition-transform duration-[260ms]"
+                style={{ transform: open ? undefined : 'rotate(-90deg)' }}
+              >
+                <ChevronIcon size={10} />
+              </span>
+              <span className="flex-1">{s.label}</span>
+              <span className="font-mono text-[11px] font-normal text-ink-4 tabular-nums">
+                {mine.length}
+              </span>
+            </button>
+            <Fold open={open}>
+              <div className="flex flex-col gap-0.5 pt-0.5">
+                {mine.map((c) => (
+                  <Row
+                    key={c.id}
+                    label={c.label}
+                    line={previewOf(c)}
+                    on={pick === c.id}
+                    onPick={() => onPick(c.id)}
+                  />
+                ))}
+              </div>
+            </Fold>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+/** Look B: one flat list, already filtered by the sentiment menu. */
+function Flat({
+  cases,
+  filter,
+  pick,
+  onPick,
+}: {
+  cases: ReplyCase[]
+  filter: Filter
+  pick: Item
+  onPick: (p: Item) => void
+}) {
+  if (cases.length === 0) {
+    return <p className="px-3 py-6 text-[14px] text-ink-3">No templates for this sentiment.</p>
+  }
+  return (
+    <div className="flex flex-col gap-0.5 pt-1">
+      {cases.map((c) => (
+        <Row
+          key={c.id}
+          label={c.label}
+          // Under "All", each line says the sentiment first.
+          line={
+            filter === 'all' ? `${sentimentLabel(c.sentiment)} · ${previewOf(c)}` : previewOf(c)
+          }
+          on={pick === c.id}
+          onPick={() => onPick(c.id)}
+        />
+      ))}
+    </div>
+  )
+}
+
 function Head({
   title,
-  eyebrow = false,
+  kicker,
   onEdit,
 }: {
   title: string
-  eyebrow?: boolean
+  /** A short line above the title: "Positive review". */
+  kicker?: string
   onEdit: () => void
 }) {
   return (
-    <div className="-my-1.5 flex h-8 items-center justify-between">
-      <h3 className={eyebrow ? EYEBROW : 'text-[14.5px] font-medium'}>{title}</h3>
-      <button type="button" onClick={onEdit} className={`${QUIET} -mr-3`}>
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        {kicker && <p className="text-[13px] text-ink-4">{kicker}</p>}
+        <h3 className="text-[19px] leading-tight font-semibold tracking-[-0.01em] text-ink">
+          {title}
+        </h3>
+      </div>
+      <button type="button" onClick={onEdit} className={ACTION}>
         Edit
       </button>
     </div>
