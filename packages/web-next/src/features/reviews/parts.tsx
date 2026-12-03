@@ -9,6 +9,7 @@ import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
 import { draftsOn } from '@/features/connections/google'
+import { DoneButton } from '@/features/inbox/motion'
 import { remote, report } from '@/lib/remote'
 
 import {
@@ -35,6 +36,8 @@ export interface ReviewProps {
   /** All brands: the review carries its brand's coin and name. */
   all: boolean
   onPost: (text: string) => void
+  /** Just posted: the box holds its words and shows "Posted" a moment, before it moves on. */
+  confirm?: boolean
 }
 
 // ── Stars ────────────────────────────────────────────────────────────────────────────────────
@@ -253,7 +256,7 @@ export function PostedReply({
 /** The reply box's height before it grows with its words. */
 const ROWS = 4
 
-export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
+export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
   const [writing, setWriting] = React.useState(false)
   // A new draft rises in; the class comes off when its motion ends, so the next can play it again.
@@ -263,8 +266,9 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   // Post reply was pressed here: the posted reply takes the focus.
   const [posting, setPosting] = React.useState(false)
   React.useEffect(() => () => void job.current++, [])
-  if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} focus={posting} />
-  const text = draftOf(r, w)
+  const posted = statusOf(r, w) === 'posted'
+  if (posted && !confirm) return <PostedReply r={r} w={w} brand={brand} focus={posting} />
+  const text = posted ? (replyOf(r, w) ?? draftOf(r, w)) : draftOf(r, w)
   const empty = !text.trim()
   // On the core, AI drafts need the server's OpenRouter key; without one the team writes its own.
   const ai = remote ? draftsOn() : r.drafts.length > 0
@@ -331,13 +335,13 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
         ref={box}
         id={`reply-${r.id}`}
         value={text}
-        readOnly={writing || sending}
+        readOnly={writing || sending || confirm}
         aria-busy={writing || sending}
         onChange={(e) => editDraft(r.id, e.target.value)}
         onAnimationEnd={() => setRise(false)}
         placeholder={ai ? 'Write a reply, or let AI draft one' : 'Write a reply'}
         rows={ROWS}
-        className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
+        className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : confirm ? 'text-ink-2' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
         style={{ minHeight: ROWS * 22 + 18 }}
       />
       {/* Why the last Post reply did not post: a whole line, above Retry. */}
@@ -368,7 +372,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               <button
                 type="button"
                 title={`Written in ${brand.name}’s voice: ${voice}`}
-                disabled={writing || sending}
+                disabled={writing || sending || confirm}
                 onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
                 className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
               >
@@ -386,17 +390,18 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
                 Cancel
               </button>
             )}
-            <button
-              type="button"
+            <DoneButton
+              done={confirm && posted}
+              doneLabel="Posted"
               onClick={() => {
                 setPosting(true)
                 onPost(text)
               }}
-              disabled={writing || sending || empty}
-              className={`bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30 ${w?.editing && !sending ? '' : 'ml-auto'}`}
+              disabled={writing || sending || empty || confirm}
+              className={w?.editing && !sending ? '' : 'ml-auto'}
             >
               {sending ? 'Posting…' : failed ? 'Retry' : 'Post reply'}
-            </button>
+            </DoneButton>
           </>
         )}
       </div>

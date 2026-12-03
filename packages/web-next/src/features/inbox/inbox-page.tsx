@@ -1,7 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
@@ -13,68 +12,32 @@ import { PlatformLogo } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
 import type { Brand } from '@/data/brands'
-import { INBOX_BY_BRAND, type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
+import { type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
 import { useBrandKit } from '@/features/brand/brand-store'
-import { useConnections } from '@/features/connections/connections-store'
-import { NotAvailable } from '@/features/connections/not-available'
 import { counts } from '@/features/reviews/model'
 import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
-import { Reviews } from '@/features/reviews/reviews-page'
 import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
-import { demoOf, remote } from '@/lib/remote'
 
 import { Combined } from './combined'
+import { DoneButton } from './motion'
 
-import {
-  canHide,
-  clearNoise,
-  hideComment,
-  messagesOf,
-  peopleOf,
-  sendReply,
-  sendTo,
-  useInbox,
-  useWaiting,
-} from './inbox-store'
+import { sendTo, useWaiting } from './inbox-store'
 import { inboxUrl, viewOf, type InboxView } from './inbox-view'
-import {
-  ago,
-  conversation,
-  firstName,
-  firstNames,
-  nextAfter,
-  PLATFORM,
-  queue,
-  stamps,
-  whereFrom,
-  type InboxFilter,
-} from './model'
+import { conversation, firstName, firstNames, PLATFORM, stamps, whereFrom } from './model'
 
-import { PageHead } from './page-head'
 import { markAllRead, useUnread } from './seen-store'
 
-/** How long a replied row takes to tick, slide and fold away before it leaves the store. */
-export const LEAVE_MS = 620
 /** How long a picked direction takes to write its reply. */
 const WRITE_MS = 750
-
-const FILTERS: ReadonlyArray<{ value: InboxFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'comments', label: 'Comments' },
-  { value: 'dms', label: 'DMs' },
-]
-
-/** A brand made on the core: no platform inbox is read yet, so there is nothing here. */
-export const NO_MESSAGES: BrandInbox = { people: [], messages: [] }
 
 /**
  * The Inbox: every comment, mention and DM on the brand's Instagram, TikTok and Facebook that
  * needs a reply, and every Google review, in one place with one count. Reviews were a page of
- * their own until the owner asked for one Inbox; `/reviews` now leads to `?view=reviews`.
+ * their own until the owner asked for one Inbox; `/reviews` now leads to the Inbox's reviews.
  *
- * The owner's pick of the looks on trial: the list on the left, under a picker between DMs (the
- * comments, mentions and DMs) and Reviews, and the open item on the right.
+ * The list is on the left, under a picker between Reviews (the first, and the default) and DMs
+ * (the comments, mentions and DMs); the open item is on the right.
  *
  * On All brands (in the switcher) the Inbox shows every brand's messages and reviews.
  */
@@ -210,64 +173,6 @@ export function Avatar({ m, size = 36 }: { m: InboxMessage; size?: number }) {
   )
 }
 
-/**
- * One message in the list. A replied one ticks, slides off and folds shut, so the list closes up
- * under the user's eye instead of jumping.
- */
-export function Row({
-  m,
-  current,
-  leaving,
-  sentTo,
-  onOpen,
-}: {
-  m: InboxMessage
-  current: boolean
-  leaving: boolean
-  sentTo?: string[]
-  onOpen: () => void
-}) {
-  return (
-    <div
-      className="bb-fold"
-      style={{
-        gridTemplateRows: leaving ? '0fr' : '1fr',
-        opacity: leaving ? 0 : 1,
-        transitionDelay: leaving ? '220ms' : undefined,
-      }}
-    >
-      <div>
-        <button
-          type="button"
-          onClick={onOpen}
-          disabled={leaving}
-          aria-current={current ? 'true' : undefined}
-          className={`flex w-full gap-3 rounded-[14px] px-3 py-3 text-left transition-[background-color,transform] duration-[360ms] ease-[cubic-bezier(.2,.8,.2,1)] ${current ? 'bg-surface' : 'hover:bg-surface-2'}`}
-          style={{ transform: leaving ? 'translateX(14px)' : undefined }}
-        >
-          {leaving ? (
-            <span className="bb-pop flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-page">
-              <CheckIcon size={13} strokeWidth={2} />
-            </span>
-          ) : (
-            <Avatar m={m} />
-          )}
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-center gap-2">
-              <span className="truncate text-[14px] font-medium">{m.from.name}</span>
-              {m.tone === 'complaint' && <ComplaintMark sentTo={sentTo} />}
-              <span className="ml-auto shrink-0 text-[12px] text-ink-4 tabular-nums">
-                {ago(m.minutes)}
-              </span>
-            </span>
-            <span className="truncate text-[13px] text-ink-3">{m.text}</span>
-          </span>
-        </button>
-      </div>
-    </div>
-  )
-}
-
 /** A complaint is a small dot by the name; once it has gone to someone, a quiet tick. */
 export function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
   return sentTo ? (
@@ -336,32 +241,6 @@ export function Noise({ noise, onClear }: { noise: InboxMessage[]; onClear: () =
           Clear
         </button>
       </Fold>
-    </div>
-  )
-}
-
-export function CaughtUp({ filter }: { filter: InboxFilter }) {
-  const what = filter === 'dms' ? 'DMs' : filter === 'comments' ? 'comments' : 'messages'
-  return (
-    <div className="flex flex-col items-center gap-4 py-16 text-center">
-      <span className="bb-ring flex size-16 items-center justify-center rounded-full bg-surface">
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-          <path
-            className="bb-draw"
-            d="M6 13.5L11 18.5L20 8"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <h2 className="font-display text-[28px] leading-none tracking-[-0.03em]">All caught up</h2>
-      <p className="max-w-[320px] text-[14px] text-ink-3">
-        {filter === 'all'
-          ? 'Every comment, tag and DM has its reply.'
-          : `No ${what} waiting for a reply.`}
-      </p>
     </div>
   )
 }
@@ -534,27 +413,21 @@ export function Thread({
                 id={`reply-${m.id}`}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
+                readOnly={sent}
                 placeholder={m.replies.length > 0 ? 'Or write your own' : 'Write a reply'}
                 rows={2}
-                className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none placeholder:text-ink-5 max-md:max-h-[162px] ${picked === null ? '' : 'bb-rise'}`}
+                className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors duration-300 placeholder:text-ink-5 max-md:max-h-[162px] ${sent ? 'text-ink-2' : 'text-ink'} ${picked === null ? '' : 'bb-rise'}`}
               />
             )}
             <div className="flex justify-end py-2 pr-2">
-              <button
-                type="button"
+              <DoneButton
+                done={sent}
+                doneLabel="Sent"
                 onClick={() => onSend(text)}
-                disabled={sent || writing || !text.trim()}
-                className={`bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors ${sent ? 'bg-live text-page' : 'bg-ink text-page disabled:opacity-40'}`}
+                disabled={writing || !text.trim()}
               >
-                {sent ? (
-                  <>
-                    <CheckIcon size={12} strokeWidth={2.2} />
-                    Sent
-                  </>
-                ) : (
-                  'Send'
-                )}
-              </button>
+                Send
+              </DoneButton>
             </div>
           </div>
         </div>

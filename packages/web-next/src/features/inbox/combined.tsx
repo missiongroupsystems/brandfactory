@@ -19,7 +19,7 @@ import { ReviewsBody, useReviewsSource } from '@/features/reviews/reviews-page'
 import { sendReply as postReview } from '@/features/reviews/reviews-store'
 import { demoOf, remote } from '@/lib/remote'
 
-import { Avatar, ComplaintMark, FullScreen, LEAVE_MS, MarkRead, Noise, Thread } from './inbox-page'
+import { Avatar, ComplaintMark, FullScreen, MarkRead, Noise, Thread } from './inbox-page'
 import {
   canHide,
   clearNoise,
@@ -33,6 +33,7 @@ import {
 import type { InboxView } from './inbox-view'
 import { ago, queue } from './model'
 import { PageHead } from './page-head'
+import { calm, CONFIRM_MS, EASE, HeightTween, HOLD_MS, OUT_MS } from './motion'
 import { useSeen } from './seen-store'
 
 /** One thing in the Inbox's list: a message to reply to, or a Google review. */
@@ -51,14 +52,6 @@ const SOURCES: ReadonlyArray<{ value: Filter; label: string }> = [
 ]
 
 const fits = (m: InboxMessage, f: Filter) => f === 'all' || m.platform === f
-
-/** How long "Sent" or "Posted" shows before the row leaves. */
-const CONFIRM_MS = 500
-
-/** The person asked for less motion: every change is instant. */
-const calm = () =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 
 /** 25 → "25m", 130 → "2h", 3 days → "3d", then weeks, months and years. */
 function short(minutes: number): string {
@@ -110,9 +103,26 @@ export function Combined({
   const [selected, setSelected] = React.useState<string | null>(null)
   // A phone shows the list first; an item the person opened stays open.
   const [chosen, setChosen] = React.useState<string | null>(null)
-  // The item showing its "Sent" or "Posted" a moment before it leaves.
-  const [confirming, setConfirming] = React.useState<string | null>(null)
+  // The reply flow (./motion): `motion` is the phase on screen; `seq` holds the sequence's one
+  // timer and the work still to do, so a click elsewhere ends it at once and the work lands.
+  const [motion, setMotion] = React.useState<{
+    key: string
+    phase: 'confirm' | 'leave' | 'settle'
+  } | null>(null)
+  const seq = React.useRef<{ key: string; timer?: number; act: () => void } | null>(null)
+  const stop = React.useCallback(() => {
+    const s = seq.current
+    if (!s) return
+    seq.current = null
+    window.clearTimeout(s.timer)
+    setMotion(null)
+    setLeaving(new Set())
+    s.act()
+  }, [])
+  // Leaving the page mid-sequence still sends the reply.
+  React.useEffect(() => stop, [stop])
   const pick = (key: string | null) => {
+    if (seq.current && seq.current.key !== key) stop()
     setSelected(key)
     setChosen(null)
   }
@@ -175,36 +185,55 @@ export function Combined({
   const links = useConnections(brand.id)
   const unlinked = !all && !(['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'connected')
 
-  /** The item leaves the list and the next one opens; then `act` sends its reply or hides it. */
-  function leave(key: string, act: () => void, from: Item[] = staying) {
-    setLeaving((s) => new Set(s).add(key))
-    const i = from.findIndex((it) => it.key === key)
-    const next = from[i + 1] ?? from[i - 1] ?? null
-    pick(phone ? null : (next?.key ?? null))
-    window.setTimeout(
-      () => {
-        act()
-        setLeaving((s) => {
-          const left = new Set(s)
-          left.delete(key)
-          return left
-        })
-      },
-      calm() ? 0 : LEAVE_MS,
-    )
+  /** The next phase after `ms`: one timer at a time, so no two steps race. */
+  function after(ms: number, then: () => void) {
+    const s = seq.current
+    if (!s) return
+    window.clearTimeout(s.timer)
+    s.timer = window.setTimeout(then, ms)
   }
 
-  /** A reply went: a short confirmation, then the row folds away and the next one opens. */
-  function finish(key: string, act: () => void) {
+  /** The sequence is over: its work lands (the reply sent, the item gone from the list). */
+  function land() {
+    const s = seq.current
+    seq.current = null
+    setLeaving(new Set())
+    setMotion(null)
+    s?.act()
+  }
+
+  /** The row folds away while the card cross-fades to the next item; then the work lands. */
+  function out(key: string, from: Item[]) {
+    const i = from.findIndex((it) => it.key === key)
+    const next = from[i + 1] ?? from[i - 1] ?? null
+    setLeaving(new Set([key]))
+    setSelected(phone ? null : (next?.key ?? null))
+    setChosen(null)
+    setMotion({ key, phase: 'leave' })
+    after(calm() ? 0 : OUT_MS, land)
+  }
+
+  /** Hide: the row leaves at once, with no confirmation. */
+  function leave(key: string, act: () => void) {
+    stop()
+    seq.current = { key, act }
+    out(key, staying)
+  }
+
+  /**
+   * A reply went: the button confirms and holds, then the row leaves; or, where the item stays
+   * in the list (`go` false), the box settles into the posted reply.
+   */
+  function finish(key: string, act: () => void, go = true) {
     const from = staying
-    setConfirming(key)
-    window.setTimeout(
-      () => {
-        setConfirming(null)
-        leave(key, act, from)
-      },
-      calm() ? 0 : CONFIRM_MS,
-    )
+    if (seq.current?.key !== key) stop()
+    seq.current = { key, act }
+    setMotion({ key, phase: 'confirm' })
+    after(CONFIRM_MS + HOLD_MS, () => {
+      if (go) return out(key, from)
+      setMotion({ key, phase: 'settle' })
+      after(OUT_MS, land)
+    })
   }
 
   const pane = (it: Item) => {
@@ -215,18 +244,33 @@ export function Combined({
           brand={it.brand}
           w={work[it.r.id]}
           all={all}
+          confirm={motion?.key === it.key}
           onPost={(text) => {
             setKeep((k) => new Set(k).add(it.r.id))
+            // The box holds its words while Google answers.
+            stop()
+            seq.current = { key: it.key, act: () => {} }
+            setMotion({ key: it.key, phase: 'confirm' })
             void postReview(it.r, text).then((posted) => {
+              if (seq.current?.key !== it.key) return
+              if (!posted) {
+                seq.current = null
+                setMotion(null)
+                return
+              }
               // In To reply, a posted review leaves and the next one opens.
-              if (posted && show === 'to-reply')
-                finish(it.key, () =>
+              const toReply = show === 'to-reply'
+              finish(
+                it.key,
+                () =>
+                  toReply &&
                   setKeep((k) => {
                     const left = new Set(k)
                     left.delete(it.r.id)
                     return left
                   }),
-                )
+                toReply,
+              )
             })
           }}
         />
@@ -241,7 +285,7 @@ export function Combined({
         data={{ people: peopleFor(b), messages: [] }}
         sentTo={inboxStateOf(b.id).sentTo[m.id]}
         named={all}
-        sent={confirming === it.key}
+        sent={motion?.key === it.key}
         onSend={(text) => finish(it.key, () => sendReply(b.id as BrandId, m.id, text))}
         onHide={
           canHide(b.id as BrandId, m)
@@ -251,6 +295,32 @@ export function Combined({
       />
     )
   }
+
+  // While a row leaves, its item fades out in the card over the next one rising in. Each layer
+  // keeps its item's key, so the replied one is not drawn again as it goes.
+  const outgoing =
+    motion?.phase === 'leave' && !phone
+      ? list.find((it) => it.key === motion.key && (current === null || it.kind === current.kind))
+      : undefined
+  const shown_ = current ?? outgoing ?? null
+  const layers = (fill: boolean) =>
+    [outgoing, current].map(
+      (it) =>
+        it && (
+          <div
+            key={it.key}
+            inert={it === outgoing || undefined}
+            aria-hidden={it === outgoing || undefined}
+            className={
+              it === outgoing
+                ? `bb-pane-out pointer-events-none absolute ${fill ? 'inset-0 flex flex-col' : 'inset-x-0 top-0'}`
+                : `${outgoing ? 'bb-pane-next' : 'bb-pane-in'} ${fill ? 'flex min-h-0 flex-1 flex-col' : ''}`
+            }
+          >
+            {pane(it)}
+          </div>
+        ),
+    )
 
   const rows = (
     <ol aria-label="Inbox" className="flex flex-col">
@@ -271,6 +341,7 @@ export function Combined({
               ) && !(it.kind === 'review' && statusOf(it.r, work[it.r.id]) === 'posted')
             }
             onOpen={() => {
+              if (seq.current && seq.current.key !== it.key) stop()
               setSelected(it.key)
               setChosen(it.key)
             }}
@@ -359,7 +430,7 @@ export function Combined({
   )
   const body = (
     <>
-      {staying.length === 0 ? empty : rows}
+      {list.length === 0 ? empty : rows}
       {noiseFold}
     </>
   )
@@ -387,9 +458,9 @@ export function Combined({
             body
           )}
         </div>
-        {current &&
-          (phone ? (
-            current.kind === 'message' ? (
+        {phone
+          ? current &&
+            (current.kind === 'message' ? (
               <FullScreen onBack={() => pick(null)}>{pane(current)}</FullScreen>
             ) : (
               <ReviewScreen back="Inbox" onBack={() => pick(null)}>
@@ -397,20 +468,23 @@ export function Combined({
                   {pane(current)}
                 </div>
               </ReviewScreen>
-            )
-          ) : current.kind === 'message' ? (
-            <div className="[contain:size]">
-              <div className="sticky top-[calc(var(--header)+24px)] flex h-full max-h-[max(440px,calc(100svh-280px))] min-h-[440px] flex-col rounded-[20px] border border-line bg-page">
-                {pane(current)}
+            ))
+          : shown_ &&
+            (shown_.kind === 'message' ? (
+              <div className="[contain:size]">
+                <div className="sticky top-[calc(var(--header)+24px)] flex h-full max-h-[max(440px,calc(100svh-280px))] min-h-[440px] flex-col rounded-[20px] border border-line bg-page">
+                  <div className="relative flex min-h-0 flex-1 flex-col">{layers(true)}</div>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="[contain:size]">
-              <div className="sticky top-[calc(var(--header)+24px)] flex flex-col rounded-[20px] border border-line bg-page p-7 max-lg:p-5">
-                {pane(current)}
+            ) : (
+              <div className="[contain:size]">
+                <div className="sticky top-[calc(var(--header)+24px)] flex flex-col rounded-[20px] border border-line bg-page p-7 max-lg:p-5">
+                  <HeightTween active={motion !== null}>
+                    <div className="relative">{layers(false)}</div>
+                  </HeightTween>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
       </div>
     </main>
   )
@@ -657,7 +731,10 @@ function ItemRow({
       style={{
         gridTemplateRows: leaving ? '0fr' : '1fr',
         opacity: leaving ? 0 : 1,
-        transitionDelay: leaving ? '220ms' : undefined,
+        transform: leaving ? 'translateX(8px)' : undefined,
+        transition: ['grid-template-rows', 'opacity', 'transform']
+          .map((x) => `${x} ${OUT_MS}ms ${EASE}`)
+          .join(', '),
       }}
     >
       <div>
@@ -666,18 +743,9 @@ function ItemRow({
           onClick={onOpen}
           disabled={leaving}
           aria-current={current ? 'true' : undefined}
-          className={`flex w-full gap-3 rounded-[14px] px-3 py-3 text-left transition-[background-color,transform] duration-[360ms] ease-[cubic-bezier(.2,.8,.2,1)] ${current ? 'bg-surface' : 'hover:bg-surface-2'}`}
-          style={{ transform: leaving ? 'translateX(14px)' : undefined }}
+          className={`flex w-full gap-3 rounded-[14px] px-3 py-3 text-left transition-[background-color] duration-[350ms] ease-[cubic-bezier(0.2,0,0,1)] ${current ? 'bg-surface' : 'hover:bg-surface-2'}`}
         >
-          {leaving ? (
-            <span className="bb-pop flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-page">
-              <CheckIcon size={13} strokeWidth={2} />
-            </span>
-          ) : it.kind === 'message' ? (
-            <Avatar m={it.m} />
-          ) : (
-            <Initials name={it.r.author} size={36} />
-          )}
+          {it.kind === 'message' ? <Avatar m={it.m} /> : <Initials name={it.r.author} size={36} />}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2">
               <span className="truncate text-[14px] font-medium">{name}</span>

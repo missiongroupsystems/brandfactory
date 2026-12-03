@@ -334,6 +334,23 @@
     transform: scale(0.94);
   }
 }
+/* The reply flow's card: the next item rises in as the replied one fades out (features/inbox/motion.tsx). */
+@keyframes bb-pane-out {
+  to {
+    opacity: 0;
+  }
+}
+@utility bb-pane-in {
+  animation: bb-swap 350ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* After a reply: the replied item clears first, then the next rises in, so the words never pile up. */
+@utility bb-pane-out {
+  animation: bb-pane-out 260ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@utility bb-pane-next {
+  animation: bb-swap 290ms 60ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
 @utility bb-fold {
   display: grid;
   transition:
@@ -354,6 +371,12 @@
     transition-duration: 1ms !important;
   }
   /* A looping animation at 1ms would flicker: the loading dots rest instead. */
+  /* The reply flow's card changes at once, with no frame of it faded out. */
+  .bb-pane-in,
+  .bb-pane-next,
+  .bb-pane-out {
+    animation: none !important;
+  }
   .bb-bounce,
   .bb-beacon {
     animation: none !important;
