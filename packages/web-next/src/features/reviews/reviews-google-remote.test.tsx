@@ -130,6 +130,23 @@ describe('Reviews on the core', () => {
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
   })
 
+  it('names the template a draft followed, and a new draft in the voice names none, with no voice line', async () => {
+    answers[LIST] = list([
+      review('r1', { draft: { text: 'Thank you, Wei.', n: 1, template: 'Serious complaint' } }),
+    ])
+    answers['POST https://core.test/brands/casa-vostra/reviews/r1/draft'] = {
+      body: { text: 'Grazie, Wei.', n: 2, template: null },
+    }
+    page()
+    const pane = await screen.findByRole('article')
+    expect(within(pane).getByText('· Serious complaint · Casa Vostra template')).toBeInTheDocument()
+    fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
+    await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Grazie, Wei.'))
+    expect(within(pane).queryByText(/Casa Vostra template/)).not.toBeInTheDocument()
+    // No voice line beside Regenerate: the owner took it out.
+    expect(within(pane).queryByText(/’s voice$/)).not.toBeInTheDocument()
+  })
+
   it('posts a reply through the server and shows it as Google has it', async () => {
     answers[LIST] = list([review('r1', { draft: { text: 'Wei Ling, we are sorry.', n: 1 } })])
     answers['POST https://core.test/brands/casa-vostra/reviews/r1/reply'] = {

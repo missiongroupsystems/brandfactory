@@ -8,6 +8,7 @@ import { CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
+import { useGuide } from '@/features/brand/replies/guide-store'
 import { draftsOn } from '@/features/connections/google'
 import { BoxToPanel, CheckDot, DoneButton } from '@/features/inbox/motion'
 import { remote, report } from '@/lib/remote'
@@ -18,6 +19,7 @@ import {
   repliedMinutes,
   replyOf,
   statusOf,
+  templateOf,
   type Rating,
   type ReviewWork,
   type Show,
@@ -149,10 +151,13 @@ export function ReviewText({ r, clamp = false }: { r: Review; clamp?: boolean })
 export function StatusMark({
   r,
   w,
+  brand,
   compact = false,
 }: {
   r: Review
   w?: ReviewWork
+  /** With the brand, a draft by its guide names its template, quietly: "Food · Petra template". */
+  brand?: Brand
   /** The mark alone, its words for a screen reader and the tooltip: a narrow list's rows. */
   compact?: boolean
 }) {
@@ -171,16 +176,20 @@ export function StatusMark({
     )
   // A draft shows in the open review; a list row carries no mark for it.
   if (s === 'drafted' && compact) return null
-  if (s === 'drafted')
+  if (s === 'drafted') {
+    const template = brand && !compact ? templateOf(r, w) : null
+    const from = template && `${template} · ${brand!.name} template`
     return (
       <span
-        title="Draft ready"
-        className="flex shrink-0 items-center whitespace-nowrap gap-1 text-[12px] text-ink-3"
+        title={from ? `Draft ready · ${from}` : 'Draft ready'}
+        className={`flex items-center whitespace-nowrap gap-1 text-[12px] text-ink-3 ${from ? 'min-w-0' : 'shrink-0'}`}
       >
         <SparkIcon size={compact ? 10 : 9} />
         {words('Draft ready')}
+        {from && <span className="max-w-[360px] truncate text-ink-4">· {from}</span>}
       </span>
     )
+  }
   return (
     <span
       title="Needs reply"
@@ -259,6 +268,13 @@ const ROWS = 4
 
 export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
+  // The next draft: a brand with templates gets it from them; one with none, in its voice. The
+  // demo's own drafts say which they are.
+  const hasGuide = (useGuide(brand.id).guide?.cases.length ?? 0) > 0
+  const guided = remote ? hasGuide : (r.templates ?? []).some(Boolean)
+  const from = guided
+    ? `From ${brand.name}’s review templates`
+    : `Written in ${brand.name}’s voice: ${voice}`
   const [writing, setWriting] = React.useState(false)
   // A new draft rises in; the class comes off when its motion ends, so the next can play it again.
   const [rise, setRise] = React.useState(false)
@@ -357,7 +373,7 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
             {status}
             <button
               type="button"
-              title={`Written in ${brand.name}’s voice: ${voice}`}
+              title={from}
               disabled={writing || !ai}
               onClick={() => write(() => (remote ? askDraft(r) : writeDraft(r)))}
               className="bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
@@ -371,7 +387,7 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
             {ai && (
               <button
                 type="button"
-                title={`Written in ${brand.name}’s voice: ${voice}`}
+                title={from}
                 disabled={writing || sending || confirm}
                 onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
                 className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"

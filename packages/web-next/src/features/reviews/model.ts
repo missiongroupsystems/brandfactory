@@ -47,6 +47,16 @@ export function draftOf(r: Review, w?: ReviewWork): string {
   return r.status === 'drafted' ? (r.drafts[0] ?? '') : ''
 }
 
+/**
+ * The name of the guide's template the draft on screen followed ("Food"), or null: a draft in the
+ * Brand Kit voice, the team's own words, or an AI draft they edited.
+ */
+export function templateOf(r: Review, w?: ReviewWork): string | null {
+  if (statusOf(r, w) !== 'drafted' || w?.editing) return null
+  const i = r.drafts.indexOf(draftOf(r, w))
+  return i === -1 ? null : (r.templates?.[i] ?? null)
+}
+
 /** The reply on Google: posted in this visit, or there when the page loaded. */
 export function replyOf(r: Review, w?: ReviewWork): string | undefined {
   return w?.posted ?? r.reply?.text
