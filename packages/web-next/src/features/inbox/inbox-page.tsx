@@ -37,15 +37,7 @@ import {
   useInbox,
   useWaiting,
 } from './inbox-store'
-import {
-  inboxUrl,
-  lookOf,
-  rememberLook,
-  useLook,
-  viewOf,
-  type InboxView,
-  type Look,
-} from './inbox-view'
+import { inboxUrl, viewOf, type InboxView } from './inbox-view'
 import {
   ago,
   conversation,
@@ -81,21 +73,13 @@ export const NO_MESSAGES: BrandInbox = { people: [], messages: [] }
  * needs a reply, and every Google review, in one place with one count. Reviews were a page of
  * their own until the owner asked for one Inbox; `/reviews` now leads to `?view=reviews`.
  *
- * Three looks are on trial behind `?look=` until the owner picks one: A, a quiet switch between
- * the messages and the reviews, each in its own layout; B, one list of both, newest first, with
- * a filter per source; C, one list of both, most urgent first, with a filter per kind.
+ * The owner's pick of the looks on trial: the list on the left, under a picker between DMs (the
+ * comments, mentions and DMs) and Reviews, and the open item on the right.
  *
  * On All brands (in the switcher) the Inbox shows every brand's messages and reviews.
  */
-export function InboxPage({
-  view: initial = 'messages',
-  look: named,
-}: { view?: InboxView; look?: Look } = {}) {
+export function InboxPage({ view: initial = 'reviews' }: { view?: InboxView } = {}) {
   const { brand, brands } = useBrand()
-  const look = useLook(named)
-  React.useEffect(() => {
-    if (named) rememberLook(named)
-  }, [named])
   const [view, setShown] = React.useState<InboxView>(initial)
   // A link to this page from this page (the nav's Inbox) changes only the address: follow it.
   const address = useSearchParams()?.toString() ?? ''
@@ -106,8 +90,7 @@ export function InboxPage({
   }
   const setView = (next: InboxView) => {
     setShown(next)
-    const kept = lookOf(new URLSearchParams(window.location.search).get('look'))
-    window.history.replaceState(null, '', inboxUrl(next, kept))
+    window.history.replaceState(null, '', inboxUrl(next))
   }
   const all = useReviewsAll() && brands.length > 1
   // Leaving the Inbox clears All brands; the URL has changed once the timer runs.
@@ -123,21 +106,15 @@ export function InboxPage({
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <ToReply scope={all ? brands.map((b) => b.id) : [brand.id]} />
-      {look === 'a' ? (
-        <LookA view={view} setView={setView} all={all} brand={brand} brands={brands} />
-      ) : (
-        // A switch of brand or look starts the page over: its own items, nothing selected.
-        <Combined
-          key={`${look}-${all ? 'all' : brand.id}`}
-          order={look === 'c' ? 'urgent' : 'newest'}
-          filters={look === 'd' ? 'split' : look === 'b' ? 'source' : 'kind'}
-          view={view}
-          setView={setView}
-          all={all}
-          brand={brand}
-          brands={brands}
-        />
-      )}
+      {/* A switch of brand starts the page over: its own items, nothing selected. */}
+      <Combined
+        key={all ? 'all' : brand.id}
+        view={view}
+        setView={setView}
+        all={all}
+        brand={brand}
+        brands={brands}
+      />
     </div>
   )
 }
@@ -149,101 +126,6 @@ function ToReply({ scope }: { scope: string[] }) {
     <p className="sr-only" aria-live="polite">
       {n === 0 ? 'Nothing to reply to' : `${n} to reply to`}
     </p>
-  )
-}
-
-/**
- * Look A: a quiet switch at the top, Messages and Reviews, each with what it has to reply to.
- * Each view keeps its own layout. On All brands the messages are every brand's, in one list.
- */
-function LookA({
-  view,
-  setView,
-  all,
-  brand,
-  brands,
-}: {
-  view: InboxView
-  setView: (v: InboxView) => void
-  all: boolean
-  brand: Brand
-  brands: Brand[]
-}) {
-  const scope = all ? brands.map((b) => b.id) : [brand.id]
-  const messages = useWaiting(scope)
-  const reviews = counts(allReviews(scope), useWork()).toReply
-  const bar = (
-    <div className="flex items-center gap-4">
-      <Segments view={view} setView={setView} messages={messages} reviews={reviews} />
-      <MarkRead scope={scope} />
-    </div>
-  )
-  const key = all ? 'all' : brand.id
-  if (view === 'reviews')
-    return <Reviews key={key} all={all} brand={brand} brands={brands} below={bar} />
-  if (all)
-    return (
-      <Combined
-        key={key}
-        only="messages"
-        order="urgent"
-        filters="kind"
-        view={view}
-        setView={setView}
-        all
-        brand={brand}
-        brands={brands}
-        below={bar}
-      />
-    )
-  // A brand switch starts the page over: its own messages, nothing selected.
-  return (
-    <Inbox
-      key={key}
-      brand={brand}
-      data={demoOf(INBOX_BY_BRAND, brand.id) ?? NO_MESSAGES}
-      below={bar}
-    />
-  )
-}
-
-/** Messages · Reviews: two quiet segments, each with its count of what waits for a reply. */
-function Segments({
-  view,
-  setView,
-  messages,
-  reviews,
-}: {
-  view: InboxView
-  setView: (v: InboxView) => void
-  messages: number
-  reviews: number
-}) {
-  const items: Array<{ value: InboxView; label: string; n: number }> = [
-    { value: 'messages', label: 'Messages', n: messages },
-    { value: 'reviews', label: 'Reviews', n: reviews },
-  ]
-  return (
-    <div role="tablist" aria-label="Inbox" className="flex rounded-full bg-surface p-[3px]">
-      {items.map((it) => {
-        const on = view === it.value
-        return (
-          <button
-            key={it.value}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => setView(it.value)}
-            className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-[background-color,color,box-shadow] ${on ? 'bg-page font-medium text-ink shadow-soft' : 'text-ink-3 hover:text-ink'}`}
-          >
-            {it.label}
-            {it.n > 0 && (
-              <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{it.n}</span>
-            )}
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -265,214 +147,6 @@ export function MarkRead({ scope, className = '' }: { scope: string[]; className
       <CheckIcon size={11} strokeWidth={2} />
       Mark all as read
     </button>
-  )
-}
-
-function Inbox({
-  brand,
-  data: demo,
-  below,
-}: {
-  brand: Brand
-  data: BrandInbox
-  below?: React.ReactNode
-}) {
-  const phone = usePhone()
-  const { done, sentTo: routed } = useInbox(brand.id)
-  // On the core the people a complaint can go to are the server's, read under `useInbox`.
-  const people = remote ? peopleOf(brand.id) : demo.people
-  const data = React.useMemo(() => ({ ...demo, people }), [demo, people])
-  const messages = messagesOf(brand.id)
-  const [filter, setFilter] = React.useState<InboxFilter>('all')
-  const [selected, setSelected] = React.useState<string | null>(null)
-  // The first paint is the desktop's (`usePhone`), which opens a message by itself: once the
-  // screen turns out to be a phone, that message closes, so the list comes first. A message the
-  // person opened stays open (a tablet turned, a window made narrow).
-  const [chosen, setChosen] = React.useState<string | null>(null)
-  /** A message the page opens or closes itself (Back, a filter, a reply sent): not chosen. */
-  const pick = (id: string | null) => {
-    setSelected(id)
-    setChosen(null)
-  }
-  const [wasPhone, setWasPhone] = React.useState(phone)
-  if (phone !== wasPhone) {
-    setWasPhone(phone)
-    if (phone && selected !== chosen) setSelected(null)
-  }
-  const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set())
-  const { open, noise } = queue(messages, done, filter)
-  const staying = open.filter((m) => !leaving.has(m.id))
-  // A desktop always shows a message beside the list; a phone shows one only when it is tapped.
-  const current = staying.find((m) => m.id === selected) ?? (phone ? null : (staying[0] ?? null))
-  // The message a desktop opens by itself stays open when a new one arrives above it, so a reply
-  // being written is not lost.
-  if (current && selected !== current.id) setSelected(current.id)
-  const complaints = open.filter((m) => m.tone === 'complaint')
-  const rest = open.filter((m) => m.tone !== 'complaint')
-  const waiting = queue(messages, done).open.filter((m) => !leaving.has(m.id))
-  const caughtUp = staying.length === 0
-  // No account connected: nothing can arrive, so "caught up" would say something untrue.
-  const links = useConnections(brand.id)
-  const unlinked = !(['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'connected')
-  // An account that needs signing in again is linked, but nothing comes through it meanwhile.
-  const lapsed = (['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'attention')
-
-  /** The message leaves the list, then `act` sends its reply or hides it. */
-  function leave(id: string, act: () => void) {
-    setLeaving((s) => new Set(s).add(id))
-    // On a phone the list comes back, so the reply is seen to leave it.
-    pick(phone ? null : nextAfter(staying, id))
-    window.setTimeout(() => {
-      act()
-      setLeaving((s) => {
-        const next = new Set(s)
-        next.delete(id)
-        return next
-      })
-    }, LEAVE_MS)
-  }
-  const send = (id: string, text: string) => leave(id, () => sendReply(brand.id, id, text))
-  /** Hides a comment that came through Meta; none for anything else. */
-  const hide = (m: InboxMessage) =>
-    canHide(brand.id, m) ? () => leave(m.id, () => hideComment(brand.id, m.id)) : undefined
-
-  const row = (m: InboxMessage) => (
-    <Row
-      key={m.id}
-      m={m}
-      current={current?.id === m.id}
-      leaving={leaving.has(m.id)}
-      sentTo={routed[m.id]}
-      onOpen={() => {
-        setSelected(m.id)
-        setChosen(m.id)
-      }}
-    />
-  )
-
-  // Small text tabs at the top of the list: a way to see only the DMs, not a control of its own.
-  const tabs = (
-    <div role="group" aria-label="Show" className="flex gap-4 px-3 pb-3">
-      {FILTERS.map((f) => {
-        const on = f.value === filter
-        return (
-          <button
-            key={f.value}
-            type="button"
-            aria-pressed={on}
-            onClick={() => {
-              setFilter(f.value)
-              pick(null)
-            }}
-            className={`h-7 text-[12.5px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`}
-          >
-            {f.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-
-  return (
-    <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
-      <PageHead eyebrow={brand.name} below={below} />
-
-      {caughtUp ? (
-        <div className="flex flex-col">
-          {/* Only once something is left to see another way: the end of the inbox needs no tabs. */}
-          {(waiting.length > 0 || filter !== 'all') && tabs}
-          <div className="flex flex-col items-center">
-            {unlinked && waiting.length === 0 && remote ? (
-              // On the core no account can connect yet: no link to a connect that cannot work.
-              <div className="flex flex-col items-center gap-3 py-16 text-center">
-                <p className="text-[14px] text-ink-3">No comments or DMs yet.</p>
-                <NotAvailable
-                  reason="Comments and DMs arrive once accounts are connected."
-                  align="center"
-                />
-              </div>
-            ) : unlinked && waiting.length === 0 ? (
-              <p className="py-16 text-center text-[14px] text-ink-3">
-                <Link
-                  href="/brand/connections"
-                  className="text-ink underline decoration-ink-5 underline-offset-4 hover:decoration-ink"
-                >
-                  {lapsed ? 'Reconnect your accounts' : 'Connect your accounts'}
-                </Link>{' '}
-                to see comments and DMs.
-              </p>
-            ) : (
-              <CaughtUp filter={filter} />
-            )}
-            {noise.length > 0 && (
-              <div className="w-full max-w-[420px]">
-                <Noise
-                  noise={noise}
-                  onClear={() =>
-                    clearNoise(
-                      brand.id,
-                      noise.map((m) => m.id),
-                    )
-                  }
-                />
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-6 max-md:grid-cols-1">
-          <div className="flex flex-col">
-            {tabs}
-            {/* Complaints first, marked by a dot: no headings to read. */}
-            {complaints.map(row)}
-            {rest.map(row)}
-            {noise.length > 0 && (
-              <Noise
-                noise={noise}
-                onClear={() =>
-                  clearNoise(
-                    brand.id,
-                    noise.map((m) => m.id),
-                  )
-                }
-              />
-            )}
-          </div>
-          {/* The open message: beside the list on a desktop, over it on a phone. */}
-          {current &&
-            (phone ? (
-              <FullScreen onBack={() => pick(null)}>
-                <Thread
-                  key={current.id}
-                  m={current}
-                  brand={brand}
-                  data={data}
-                  sentTo={routed[current.id]}
-                  onSend={(text) => send(current.id, text)}
-                  onHide={hide(current)}
-                />
-              </FullScreen>
-            ) : (
-              // As tall as the list beside it, never taller than the screen: the two columns end
-              // together on any size, and a long thread scrolls inside the panel. The column takes
-              // its height from the list only (`contain: size`), so a long thread cannot stretch it.
-              <div className="[contain:size]">
-                <div className="sticky top-[calc(var(--header)+24px)] flex h-full max-h-[max(440px,calc(100svh-280px))] min-h-[440px] flex-col rounded-[20px] border border-line bg-page">
-                  <Thread
-                    key={current.id}
-                    m={current}
-                    brand={brand}
-                    data={data}
-                    sentTo={routed[current.id]}
-                    onSend={(text) => send(current.id, text)}
-                    onHide={hide(current)}
-                  />
-                </div>
-              </div>
-            ))}
-        </div>
-      )}
-    </main>
   )
 }
 
@@ -702,7 +376,10 @@ export function Thread({
   onSend,
   onHide,
   named = false,
+  sent = false,
 }: {
+  /** The reply has gone: the button says so, a moment before the next message opens. */
+  sent?: boolean
   m: InboxMessage
   brand: Brand
   data: BrandInbox
@@ -866,10 +543,17 @@ export function Thread({
               <button
                 type="button"
                 onClick={() => onSend(text)}
-                disabled={writing || !text.trim()}
-                className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-40"
+                disabled={sent || writing || !text.trim()}
+                className={`bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors ${sent ? 'bg-live text-page' : 'bg-ink text-page disabled:opacity-40'}`}
               >
-                Send
+                {sent ? (
+                  <>
+                    <CheckIcon size={12} strokeWidth={2.2} />
+                    Sent
+                  </>
+                ) : (
+                  'Send'
+                )}
               </button>
             </div>
           </div>

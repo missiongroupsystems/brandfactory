@@ -14,21 +14,12 @@ import { useConnections } from '@/features/connections/connections-store'
 import { NotAvailable } from '@/features/connections/not-available'
 import { Pane } from '@/features/reviews/list-and-pane'
 import { filtered, ordered, statusOf, type Rating, type Show } from '@/features/reviews/model'
-import {
-  Clear,
-  Filters,
-  FullScreen as ReviewScreen,
-  Initials,
-  RatingBlock,
-  Stars,
-} from '@/features/reviews/parts'
+import { Clear, FullScreen as ReviewScreen, Initials, Stars } from '@/features/reviews/parts'
 import { ReviewsBody, useReviewsSource } from '@/features/reviews/reviews-page'
 import { sendReply as postReview } from '@/features/reviews/reviews-store'
-import { average } from '@/features/reviews/model'
 import { demoOf, remote } from '@/lib/remote'
 
 import { Avatar, ComplaintMark, FullScreen, LEAVE_MS, MarkRead, Noise, Thread } from './inbox-page'
-import { useSeen } from './seen-store'
 import {
   canHide,
   clearNoise,
@@ -42,39 +33,32 @@ import {
 import type { InboxView } from './inbox-view'
 import { ago, queue } from './model'
 import { PageHead } from './page-head'
+import { useSeen } from './seen-store'
 
 /** One thing in the Inbox's list: a message to reply to, or a Google review. */
 type Item =
   | { kind: 'message'; key: string; brand: Brand; m: InboxMessage; minutes: number }
   | { kind: 'review'; key: string; brand: Brand; r: Review; minutes: number }
 
-/** What the list shows: everything, one source (B), or one kind (C). */
-type Filter = 'all' | 'ig' | 'tt' | 'fb' | 'comments' | 'dms' | 'reviews'
+/** What the list shows: the reviews, or the messages of every source or of one. */
+type Filter = 'all' | 'ig' | 'tt' | 'fb' | 'reviews'
 
 const SOURCES: ReadonlyArray<{ value: Filter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'ig', label: 'Instagram' },
   { value: 'tt', label: 'TikTok' },
   { value: 'fb', label: 'Facebook' },
-  { value: 'reviews', label: 'Google reviews' },
-]
-const KINDS: ReadonlyArray<{ value: Filter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'comments', label: 'Comments' },
-  { value: 'dms', label: 'DMs' },
-  { value: 'reviews', label: 'Reviews' },
 ]
 
-function fits(it: Item, f: Filter): boolean {
-  if (f === 'all') return true
-  if (it.kind === 'review') return f === 'reviews'
-  if (f === 'comments') return it.m.kind !== 'dm'
-  if (f === 'dms') return it.m.kind === 'dm'
-  return it.m.platform === f
-}
+const fits = (m: InboxMessage, f: Filter) => f === 'all' || m.platform === f
 
-/** A complaint or a review of two stars or fewer: the guest the venue can still win back. */
-const urgent = (it: Item) => (it.kind === 'message' ? it.m.tone === 'complaint' : it.r.stars <= 2)
+/** How long "Sent" or "Posted" shows before the row leaves. */
+const CONFIRM_MS = 500
+
+/** The person asked for less motion: every change is instant. */
+const calm = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 
 /** 25 → "25m", 130 → "2h", 3 days → "3d", then weeks, months and years. */
 function short(minutes: number): string {
@@ -89,34 +73,25 @@ const peopleFor = (b: Brand) =>
   remote ? peopleOf(b.id) : (demoOf(INBOX_BY_BRAND, b.id)?.people ?? [])
 
 /**
- * Looks B and C: the messages and the Google reviews in one list, with the open one beside it.
- * B puts the newest first and filters by source (Instagram, TikTok, Facebook, Google); C puts the
- * most urgent first (a complaint, a review of two stars or fewer) and filters by kind. The pane
- * fits the item: the thread and a reply box for a message, the review and its AI draft for a
- * review. On All brands every brand's items are in the one list, each marked with its brand.
- *
- * With `only="messages"` it is look A's messages on All brands: the same list, messages only.
+ * The Inbox's body (the owner's pick): the list on the left, under a picker between Reviews and
+ * DMs (the comments, mentions and DMs), and the open item on the right: the review and its AI
+ * draft, or the thread and a reply box. Under the picker, one row of filters for the chosen side:
+ * To reply and Posted with a star menu, or a chip per source. A reply shows "Sent" or "Posted" a
+ * moment, then its row folds away and the next one opens. On All brands every brand's items are
+ * in the list, each marked with its brand.
  */
 export function Combined({
-  only,
-  order,
-  filters,
   view,
   setView,
   all,
   brand,
   brands,
-  below,
 }: {
-  only?: 'messages'
-  order: 'newest' | 'urgent'
-  filters: 'source' | 'kind' | 'split'
   view: InboxView
   setView: (v: InboxView) => void
   all: boolean
   brand: Brand
   brands: Brand[]
-  below?: React.ReactNode
 }) {
   const phone = usePhone()
   const shown = React.useMemo(() => (all ? brands : [brand]), [all, brands, brand])
@@ -125,18 +100,18 @@ export function Combined({
   const src = useReviewsSource(all, brand, brands)
   const { work } = src
   const marks = useSeen()
-  const status = (it: Item) => (it.kind === 'review' ? statusOf(it.r, work[it.r.id]) : null)
-  const [filter, setFilter] = React.useState<Filter>(
-    view === 'reviews' && !only ? 'reviews' : 'all',
-  )
+  const [filter, setFilter] = React.useState<Filter>(view === 'reviews' ? 'reviews' : 'all')
   const [show, setShow] = React.useState<Show>('to-reply')
   const [rating, setRating] = React.useState<Rating>('all')
-  // Reviews posted in this view: each stays where it was, ticked, until the view changes.
+  // Reviews posted in this view: each stays where it was, ticked, until it leaves or the view
+  // changes.
   const [keep, setKeep] = React.useState<ReadonlySet<string>>(new Set())
   const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set())
   const [selected, setSelected] = React.useState<string | null>(null)
-  // As the messages' list: a phone shows the list first; an item the person opened stays open.
+  // A phone shows the list first; an item the person opened stays open.
   const [chosen, setChosen] = React.useState<string | null>(null)
+  // The item showing its "Sent" or "Posted" a moment before it leaves.
+  const [confirming, setConfirming] = React.useState<string | null>(null)
   const pick = (key: string | null) => {
     setSelected(key)
     setChosen(null)
@@ -146,13 +121,13 @@ export function Combined({
     setWasPhone(phone)
     if (phone && selected !== chosen) setSelected(null)
   }
-  // The address names the reviews (the nav's Inbox, or a link from `/reviews`): follow it. A
-  // message chip the person picked from the reviews stays picked.
+  // The address names the view (the nav's Inbox, or a link from `/reviews`): follow it. A source
+  // chip the person picked stays picked.
   const [lastView, setLastView] = React.useState(view)
   if (view !== lastView) {
     setLastView(view)
     const next = view === 'reviews' ? 'reviews' : filter === 'reviews' ? 'all' : filter
-    if (!only && next !== filter) {
+    if (next !== filter) {
       setFilter(next)
       setKeep(new Set())
       setSelected(null)
@@ -162,11 +137,11 @@ export function Combined({
     setFilter(f)
     setKeep(new Set())
     pick(null)
-    if (!only) setView(f === 'reviews' ? 'reviews' : 'messages')
+    setView(f === 'reviews' ? 'reviews' : 'messages')
   }
 
   // Every brand's open messages, and the noise apart.
-  const messages: Item[] = []
+  const messages: Array<Item & { kind: 'message' }> = []
   const noise: Array<{ brand: Brand; m: InboxMessage }> = []
   for (const b of shown) {
     const q = queue(messagesOf(b.id), inboxStateOf(b.id).done)
@@ -182,28 +157,15 @@ export function Combined({
     r,
     minutes: r.minutes,
   })
-  const reviews = only ? [] : src.reviews
-  const reviewsOpen = filtered(reviews, work, 'to-reply', 'all').map(asItem)
+  const reviews = src.reviews
+  const reviewsOpen = filtered(reviews, work, 'to-reply', 'all').length
   const onReviews = filter === 'reviews'
+  /** What a source chip has to reply to. */
+  const n = (f: Filter) => messages.filter((it) => fits(it.m, f)).length
 
-  // What each filter has to reply to, for its count.
-  // On the split the DMs' chips count the messages only, as the picker does.
-  const open = filters === 'split' ? messages : [...messages, ...reviewsOpen]
-  const n = (f: Filter) => open.filter((it) => fits(it, f)).length
-
-  let list: Item[]
-  if (onReviews) {
-    list = ordered(filtered(reviews, work, show, rating, keep), work, keep).map(asItem)
-  } else {
-    const items =
-      filters === 'split'
-        ? messages
-        : [...messages, ...filtered(reviews, work, 'to-reply', 'all', keep).map(asItem)]
-    const rank = (it: Item) => (order === 'urgent' && urgent(it) ? 0 : 1)
-    list = items
-      .filter((it) => fits(it, filter))
-      .sort((a, b) => rank(a) - rank(b) || a.minutes - b.minutes)
-  }
+  const list: Item[] = onReviews
+    ? ordered(filtered(reviews, work, show, rating, keep), work, keep).map(asItem)
+    : messages.filter((it) => fits(it.m, filter)).sort((a, b) => a.minutes - b.minutes)
   const staying = list.filter((it) => !leaving.has(it.key))
   const current = staying.find((it) => it.key === selected) ?? (phone ? null : (staying[0] ?? null))
   // The item a desktop opens by itself stays open when a new one arrives above it.
@@ -213,20 +175,36 @@ export function Combined({
   const links = useConnections(brand.id)
   const unlinked = !all && !(['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'connected')
 
-  /** The message leaves the list, then `act` sends its reply or hides it. */
-  function leave(key: string, act: () => void) {
+  /** The item leaves the list and the next one opens; then `act` sends its reply or hides it. */
+  function leave(key: string, act: () => void, from: Item[] = staying) {
     setLeaving((s) => new Set(s).add(key))
-    const i = staying.findIndex((it) => it.key === key)
-    const next = staying[i + 1] ?? staying[i - 1] ?? null
+    const i = from.findIndex((it) => it.key === key)
+    const next = from[i + 1] ?? from[i - 1] ?? null
     pick(phone ? null : (next?.key ?? null))
-    window.setTimeout(() => {
-      act()
-      setLeaving((s) => {
-        const left = new Set(s)
-        left.delete(key)
-        return left
-      })
-    }, LEAVE_MS)
+    window.setTimeout(
+      () => {
+        act()
+        setLeaving((s) => {
+          const left = new Set(s)
+          left.delete(key)
+          return left
+        })
+      },
+      calm() ? 0 : LEAVE_MS,
+    )
+  }
+
+  /** A reply went: a short confirmation, then the row folds away and the next one opens. */
+  function finish(key: string, act: () => void) {
+    const from = staying
+    setConfirming(key)
+    window.setTimeout(
+      () => {
+        setConfirming(null)
+        leave(key, act, from)
+      },
+      calm() ? 0 : CONFIRM_MS,
+    )
   }
 
   const pane = (it: Item) => {
@@ -239,7 +217,17 @@ export function Combined({
           all={all}
           onPost={(text) => {
             setKeep((k) => new Set(k).add(it.r.id))
-            void postReview(it.r, text)
+            void postReview(it.r, text).then((posted) => {
+              // In To reply, a posted review leaves and the next one opens.
+              if (posted && show === 'to-reply')
+                finish(it.key, () =>
+                  setKeep((k) => {
+                    const left = new Set(k)
+                    left.delete(it.r.id)
+                    return left
+                  }),
+                )
+            })
           }}
         />
       )
@@ -253,7 +241,8 @@ export function Combined({
         data={{ people: peopleFor(b), messages: [] }}
         sentTo={inboxStateOf(b.id).sentTo[m.id]}
         named={all}
-        onSend={(text) => leave(it.key, () => sendReply(b.id as BrandId, m.id, text))}
+        sent={confirming === it.key}
+        onSend={(text) => finish(it.key, () => sendReply(b.id as BrandId, m.id, text))}
         onHide={
           canHide(b.id as BrandId, m)
             ? () => leave(it.key, () => hideComment(b.id as BrandId, m.id))
@@ -263,21 +252,7 @@ export function Combined({
     )
   }
 
-  const options = only
-    ? KINDS.filter((k) => k.value !== 'reviews')
-    : filters === 'source'
-      ? SOURCES.filter(
-          (s) => s.value === 'all' || s.value === filter || n(s.value) > 0 || s.value === 'reviews',
-        )
-      : KINDS
-  const picker =
-    filters === 'source' && !only ? (
-      <Chips options={options} filter={filter} choose={choose} n={n} />
-    ) : (
-      <Tabs options={options} filter={filter} choose={choose} n={n} inset={only !== undefined} />
-    )
-
-  const list_ = (
+  const rows = (
     <ol aria-label="Inbox" className="flex flex-col">
       {list.map((it) => (
         <li key={it.key}>
@@ -293,7 +268,7 @@ export function Combined({
                 marks[it.brand.id]?.has(
                   it.kind === 'message' ? `m:${it.m.id}` : `r:${it.r.googleId ?? it.r.id}`,
                 ) ?? false
-              ) && !(it.kind === 'review' && status(it) === 'posted')
+              ) && !(it.kind === 'review' && statusOf(it.r, work[it.r.id]) === 'posted')
             }
             onOpen={() => {
               setSelected(it.key)
@@ -317,56 +292,37 @@ export function Combined({
     />
   )
 
-  const split = filters === 'split'
-  const reviewsState = {
-    all,
-    brands,
-    own: src.own,
-    loading: src.loading,
-    failed: src.failed,
-    unlinked: src.unlinked,
-    empty: reviews.length === 0,
-  }
-  const reviewFilters = (
-    <Filters
-      show={show}
-      setShow={(s) => {
-        setShow(s)
-        setKeep(new Set())
-      }}
-      rating={rating}
-      setRating={(r) => {
-        setRating(r)
-        setKeep(new Set())
-      }}
-      toReply={reviewsCount(reviews, work, rating).toReply}
-      posted={reviewsCount(reviews, work, rating).posted}
-      total={reviewsCount(reviews, work, rating).total}
-    />
-  )
-  const sources = SOURCES.filter((o) => o.value !== 'reviews')
-  const withMessages = sources.filter((o) => o.value !== 'all' && n(o.value) > 0)
-  const splitHead = split && (
+  const withMessages = SOURCES.filter((o) => o.value !== 'all' && n(o.value) > 0)
+  const head = (
     <div className="flex flex-col gap-3 pb-2 max-md:px-1">
       <Picker
         onReviews={onReviews}
         choose={choose}
         messages={messages.length}
-        reviews={reviewsOpen.length}
+        reviews={reviewsOpen}
       />
       {onReviews
         ? !src.loading &&
           !src.failed &&
           !src.unlinked &&
           reviews.length > 0 && (
-            <div className="flex flex-col gap-1 px-3">
-              {reviewFilters}
-              <SmallRating avg={average(reviews)} total={reviews.length} />
-            </div>
+            <ReviewTabs
+              show={show}
+              setShow={(s) => {
+                setShow(s)
+                setKeep(new Set())
+              }}
+              rating={rating}
+              setRating={(r) => {
+                setRating(r)
+                setKeep(new Set())
+              }}
+              toReply={filtered(reviews, work, 'to-reply', rating).length}
+            />
           )
         : (withMessages.length > 1 || filter !== 'all') && (
             <Chips
-              options={sources.filter(
+              options={SOURCES.filter(
                 (o) => o.value === 'all' || o.value === filter || n(o.value) > 0,
               )}
               filter={filter}
@@ -376,7 +332,7 @@ export function Combined({
           )}
     </div>
   )
-  const splitEmpty = onReviews ? (
+  const empty = onReviews ? (
     <Clear show={show} rating={rating} />
   ) : unlinked && messages.length === 0 && !all ? (
     remote ? (
@@ -401,64 +357,34 @@ export function Combined({
   ) : (
     <Caught filter={filter} />
   )
-  const splitList =
-    staying.length === 0 ? (
-      <>
-        {splitEmpty}
-        {noiseFold}
-      </>
-    ) : (
-      <>
-        {list_}
-        {noiseFold}
-      </>
-    )
+  const body = (
+    <>
+      {staying.length === 0 ? empty : rows}
+      {noiseFold}
+    </>
+  )
 
-  const body =
-    staying.length === 0 && !split ? (
-      <div className="flex flex-col">
-        {only && picker}
-        <div className="flex flex-col items-center">
-          {onReviews ? (
-            <Clear show={show} rating={rating} />
-          ) : unlinked && open.length === 0 && reviews.length === 0 && remote ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="text-[14px] text-ink-3">No comments, DMs or reviews yet.</p>
-              <NotAvailable
-                reason="Comments and DMs arrive once accounts are connected."
-                align="center"
-              />
-            </div>
-          ) : unlinked && open.length === 0 && reviews.length === 0 ? (
-            <p className="py-16 text-center text-[14px] text-ink-3">
-              <Link
-                href="/brand/connections"
-                className="text-ink underline decoration-ink-5 underline-offset-4 hover:decoration-ink"
-              >
-                Connect your accounts
-              </Link>{' '}
-              to see comments, DMs and reviews.
-            </p>
-          ) : (
-            <Caught filter={filter} />
-          )}
-          {noiseFold && <div className="w-full max-w-[420px]">{noiseFold}</div>}
-        </div>
-      </div>
-    ) : (
+  return (
+    <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
+      <PageHead aside={<MarkRead scope={scope} />} />
       <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-6 max-md:grid-cols-1">
         <div className="flex flex-col max-md:-mx-1">
-          {split ? (
-            <>
-              {splitHead}
-              {onReviews ? <ReviewsBody {...reviewsState}>{splitList}</ReviewsBody> : splitList}
-            </>
+          {head}
+          {onReviews ? (
+            <ReviewsBody
+              all={all}
+              brands={brands}
+              own={src.own}
+              loading={src.loading}
+              failed={src.failed}
+              unlinked={src.unlinked}
+              empty={reviews.length === 0}
+              strip={false}
+            >
+              {body}
+            </ReviewsBody>
           ) : (
-            <>
-              {only && picker}
-              {list_}
-              {noiseFold}
-            </>
+            body
           )}
         </div>
         {current &&
@@ -486,96 +412,13 @@ export function Combined({
             </div>
           ))}
       </div>
-    )
-
-  return (
-    <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
-      <PageHead
-        eyebrow={split ? undefined : all ? 'All brands' : brand.name}
-        action={below || !phone ? undefined : <MarkRead scope={scope} className="-mr-2" />}
-        aside={
-          split ? (
-            <MarkRead scope={scope} />
-          ) : onReviews ? (
-            <RatingBlock avg={average(reviews)} total={reviews.length} />
-          ) : undefined
-        }
-        below={
-          split
-            ? undefined
-            : (below ?? (
-                <div className="flex items-center gap-4 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
-                  {picker}
-                  {!phone && <MarkRead scope={scope} />}
-                </div>
-              ))
-        }
-      />
-      {onReviews && !split ? (
-        <ReviewsBody
-          all={all}
-          brands={brands}
-          own={src.own}
-          loading={src.loading}
-          failed={src.failed}
-          unlinked={src.unlinked}
-          empty={reviews.length === 0}
-        >
-          <div className="pb-3">
-            <Filters
-              show={show}
-              setShow={(s) => {
-                setShow(s)
-                setKeep(new Set())
-              }}
-              rating={rating}
-              setRating={(r) => {
-                setRating(r)
-                setKeep(new Set())
-              }}
-              toReply={reviewsCount(reviews, work, rating).toReply}
-              posted={reviewsCount(reviews, work, rating).posted}
-              total={reviewsCount(reviews, work, rating).total}
-            />
-          </div>
-          {body}
-        </ReviewsBody>
-      ) : (
-        body
-      )}
     </main>
   )
 }
 
-function reviewsCount(
-  reviews: Review[],
-  work: ReturnType<typeof useReviewsSource>['work'],
-  rating: Rating,
-) {
-  const list = filtered(reviews, work, 'all', rating)
-  let posted = 0
-  for (const r of list) if (statusOf(r, work[r.id]) === 'posted') posted++
-  return { total: list.length, posted, toReply: list.length - posted }
-}
-
-/** The Google rating, small, under the reviews' filters. */
-function SmallRating({ avg, total }: { avg: string | null; total: number }) {
-  if (avg === null) return null
-  return (
-    <p className="flex items-center gap-1.5 text-[12px] text-ink-4">
-      <span className="text-ink-2 tabular-nums">{avg}</span>
-      <Stars n={Math.round(Number(avg))} size={10} label={`${avg} out of 5 stars`} />
-      <span>
-        {'· '}
-        {total} {total === 1 ? 'review' : 'reviews'} on Google
-      </span>
-    </p>
-  )
-}
-
 /**
- * The split's picker, at the top of the list: DMs (the comments and DMs) or Reviews, each with
- * what it has to reply to.
+ * The picker at the top of the list: Reviews or DMs (the comments, mentions and DMs), each with
+ * what it has to reply to. Its final form waits on the owner's pick of the demo's three.
  */
 function Picker({
   onReviews,
@@ -589,8 +432,8 @@ function Picker({
   reviews: number
 }) {
   const items = [
-    { on: !onReviews, label: 'DMs', n: messages, to: 'all' as Filter },
     { on: onReviews, label: 'Reviews', n: reviews, to: 'reviews' as Filter },
+    { on: !onReviews, label: 'DMs', n: messages, to: 'all' as Filter },
   ]
   return (
     <div
@@ -617,7 +460,125 @@ function Picker({
   )
 }
 
-/** Look B's filters: a chip per source, its logo and what it has to reply to. */
+/**
+ * The reviews' one row of filters: To reply (with what is left) and Posted, and a small filter
+ * button whose menu holds the star filter.
+ */
+function ReviewTabs({
+  show,
+  setShow,
+  rating,
+  setRating,
+  toReply,
+}: {
+  show: Show
+  setShow: (s: Show) => void
+  rating: Rating
+  setRating: (r: Rating) => void
+  toReply: number
+}) {
+  const [open, setOpen] = React.useState(false)
+  const root = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [open])
+  const tab = (on: boolean) =>
+    `flex h-8 items-center gap-1.5 rounded-full text-[13.5px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-3 hover:text-ink'}`
+  const shownTab = show === 'posted' ? 'posted' : 'to-reply'
+  return (
+    <div className="flex items-center gap-5 px-3">
+      <div role="group" aria-label="Show" className="flex gap-5">
+        <button
+          type="button"
+          aria-pressed={shownTab === 'to-reply'}
+          onClick={() => setShow('to-reply')}
+          className={tab(shownTab === 'to-reply')}
+        >
+          To reply
+          {toReply > 0 && (
+            <span className="text-[12px] font-normal text-ink-3 tabular-nums">{toReply}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          aria-pressed={shownTab === 'posted'}
+          onClick={() => setShow('posted')}
+          className={tab(shownTab === 'posted')}
+        >
+          Posted
+        </button>
+      </div>
+      <div ref={root} className="relative ml-auto">
+        <button
+          type="button"
+          aria-label={rating === 'critical' ? 'Filter: 1–3 stars' : 'Filter'}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className={`relative flex size-8 items-center justify-center rounded-full transition-colors hover:bg-surface hover:text-ink ${open || rating === 'critical' ? 'bg-surface text-ink' : 'text-ink-2'}`}
+        >
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none">
+            <path
+              d="M2 3.5h10M4 7h6M6 10.5h2"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          {rating === 'critical' && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-1.5 rounded-full bg-ink"
+            />
+          )}
+        </button>
+        {open && (
+          <div
+            role="menu"
+            aria-label="Stars"
+            className="absolute top-10 right-0 z-30 flex w-44 flex-col rounded-[14px] border border-line bg-page p-1.5 shadow-lg"
+          >
+            {(
+              [
+                { value: 'all', label: 'All stars' },
+                { value: 'critical', label: '1–3 stars' },
+              ] as const
+            ).map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={rating === o.value}
+                onClick={() => {
+                  setRating(o.value)
+                  setOpen(false)
+                }}
+                className="flex h-9 items-center justify-between rounded-[10px] px-2.5 text-left text-[13.5px] text-ink hover:bg-surface"
+              >
+                {o.label}
+                {rating === o.value && <CheckIcon size={12} strokeWidth={2} />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The DMs' filters: a chip per source, its logo and what it has to reply to. */
 function Chips({
   options,
   filter,
@@ -646,10 +607,7 @@ function Chips({
               'All'
             ) : (
               <>
-                <PlatformLogo
-                  platform={o.value === 'reviews' ? 'google' : (o.value as 'ig' | 'tt' | 'fb')}
-                  size={12}
-                />
+                <PlatformLogo platform={o.value as 'ig' | 'tt' | 'fb'} size={12} />
                 <span className="sr-only">{o.label}</span>
               </>
             )}
@@ -665,65 +623,10 @@ function Chips({
   )
 }
 
-/** Look C's filters (and look A's on All brands): small text tabs, each with its count. */
-function Tabs({
-  options,
-  filter,
-  choose,
-  n,
-  inset = false,
-}: {
-  options: ReadonlyArray<{ value: Filter; label: string }>
-  filter: Filter
-  choose: (f: Filter) => void
-  n: (f: Filter) => number
-  /** Over the list, in line with its rows, as the messages' own tabs. */
-  inset?: boolean
-}) {
-  return (
-    <div
-      role="group"
-      aria-label="Filter"
-      className={`flex shrink-0 gap-5 ${inset ? 'px-3 pb-3' : ''}`}
-    >
-      {options.map((o) => {
-        const on = o.value === filter
-        const count = n(o.value)
-        return (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={on}
-            onClick={() => choose(o.value)}
-            className={`flex h-8 shrink-0 items-center gap-1.5 text-[13px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`}
-          >
-            {o.label}
-            {count > 0 && (
-              <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{count}</span>
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** A review's face in the list: the reviewer's initials, with Google's mark where a platform's sits. */
-function ReviewAvatar({ r }: { r: Review }) {
-  return (
-    <span className="relative shrink-0" style={{ width: 36, height: 36 }}>
-      <Initials name={r.author} size={36} />
-      <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-page text-ink shadow-soft">
-        <PlatformLogo platform="google" size={9} />
-      </span>
-    </span>
-  )
-}
-
 /**
- * One item in the list, the same shape for a message and a review: the face with its source's
- * mark, the name, the stars of a review, the age, and one line of the words. A replied message
- * ticks, slides off and folds shut, as in the messages' own list.
+ * One item in the list: the face (a message's carries its source's mark), the name, a review's
+ * stars, the brand on All brands, the age and a dot while unread, then one line of the words. A
+ * replied item ticks, slides off and folds shut.
  */
 function ItemRow({
   it,
@@ -773,7 +676,7 @@ function ItemRow({
           ) : it.kind === 'message' ? (
             <Avatar m={it.m} />
           ) : (
-            <ReviewAvatar r={it.r} />
+            <Initials name={it.r.author} size={36} />
           )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2">
@@ -782,12 +685,7 @@ function ItemRow({
                 <ComplaintMark sentTo={sentTo} />
               )}
               {it.kind === 'review' && <Stars n={it.r.stars} size={10} />}
-              {status === 'posted' && (
-                <span title="Posted" className="flex shrink-0 text-live">
-                  <CheckIcon size={11} strokeWidth={2} />
-                  <span className="sr-only">Posted</span>
-                </span>
-              )}
+              {status === 'posted' && <span className="sr-only">Posted</span>}
               <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[12px] text-ink-4 tabular-nums">
                 {all && (
                   <span title={it.brand.name} className="flex">
@@ -809,11 +707,9 @@ function ItemRow({
   )
 }
 
-/** Nothing left in this filter to reply to. */
+/** Nothing left among the messages to reply to. */
 function Caught({ filter }: { filter: Filter }) {
   const what: Partial<Record<Filter, string>> = {
-    comments: 'No comments waiting for a reply.',
-    dms: 'No DMs waiting for a reply.',
     ig: 'Nothing on Instagram waits for a reply.',
     tt: 'Nothing on TikTok waits for a reply.',
     fb: 'Nothing on Facebook waits for a reply.',
@@ -834,7 +730,7 @@ function Caught({ filter }: { filter: Filter }) {
       </span>
       <h2 className="font-display text-[28px] leading-none tracking-[-0.03em]">All caught up</h2>
       <p className="max-w-[320px] text-[14px] text-ink-3">
-        {what[filter] ?? 'Every message and review has its reply.'}
+        {what[filter] ?? 'Every comment and DM has its reply.'}
       </p>
     </div>
   )

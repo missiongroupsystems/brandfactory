@@ -33,7 +33,7 @@ export function AppHeader({ section }: { section?: (typeof NAV)[number]['href'] 
   const unread = useUnread(useInboxScope())
   return (
     <header
-      className={`grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-10 py-[22px] max-md:px-4 max-md:py-3 md:sticky md:top-0 md:z-40 md:backdrop-blur-xl md:bg-page/90`}
+      className={`grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-10 py-[22px] max-md:px-4 max-md:py-3 md:sticky md:top-0 md:z-40 md:bg-page`}
     >
       <Link
         href="/"

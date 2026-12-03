@@ -140,8 +140,11 @@ export function ReviewsBody({
   failed,
   unlinked,
   empty,
+  strip = true,
   children,
 }: {
+  /** All brands: the strip of each brand's rating over the list. */
+  strip?: boolean
   all: boolean
   brands: Brand[]
   own: BrandReviews | null
@@ -177,7 +180,7 @@ export function ReviewsBody({
         </div>
       ) : (
         <>
-          {all && <BrandStrip brands={brands} />}
+          {all && strip && <BrandStrip brands={brands} />}
           {children}
         </>
       )}

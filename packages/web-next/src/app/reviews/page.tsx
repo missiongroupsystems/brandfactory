@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation'
 
-import { inboxUrl, lookOf } from '@/features/inbox/inbox-view'
+import { inboxUrl } from '@/features/inbox/inbox-view'
 
-/** Reviews became a view of the Inbox: an old link lands on the Inbox's reviews. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ look?: string }> }) {
-  const { look } = await searchParams
-  redirect(inboxUrl('reviews', lookOf(look)))
+/** Reviews became a view of the Inbox, its first: an old link lands on the Inbox's reviews. */
+export default function Page() {
+  redirect(inboxUrl('reviews'))
 }
