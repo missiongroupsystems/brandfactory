@@ -6,7 +6,9 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.92.0** — 2026-12-03 — `feat/brand-nav-replies`: the brand page gets a sticky section nav on the left (Voice, Review replies, Colours, Logos, Files) whose ink bar slides to the section in view, and real section headings in sentence case with Edit and Upload as clear buttons; the small grey mono caps labels are gone. Review replies: a search over the templates' names and words (Escape clears it), sentiment groups that fold with a count, rows with a name and a line of the words, a set height (at most 560 px) in which the list and the open template scroll on their own, the open template at 16 px, and the page's own dropdowns in place of native selects. A new template opens a form with Name, Sentiment, the words with one-press placeholder chips from the brand's own templates, a live preview and plain error messages, and is picked after its save (the owner's pick of two looks: look A's groups; look B and `?look=` are gone). No pack or server change. 1179 web-next tests pass (148 files; only web-next ran, as no other package changed); the next build did not run here (the sandbox cannot reach Google Fonts).
 - **2.91.0** — 2026-12-03 — `feat/auto-draft`: every Google review to reply to shows its AI draft with no click; the "Draft reply" button is gone. In the demo a review shows its first draft at once, in the list's status, the open review and the counts. On the core a review that opens with no draft asks the server for one by itself, once in a visit, with "Writing a draft" meanwhile; never over the team's own words, never for a review with a reply or a reply job, and the server's daily cap holds. The ask is a first-draft ask (`{ first: true }` on the draft route): the server gives back a draft the job already wrote, so a stale list pays for no second one. A refusal for every review (the day's cap, the brand's half, no AI) is said once and stops the asks for the visit. Regenerate stays; with no AI key the box stays a plain "Write a reply". No pack change. Typecheck, lint and format:check pass; the web-next reviews and Inbox tests and connect's review tests pass. The full test run was stopped at the owner's request, and the web build cannot download Google Fonts here.
+- **2.90.1** — 2026-12-03 — `fix/pasted-link`: a link pasted onto the moodboard (Ideas, Shared) made an empty grey card with "instagram.com" under it and no way to open the post. The paste never read the post: it kept the site's name and no picture, and dropped the link. Now the card keeps the post's own address and opens it, names the account when the address does, and says "No preview from Instagram" (or TikTok) in a short tile; text that is no Instagram or TikTok link stays in the field with a one-line reason (pack 1.36.0, no migration: `pasted.add` takes `link`). A picture needs Meta's oEmbed approval. 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 - **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
@@ -179,6 +181,54 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.92.0 — 2026-12-03
+
+- **Why.** The owner: "a nav bar with animations on the left hand side", review replies "more
+  readable with nicer dropdowns and scalable for more templates", searchable templates, and a
+  new template "more intuitive". Then: the small grey mono caps labels are hard to read.
+- **Nav.** `brand-nav.tsx`: a sticky contents list in the left margin at 1280 px and wider.
+  A scroll spy moves an ink bar on a hairline rail to the section whose top passes a third of
+  the window; a press scrolls there smoothly (at once with reduced motion) and holds the bar
+  until the scroll ends. Each section has an id from its name (`#review-replies`).
+- **Headings.** `kit-parts.tsx`: each section's `h2` is sans, 21 px, weight 600, in ink;
+  `ACTION` is the clear button beside it (Edit, Upload). The inner labels (Say, Not, Sounds
+  like, Adopt, Avoid) are sans, sentence case, 13 px, weight 500, ink-3. The version lines stay.
+- **Review replies.** `replies/replies-section.tsx`: a search field and "New" above the list;
+  the search matches a template's name or words, any case, opens every group, and says
+  "No template matches …" with "Clear search". "Tone and contact" leads; each sentiment is a
+  group with a chevron and a count that folds (`Fold`). At a desktop the section has a set
+  height, `min(560px, 70vh)`: the list and the right pane each scroll inside it
+  (`overscroll-contain`, a thin scrollbar, a soft fade at the foot while more is below), so 60
+  templates fit and the section never grows. A pick or a save scrolls the list to its row, never
+  the window; a search keeps "Tone and contact" while it is open. The open template: its sentiment, its name as a heading, its words
+  at 16 px, line height 1.6, paragraphs kept, placeholders as quiet chips.
+- **Template form.** `replies/template-form.tsx`, for a new template and an edit: Name and
+  Sentiment (`replies/dropdown.tsx`, a menu with a check on the choice, Up and Down, Escape),
+  the words with a hint, a count and insert chips (`knownPlaceholders`: the guide's own, the
+  name first), a live preview, and "More options" for "Applies when" and the no-words rule (its
+  stars in the same dropdown). Save says "Give the template a name." or "Write the words of the
+  reply." under the field; after a save the template is picked, its group opens and the page
+  returns to the section's top. The local and core save paths are unchanged.
+- **Looks.** Two looks on trial behind `?look=a|b` (groups, or a sentiment filter over a flat
+  list); the owner picked A, and B, `useLook` and their test are gone.
+- **Tests.** `replies/replies-browse.test.tsx`: the nav and headings, search by name and by
+  words with Escape, the empty state, a group fold, and the new-template flow (sentiment menu,
+  insert chip, preview, picked after save, Cancel). `replies.test.tsx` follows the new labels
+  and the stars dropdown.
+- **Review fixes.** A save scrolls the list to the new row even when the pick stays the same; the
+  window scrolls only when the right pane's top is under the header; each form opens fresh (a
+  key per opening); the nav keeps one hold on a press and clears it on the next press and on
+  unmount, and leaves a press with a modifier key or another button to the browser; the
+  dropdown opens on Up or Down, closes when the focus leaves it, and keeps its Escape to itself.
+  A second review: a save into a shut group scrolls to the row once the group has opened; the
+  fade follows a marker at each box's foot (an IntersectionObserver); no scroll is trapped in the
+  section; a menu opens upward when the pane has no room below it, and a press on its button
+  keeps the focus; during a search "Tone and contact" shows when it is open or named, and a
+  press on a result never moves the rows.
+- **Gate.** web-next typecheck, `pnpm lint`, `pnpm format:check` pass; 1179 web-next tests pass
+  (148 files). Only web-next's tests ran: the other packages did not change. `next build` failed in
+  this sandbox only because it cannot download Google Fonts; CI runs it.
+
 ## 2.91.0 — 2026-12-03
 
 - **Why.** The owner: "all replies should be auto drafted already as a default, they shouldnt
@@ -210,6 +260,43 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Gate.** typecheck, lint and format:check pass. The web-next reviews and Inbox tests and
   connect's `google-reviews.test.ts` pass. The owner asked to merge with no wait for CI, so the
   full test run was stopped; the web build cannot download Google Fonts in this session.
+
+## 2.90.1 — 2026-12-03
+
+- **Why.** The owner pasted an Instagram link on Ideas → Moodboard → Shared in production (brand
+  Firebird by Suetomi). The board showed one card: an empty grey box, "Say what to borrow." and
+  "instagram.com". The card did not open the post.
+- **Cause.** `PasteLink` in `packages/web-next/src/features/ideate/ideate-page.tsx` read nothing from
+  the post. It set `image: ''` and `account` to the link's host name, and it did not keep the link.
+  `pasteLink` in `ideas-store.ts` and the pack's `pasted.add` had no field for the link either. No
+  route on the core or in `packages/connect` reads a pasted post.
+- **Why no picture.** Instagram gives a post's picture to an app only through Meta's oEmbed
+  (`instagram_oembed` on the Graph API), with an app token and the "oEmbed Read" feature, which
+  needs app review. Our own Meta app has not passed review. TikTok's oEmbed is public, but this
+  container's network refuses `tiktok.com`, so nobody tested it; it is a next step.
+- **The card.** A pasted link keeps the post's own address and opens it on a tap ("Open on
+  Instagram" or "Open on TikTok" on hover), as a captured post does. The account is the `@name`
+  in the address when it has one (`instagram.com/<name>/p/…`, `tiktok.com/@<name>/…`), else
+  "Instagram" or "TikTok"; the name is decoded and must be a valid account name. With no picture
+  the tile is short and says "No preview from Instagram" (or TikTok). A story seeds a story idea;
+  the rest seed a reel, as before (no format means "a post of any kind").
+- **The link it keeps.** The share trackers go (`igsh`, `igshid`, `utm_*`, TikTok's `_t`, `_r`,
+  `is_from_webapp` and `sender_device`), and so does the `#` part.
+- **The field.** Only a link to one post makes a card: on Instagram `/p/`, `/reel/`, `/reels/` or
+  `/tv/` (also after the account's name) or `/stories/<name>/<id>`; on TikTok `/@<name>/video/…`,
+  `/@<name>/photo/…` or a short link. A profile, the login page, explore, highlights,
+  `instagr.am`, and a link with a user name, a password or a port make no card, as the core
+  refuses them. The text stays in the field, with "Paste a link to an Instagram or TikTok post."
+  under it. The rules are in `features/ideate/post-link.ts`.
+- **Pack 1.36.0, no migration** (1.35.0 is Inbox, #67; this PR merges after it). `pasted.add`
+  takes an optional `link` (an `https` address on `instagram.com` or `tiktok.com`) and keeps it in
+  the reference, which `brand.state` already returns whole. Links pasted before this change have
+  no address: they get the short "No preview" tile, and a tap picks them.
+- Tests: two moodboard tests in `ideate-page.test.tsx` (the Instagram and TikTok card; the refused
+  text), five in `post-link.test.ts` (a post and its account; a user name, password or port; a
+  page that is no post; a decoded name; the trackers) and the pack case "keeps a pasted link's own address, and refuses one off Instagram and
+  TikTok" fail without the fix; `ideas-store-remote.test.ts` checks that the paste sends the link.
+- **Gate.** 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 
 ## 2.90.0 — 2026-12-03
 
@@ -244,6 +331,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
   Inbox's old list.
 - **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
+
 ## 2.89.0 — 2026-12-03
 
 - **Why.** The owner: add and remove a creator's brands in the Creators panel, "very clean,
