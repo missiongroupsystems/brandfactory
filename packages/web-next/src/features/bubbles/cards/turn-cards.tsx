@@ -47,12 +47,21 @@ const DRAW: Record<CardKind, Draw> = {
 
 /** The cards of one turn: what Bubbles changed, drawn, between the doing line and the answer. */
 export function TurnCards({ turn }: { turn: Turn }) {
-  useKeep(turn)
   const { brand } = useBrand()
   const cards = cardsFor(turn)
-  if (cards.length === 0) return null
+  // What a move removes or moves is kept from its own brand's stores, whatever brand is on screen.
+  const kept = [
+    ...new Set(turn.tools.filter((c) => keeps(c.tool)).map((c) => brandOfCall(c, brand.id))),
+  ]
+  const keepers = kept.map((b) => (
+    <BrandScope key={b} brandId={b}>
+      <Keep turn={turn} onScreen={brand.id} />
+    </BrandScope>
+  ))
+  if (cards.length === 0) return <>{keepers}</>
   return (
     <Row>
+      {keepers}
       {cards.map((card, i) => {
         // Each card reads and writes its own brand's things, whatever brand is on screen.
         const Draw = DRAW[card.kind]
@@ -76,7 +85,19 @@ export function TurnCards({ turn }: { turn: Turn }) {
  * the removed thing is still drawn afterwards, and a moved one slides from its old day. The
  * stores still hold the old state at that moment; they take the change on the brand's reload.
  */
-function useKeep(turn: Turn) {
+function Keep({ turn, onScreen }: { turn: Turn; onScreen: string }) {
+  useKeep(turn, onScreen)
+  return null
+}
+
+/** The brand a call is about: the one its input names, else the brand on screen. */
+function brandOfCall(call: { input?: unknown }, onScreen: string): string {
+  const b = inputOf(call).brand
+  return typeof b === 'string' && b ? b : onScreen
+}
+
+/** Keeps what the calls of the scope's brand are about to remove or move. */
+function useKeep(turn: Turn, onScreen: string) {
   const { brand, weeks, byId } = useBrand()
   const ideas = useIdeasById()
   const shoots = useShoots(brand.id)
@@ -85,6 +106,7 @@ function useKeep(turn: Turn) {
   React.useEffect(() => {
     for (const call of turn.tools) {
       if (call.snapshot !== undefined || !keeps(call.tool)) continue
+      if (brandOfCall(call, onScreen) !== brand.id) continue
       const input = inputOf(call)
       const id = typeof input.id === 'string' ? input.id : ''
       let snapshot: unknown
@@ -114,5 +136,5 @@ function useKeep(turn: Turn) {
       }
       if (snapshot !== undefined) keep(turn.id, call.id, snapshot)
     }
-  }, [turn, brand.id, weeks, byId, ideas, shoots, files, done])
+  }, [turn, onScreen, brand.id, weeks, byId, ideas, shoots, files, done])
 }
