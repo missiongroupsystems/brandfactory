@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.87.0** — 2026-12-02 — `feat/google-calendar`: Google Calendar into the calendar (pack 1.32.0, migration `0038_google_calendar.sql`, additive). Each brand links a Google account for its calendar by its own sign-in (`calendar.readonly`; one brand, or every brand from All brands) and picks up to ten calendars; a server job reads their events every 15 minutes, one way, with a sync token, a full read on Google's 410 and once a day, and backoff. Each real event shows once: our own feed's copies are skipped, and a Google copy of a Mission event (by its id, or by its title and start) shows as the Mission event with "Also in Google Calendar" in its new detail. Each source's event is a white chip led by its mark (Mission's M, the brand's logo, Google's G), the owner's pick, with a legend and the source on hover; All brands draws events the same way, and a week's height follows what it holds (at least 180 px), on one brand and on All brands. No real Google call. 2389 tests by count: 2039 pass, 350 skipped without a Postgres server.
 - **2.86.0** — 2026-12-02 — `feat/review-templates`: the AI drafts of Google review replies follow each brand's own reply templates, from the client's doc "Brand Autoreply Templates - Google Reviews" (pack 1.31.0, migration `0037_review_guides.sql`, additive, with a seed). A guide per brand on the Brand Kit, versioned as the voice: the tone, ways to adopt and to avoid, a default email and one per outlet, and templates by sentiment. The model picks the closest template and fills only its placeholders from the review; the email is the outlet's, from the guide only; a rating with no words takes its template with the name and the email, with no model call. Each draft names its template beside "Draft ready". The Brand Kit's "Review replies" is an index of the templates beside the one picked (the owner's pick of three looks; A, B and `?look=` are gone). 2347 tests by count: 2000 pass, 347 skipped without a Postgres server.
 - **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
@@ -173,6 +174,34 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.90.0 — 2026-12-03
+
+- **Why.** The owner wants one place to answer guests: the comments, mentions and DMs, and the
+  Google reviews. Proposal, plan and completion: `docs/completions/inbox-reviews-*.md`.
+- **Pack 1.35.0.** Migration 0039: `inbox_seen` (`user_id`, `brand_id`, `item`, `seen_at`), forced
+  row rules (the caller's own rows, on a brand they reach). Moves `inbox.seen` and
+  `inbox.mark_seen` (a brand's set replaced, at most 1000 items of up to 402 characters); rule
+  `inbox.seen_by_a_person` on both, so no agent reads or marks. `tests/seen.json`. The version
+  follows #63's 1.34.0 (which adds no migration).
+- **One Inbox.** One nav item with the red badge ("99+" above 99) on the header and the phone tab
+  bar; no Reviews item. `/inbox` is the reviews, `/inbox?view=dms` the messages, `/reviews` a
+  redirect. Bubbles' Inbox cards open the messages. All brands covers both sides.
+- **The layout (the owner's pick of the split).** A picker with Reviews first and each side's
+  count; one filter row (To reply N, Posted and a star menu; a chip per source for the DMs); rows
+  with the name, the stars, the age and an unread dot; the open review with its AI draft, or the
+  thread. The complaints lead the DMs, each marked. A brand whose account needs a new sign-in
+  shows "Reconnect your accounts". Contrast: every clicked text at 4.5:1 or more.
+- **The reply's motion.** One controller, one curve (`cubic-bezier(0.2, 0, 0, 1)`): confirm 300
+  ms, hold 800 ms, leave 350 ms; a click elsewhere, a filter change, a new view or `pagehide` ends
+  it and the work lands. A DM reply is sent when Send is pressed; a refusal ends the "Sent" and
+  the message stays; a reload meanwhile does not drop the row. Reduced motion is instant.
+- **Read marks.** On the core they load once the account loads (no badge until then, and none in
+  the server render); a brand not loaded keeps its earlier marks, first under the limit; a failed
+  save reloads them; a save that ends during a load is kept.
+- **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
+  Inbox's old list.
+- **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 
 ## 2.87.0 — 2026-12-02
 
