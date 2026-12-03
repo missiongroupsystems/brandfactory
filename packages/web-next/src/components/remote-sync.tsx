@@ -3,8 +3,9 @@
 import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { connectionsAll } from '@/features/connections/connections-all'
-import { calendarPlace } from '@/features/schedule/calendar-view'
+import { allBrands } from '@/features/all-brands/all-brands'
+import { useAllBrandsRoutes } from '@/features/all-brands/routes'
+import { pageKind } from '@/features/all-brands/pages'
 import { watchChanges } from '@/lib/live'
 import {
   accountEmpty,
@@ -42,6 +43,7 @@ type State = 'loading' | 'password' | 'ready' | 'waiting'
 export function RemoteSync({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
+  useAllBrandsRoutes()
   // The sign-in page, the terms and the privacy policy open with no sign-in, as do share links.
   const open = !remote || pathname.startsWith('/share') || PUBLIC_PATHS.includes(pathname)
   const [state, setState] = React.useState<State>('loading')
@@ -193,13 +195,12 @@ function editing() {
 }
 
 /**
- * Loads the brand on screen again; on the calendar or Connections of all brands, every brand. A
- * failure leaves the screen as it is until the next try.
+ * Loads the brand on screen again; on All brands, every brand, on any page that shows them (a
+ * post's or an idea's own page shows its own brand). A failure leaves the screen as it is until
+ * the next try.
  */
 function reloadBrand(pathname?: string) {
-  const all =
-    (pathname === '/' && calendarPlace().all) ||
-    (pathname === '/brand/connections' && connectionsAll())
+  const all = allBrands() && pathname !== undefined && pageKind(pathname) !== 'item'
   const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
 }

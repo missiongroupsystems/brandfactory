@@ -5,7 +5,8 @@ import { startPinterest } from '@/features/ideate/pinterest'
 import { PinterestReturn } from '@/features/ideate/pinterest-return'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 
-import { connectionsAll, pinterestFlow, setConnectionsAll } from './connections-all'
+import { allBrands, setAllBrands } from '@/features/all-brands/all-brands'
+import { pinterestFlow } from './connections-all'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
 import type { BrandState } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
@@ -51,7 +52,7 @@ afterEach(async () => {
   await new Promise((done) => setTimeout(done))
   sends.length = 0
   for (const k of Object.keys(answers)) delete answers[k]
-  setConnectionsAll(false)
+  setAllBrands(false)
   keepSkipped([])
   vi.unstubAllGlobals()
 })
@@ -72,7 +73,7 @@ describe('Connections on All brands, on the core', () => {
   it('asks to replace the accounts brands hold, then signs in once for every brand', async () => {
     hydrate.fn('casa-vostra', state('casa-vostra', 'casa.pins'))
     hydrate.fn('temper', state('temper', 'temper.pins'))
-    setConnectionsAll(true)
+    setAllBrands(true)
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     answers['/pinterest/connect-all'] = { url: 'https://www.pinterest.com/oauth/?x', skipped: [] }
@@ -103,7 +104,7 @@ describe('Connections on All brands, on the core', () => {
   it('shows each brand’s account after the return, and names a brand left as it was', () => {
     hydrate.fn('casa-vostra', state('casa-vostra', 'shared'))
     hydrate.fn('temper', state('temper', 'temper.pins'))
-    setConnectionsAll(true)
+    setAllBrands(true)
     keepSkipped(['temper'])
     render(
       <BrandProvider>
@@ -130,9 +131,9 @@ describe('the return from Connect on All brands', () => {
       </BrandProvider>,
     )
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/brand/connections'))
-    expect(connectionsAll()).toBe(true)
-    // The calendar keeps its own place.
-    expect(calendarPlace().all).toBe(false)
+    expect(allBrands()).toBe(true)
+    // All brands is one choice: the calendar shows it too.
+    expect(calendarPlace().all).toBe(true)
     // The page it opens names the brand the server skipped.
     expect(skippedLastTime()).toEqual(['temper'])
   })
@@ -149,31 +150,16 @@ describe('the start of a sign-in', () => {
 })
 
 describe('leaving Connections', () => {
-  it('clears All brands, so the next Connections shows one brand', async () => {
-    setConnectionsAll(true)
+  it('keeps All brands: one choice for every page, until a brand is picked', async () => {
+    setAllBrands(true)
     const { unmount } = render(
       <BrandProvider>
         <Page />
       </BrandProvider>,
     )
     expect(screen.getByRole('button', { name: /on every brand$/ })).toBeVisible()
-    // The URL is the next page's (jsdom's "/") when the page unmounts.
     unmount()
     await new Promise((done) => setTimeout(done))
-    expect(connectionsAll()).toBe(false)
-  })
-
-  it('keeps All brands while the URL is still Connections (React mounts twice in development)', async () => {
-    window.history.pushState(null, '', '/brand/connections')
-    setConnectionsAll(true)
-    const { unmount } = render(
-      <BrandProvider>
-        <Page />
-      </BrandProvider>,
-    )
-    unmount()
-    await new Promise((done) => setTimeout(done))
-    expect(connectionsAll()).toBe(true)
-    window.history.pushState(null, '', '/')
+    expect(allBrands()).toBe(true)
   })
 })

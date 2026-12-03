@@ -7,14 +7,13 @@ import { AppHeader } from '@/components/app-header'
 import { BrandMark } from '@/components/brand-mark'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
-import { setConnectionsAll } from '@/features/connections/connections-all'
+import { useAllBrands } from '@/features/all-brands/all-brands'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
 import { ListAndPane } from './list-and-pane'
 import { average, counts, filtered, ordered, type Rating, type Show } from './model'
 import { Clear, EYEBROW, Filters, RatingBlock, Star } from './parts'
-import { setReviewsAll, useReviewsAll } from './reviews-all'
 import {
   allReviews,
   loadReviews,
@@ -35,17 +34,8 @@ import {
  */
 export function ReviewsPage() {
   const { brand, brands } = useBrand()
-  // "All brands" in the header's switcher, on Reviews only.
-  const all = useReviewsAll() && brands.length > 1
-  // Leaving Reviews clears it; the URL has changed once the timer runs.
-  React.useEffect(
-    () => () => {
-      window.setTimeout(() => {
-        if (window.location.pathname !== '/reviews') setReviewsAll(false)
-      })
-    },
-    [],
-  )
+  // "All brands" in the header's switcher.
+  const all = useAllBrands() && brands.length > 1
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
@@ -193,7 +183,6 @@ function ConnectGoogle({ all }: { all: boolean }) {
       </div>
       <Link
         href="/brand/connections"
-        onClick={() => all && setConnectionsAll(true)}
         className="bb-press flex h-10 items-center rounded-full bg-ink px-5 text-[13.5px] font-medium text-page"
       >
         Open Connections
@@ -240,7 +229,6 @@ function BrandStrip({ brands }: { brands: Brand[] }) {
             {off ? (
               <Link
                 href="/brand/connections"
-                onClick={() => setConnectionsAll(true)}
                 className="shrink-0 text-[12.5px] font-medium text-ink underline-offset-2 hover:underline"
               >
                 Connect

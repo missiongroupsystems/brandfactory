@@ -8,7 +8,7 @@ import { dayOfHook } from '@/features/ideate/calendar-slot'
 import { useIdeasById } from '@/features/ideate/ideas-store'
 import { messagesOf, useInbox } from '@/features/inbox/inbox-store'
 import { queue } from '@/features/inbox/model'
-import { useBrand } from '@/features/schedule/posts-store'
+import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 import { useShoots } from '@/features/shoot/shoots-store'
 
 import { keep } from '../chat-store'
@@ -47,17 +47,34 @@ const DRAW: Record<CardKind, Draw> = {
 
 /** The cards of one turn: what Bubbles changed, drawn, between the doing line and the answer. */
 export function TurnCards({ turn }: { turn: Turn }) {
-  useKeep(turn)
+  const { brand } = useBrand()
   const cards = cardsFor(turn)
-  if (cards.length === 0) return null
+  // What a move removes or moves is kept from its own brand's stores, whatever brand is on screen.
+  const kept = [
+    ...new Set(turn.tools.filter((c) => keeps(c.tool)).map((c) => brandOfCall(c, brand.id))),
+  ]
+  const keepers = kept.map((b) => (
+    <BrandScope key={b} brandId={b}>
+      <Keep turn={turn} onScreen={brand.id} />
+    </BrandScope>
+  ))
+  if (cards.length === 0) return <>{keepers}</>
   return (
     <Row>
+      {keepers}
       {cards.map((card, i) => {
-        // A pick changes nothing stored, so it has no MOVES entry: it is drawn by the move's name.
-        if (card.tool === 'moodboard.suggest')
-          return <PicksCard key={card.key} model={card} index={i} />
+        // Each card reads and writes its own brand's things, whatever brand is on screen.
         const Draw = DRAW[card.kind]
-        return <Draw key={card.key} model={card} index={i} />
+        return (
+          <BrandScope key={card.key} brandId={card.brand || brand.id}>
+            {/* A pick changes nothing stored, so it has no MOVES entry: drawn by the move's name. */}
+            {card.tool === 'moodboard.suggest' ? (
+              <PicksCard model={card} index={i} />
+            ) : (
+              <Draw model={card} index={i} />
+            )}
+          </BrandScope>
+        )
       })}
     </Row>
   )
@@ -68,7 +85,19 @@ export function TurnCards({ turn }: { turn: Turn }) {
  * the removed thing is still drawn afterwards, and a moved one slides from its old day. The
  * stores still hold the old state at that moment; they take the change on the brand's reload.
  */
-function useKeep(turn: Turn) {
+function Keep({ turn, onScreen }: { turn: Turn; onScreen: string }) {
+  useKeep(turn, onScreen)
+  return null
+}
+
+/** The brand a call is about: the one its input names, else the brand on screen. */
+function brandOfCall(call: { input?: unknown }, onScreen: string): string {
+  const b = inputOf(call).brand
+  return typeof b === 'string' && b ? b : onScreen
+}
+
+/** Keeps what the calls of the scope's brand are about to remove or move. */
+function useKeep(turn: Turn, onScreen: string) {
   const { brand, weeks, byId } = useBrand()
   const ideas = useIdeasById()
   const shoots = useShoots(brand.id)
@@ -77,6 +106,7 @@ function useKeep(turn: Turn) {
   React.useEffect(() => {
     for (const call of turn.tools) {
       if (call.snapshot !== undefined || !keeps(call.tool)) continue
+      if (brandOfCall(call, onScreen) !== brand.id) continue
       const input = inputOf(call)
       const id = typeof input.id === 'string' ? input.id : ''
       let snapshot: unknown
@@ -106,5 +136,5 @@ function useKeep(turn: Turn) {
       }
       if (snapshot !== undefined) keep(turn.id, call.id, snapshot)
     }
-  }, [turn, brand.id, weeks, byId, ideas, shoots, files, done])
+  }, [turn, onScreen, brand.id, weeks, byId, ideas, shoots, files, done])
 }

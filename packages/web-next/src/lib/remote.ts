@@ -220,8 +220,17 @@ export function signOut() {
   } catch {
     // Storage off: nothing was kept.
   }
+  // Nor this tab's All brands (`features/all-brands/all-brands.ts`).
+  try {
+    sessionStorage.removeItem(ALL_BRANDS_KEY)
+  } catch {
+    // Storage off: nothing was kept.
+  }
   account = null
 }
+
+/** Where a tab keeps its All brands choice. */
+export const ALL_BRANDS_KEY = 'brandbase.all'
 
 /** Where the browser keeps the person's calendar link (`calendar-link.tsx`). */
 export const CALENDAR_KEY = 'brandbase.calendar'

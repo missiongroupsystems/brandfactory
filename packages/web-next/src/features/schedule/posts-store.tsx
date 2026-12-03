@@ -16,6 +16,7 @@ import type { Format, Post, Stage, Week } from '@/data/demo'
 import { feedsOf } from '@/data/demo'
 import { INSIGHTS_BY_BRAND } from '@/data/insights'
 import { dayLabel, landingDay } from '@/features/ideate/calendar-slot'
+import { restoreAllBrands } from '@/features/all-brands/all-brands'
 import { asBrand, managed, type NewBrand } from '@/features/brand/new-brand'
 import { ideaIdOfHook } from '@/features/ideate/ideas-store'
 import {
@@ -144,6 +145,19 @@ export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
 }
 
 const BrandContext = React.createContext<BrandValue | null>(null)
+/** Builds any brand's value: what `BrandScope` hands the components under it. */
+const ScopeContext = React.createContext<((id: BrandId) => BrandValue) | null>(null)
+
+/**
+ * Each brand's own copy of a write, by the write and the brand: a copy keeps its identity for as
+ * long as the write does, as the write did when it closed over the brand on screen.
+ */
+const BOUND = new WeakMap<object, Map<BrandId, unknown>>()
+
+/** A write the provider holds for every brand: the brand comes first. */
+type In<K extends keyof BrandValue> = BrandValue[K] extends (...a: infer A) => infer R
+  ? (b: BrandId, ...a: A) => R
+  : never
 
 /** Numbers the posts the shoot brief creates, so each id is new. */
 let planned = 0
@@ -191,6 +205,17 @@ const sendIdea = (
   if (id) push(brandId, () => request('POST', `/brands/${brandId}/ideas/${id}${path}`, body))
 }
 
+/** The writes of a brand the account does not have: each does nothing and says so. */
+const INERT = {
+  movePost: () => false,
+  addIdeaToCalendar: () => null,
+  planPost: () => '',
+  reschedule: () => false,
+  renameIdea: () => {},
+  placeIdea: () => {},
+  unplanPost: () => {},
+} satisfies Partial<BrandValue>
+
 /** Where the browser keeps the brand last open. */
 const BRAND_KEY = 'brandbase.brand'
 /**
@@ -234,6 +259,9 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setActiveBrand(brandId)
   }, [brandId])
+
+  // All brands, if this tab had it before a reload: after the first paint, which the server drew.
+  React.useEffect(() => restoreAllBrands(), [])
 
   // The brands the person reaches, and the companies they manage, from the core; the demo's own
   // brands without it.
@@ -330,33 +358,33 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
 
   // A dragged tile carries its post to the new day, and the post's slot follows, so the composer
   // opened afterwards shows the day the tile is on. The time of day stays.
-  const movePost = React.useCallback(
-    (id: string, toDate: string) => {
-      const weeks = weeksByBrand[brandId]
-      const posts = postsByBrand[brandId]
+  const movePostIn = React.useCallback(
+    (b: BrandId, id: string, toDate: string) => {
+      const weeks = weeksByBrand[b]
+      const posts = postsByBrand[b]
       const post = posts.find((p) => p.id === id)
       if (!post || moveRefusal(weeks, post, toDate)) return false
       const moved = { ...post, ...slotFor(toDate, post.slot) }
-      setWeeksByBrand((all) => ({ ...all, [brandId]: moveInWeeks(weeks, posts, id, toDate) }))
+      setWeeksByBrand((all) => ({ ...all, [b]: moveInWeeks(weeks, posts, id, toDate) }))
       setPostsByBrand((all) => ({
         ...all,
-        [brandId]: all[brandId].map((p) => (p.id === id ? moved : p)),
+        [b]: all[b].map((p) => (p.id === id ? moved : p)),
       }))
-      sendPost(brandId, 'POST', `/${id}/move`, { day: toDate })
+      sendPost(b, 'POST', `/${id}/move`, { day: toDate })
       return true
     },
-    [brandId, weeksByBrand, postsByBrand],
+    [weeksByBrand, postsByBrand],
   )
 
-  const addIdeaToCalendar = React.useCallback<BrandValue['addIdeaToCalendar']>(
-    (idea, prefer) => {
-      const weeks = weeksByBrand[brandId]
+  const addIdeaToCalendarIn = React.useCallback<In<'addIdeaToCalendar'>>(
+    (b, idea, prefer) => {
+      const weeks = weeksByBrand[b]
       const date = landingDay(weeks, prefer)
       if (!date) return null
       const mark = { kind: 'idea' as const, format: idea.format, hook: idea.hook, why: idea.why }
       setWeeksByBrand((all) => ({
         ...all,
-        [brandId]: all[brandId].map((week) => ({
+        [b]: all[b].map((week) => ({
           ...week,
           days: week.days.map((day) => {
             // Everything on a day stays; only this idea's own tile moves, so it is never on two days.
@@ -374,21 +402,21 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
           }),
         })),
       }))
-      sendIdea(brandId, idea, '/calendar', {
+      sendIdea(b, idea, '/calendar', {
         ...(prefer && { preferDay: prefer }),
         why: idea.why,
       })
       return dayLabel(date)
     },
-    [brandId, weeksByBrand],
+    [weeksByBrand],
   )
 
-  const planPost = React.useCallback<BrandValue['planPost']>(
-    (idea, date, time, stage) => {
-      const id = idea.postId ?? (remote ? newId() : `${brandId}-planned-${++planned}`)
-      const weeks = weeksByBrand[brandId]
+  const planPostIn = React.useCallback<In<'planPost'>>(
+    (b, idea, date, time, stage) => {
+      const id = idea.postId ?? (remote ? newId() : `${b}-planned-${++planned}`)
+      const weeks = weeksByBrand[b]
       // On the server: the idea becomes the post, or a post is made when no idea has these words.
-      const ideaId = idea.ideaId ?? ideaIdOfHook(brandId, idea.hook)
+      const ideaId = idea.ideaId ?? ideaIdOfHook(b, idea.hook)
       const media = (idea.images ?? (idea.image ? [idea.image] : [])).map((src) => mediaItem(src))
       const fields = {
         day: date,
@@ -398,16 +426,16 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       }
       const handStage = stage === 'failed' ? 'draft' : stage
       if (ideaId) {
-        push(brandId, () =>
-          request('POST', `/brands/${brandId}/ideas/${ideaId}/plan`, {
+        push(b, () =>
+          request('POST', `/brands/${b}/ideas/${ideaId}/plan`, {
             postId: id,
             stage: handStage,
             ...fields,
           }),
         )
       } else {
-        sendPost(brandId, 'POST', '', { id, format: idea.format, hook: idea.hook, ...fields })
-        if (handStage !== 'draft') sendPost(brandId, 'POST', `/${id}/mark`, { stage: handStage })
+        sendPost(b, 'POST', '', { id, format: idea.format, hook: idea.hook, ...fields })
+        if (handStage !== 'draft') sendPost(b, 'POST', `/${id}/mark`, { stage: handStage })
       }
       // The tile the post replaces: its reason comes back if the post is taken back to an idea.
       const tile = weeks
@@ -425,10 +453,10 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         stage,
         ...slotFor(date, `, ${time}`),
       }
-      const posts = [...postsByBrand[brandId], post]
+      const posts = [...postsByBrand[b], post]
       if (idea.format === 'story') {
-        setWeeksByBrand((all) => ({ ...all, [brandId]: placeStory(weeks, id, date) }))
-        setPostsByBrand((all) => ({ ...all, [brandId]: posts }))
+        setWeeksByBrand((all) => ({ ...all, [b]: placeStory(weeks, id, date) }))
+        setPostsByBrand((all) => ({ ...all, [b]: posts }))
         return id
       }
       // The idea's tile leaves its day; the post then lands on the day picked.
@@ -442,17 +470,17 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
           return next.length === 0 ? rest : { ...rest, feed: next.length === 1 ? next[0] : next }
         }),
       }))
-      setWeeksByBrand((all) => ({ ...all, [brandId]: moveInWeeks(cleared, posts, id, date) }))
-      setPostsByBrand((all) => ({ ...all, [brandId]: posts }))
+      setWeeksByBrand((all) => ({ ...all, [b]: moveInWeeks(cleared, posts, id, date) }))
+      setPostsByBrand((all) => ({ ...all, [b]: posts }))
       return id
     },
-    [brandId, weeksByBrand, postsByBrand],
+    [weeksByBrand, postsByBrand],
   )
 
-  const reschedule = React.useCallback<BrandValue['reschedule']>(
-    (id, date, time) => {
-      const weeks = weeksByBrand[brandId]
-      const post = postsByBrand[brandId].find((p) => p.id === id)
+  const rescheduleIn = React.useCallback<In<'reschedule'>>(
+    (b, id, date, time) => {
+      const weeks = weeksByBrand[b]
+      const post = postsByBrand[b].find((p) => p.id === id)
       if (!post) return false
       const refusal = moveRefusal(weeks, post, date)
       if (refusal && refusal !== 'same-day') return false
@@ -461,19 +489,19 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       // Same day, same time: nothing to change. Publish calls this from an effect, so a new
       // array here on every call would loop, as setStage once did.
       if (refusal === 'same-day' && moved.slot === post.slot) return true
-      sendPost(brandId, 'POST', `/${id}/move`, { day: date, time })
-      const posts = postsByBrand[brandId].map((p) => (p.id === id ? moved : p))
+      sendPost(b, 'POST', `/${id}/move`, { day: date, time })
+      const posts = postsByBrand[b].map((p) => (p.id === id ? moved : p))
       if (!refusal) {
         const next =
           post.format === 'story'
             ? placeStory(weeks, id, date)
             : moveInWeeks(weeks, posts, id, date)
-        setWeeksByBrand((all) => ({ ...all, [brandId]: next }))
+        setWeeksByBrand((all) => ({ ...all, [b]: next }))
       }
-      setPostsByBrand((all) => ({ ...all, [brandId]: posts }))
+      setPostsByBrand((all) => ({ ...all, [b]: posts }))
       return true
     },
-    [brandId, weeksByBrand, postsByBrand],
+    [weeksByBrand, postsByBrand],
   )
 
   const setChannels = React.useCallback((id: string, channels: NonNullable<Post['channels']>) => {
@@ -529,64 +557,58 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
-  const renameIdea = React.useCallback(
-    (from: string, to: string) => {
-      setWeeksByBrand((all) => ({
-        ...all,
-        [brandId]: all[brandId].map((week) => ({
-          ...week,
-          days: week.days.map((day) => {
-            const marks = feedsOf(day)
-            if (!marks.some((m) => m.kind === 'idea' && m.hook === from)) return day
-            const next = marks.map((m) =>
-              m.kind === 'idea' && m.hook === from ? { ...m, hook: to } : m,
-            )
-            return { ...day, feed: next.length === 1 ? next[0] : next }
-          }),
-        })),
-      }))
-    },
-    [brandId],
-  )
+  const renameIdeaIn = React.useCallback((b: BrandId, from: string, to: string) => {
+    setWeeksByBrand((all) => ({
+      ...all,
+      [b]: all[b].map((week) => ({
+        ...week,
+        days: week.days.map((day) => {
+          const marks = feedsOf(day)
+          if (!marks.some((m) => m.kind === 'idea' && m.hook === from)) return day
+          const next = marks.map((m) =>
+            m.kind === 'idea' && m.hook === from ? { ...m, hook: to } : m,
+          )
+          return { ...day, feed: next.length === 1 ? next[0] : next }
+        }),
+      })),
+    }))
+  }, [])
 
-  const placeIdea = React.useCallback<BrandValue['placeIdea']>(
-    (idea, date) => {
-      const mark = {
-        kind: 'idea' as const,
-        format: idea.format,
-        hook: idea.hook,
-        why: idea.why,
-        ...(idea.suggested ? { suggested: true } : {}),
-      }
-      sendIdea(brandId, idea, '/place', { day: date, why: idea.why })
-      setWeeksByBrand((all) => ({
-        ...all,
-        [brandId]: all[brandId].map((week) => ({
-          ...week,
-          days: week.days.map((day) => {
-            const before = feedsOf(day)
-            const marks = before.filter((m) => !(m.kind === 'idea' && m.hook === idea.hook))
-            if (day.date !== date && marks.length === before.length) return day
-            const next = day.date === date ? [...marks, mark] : marks
-            return {
-              ...day,
-              feed: next.length === 0 ? undefined : next.length === 1 ? next[0] : next,
-            }
-          }),
-        })),
-      }))
-    },
-    [brandId],
-  )
+  const placeIdeaIn = React.useCallback<In<'placeIdea'>>((b, idea, date) => {
+    const mark = {
+      kind: 'idea' as const,
+      format: idea.format,
+      hook: idea.hook,
+      why: idea.why,
+      ...(idea.suggested ? { suggested: true } : {}),
+    }
+    sendIdea(b, idea, '/place', { day: date, why: idea.why })
+    setWeeksByBrand((all) => ({
+      ...all,
+      [b]: all[b].map((week) => ({
+        ...week,
+        days: week.days.map((day) => {
+          const before = feedsOf(day)
+          const marks = before.filter((m) => !(m.kind === 'idea' && m.hook === idea.hook))
+          if (day.date !== date && marks.length === before.length) return day
+          const next = day.date === date ? [...marks, mark] : marks
+          return {
+            ...day,
+            feed: next.length === 0 ? undefined : next.length === 1 ? next[0] : next,
+          }
+        }),
+      })),
+    }))
+  }, [])
 
-  const unplanPost = React.useCallback<BrandValue['unplanPost']>(
-    (id, idea) => {
-      const post = postsByBrand[brandId].find((p) => p.id === id)
+  const unplanPostIn = React.useCallback<In<'unplanPost'>>(
+    (b, id, idea) => {
+      const post = postsByBrand[b].find((p) => p.id === id)
       if (!post || post.stage === 'posted') return
-      sendPost(brandId, 'DELETE', `/${id}`)
+      sendPost(b, 'DELETE', `/${id}`)
       setWeeksByBrand((all) => ({
         ...all,
-        [brandId]: all[brandId].map((week) => ({
+        [b]: all[b].map((week) => ({
           ...week,
           days: week.days.map((day) => {
             const marks = feedsOf(day)
@@ -618,79 +640,102 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
           }),
         })),
       }))
-      setPostsByBrand((all) => ({ ...all, [brandId]: all[brandId].filter((p) => p.id !== id) }))
+      setPostsByBrand((all) => ({ ...all, [b]: all[b].filter((p) => p.id !== id) }))
     },
-    [brandId, postsByBrand],
+    [postsByBrand],
   )
 
-  const value = React.useMemo<BrandValue>(() => {
-    // No brand on the core has demo content, even one whose id a demo brand shares: it starts
-    // with nothing, on open weeks around today.
-    const demo = !remote && BRANDS.some((b) => b.id === brandId)
-    const content = demo
-      ? contentFor(brandId)
-      : { ...contentFor(brandId), ideas: [], library: [], captions: {} }
-    const posts = postsByBrand[brandId] ?? []
-    return {
-      ...content,
-      brand: brands.find((b) => b.id === brandId) ?? content.brand,
-      weeks: weeksByBrand[brandId] ?? (remote ? openWeeks() : content.weeks),
-      posts,
-      movePost,
-      addIdeaToCalendar,
-      planPost,
-      reschedule,
+  // One brand's value, for the brand on screen and for any brand a `BrandScope` names: every
+  // write it holds goes to that brand. The bound writes are cached per brand, so each keeps the
+  // identity it had when it closed over the brand on screen.
+  const build = React.useCallback(
+    (id: BrandId): BrandValue => {
+      function bind<A extends unknown[], R>(f: (b: BrandId, ...a: A) => R): (...a: A) => R {
+        let byBrand = BOUND.get(f)
+        if (!byBrand) BOUND.set(f, (byBrand = new Map()))
+        let g = byBrand.get(id) as ((...a: A) => R) | undefined
+        if (!g) byBrand.set(id, (g = (...a: A) => f(id, ...a)))
+        return g
+      }
+      // No brand on the core has demo content, even one whose id a demo brand shares: it starts
+      // with nothing, on open weeks around today.
+      const demo = !remote && BRANDS.some((b) => b.id === id)
+      const content = demo
+        ? contentFor(id)
+        : { ...contentFor(id), ideas: [], library: [], captions: {} }
+      const posts = postsByBrand[id] ?? []
+      return {
+        ...content,
+        // A brand this list lacks (a model's typo, a brand not loaded yet) is its own, with no
+        // name or logo of another brand's: its reads are empty and its writes go to its id.
+        brand:
+          brands.find((b) => b.id === id) ??
+          (demo ? content.brand : { id, name: id, handle: '', colour: '--brand-other', line: '' }),
+        weeks: weeksByBrand[id] ?? (demo ? content.weeks : openWeeks()),
+        posts,
+        movePost: bind(movePostIn),
+        addIdeaToCalendar: bind(addIdeaToCalendarIn),
+        planPost: bind(planPostIn),
+        reschedule: bind(rescheduleIn),
+        renamePost,
+        setImages,
+        renameIdea: bind(renameIdeaIn),
+        placeIdea: bind(placeIdeaIn),
+        unplanPost: bind(unplanPostIn),
+        // A brand this list lacks takes no write: it would land on no brand, or the wrong one.
+        ...(brands.some((b) => b.id === id) ? {} : INERT),
+        setChannels,
+        saved: (postId) => savedRef.current[postId],
+        times: remote ? timesByBrand[id] : demoTimes(id),
+        brands,
+        weeksOf: (other) =>
+          weeksByBrand[other as BrandId] ??
+          (remote || !BRANDS.some((b) => b.id === other)
+            ? openWeeks()
+            : contentFor(other as BrandId).weeks),
+        postsOf: (other) => postsByBrand[other as BrandId] ?? [],
+        companies,
+        addBrand,
+        setLine,
+        setBrandId,
+        setStage,
+        byId: (postId) =>
+          posts.find((p) => p.id === postId) ??
+          Object.values(postsByBrand)
+            .flat()
+            .find((p) => p.id === postId) ??
+          ARCHIVE.find((p) => p.id === postId),
+      }
+    },
+    [
+      postsByBrand,
+      weeksByBrand,
+      timesByBrand,
+      movePostIn,
+      addIdeaToCalendarIn,
+      planPostIn,
+      rescheduleIn,
       renamePost,
       setImages,
-      renameIdea,
-      placeIdea,
-      unplanPost,
+      renameIdeaIn,
+      placeIdeaIn,
+      unplanPostIn,
       setChannels,
-      saved: (id) => savedRef.current[id],
-      times: remote ? timesByBrand[brandId] : demoTimes(brandId),
       brands,
-      weeksOf: (id) =>
-        weeksByBrand[id as BrandId] ??
-        (remote || !BRANDS.some((b) => b.id === id)
-          ? openWeeks()
-          : contentFor(id as BrandId).weeks),
-      postsOf: (id) => postsByBrand[id as BrandId] ?? [],
       companies,
       addBrand,
       setLine,
       setBrandId,
       setStage,
-      byId: (id) =>
-        posts.find((p) => p.id === id) ??
-        Object.values(postsByBrand)
-          .flat()
-          .find((p) => p.id === id) ??
-        ARCHIVE.find((p) => p.id === id),
-    }
-  }, [
-    brandId,
-    postsByBrand,
-    weeksByBrand,
-    timesByBrand,
-    movePost,
-    addIdeaToCalendar,
-    planPost,
-    reschedule,
-    renamePost,
-    setImages,
-    renameIdea,
-    placeIdea,
-    unplanPost,
-    setChannels,
-    brands,
-    companies,
-    addBrand,
-    setLine,
-    setBrandId,
-    setStage,
-  ])
+    ],
+  )
+  const value = React.useMemo(() => build(brandId), [build, brandId])
 
-  return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
+  return (
+    <ScopeContext.Provider value={build}>
+      <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
+    </ScopeContext.Provider>
+  )
 }
 
 /** A brand's line as the pack saves it: single spaces, none at either end, at most 120 characters. */
@@ -735,6 +780,19 @@ export function useMoveToDrafts(): (id: string) => Promise<boolean> {
     },
     [b, setStage],
   )
+}
+
+/**
+ * Everything under it sees `brandId` as the brand on screen: `useBrand()` answers that brand's
+ * identity, calendar and posts, and every write goes to it. The all-brands views draw each brand's
+ * items in one, so an item's own buttons can never write to another brand. The header and the
+ * brand on screen elsewhere do not change.
+ */
+export function BrandScope({ brandId, children }: { brandId: string; children: React.ReactNode }) {
+  const build = React.useContext(ScopeContext)
+  if (!build) throw new Error('BrandScope needs a BrandProvider above it')
+  const value = React.useMemo(() => build(brandId as BrandId), [build, brandId])
+  return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
 }
 
 /** The posts slice of `useBrand()`, kept for the components that only need posts. */

@@ -4,13 +4,13 @@ import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
 import type { ConnectionStatus } from '@/data/connections'
+import { useAllBrands } from '@/features/all-brands/all-brands'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
 import { TikTokPicture } from '@/features/publish/tiktok-inbox'
 
 import { AllConnections } from './all-connections'
-import { setConnectionsAll, useConnectionsAll } from './connections-all'
 import { ConnectSheet, SOURCES, SourceMark } from './connect-sheet'
 import {
   connect,
@@ -75,17 +75,8 @@ const shownGroups = () =>
  */
 export function ConnectionsPage() {
   const { brand, brands } = useBrand()
-  // "All brands" in the header's switcher, on Connections only.
-  const all = useConnectionsAll() && brands.length > 1
-  // Leaving Connections clears it; the URL has changed once the timer runs.
-  React.useEffect(
-    () => () => {
-      window.setTimeout(() => {
-        if (window.location.pathname !== '/brand/connections') setConnectionsAll(false)
-      })
-    },
-    [],
-  )
+  // "All brands" in the header's switcher.
+  const all = useAllBrands() && brands.length > 1
   const status = useConnections(brand.id)
   const [connecting, setConnecting] = React.useState<SourceKey | null>(null)
   const [making, setMaking] = React.useState<MakeKey | null>(null)

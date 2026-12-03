@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { keepSkipped } from '@/features/connections/pinterest-all'
-import { pinterestFlow, setConnectionsAll } from '@/features/connections/connections-all'
-import { useBrand } from '@/features/schedule/posts-store'
+import { setAllBrands } from '@/features/all-brands/all-brands'
+import { usePickBrand } from '@/features/all-brands/hooks'
+import { pinterestFlow } from '@/features/connections/connections-all'
 import { loadBrand } from '@/lib/remote'
 
 import { forgetLiveBoard } from './ideas-store'
@@ -23,7 +24,7 @@ const noChange = () => () => {}
  */
 export function PinterestReturn({ code, state }: { code: string | null; state: string | null }) {
   const router = useRouter()
-  const { setBrandId } = useBrand()
+  const setBrandId = usePickBrand()
   const [error, setError] = React.useState<string | null>(
     code && state ? null : 'Pinterest was not connected.',
   )
@@ -53,7 +54,7 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
         (done) => {
           if ('brandIds' in done) {
             keepSkipped(done.skipped)
-            setConnectionsAll(true)
+            setAllBrands(true)
             router.replace('/brand/connections')
             return
           }
@@ -79,13 +80,17 @@ export function PinterestReturn({ code, state }: { code: string | null; state: s
           {fromAll ? (
             <Link
               href="/brand/connections"
-              onClick={() => setConnectionsAll(true)}
+              onClick={() => setAllBrands(true)}
               className="text-[13px] font-medium underline"
             >
               Back to Connections
             </Link>
           ) : (
-            <Link href="/ideate" className="text-[13px] font-medium underline">
+            <Link
+              href="/ideate"
+              onClick={() => setAllBrands(false)}
+              className="text-[13px] font-medium underline"
+            >
               Back to the moodboard
             </Link>
           )}

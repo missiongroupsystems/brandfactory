@@ -7,6 +7,7 @@ import { CheckIcon, CloseIcon, PlusIcon } from '@/components/icons'
 import { ProfilePicture } from '@/components/profile-picture'
 import { useMenu } from '@/components/use-menu'
 import type { RosterPerson } from '@/data/roster'
+import { useShowAll } from '@/features/all-brands/hooks'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
@@ -104,6 +105,7 @@ export function PersonBody({
   onMark: (on: boolean) => void
 }) {
   const { brands, brand: current } = useBrand()
+  const all = useShowAll()
   const orgOf = useOrgOf()
   // Only the person's own company's brands can be linked.
   const theirs = brands.filter((b) => !remote || orgOf(b.id) === person.orgId)
@@ -112,7 +114,8 @@ export function PersonBody({
     <Engagements
       person={person}
       brands={theirs}
-      defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
+      // On All brands no brand is on screen: the person picks the engagement's brand.
+      defaultBrand={!all && theirs.some((b) => b.id === current.id) ? current.id : null}
     />
   )
   const rest = (
