@@ -26,8 +26,9 @@ vi.mock('@/lib/remote', async (original) => ({
 const link = (id: string): Reference => ({
   id,
   platform: 'tt',
-  account: 'tiktok.com',
+  account: '@temper',
   image: '',
+  link: `https://www.tiktok.com/@temper/video/${id}`,
   borrow: 'Say what to borrow.',
   seed: {
     format: 'reel',

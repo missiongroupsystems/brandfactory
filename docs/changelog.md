@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.90.1** — 2026-12-03 — `fix/pasted-link`: a link pasted onto the moodboard (Ideas, Shared) made an empty grey card with "instagram.com" under it and no way to open the post. The paste never read the post: it kept the site's name and no picture, and dropped the link. Now the card keeps the post's own address and opens it, names the account when the address does, and says "No preview from Instagram" (or TikTok) in a short tile; text that is no Instagram or TikTok link stays in the field with a one-line reason (pack 1.36.0, no migration: `pasted.add` takes `link`). A picture needs Meta's oEmbed approval. 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 - **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
@@ -178,6 +179,43 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.90.1 — 2026-12-03
+
+- **Why.** The owner pasted an Instagram link on Ideas → Moodboard → Shared in production (brand
+  Firebird by Suetomi). The board showed one card: an empty grey box, "Say what to borrow." and
+  "instagram.com". The card did not open the post.
+- **Cause.** `PasteLink` in `packages/web-next/src/features/ideate/ideate-page.tsx` read nothing from
+  the post. It set `image: ''` and `account` to the link's host name, and it did not keep the link.
+  `pasteLink` in `ideas-store.ts` and the pack's `pasted.add` had no field for the link either. No
+  route on the core or in `packages/connect` reads a pasted post.
+- **Why no picture.** Instagram gives a post's picture to an app only through Meta's oEmbed
+  (`instagram_oembed` on the Graph API), with an app token and the "oEmbed Read" feature, which
+  needs app review. Our own Meta app has not passed review. TikTok's oEmbed is public, but this
+  container's network refuses `tiktok.com`, so nobody tested it; it is a next step.
+- **The card.** A pasted link keeps the post's own address and opens it on a tap ("Open on
+  Instagram" or "Open on TikTok" on hover), as a captured post does. The account is the `@name`
+  in the address when it has one (`instagram.com/<name>/p/…`, `tiktok.com/@<name>/…`), else
+  "Instagram" or "TikTok"; the name is decoded and must be a valid account name. With no picture
+  the tile is short and says "No preview from Instagram" (or TikTok). A story seeds a story idea;
+  the rest seed a reel, as before (no format means "a post of any kind").
+- **The link it keeps.** The share trackers go (`igsh`, `igshid`, `utm_*`, TikTok's `_t`, `_r`,
+  `is_from_webapp` and `sender_device`), and so does the `#` part.
+- **The field.** Only a link to one post makes a card: on Instagram `/p/`, `/reel/`, `/reels/` or
+  `/tv/` (also after the account's name) or `/stories/<name>/<id>`; on TikTok `/@<name>/video/…`,
+  `/@<name>/photo/…` or a short link. A profile, the login page, explore, highlights,
+  `instagr.am`, and a link with a user name, a password or a port make no card, as the core
+  refuses them. The text stays in the field, with "Paste a link to an Instagram or TikTok post."
+  under it. The rules are in `features/ideate/post-link.ts`.
+- **Pack 1.36.0, no migration** (1.35.0 is Inbox, #67; this PR merges after it). `pasted.add`
+  takes an optional `link` (an `https` address on `instagram.com` or `tiktok.com`) and keeps it in
+  the reference, which `brand.state` already returns whole. Links pasted before this change have
+  no address: they get the short "No preview" tile, and a tap picks them.
+- Tests: two moodboard tests in `ideate-page.test.tsx` (the Instagram and TikTok card; the refused
+  text), five in `post-link.test.ts` (a post and its account; a user name, password or port; a
+  page that is no post; a decoded name; the trackers) and the pack case "keeps a pasted link's own address, and refuses one off Instagram and
+  TikTok" fail without the fix; `ideas-store-remote.test.ts` checks that the paste sends the link.
+- **Gate.** 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
+
 ## 2.90.0 — 2026-12-03
 
 - **Why.** The owner wants one place to answer guests: the comments, mentions and DMs, and the
@@ -211,6 +249,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
   Inbox's old list.
 - **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
+
 ## 2.89.0 — 2026-12-03
 
 - **Why.** The owner: add and remove a creator's brands in the Creators panel, "very clean,
