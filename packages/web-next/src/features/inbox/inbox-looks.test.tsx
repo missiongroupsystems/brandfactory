@@ -64,6 +64,11 @@ describe('the nav', () => {
     expect(within(inboxLink()).getByText('13')).toHaveClass('bg-fail')
   })
 
+  it('tells a screen reader what is left to reply to', () => {
+    page('b')
+    expect(screen.getByText('13 to reply to')).toHaveAttribute('aria-live', 'polite')
+  })
+
   it('follows the brand switcher: one brand, or the sum on All brands', () => {
     page('a')
     allBrands()
@@ -167,6 +172,15 @@ describe('look B', () => {
     expect(list().getByText('Sarah Lim')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '1–3 stars only' }))
     expect(list().queryByText('Sarah Lim')).toBeNull()
+  })
+
+  it('keeps the chip the person picks when they leave the reviews', () => {
+    page('b', 'reviews')
+    const chips = within(screen.getByRole('group', { name: 'Filter' }))
+    fireEvent.click(chips.getByRole('button', { name: /TikTok/ }))
+    expect(chips.getByRole('button', { name: /TikTok/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(rows()).toHaveLength(2)
+    expect(window.location.search).not.toMatch(/view=reviews/)
   })
 
   it('opens on the reviews from their old address', () => {

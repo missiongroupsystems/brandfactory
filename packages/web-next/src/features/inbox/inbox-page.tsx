@@ -122,6 +122,7 @@ export function InboxPage({
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
+      <ToReply scope={all ? brands.map((b) => b.id) : [brand.id]} />
       {look === 'a' ? (
         <LookA view={view} setView={setView} all={all} brand={brand} brands={brands} />
       ) : (
@@ -138,6 +139,16 @@ export function InboxPage({
         />
       )}
     </div>
+  )
+}
+
+/** What is left to reply to, said to a screen reader as it changes. */
+function ToReply({ scope }: { scope: string[] }) {
+  const n = useWaiting(scope) + counts(allReviews(scope), useWork()).toReply
+  return (
+    <p className="sr-only" aria-live="polite">
+      {n === 0 ? 'Nothing to reply to' : `${n} to reply to`}
+    </p>
   )
 }
 

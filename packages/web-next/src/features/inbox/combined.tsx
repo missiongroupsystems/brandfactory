@@ -143,12 +143,14 @@ export function Combined({
     setWasPhone(phone)
     if (phone && selected !== chosen) setSelected(null)
   }
-  // The address names the reviews (the nav's Inbox, or a link from `/reviews`): follow it.
+  // The address names the reviews (the nav's Inbox, or a link from `/reviews`): follow it. A
+  // message chip the person picked from the reviews stays picked.
   const [lastView, setLastView] = React.useState(view)
   if (view !== lastView) {
     setLastView(view)
-    if (!only) {
-      setFilter(view === 'reviews' ? 'reviews' : 'all')
+    const next = view === 'reviews' ? 'reviews' : filter === 'reviews' ? 'all' : filter
+    if (!only && next !== filter) {
+      setFilter(next)
       setKeep(new Set())
       setSelected(null)
     }

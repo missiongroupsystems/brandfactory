@@ -6,7 +6,7 @@ import type { BrandId } from '@/data/brands'
 
 import { statusOf, type Work } from '@/features/reviews/model'
 import { reviewsOf, reviewsState, useWork } from '@/features/reviews/reviews-store'
-import { onAccount, push, remote, request } from '@/lib/remote'
+import { onAccount, remote, request, sent } from '@/lib/remote'
 
 import { inboxStateOf, messagesOf, useInboxState } from './inbox-store'
 import { queue } from './model'
@@ -28,6 +28,11 @@ const EMPTY: Seen = {}
 const NONE: ReadonlySet<string> = new Set()
 let seen: Seen = EMPTY
 let started = false
+/** On the core: when each brand was last marked, so a load that was under way does not undo it. */
+let clock = 0
+const markedAt: Record<string, number> = {}
+/** The most items one Mark all as read saves for a brand, as `inbox.mark_seen` takes them. */
+export const MARK_LIMIT = 1000
 const listeners = new Set<() => void>()
 
 function subscribe(l: () => void) {
@@ -59,10 +64,19 @@ function current(): Seen {
   return seen
 }
 
-/** On the core: the person's marks, read once the account has loaded. */
+/**
+ * On the core: the person's marks, read once the account has loaded. A brand marked while the
+ * request was under way keeps the marks just made; its own save carries them to the server.
+ */
 export async function loadSeen() {
+  const since = clock
   const got = await request<{ brands: Record<string, string[]> }>('GET', '/inbox/seen')
-  set(fromLists(got.brands))
+  const next: Record<string, ReadonlySet<string>> = { ...fromLists(got.brands) }
+  for (const [b, at] of Object.entries(markedAt)) {
+    const mine = seen[b]
+    if (at > since && mine) next[b] = mine
+  }
+  set(next)
 }
 
 if (remote) {
@@ -109,7 +123,8 @@ export const badge = (n: number) => (n > 99 ? '99+' : String(n))
 /**
  * Mark all as read, for the brands on screen. Each brand's marks become what is open now. On the
  * core, a brand whose messages or reviews have not loaded yet keeps its earlier marks of that kind,
- * so a mark is never lost to a slow load.
+ * so a mark is never lost to a slow load. A brand saves at most `MARK_LIMIT` marks (messages
+ * first); anything open past that stays unread. A save that fails loads the stored marks again.
  */
 export function markAllRead(brandIds: string[], work: Work) {
   const marks = current()
@@ -120,9 +135,19 @@ export function markAllRead(brandIds: string[], work: Work) {
     if (remote && !inboxStateOf(b).held) keys.push(...before.filter((k) => k.startsWith('m:')))
     if (remote && reviewsState(b) !== 'loaded')
       keys.push(...before.filter((k) => k.startsWith('r:')))
-    const items = [...new Set(keys)].slice(0, 1000)
+    const items = [...new Set(keys)].slice(0, MARK_LIMIT)
     next[b] = new Set(items)
-    push(b, () => request('PUT', `/brands/${encodeURIComponent(b)}/inbox/seen`, { items }))
+    if (!remote) continue
+    const stamp = ++clock
+    markedAt[b] = stamp
+    void sent(b, () =>
+      request('PUT', `/brands/${encodeURIComponent(b)}/inbox/seen`, { items }),
+    ).then((refused) => {
+      if (refused === null) return
+      // The server kept what it had: show that, unless a later mark of the brand is under way.
+      if (markedAt[b] === stamp) delete markedAt[b]
+      loadSeen().catch((err: unknown) => console.error('inbox seen', err))
+    })
   }
   set(next)
   if (!remote) {
@@ -140,6 +165,8 @@ export function markAllRead(brandIds: string[], work: Work) {
 /** For tests: no marks. */
 export function resetSeen() {
   started = true
+  clock = 0
+  for (const b of Object.keys(markedAt)) delete markedAt[b]
   try {
     window.localStorage.removeItem(KEY)
   } catch {
