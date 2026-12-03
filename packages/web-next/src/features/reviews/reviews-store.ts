@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { REVIEWS_BY_BRAND, type Review, type Stars } from '@/data/reviews'
-import { demoOf, onState, remote, request } from '@/lib/remote'
+import { demoOf, onState, remote, RemoteError, request } from '@/lib/remote'
 
 import { type ReviewWork, type Work } from './model'
 
@@ -113,16 +113,28 @@ export async function loadReviews(brandId: string) {
   }
   failedLoads.delete(brandId)
   const now = Date.now()
+  const before = new Map((loaded[brandId]?.reviews ?? []).map((r) => [r.id, r]))
   loaded = {
     ...loaded,
     [brandId]: {
       linked: got.linked,
       location: got.location,
       error: got.sync?.error ?? null,
-      reviews: got.reviews.map((r) => reviewOf(brandId, r, now)),
+      reviews: got.reviews.map((x) =>
+        kept(reviewOf(brandId, x, now), before.get(`${brandId}:${x.id}`)),
+      ),
     },
   }
   changed()
+}
+
+/**
+ * A list that answers late (asked before a draft came) has no draft where this visit already has
+ * one: the review keeps that draft, so its box does not empty.
+ */
+function kept(r: Review, was: Review | undefined): Review {
+  if (!was || r.status !== 'needs-reply' || r.drafts.length > 0 || was.drafts.length === 0) return r
+  return { ...r, drafts: was.drafts, templates: was.templates }
 }
 
 if (remote) {
@@ -185,8 +197,12 @@ export async function askDraft(r: Review) {
   update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
 }
 
-/** The server writes a draft of the review, and the review keeps it. */
-async function serverDraft(r: Review) {
+/**
+ * The server writes a draft of the review, and the review keeps it. `first`: the draft the review
+ * has on the server if it has one (the job may have written it since the list loaded), else a new
+ * one, so a stale list never pays for a second.
+ */
+async function serverDraft(r: Review, first = false) {
   const got = await request<{
     text: string
     n: number
@@ -195,6 +211,7 @@ async function serverDraft(r: Review) {
   }>(
     'POST',
     `/brands/${encodeURIComponent(r.brandId)}/reviews/${encodeURIComponent(r.googleId ?? r.id)}/draft`,
+    first ? { first: true } : undefined,
   )
   keepReview(r, (x) => ({
     ...x,
@@ -204,14 +221,24 @@ async function serverDraft(r: Review) {
   return got
 }
 
-/** The reviews whose first draft this visit asked for by itself: never twice, also after a remount. */
-const autoAsked = new Set<string>()
+/**
+ * The reviews whose first draft this visit asked for by itself, each with its answer: never twice,
+ * also after a remount, which waits on the same answer.
+ */
+const autoAsked = new Map<string, Promise<string | null>>()
+/**
+ * Refusals that hold for every review (the day's cap, the brand's half of it, no AI): once one
+ * came, this visit asks for no more drafts by itself, and says so once.
+ */
+const STOPS = new Set(['DRAFTS_BUDGET', 'DRAFTS_DOWN', 'DRAFTS_OFF'])
+let autoStopped: string | null = null
 
 /** True when an open review on the core is to get its first draft by itself, with no click. */
 export function wantsAutoDraft(r: Review, w: ReviewWork | undefined, aiOn: boolean): boolean {
   return (
     remote &&
     aiOn &&
+    autoStopped === null &&
     r.status === 'needs-reply' &&
     r.drafts.length === 0 &&
     !r.job &&
@@ -223,19 +250,51 @@ export function wantsAutoDraft(r: Review, w: ReviewWork | undefined, aiOn: boole
 
 /**
  * On the core: the server writes the first draft of a review that opened with none, once in this
- * visit. The box stays open to the team meanwhile, and their own words win: a draft that comes
- * after they typed stays on the review for Regenerate and never goes over them. The server's
- * daily cap still holds.
+ * visit; a draft it has already is the answer. The box stays open to the team meanwhile, and their
+ * own words win: a draft that comes after they typed stays on the review for Regenerate and never
+ * goes over them. The server's daily cap still holds.
+ *
+ * Resolves to what to tell the person, or null: nothing when the draft came, when the team typed,
+ * or when a refusal for every review was told already.
  */
-export async function autoDraft(r: Review) {
-  if (autoAsked.has(r.id)) return
-  autoAsked.add(r.id)
-  update(r.id, (w) => ({ ...w, writing: true }))
-  try {
-    await serverDraft(r)
-  } finally {
-    update(r.id, (w) => ({ ...w, writing: undefined }))
-  }
+export function autoDraft(r: Review): Promise<string | null> {
+  const asked = autoAsked.get(r.id)
+  if (asked) return asked
+  const job = (async () => {
+    update(r.id, (w) => ({ ...w, writing: true }))
+    try {
+      await serverDraft(r, true)
+      return null
+    } catch (err) {
+      const code = err instanceof RemoteError ? err.code : null
+      if (code && STOPS.has(code)) {
+        if (autoStopped !== null) return null
+        autoStopped = code
+      }
+      if (work[r.id]?.draft !== undefined) return null
+      return err instanceof Error && err.message ? sentence(err.message) : 'No draft came.'
+    } finally {
+      update(r.id, (w) => ({ ...w, writing: undefined }))
+    }
+  })()
+  autoAsked.set(r.id, job)
+  return job
+}
+
+/** The reviews whose automatic ask was told to the person: once each. */
+const told = new Set<string>()
+
+/** True the first time only: the one place a review's automatic refusal is said. */
+export function tellOnce(id: string): boolean {
+  if (told.has(id)) return false
+  told.add(id)
+  return true
+}
+
+/** A sentence: a capital first, a stop last. */
+function sentence(text: string) {
+  const capital = text.charAt(0).toUpperCase() + text.slice(1)
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`
 }
 
 /**
@@ -309,6 +368,8 @@ export function resetReviews() {
   work = {}
   loaded = {}
   autoAsked.clear()
+  autoStopped = null
+  told.clear()
   loadedAt.clear()
   failedLoads.clear()
   listeners.forEach((l) => l())

@@ -3,10 +3,18 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
+import { onProblem } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { InboxPage } from '@/features/inbox/inbox-page'
-import { allReviews, editDraft, loadReviews, resetReviews } from './reviews-store'
+import {
+  allReviews,
+  autoDraft,
+  editDraft,
+  loadReviews,
+  resetReviews,
+  reviewsOf,
+} from './reviews-store'
 
 // On the core, through the real `request()` and the web app's route table: only the network
 // (`fetch`) is a stand-in, so a route `core-routes.ts` does not send to the server fails here.
@@ -292,6 +300,138 @@ describe('Reviews on the core', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
     expect([drafts('r1'), drafts('r2')]).toEqual([0, 0])
+  })
+
+  it('asks for no draft for a review whose reply failed, is on its way, or went', async () => {
+    const job = (status: string, author: string, hours: number) =>
+      review(status, {
+        author,
+        createdAt: new Date(Date.now() - hours * 60 * 60_000).toISOString(),
+        job: { status, reason: status === 'failed' ? 'GOOGLE_LIMITED' : null, text: 'Thanks!' },
+      })
+    answers[LIST] = list([
+      job('failed', 'Wei Ling Ong', 1),
+      job('sending', 'Daniel Koh', 2),
+      job('sent', 'Priya Nair', 3),
+    ])
+    page()
+    await screen.findByRole('article')
+    const rows = within(screen.getByRole('list', { name: 'Inbox' }))
+    for (const name of [/Daniel Koh/, /Priya Nair/, /Wei Ling Ong/]) {
+      fireEvent.click(rows.getByRole('button', { name }))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+    }
+    expect(sent.filter((x) => x.url.endsWith('/draft'))).toEqual([])
+  })
+
+  it('says a refusal for every review once, then asks for no more drafts by itself', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+      }),
+    ])
+    answers[DRAFT('r1')] = {
+      status: 503,
+      body: {
+        code: 'DRAFTS_BUDGET',
+        message: 'today’s AI drafts are used up. Write the reply, or try tomorrow',
+      },
+    }
+    page()
+    await screen.findByRole('article')
+    await waitFor(() => expect(said).toHaveLength(1))
+    expect(said[0]).toBe('Today’s AI drafts are used up. Write the reply, or try tomorrow.')
+    // The next review asks nothing, and says nothing again.
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Inbox' })).getByRole('button', {
+        name: /Daniel Koh/,
+      }),
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect([drafts('r1'), drafts('r2')]).toEqual([1, 0])
+    expect(said).toHaveLength(1)
+    off()
+  })
+
+  it('says nothing of a refused draft once the team typed, and Regenerate waits for the ask', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+        draft: { text: 'Daniel, grazie.', n: 1 },
+      }),
+    ])
+    const refused = { status: 502, body: { code: 'DRAFTS_EMPTY', message: 'the AI gave no reply' } }
+    const slow = later()
+    answers[DRAFT('r1')] = { ...refused, wait: slow.wait }
+    page()
+    const pane = await screen.findByRole('article')
+    await within(pane).findByText('Writing a draft')
+    fireEvent.change(within(pane).getByRole('textbox'), { target: { value: 'Sorry, Wei.' } })
+    // Regenerate waits for the ask on its way, also after the team typed.
+    expect(within(pane).getByRole('button', { name: /Regenerate/ })).toBeDisabled()
+    await act(async () => slow.go())
+    await waitFor(() =>
+      expect(within(pane).getByRole('button', { name: /Regenerate/ })).toBeEnabled(),
+    )
+    expect(said).toEqual([])
+    off()
+  })
+
+  it('says nothing of a refused draft for a review the person left', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+        draft: { text: 'Daniel, grazie.', n: 1 },
+      }),
+    ])
+    const slow = later()
+    answers[DRAFT('r1')] = {
+      status: 502,
+      body: { code: 'DRAFTS_EMPTY', message: 'the AI gave no reply' },
+      wait: slow.wait,
+    }
+    page()
+    await within(await screen.findByRole('article')).findByText('Writing a draft')
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Inbox' })).getByRole('button', {
+        name: /Daniel Koh/,
+      }),
+    )
+    await act(async () => slow.go())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(said).toEqual([])
+    off()
+  })
+
+  it('asks for the draft the server has, and keeps it when a list that answers late has none', async () => {
+    answers[LIST] = [list([review('r1')]), list([review('r1')])]
+    answers[DRAFT('r1')] = { body: { text: 'Wei Ling, grazie.', n: 1 } }
+    await loadReviews('casa-vostra')
+    await autoDraft(reviewsOf('casa-vostra')[0]!)
+    expect(sent.at(-1)).toMatchObject({
+      url: 'https://core.test/brands/casa-vostra/reviews/r1/draft',
+      body: { first: true },
+    })
+    await loadReviews('casa-vostra')
+    expect(reviewsOf('casa-vostra')[0]!.drafts).toEqual(['Wei Ling, grazie.'])
   })
 
   it('offers no AI draft when the server has none set up, and the team writes its own', async () => {

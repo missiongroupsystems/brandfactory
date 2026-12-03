@@ -31,7 +31,7 @@ import {
   editDraft,
   editReply,
   regenerate,
-  reviewWork,
+  tellOnce,
   wantsAutoDraft,
 } from './reviews-store'
 
@@ -301,24 +301,31 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
   const sending = w?.sending === true
   const failed = w?.failed ?? (r.job?.status === 'failed' ? failedWords(r.job.reason) : null)
   // On the core the server writes the first draft by itself, until the team types.
-  const auto = w?.writing === true && w.draft === undefined
+  const asking = w?.writing === true
+  const auto = asking && w.draft === undefined
   const want = wantsAutoDraft(r, w, ai)
+  // The review open now: a refusal for one the person left says nothing.
+  const open = React.useRef<string | null>(null)
+  React.useEffect(() => {
+    open.current = r.id
+    return () => {
+      open.current = null
+    }
+  }, [r.id])
   React.useEffect(() => {
     if (!want) return
-    autoDraft(r).catch((err: unknown) => {
-      // The team's own words are in the box: a draft that did not come is no news to them.
-      if (reviewWork()[r.id]?.draft !== undefined) return
-      report(err instanceof Error && err.message ? sentence(err.message) : 'No draft came.')
+    void autoDraft(r).then((words) => {
+      if (words && open.current === r.id && tellOnce(r.id)) report(words)
     })
     // The review it opened with: one ask, whatever renders after.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r.id, want])
-  // The draft that came by itself rises in, as a Regenerate's does.
-  const wasAuto = React.useRef(auto)
+  // A draft that came by itself rises in, as a Regenerate's does; the team's typing does not.
+  const wasAsking = React.useRef(asking)
   React.useEffect(() => {
-    if (wasAuto.current && !auto && text.trim()) setRise(true)
-    wasAuto.current = auto
-  }, [auto, text])
+    if (wasAsking.current && !asking && w?.draft === undefined && text.trim()) setRise(true)
+    wasAsking.current = asking
+  }, [asking, w?.draft, text])
 
   /**
    * The AI writes (simulated). The box stays where it is, read only meanwhile, and takes the
@@ -400,7 +407,7 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
           <button
             type="button"
             title={from}
-            disabled={writing || auto || sending || confirm}
+            disabled={writing || asking || sending || confirm}
             onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
             className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
           >

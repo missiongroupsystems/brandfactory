@@ -455,6 +455,16 @@ export function googleRoutes(
         const input = (await move(c, 'review.voice', { brand, id })) as DraftInput & {
           drafts: number
         }
+        // `{ first: true }`: the web app's own ask when a review opens with no draft. A draft the
+        // job (or another person) already wrote is the answer, so a stale list never pays twice.
+        const body = (await c.req.json().catch(() => null)) as { first?: unknown } | null
+        if (body?.first === true) {
+          const got = (await move(c, 'review.list', { brand })) as {
+            reviews: Array<{ id: string; draft: unknown }>
+          }
+          const draft = got.reviews.find((r) => r.id === id)?.draft
+          if (draft) return c.json(draft)
+        }
         const key = `${brand}/${id}`
         const day = core.now().toISOString().slice(0, 10)
         if (asks.day !== day) Object.assign(asks, { day, counts: new Map<string, number>() })
