@@ -220,6 +220,28 @@ export function dropTag(id: string, tag: string) {
   sendTags(id, () => request('DELETE', `/roster/${id}/tags/${encodeURIComponent(tag)}`))
 }
 
+/**
+ * Links a person to a brand of their company (`influencer.brand_link`); one they have is not
+ * added twice. A refusal (a brand of another company) loads the roster again.
+ */
+export function linkBrand(id: string, brand: string) {
+  change(id, (p) => (p.brands.includes(brand) ? p : { ...p, brands: [...p.brands, brand] }))
+  send(() => request('POST', `/roster/${id}/brands`, { brand }))
+}
+
+/**
+ * Takes a brand off a person (`influencer.brand_unlink`). The panel offers it only for a brand
+ * no engagement or post keeps (`keptBrandsOf`); the core keeps those whatever this says, and the
+ * roster loads again once the core has answered, so the screen shows what it keeps.
+ */
+export function unlinkBrand(id: string, brand: string) {
+  change(id, (p) => ({ ...p, brands: p.brands.filter((b) => b !== brand) }))
+  send(async () => {
+    await request('DELETE', `/roster/${id}/brands/${encodeURIComponent(brand)}`)
+    void loadRoster()
+  })
+}
+
 /** Each person's tag changes on their way. */
 const tagChanges = new Map<string, number>()
 

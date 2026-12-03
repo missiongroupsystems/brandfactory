@@ -61,6 +61,15 @@ export function profileUrl(a: RosterAccount): string {
 export const mainOf = (p: RosterPerson) => p.accounts[0] ?? null
 export const pictureOf = (p: RosterPerson) => p.accounts.find((a) => a.picture)?.picture ?? null
 
+/**
+ * The brands a remove cannot take off: the ones the core names (a post names the person), and the
+ * brand of each engagement, as the core counts it. A remove of any other brand takes it off.
+ */
+export function keptBrandsOf(p: RosterPerson, engagements: Engagement[] | null): string[] {
+  const list = engagements ?? p.engagements ?? []
+  return [...new Set([...(p.keptBrands ?? []), ...list.flatMap((e) => (e.brand ? [e.brand] : []))])]
+}
+
 /** A status, any status, or the accounts that are no creators (`hidden`). */
 export type StatusFilter = RosterStatus | 'all' | 'hidden'
 

@@ -50,6 +50,50 @@ import {
  */
 
 export const LABEL = 'text-[12px] font-medium text-ink-4'
+
+/**
+ * The panel's three looks (`?look=a|b|c`), for the owner to pick one. Each section's title takes
+ * the look's one style.
+ */
+export type Look = 'a' | 'b' | 'c'
+export const LookContext = React.createContext<Look>('a')
+
+const TITLE: Record<Look, string> = {
+  a: 'text-[13px] font-semibold text-ink',
+  b: 'font-mono text-[10.5px] font-medium tracking-[0.08em] text-ink-4 uppercase',
+  c: 'text-[13px] font-semibold text-ink',
+}
+
+/**
+ * The one style of every "add" control in the panel: a quiet plus and a word, a soft fill on
+ * hover and while what it opens is open.
+ */
+export const ADD =
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-4 outline-none transition-colors hover:bg-surface-2 hover:text-ink focus-visible:bg-surface-2 focus-visible:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink'
+
+export function AddButton({
+  children,
+  className = '',
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" {...rest} className={`${ADD} ${className}`}>
+      <PlusIcon size={10} />
+      {children}
+    </button>
+  )
+}
+
+/**
+ * A remove control that shows only on hover, or once the item holds the focus (a tap on a touch
+ * screen focuses the item: give it `tabIndex={-1}`). It takes no room while hidden.
+ */
+const REVEAL =
+  'opacity-0 transition-[opacity,color,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100'
+/** The remove control as a small badge on the item's corner: the item needs `relative group`. */
+export const REMOVE_BADGE = `absolute -top-1.5 -right-1.5 z-10 flex size-[18px] items-center justify-center rounded-full bg-page text-ink-4 shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(18,18,18,0.1)] outline-none hover:text-ink ${REVEAL}`
+/** The remove control at the end of a row: the row needs `group`. */
+export const REMOVE_INLINE = `flex size-7 shrink-0 items-center justify-center rounded-full text-ink-4 outline-none hover:bg-page hover:text-ink ${REVEAL}`
 const FIELD =
   'h-8 min-w-0 rounded-[8px] bg-transparent px-2 text-[14px] text-ink outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2'
 
@@ -64,8 +108,8 @@ export function Section({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex min-h-6 items-center justify-between gap-3">
-        <h3 className={LABEL}>{title}</h3>
+      <div className="flex min-h-7 items-center justify-between gap-3">
+        <h3 className={TITLE[React.useContext(LookContext)]}>{title}</h3>
         {action}
       </div>
       {children}
@@ -213,12 +257,15 @@ export function TextField({
   )
 }
 
-/** One line of a list of fields: the label on the left, the value on the right. */
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+/**
+ * One line of a list of fields: the label on the left, the value on the right. A value that wraps
+ * (chips) keeps the label on its first line.
+ */
+export function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3 py-0.5">
-      <span className="text-[13px] text-ink-4">{label}</span>
-      <div className="min-w-0">{children}</div>
+    <div className="grid grid-cols-[104px_minmax(0,1fr)] items-start gap-3 py-0.5">
+      <span className="flex min-h-8 items-center text-[13px] text-ink-4">{label}</span>
+      <div className="flex min-h-8 min-w-0 items-center">{children}</div>
     </div>
   )
 }
@@ -245,14 +292,15 @@ export function Categories({ person }: { person: RosterPerson }) {
         {chosen.map((c) => (
           <li
             key={c}
-            className="flex h-7 items-center gap-0.5 rounded-full bg-surface-2 pr-1 pl-3 text-[13px] text-ink-2"
+            tabIndex={-1}
+            className="group relative flex h-7 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium text-ink-2 outline-none"
           >
             {CATEGORY_NAME[c]}
             <button
               type="button"
               aria-label={`Remove ${CATEGORY_NAME[c]}`}
               onClick={() => set(chosen.filter((x) => x !== c))}
-              className="flex size-5 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
+              className={REMOVE_BADGE}
             >
               <CloseIcon size={7} />
             </button>
@@ -260,16 +308,14 @@ export function Categories({ person }: { person: RosterPerson }) {
         ))}
         {chosen.length < CATEGORIES.length && (
           <li className="flex">
-            <button
-              type="button"
+            <AddButton
               aria-expanded={adding}
+              aria-label="Add a category"
               onClick={() => setAdding((a) => !a)}
-              className="flex h-7 items-center gap-1 rounded-full px-3 text-[13px] text-ink-4 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:text-ink"
+              className={chosen.length === 0 ? '-ml-2.5' : ''}
             >
-              <PlusIcon size={10} />
-              {chosen.length === 0 ? 'Category' : ''}
-              <span className="sr-only">Add a category</span>
-            </button>
+              Category
+            </AddButton>
           </li>
         )}
       </ul>
@@ -365,22 +411,12 @@ export function Details({ person }: { person: RosterPerson }) {
           />
         </Row>
       )}
-      {hidden && <MoreButton onClick={() => setAll(true)}>Add details</MoreButton>}
+      {hidden && (
+        <AddButton onClick={() => setAll(true)} className="-ml-2.5 self-start">
+          Add details
+        </AddButton>
+      )}
     </div>
-  )
-}
-
-/** A quiet line that shows the empty fields of a section. */
-function MoreButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex h-8 items-center gap-1.5 self-start text-[13px] text-ink-4 transition-colors hover:text-ink"
-    >
-      <PlusIcon size={10} />
-      {children}
-    </button>
   )
 }
 
@@ -640,21 +676,15 @@ export function Engagements({
     <Section
       title="Engagements"
       action={
-        <RoundButton label="Add an engagement" onClick={add}>
-          <PlusIcon size={11} />
-        </RoundButton>
+        <AddButton aria-label="Add an engagement" onClick={add} className="-mr-2.5">
+          Add
+        </AddButton>
       }
     >
       {list === null ? (
         <div aria-hidden="true" className="h-[52px] rounded-[12px] bg-surface-2" />
       ) : list.length === 0 ? (
-        <button
-          type="button"
-          onClick={add}
-          className="rounded-[12px] py-3 text-left text-[13.5px] text-ink-4 transition-colors hover:text-ink"
-        >
-          Add an invitation, a gifting or a paid collab
-        </button>
+        <p className="text-[13.5px] text-ink-4">No invitations, giftings or paid collabs yet</p>
       ) : (
         <div className="flex flex-col gap-3">
           {byYear(list).map((g) => (
@@ -955,9 +985,9 @@ export function ContactFields({ person }: { person: RosterPerson }) {
             </Row>
           )}
           {!all && Object.values(contact).some((v) => !v) && (
-            <MoreButton onClick={() => setAll(true)}>
+            <AddButton onClick={() => setAll(true)} className="-ml-2.5 self-start">
               {Object.values(contact).some(Boolean) ? 'Add contact details' : 'Add contact'}
-            </MoreButton>
+            </AddButton>
           )}
         </div>
       )}

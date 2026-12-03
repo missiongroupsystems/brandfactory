@@ -356,6 +356,127 @@
       ]
     },
     {
+      "name": "names the brands a remove cannot take off: an engagement's brand, a posted link (pack 1.33.0)",
+      "steps": [
+        {
+          "call": "influencer.brand_link",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa"]
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "expect": {
+            "result": [
+              {
+                "id": "00000000-0000-4000-8000-00000000a001",
+                "brands": ["casa"],
+                "keptBrands": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "influencer.engagement_add",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "osteria",
+            "name": "Launch dinner",
+            "kinds": ["event"],
+            "date": "2026-11-06",
+            "rsvp": "invited"
+          },
+          "expect": {
+            "result": {
+              "brand": "osteria"
+            }
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa", "osteria"],
+              "keptBrands": ["osteria"]
+            }
+          }
+        },
+        {
+          "call": "influencer.brand_unlink",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "osteria"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa"]
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "expect": {
+            "result": [
+              {
+                "id": "00000000-0000-4000-8000-00000000a001",
+                "brands": ["casa", "osteria"],
+                "keptBrands": ["osteria"]
+              }
+            ]
+          }
+        },
+        {
+          "sql": "update brandbase.influencer_brands set source = 'posted' where brand_id = 'casa'"
+        },
+        {
+          "call": "influencer.brand_unlink",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001",
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa"]
+            }
+          }
+        },
+        {
+          "call": "influencer.read",
+          "input": {
+            "id": "00000000-0000-4000-8000-00000000a001"
+          },
+          "expect": {
+            "result": {
+              "brands": ["casa", "osteria"],
+              "keptBrands": ["casa", "osteria"]
+            }
+          }
+        },
+        {
+          "call": "influencer.list",
+          "as": "b-owner",
+          "expect": {
+            "length": 1,
+            "result": [
+              {
+                "orgId": "co-b",
+                "keptBrands": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "an owner or admin imports people by slug and accounts by handle; a second run adds nothing, and update writes what it is given",
       "steps": [
         {

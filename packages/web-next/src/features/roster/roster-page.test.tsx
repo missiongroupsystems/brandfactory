@@ -239,6 +239,67 @@ describe('the Creators page in the demo', () => {
     expect(screen.getByRole('dialog', { name: 'Clara Goh' })).not.toHaveClass('bb-sheet-out')
   })
 
+  for (const look of ['a', 'b', 'c']) {
+    it(`adds a brand from the menu and removes it, in look ${look}`, () => {
+      window.history.replaceState(null, '', `/creators?look=${look}`)
+      try {
+        render(
+          <BrandProvider>
+            <RosterPage />
+          </BrandProvider>,
+        )
+        fireEvent.click(screen.getByText('Clara Goh'))
+        const panel = screen.getByRole('dialog', { name: 'Clara Goh' })
+        expect(panel.querySelector(`[data-look="${look}"]`)).not.toBeNull()
+        const brands = within(panel).getByRole('list', { name: 'Brands' })
+        // Her engagements keep both brands: no remove for either.
+        expect(within(brands).getByText('Casa Vostra')).toBeInTheDocument()
+        expect(within(brands).queryByRole('button', { name: /^Remove/ })).toBeNull()
+        fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+        const menu = screen.getByRole('menu', { name: 'Brands' })
+        expect(within(menu).getByRole('menuitemcheckbox', { name: /Temper/ })).toHaveAttribute(
+          'aria-disabled',
+          'true',
+        )
+        fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+        fireEvent.keyDown(menu, { key: 'Escape' })
+        expect(screen.queryByRole('menu')).toBeNull()
+        expect(screen.getByRole('dialog', { name: 'Clara Goh' })).not.toHaveClass('bb-sheet-out')
+        const list = within(panel).getByRole('list', { name: 'Brands' })
+        fireEvent.click(within(list).getByRole('button', { name: 'Remove Carlitos' }))
+        expect(within(list).queryByText('Carlitos')).toBeNull()
+        // And again from the menu: a press on a ticked brand removes it.
+        fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+        expect(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' })).toHaveAttribute(
+          'aria-checked',
+          'false',
+        )
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    })
+  }
+
+  it('adds a first brand to a creator who has none', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'all' } })
+    fireEvent.click(screen.getByText('Aiko Tan'))
+    const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Temper' }))
+    expect(
+      within(within(panel).getByRole('list', { name: 'Brands' })).getByRole('button', {
+        name: 'Remove Temper',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('keeps a tag typed in the field when the panel goes', () => {
     vi.useFakeTimers()
     try {
