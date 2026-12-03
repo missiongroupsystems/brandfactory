@@ -1742,7 +1742,7 @@ export function Masonry({
                   {
                     animationDelay: `${Math.min(i, 12) * 45}ms`,
                     // The pin's name in `moveBoards`' view transition (tokens.css).
-                    '--pin': `pin-${ref.id.replace(/[^\w-]/g, '_')}`,
+                    '--pin': `pin-${(own?.id ?? ref.id).replace(/[^\w-]/g, '_')}`,
                   } as React.CSSProperties
                 }
               >

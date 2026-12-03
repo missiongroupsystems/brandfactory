@@ -114,6 +114,16 @@ describe('All brands, one choice for every page', () => {
     expect(pill()).toHaveAccessibleName(/^Brand: /)
   })
 
+  it('keeps All brands when Back returns from an item page to Connections', () => {
+    setAllBrands(true)
+    const app = at('/brand/connections')
+    go(app, '/inbox')
+    // The browser's Back: a history move, not a link to Connections.
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    go(app, '/brand/connections')
+    expect(allBrands()).toBe(true)
+  })
+
   it('keeps All brands on Connections after a Connect on every brand comes back', () => {
     setAllBrands(true)
     const app = at('/connect/pinterest')
