@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { useBrand } from '@/features/schedule/posts-store'
+import { setAllBrands } from '@/features/all-brands/all-brands'
+import { usePickBrand } from '@/features/all-brands/hooks'
 import { loadBrand } from '@/lib/remote'
 
-import { setConnectionsAll } from './connections-all'
 import { finishGcal, gcalFlow, openGcalPickerNext } from './gcal'
 import { finishGoogle, googleFlow, openPickerNext } from './google'
 
@@ -37,7 +37,7 @@ export function GoogleReturn({
   declined: string | null
 }) {
   const router = useRouter()
-  const { setBrandId } = useBrand()
+  const setBrandId = usePickBrand()
   const calendar = Boolean(state?.startsWith(CALENDAR_STATE))
   const what = calendar ? 'Google Calendar' : 'Google Business Profile'
   const [error, setError] = React.useState<string | null>(
@@ -59,7 +59,7 @@ export function GoogleReturn({
         (done) => {
           const pickNext = state.startsWith(CALENDAR_STATE) ? openGcalPickerNext : openPickerNext
           if (done.brandIds) {
-            setConnectionsAll(true)
+            setAllBrands(true)
             pickNext('all')
           } else if (done.brandId) {
             setBrandId(done.brandId)
@@ -81,9 +81,7 @@ export function GoogleReturn({
           <p className="max-w-[420px] text-[14px] text-ink-2">{error}</p>
           <Link
             href="/brand/connections"
-            onClick={() =>
-              (calendar ? gcalFlow() : googleFlow()) === 'all' && setConnectionsAll(true)
-            }
+            onClick={() => setAllBrands((calendar ? gcalFlow() : googleFlow()) === 'all')}
             className="text-[13px] font-medium underline"
           >
             Back to Connections

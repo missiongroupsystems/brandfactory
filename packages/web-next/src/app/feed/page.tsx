@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 
+import { OneBrand } from '@/features/all-brands/one-brand'
 import { InsightsPage } from '@/features/insights/insights-page'
 import { fromAddress } from '@/features/insights/views'
 
@@ -11,5 +12,9 @@ export default async function Page({
   searchParams: Promise<{ view?: string; on?: string }>
 }) {
   const { view, on } = await searchParams
-  return <InsightsPage {...fromAddress(new URLSearchParams({ view: view ?? '', on: on ?? '' }))} />
+  return (
+    <OneBrand page="feed">
+      <InsightsPage {...fromAddress(new URLSearchParams({ view: view ?? '', on: on ?? '' }))} />
+    </OneBrand>
+  )
 }

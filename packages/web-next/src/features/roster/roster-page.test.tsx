@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DEMO_ROSTER } from '@/data/roster'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
 import { RosterPage } from './roster-page'
@@ -23,11 +24,14 @@ function screenWidth(phone: boolean) {
 }
 
 describe('the Creators page in the demo', () => {
+  // The demo's roster across every brand: All brands, as the switcher sets it.
   beforeEach(() => {
     resetRoster()
     screenWidth(false)
+    setAllBrands(true)
   })
   afterEach(() => {
+    setAllBrands(false)
     vi.useRealTimers()
     vi.unstubAllGlobals()
   })

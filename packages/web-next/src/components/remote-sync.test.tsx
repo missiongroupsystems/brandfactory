@@ -37,7 +37,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: nav.replace }),
 }))
 
-import { setCalendarPlace } from '@/features/schedule/calendar-view'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 
 import { RemoteSync } from './remote-sync'
 
@@ -181,8 +181,8 @@ describe('RemoteSync', () => {
     expect(remote.loadBrand).toHaveBeenCalledTimes(2)
   })
 
-  it('reloads every brand on the calendar of all brands, and only the one on screen elsewhere', async () => {
-    setCalendarPlace({ all: true })
+  it('reloads every brand on All brands, and only the one on screen elsewhere', async () => {
+    setAllBrands(true)
     render(tree())
     await screen.findByText('the app')
     // The change signal starts in an effect after the app shows: wait for it before the clock
@@ -194,7 +194,7 @@ describe('RemoteSync', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
-    setCalendarPlace({ all: false })
+    setAllBrands(false)
   })
 
   it('asks every five seconds on the Inbox while the signal is down, and stops when it is back', async () => {

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
@@ -105,6 +106,8 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
 })
 
 beforeEach(() => {
+  // Every creator, those with no brand too, shows on All brands; one brand lists only its own.
+  setAllBrands(true)
   localStorage.setItem('brandbase.session', JSON.stringify({ access: 'member' }))
   vi.stubGlobal('fetch', fetchMock)
   sent.length = 0
@@ -112,6 +115,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setAllBrands(false)
   vi.unstubAllGlobals()
 })
 

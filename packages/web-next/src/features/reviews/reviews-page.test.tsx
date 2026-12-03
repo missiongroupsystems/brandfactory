@@ -1,11 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { connectionsAll } from '@/features/connections/connections-all'
+import { allBrands as allChosen, setAllBrands } from '@/features/all-brands/all-brands'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
-import { setReviewsAll } from './reviews-all'
 import { ReviewsPage } from './reviews-page'
 import { resetReviews } from './reviews-store'
 
@@ -27,7 +26,7 @@ window.matchMedia = ((query: string) =>
 beforeEach(() => {
   phone = false
   resetReviews()
-  setReviewsAll(false)
+  setAllBrands(false)
   vi.useFakeTimers()
 })
 afterEach(() => {
@@ -164,10 +163,10 @@ describe('the Reviews page', () => {
     expect(pane()).toHaveAccessibleName('Benjamin Ng, Carlitos')
     expect(within(pane()).getByText('Carlitos')).toBeInTheDocument()
     expect(list().getAllByRole('button')[0]).toHaveTextContent(/^Carlitos/)
-    // The nav says what the page says; the calendar's and Connections' All brands stay off.
+    // The nav says what the page says; All brands is one choice, so the calendar shows it too.
     expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews15')
-    expect(calendarPlace().all).toBe(false)
-    expect(connectionsAll()).toBe(false)
+    expect(calendarPlace().all).toBe(true)
+    expect(allChosen()).toBe(true)
   })
 
   it('leaves All brands for the brand picked in the switcher', () => {
@@ -180,18 +179,16 @@ describe('the Reviews page', () => {
     expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
   })
 
-  it('clears All brands when the person leaves the page', () => {
+  it('keeps All brands when the person leaves the page: one choice for every page', () => {
     const { unmount } = page()
     allBrands()
     unmount()
-    // jsdom's address is not /reviews: the person has gone elsewhere.
     act(() => {
       vi.runAllTimers()
     })
     page()
-    expect(
-      screen.getByRole('button', { name: 'Brand: Casa Vostra. Switch brand' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All brands. Switch brand' })).toBeInTheDocument()
+    expect(allChosen()).toBe(true)
   })
 
   it('shows the critical ratings alone', () => {
