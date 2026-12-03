@@ -11,7 +11,16 @@ import {
   type RosterAccount,
   type RosterPerson,
 } from '@/data/roster'
-import { CORE_URL, currentBrand, onAccount, push, remote, request, settled } from '@/lib/remote'
+import {
+  CORE_URL,
+  currentBrand,
+  onAccount,
+  push,
+  remote,
+  request,
+  sent,
+  settled,
+} from '@/lib/remote'
 
 import { hiddenKey } from './model'
 
@@ -220,6 +229,75 @@ export function dropTag(id: string, tag: string) {
   sendTags(id, () => request('DELETE', `/roster/${id}/tags/${encodeURIComponent(tag)}`))
 }
 
+/** Each person's brand links and unlinks on their way, as `brandKey` spells them. */
+let brandsOnWay: ReadonlySet<string> = new Set()
+const brandKey = (id: string, brand: string) => `${id} ${brand}`
+const brandsOnWaySnapshot = () => brandsOnWay
+
+/** Whether a link or unlink of this brand is on its way for the person: its control waits. */
+export function useBrandOnWay(): (id: string, brand: string) => boolean {
+  const onWay = React.useSyncExternalStore(subscribe, brandsOnWaySnapshot, brandsOnWaySnapshot)
+  return React.useCallback((id, brand) => onWay.has(brandKey(id, brand)), [onWay])
+}
+
+/**
+ * Sends a brand's link or unlink. A second press on the same brand while the first is on its way
+ * does nothing, so the requests cannot cross and leave the screen apart from the core.
+ */
+function sendBrand(id: string, brand: string, apply: () => void, make: () => Promise<unknown>) {
+  // The demo sends nothing, so nothing is on its way.
+  if (!remote) return apply()
+  const key = brandKey(id, brand)
+  if (brandsOnWay.has(key)) return
+  brandsOnWay = new Set(brandsOnWay).add(key)
+  apply()
+  // `sent` answers once the request has its answer, or at once when it sends nothing.
+  void sent(currentBrand(), async () => {
+    try {
+      await make()
+    } catch (err) {
+      void loadRoster()
+      throw err
+    }
+  }).finally(() => {
+    const next = new Set(brandsOnWay)
+    next.delete(key)
+    brandsOnWay = next
+    emit()
+  })
+}
+
+/**
+ * Links a person to a brand of their company (`influencer.brand_link`); one they have is not
+ * added twice. A refusal (a brand of another company) loads the roster again.
+ */
+export function linkBrand(id: string, brand: string) {
+  sendBrand(
+    id,
+    brand,
+    () =>
+      change(id, (p) => (p.brands.includes(brand) ? p : { ...p, brands: [...p.brands, brand] })),
+    () => request('POST', `/roster/${id}/brands`, { brand }),
+  )
+}
+
+/**
+ * Takes a brand off a person (`influencer.brand_unlink`). The panel offers it only for a brand
+ * no engagement or post keeps (`keptBrandsOf`); the core keeps those whatever this says, and the
+ * roster loads again once the core has answered, so the screen shows what it keeps.
+ */
+export function unlinkBrand(id: string, brand: string) {
+  sendBrand(
+    id,
+    brand,
+    () => change(id, (p) => ({ ...p, brands: p.brands.filter((b) => b !== brand) })),
+    async () => {
+      await request('DELETE', `/roster/${id}/brands/${encodeURIComponent(brand)}`)
+      void loadRoster()
+    },
+  )
+}
+
 /** Each person's tag changes on their way. */
 const tagChanges = new Map<string, number>()
 
@@ -297,6 +375,15 @@ export function useNotes(person: RosterPerson): {
         const version = engagementVersion.get(person.id) ?? 0
         const one = await request<RosterPerson>('GET', `/roster/${person.id}`)
         if (live) setRead({ id: person.id, notes: one.notes ?? '' })
+        // The brands a remove cannot take off, as the core counts them now (pack 1.34.0).
+        const kept = one.keptBrands
+        const had = people.find((p) => p.id === person.id)
+        if (live && had && Array.isArray(kept) && (had.keptBrands ?? []).join() !== kept.join()) {
+          // A change: a list read that started before this one reads again, not over it.
+          changes++
+          people = people.map((p) => (p === had ? { ...p, keptBrands: kept } : p))
+          emit()
+        }
         // The person's engagements come with the notes; a change made since the read began stays.
         if (
           !engagementChanges.get(person.id) &&

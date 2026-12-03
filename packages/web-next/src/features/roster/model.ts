@@ -61,6 +61,15 @@ export function profileUrl(a: RosterAccount): string {
 export const mainOf = (p: RosterPerson) => p.accounts[0] ?? null
 export const pictureOf = (p: RosterPerson) => p.accounts.find((a) => a.picture)?.picture ?? null
 
+/**
+ * The brands a remove cannot take off: the ones the core names (a post names the person), and the
+ * brand of each engagement, as the core counts it. A remove of any other brand takes it off.
+ */
+export function keptBrandsOf(p: RosterPerson, engagements: Engagement[] | null): string[] {
+  const list = engagements ?? p.engagements ?? []
+  return [...new Set([...(p.keptBrands ?? []), ...list.flatMap((e) => (e.brand ? [e.brand] : []))])]
+}
+
 /** A status, any status, or the accounts that are no creators (`hidden`). */
 export type StatusFilter = RosterStatus | 'all' | 'hidden'
 
@@ -322,13 +331,18 @@ export function inSize(followers: number | null, size: SizeFilter): boolean {
  * followers and engagement rate are the ones the list shows, filters and sorts by.
  */
 export function reachOf(p: RosterPerson): { followers: number | null; engagement: number | null } {
+  const main = reachAccountOf(p)
+  return { followers: main?.followers ?? null, engagement: main?.engagement ?? null }
+}
+
+/** The account `reachOf` reads: the most followers (the first of equals), else the first. */
+export function reachAccountOf(p: RosterPerson): RosterAccount | null {
   let best: RosterAccount | null = null
   for (const a of p.accounts) {
     if (a.followers === null) continue
     if (!best || a.followers > (best.followers ?? -1)) best = a
   }
-  const main = best ?? p.accounts[0] ?? null
-  return { followers: main?.followers ?? null, engagement: main?.engagement ?? null }
+  return best ?? p.accounts[0] ?? null
 }
 
 /** 2.4 → "2.4%", 0.05 → "0.05%". */
