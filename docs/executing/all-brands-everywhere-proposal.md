@@ -28,7 +28,7 @@ Pages fall into three kinds (`features/all-brands/pages.ts`):
 | Kind | Pages | On All brands |
 | ---- | ----- | ------------- |
 | many | Schedule, Ideas, Creators, Bubbles, Reviews, Connections | Every brand's items, each with its brand's logo; a filter where it helps. |
-| one | Feed, Brand kit, Inbox | The page asks which brand, with context; it never switches in silence. |
+| one | Feed, Brand kit | The page asks which brand, with context; it never switches in silence. |
 | item | a post, an idea, a shoot, the profile, … | The pill names the item's brand; All brands waits underneath, so Back lands on it. |
 
 A write that needs one brand asks for it: "New idea" on Ideas opens a picker with each brand's
@@ -53,20 +53,20 @@ The 2.82.1 bug itself stays fixed under the one flag: the links that leave one b
 for Connections (the composer's two "Connect" links, the TikTok inbox's link) pick that brand
 before they go.
 
-## The one-brand pages: three looks
+## The one-brand pages: a row per brand
 
-The owner picks one look; the others go. `?look=` sets it.
+Three looks went up behind `?look=a|b|c`: a, tiles; b, the Feed as one grid of every brand's
+latest posts; c, a row per brand. The owner picked c for both pages. Looks a and b and the flag
+are gone.
 
-- **a** — tiles. Feed: each brand's last post as the cover, its logo, follower count and posts in
-  30 days. Brand kit: logo, line and colours. Inbox: logo and the count waiting.
-- **b** — Feed is one grid of every brand's latest posts, each with its logo; a post opens on its
-  own brand. Brand kit and Inbox show the tiles of look a.
-- **c** — rows. Feed: a row per brand with five covers. Brand kit: an index of logo, colour bar
-  and the first sentence of the brand's voice. Inbox shows the tiles of look a.
+- **Feed** — a row per brand: logo, name, followers and posts in 30 days on the left, the five
+  latest posts on the right.
+- **Brand kit** — a row per brand: logo, name and line, the colour bar, and the first sentence of
+  the brand's voice.
 
 ## Out of scope
 
 - The calendar grid (PR #62 changes its All brands chips and week height). The calendar reads
   the one flag through `setCalendarPlace`, so no calendar file changes.
-- An All brands Inbox or Reviews view. The Inbox + Reviews merge changes both. Reviews keeps its
-  view; the Inbox only gets the chooser, in its route file.
+- The Inbox, and an All brands view for Reviews. The Inbox + Reviews work owns both. Reviews keeps
+  its view; the Inbox is an `item` page, as before: the switcher names the brand it shows.

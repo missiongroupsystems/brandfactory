@@ -74,7 +74,6 @@ describe('All brands, one choice for every page', () => {
       '/brand/connections',
       '/feed',
       '/brand',
-      '/inbox',
     ]) {
       go(app, path)
       expect(pill()).toHaveAccessibleName('All brands. Switch brand')
@@ -126,7 +125,7 @@ describe('All brands, one choice for every page', () => {
     expect(
       ['/', '/ideate', '/creators', '/bubbles', '/reviews', '/brand/connections'].map(pageKind),
     ).toEqual(Array(6).fill('many'))
-    expect(['/feed', '/brand', '/inbox'].map(pageKind)).toEqual(['one', 'one', 'one'])
+    expect(['/feed', '/brand'].map(pageKind)).toEqual(['one', 'one'])
     expect(['/post/p1', '/ideate/i1', '/shoot/s1', '/profile'].map(pageKind)).toEqual(
       Array(4).fill('item'),
     )

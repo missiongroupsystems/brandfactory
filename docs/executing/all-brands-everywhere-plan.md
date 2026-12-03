@@ -37,17 +37,18 @@ Proposal: `docs/executing/all-brands-everywhere-proposal.md`. One phase.
    company when there are several.
 3. Bubbles: the chat says "all brands" to the agent; each card shows its brand's logo and opens on
    its brand; the moodboard tray has a brand row.
-4. Feed, Brand kit, Inbox: `<OneBrand>` in the route file shows the chooser in looks a, b and c.
+4. Feed, Brand kit: `<OneBrand>` in the route file shows a row per brand (the owner's pick, c,
+   of three looks).
 
 ### Tests
 
 - `features/all-brands/all-brands.test.tsx`: the rule across pages, item pages, the calendar
   mirror, per-tab restore and sign-out, page kinds, `BrandScope`.
 - `features/all-brands/views.test.tsx`: Ideas, New idea picker, Plan it on the right brand, the
-  one-brand moodboard selection, Creators, Feed and Brand kit looks.
+  one-brand moodboard selection, Creators, the Feed and Brand kit rows.
 - `features/all-brands/scope-remote.test.tsx`: on the core, scoped writes go to the scope's brand.
 
 ### Check
 
 Playwright on static data at 1440×900 and 393×852: the switcher menu on each page, Ideas,
-Creators and Bubbles on All brands, the New idea picker, Feed and Brand kit in each look.
+Creators and Bubbles on All brands, the New idea picker, Feed and Brand kit.

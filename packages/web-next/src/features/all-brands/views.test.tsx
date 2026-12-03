@@ -58,7 +58,6 @@ beforeEach(() => {
   resetRoster()
   nav.push.mockClear()
   setAllBrands(true)
-  window.history.replaceState(null, '', '/')
 })
 afterEach(() => {
   setAllBrands(false)
@@ -190,9 +189,7 @@ describe('Creators', () => {
 })
 
 describe('a page of one brand on All brands', () => {
-  const look = (l: string) => window.history.replaceState(null, '', `/?look=${l}`)
-
-  it('a: Feed shows the brands to choose from; a pick opens that brand', () => {
+  it('Feed shows a row per brand with its numbers and posts; a pick opens that brand', () => {
     page(
       <OneBrand page="feed">
         <p>One brand&rsquo;s feed</p>
@@ -200,51 +197,27 @@ describe('a page of one brand on All brands', () => {
       '/feed',
     )
     expect(screen.queryByText('One brand’s feed')).toBeNull()
-    for (const name of ['Casa Vostra', 'Temper', 'Carlitos'])
-      expect(screen.getByRole('button', { name: `${name}: open its feed` })).toBeInTheDocument()
+    const rows = screen.getAllByRole('button', { name: /: open its feed$/ })
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent(/followers ·\s*\d+ posts? in 30 days/)
     fireEvent.click(screen.getByRole('button', { name: 'Temper: open its feed' }))
     expect(allBrands()).toBe(false)
     expect(onScreen()).toBe('temper')
     expect(screen.getByText('One brand’s feed')).toBeInTheDocument()
   })
 
-  it('b: Feed is one grid of every brand’s posts; a post opens on its own brand', () => {
-    look('b')
-    page(
-      <OneBrand page="feed">
-        <p>feed</p>
-      </OneBrand>,
-      '/feed',
-    )
-    const posts = within(screen.getByRole('list', { name: 'Posts' })).getAllByRole('link')
-    const names = new Set(posts.map((p) => p.getAttribute('aria-label')!.split(':')[0]))
-    expect(names.size).toBeGreaterThan(1)
-    const temper = posts.find((p) => p.getAttribute('aria-label')!.startsWith('Temper:'))!
-    expect(temper.getAttribute('href')).toMatch(/^\/post\/.+\?posted=/)
-    fireEvent.click(temper)
-    expect(onScreen()).toBe('temper')
-    expect(allBrands()).toBe(true)
-  })
-
-  it('c: Feed is a row per brand; the kit is an index; each opens its brand', () => {
-    look('c')
-    const feed = page(
-      <OneBrand page="feed">
-        <p>feed</p>
-      </OneBrand>,
-      '/feed',
-    )
-    expect(screen.getAllByRole('button', { name: /: open its feed$/ })).toHaveLength(3)
-    feed.unmount()
+  it('Brand kit shows a row per brand; a pick opens that brand', () => {
     page(
       <OneBrand page="kit">
         <p>kit</p>
       </OneBrand>,
       '/brand',
     )
+    expect(screen.getAllByRole('img', { name: 'Colours' })).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Carlitos: open its brand kit' }))
     expect(allBrands()).toBe(false)
     expect(onScreen()).toBe('carlitos')
+    expect(screen.getByText('kit')).toBeInTheDocument()
   })
 
   it('shows the page itself on one brand', () => {
