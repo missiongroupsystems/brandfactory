@@ -5,7 +5,7 @@ import * as React from 'react'
 import type { BrandId } from '@/data/brands'
 import { INBOX_BY_BRAND, type InboxMessage, type InboxPerson } from '@/data/inbox'
 
-import { onState, push, remote, request } from '@/lib/remote'
+import { onState, push, remote, request, sent } from '@/lib/remote'
 
 import { queue } from './model'
 
@@ -163,13 +163,21 @@ export function markDone(brandId: BrandId, ids: string[]) {
 const isMeta = (brandId: BrandId, id: string) => (real[brandId] ?? []).some((m) => m.id === id)
 
 /**
- * A reply was sent: it is kept with who sent it, and the message leaves the inbox. One that came
- * through Meta goes to Instagram or Facebook; if Meta refuses, the brand reloads and it is back.
+ * Sends a reply now, while its "Sent" shows, so a tab closed meanwhile does not lose it. The
+ * message leaves the inbox when the returned function runs, at the end of the reply's motion;
+ * a reply the server refused by then stays, as the reload shows it.
  */
-export function sendReply(brandId: BrandId, id: string, text: string) {
-  markDone(brandId, [id])
+export function replyNow(brandId: BrandId, id: string, text: string): () => void {
+  let refused = false
   const path = isMeta(brandId, id) ? 'meta-reply' : 'reply'
-  push(brandId, () => request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }))
+  void sent(brandId, () =>
+    request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }),
+  ).then((words) => {
+    refused = words !== null
+  })
+  return () => {
+    if (!refused) markDone(brandId, [id])
+  }
 }
 
 /** True for a comment that came through Meta: it can be hidden on the platform. */

@@ -5,8 +5,8 @@ import * as React from 'react'
 import type { BrandId } from '@/data/brands'
 
 import { answered, type Work } from '@/features/reviews/model'
-import { reviewsOf, reviewsState, useWork } from '@/features/reviews/reviews-store'
-import { onAccount, remote, request, sent } from '@/lib/remote'
+import { reviewsOf, reviewsState, reviewWork, useWork } from '@/features/reviews/reviews-store'
+import { onAccount, remote, report, request, sent } from '@/lib/remote'
 
 import { inboxStateOf, messagesOf, useInboxState } from './inbox-store'
 import { queue } from './model'
@@ -150,26 +150,33 @@ export const badge = (n: number) => (n > 99 ? '99+' : String(n))
 /**
  * Mark all as read, for the brands on screen. Each brand's marks become what is open now. On the
  * core, a brand whose messages or reviews have not loaded yet keeps its earlier marks of that kind,
- * so a mark is never lost to a slow load. A brand saves at most `MARK_LIMIT` marks (messages
- * first); anything open past that stays unread. A save that fails loads the stored marks again.
+ * so a mark is never lost to a slow load. A brand saves at most `MARK_LIMIT` marks (those kept,
+ * then the messages, then the reviews); anything open past that stays unread. A save that fails
+ * loads the stored marks again.
  */
 export function markAllRead(brandIds: string[], work: Work) {
   // The stored marks did not load: a save now would drop the ones this page cannot see yet.
   if (remote && failed) {
     loadSeen().then(
-      () => markAllRead(brandIds, work),
-      (err: unknown) => console.error('inbox seen', err),
+      // The reviews may have moved on while the marks loaded: count them as they are now.
+      () => markAllRead(brandIds, reviewWork()),
+      (err: unknown) => {
+        console.error('inbox seen', err)
+        report('Mark all as read did not save. Try again.')
+      },
     )
     return
   }
   const marks = current()
   const next: Record<string, ReadonlySet<string>> = { ...marks }
   for (const b of brandIds) {
-    const keys = openKeys(b, work)
+    // The earlier marks kept come first, so the limit cuts only marks the page can make again.
+    const keys: string[] = []
     const before = [...(marks[b] ?? NONE)]
     if (remote && !inboxStateOf(b).held) keys.push(...before.filter((k) => k.startsWith('m:')))
     if (remote && reviewsState(b) !== 'loaded')
       keys.push(...before.filter((k) => k.startsWith('r:')))
+    keys.push(...openKeys(b, work))
     const items = [...new Set(keys)].slice(0, MARK_LIMIT)
     next[b] = new Set(items)
     if (!remote) continue

@@ -20,6 +20,7 @@ vi.mock('@/lib/remote', async (original) => ({
   },
   onAccount: () => () => undefined,
   push: (_brandId: string, send: () => Promise<unknown>) => void send(),
+  sent: (_brandId: string, send: () => Promise<unknown>) => send().then(() => null),
   request: async (method: string, path: string) => {
     requests.push(`${method} ${path}`)
     return {}
@@ -84,9 +85,11 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
     const box = await screen.findByPlaceholderText('Write a reply')
     fireEvent.change(box, { target: { value: 'Yes, from 6pm.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    // The reply goes once its "Sent" has shown and the row has left.
+    // The reply goes at once, while its "Sent" shows: a tab closed then does not lose it.
+    expect(requests).toContain('POST /brands/casa-vostra/inbox/meta-comment/meta-reply')
+    // The row leaves once its "Sent" has shown.
     await waitFor(
-      () => expect(requests).toContain('POST /brands/casa-vostra/inbox/meta-comment/meta-reply'),
+      () => expect(screen.queryByRole('button', { name: /Do you do takeaway/ })).toBeNull(),
       { timeout: 3000 },
     )
     fireEvent.click(screen.getByRole('button', { name: /A table at 8/ }))
@@ -103,6 +106,8 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
     load()
     fireEvent.click(screen.getByRole('button', { name: /Do you do takeaway/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Hide' }))
+    // Nothing was sent, so the leaving card says nothing went.
+    expect(screen.queryByText(/Sent on/)).toBeNull()
     await waitFor(() =>
       expect(requests).toContain('POST /brands/casa-vostra/inbox/meta-comment/meta-hide'),
     )

@@ -9,6 +9,7 @@ import type * as Remote from '@/lib/remote'
 const hydrators = vi.hoisted(() => [] as Array<(brandId: string, state: Remote.BrandState) => void>)
 const accounts = vi.hoisted(() => [] as Array<() => void>)
 const calls = vi.hoisted(() => [] as Array<{ method: string; path: string; body?: unknown }>)
+const reported = vi.hoisted(() => [] as string[])
 // The next GET of the marks, when a test holds it back; and a PUT the server refuses.
 const server = vi.hoisted(() => ({
   get: null as Promise<unknown> | null,
@@ -47,6 +48,7 @@ vi.mock('@/lib/remote', async (original) => ({
     if (path.endsWith('/reviews')) return new Promise(() => undefined)
     return Promise.resolve({})
   },
+  report: (m: string) => void reported.push(m),
   push: (_b: string, send: () => Promise<unknown>) => void send(),
   sent: (_b: string, send: () => Promise<unknown>) =>
     send().then(
@@ -112,7 +114,7 @@ describe('the read marks on the core', () => {
     expect(calls.at(-1)).toEqual({
       method: 'PUT',
       path: '/brands/casa-vostra/inbox/seen',
-      body: { items: ['m:cv-soggy-pizza', 'm:cv-lost-booking', 'r:g1'] },
+      body: { items: ['r:g1', 'm:cv-soggy-pizza', 'm:cv-lost-booking'] },
     })
     // A new message after it counts again.
     load(['cv-soggy-pizza', 'cv-lost-booking', 'cv-group-friday'])
@@ -170,9 +172,29 @@ describe('the read marks on the core', () => {
       {
         method: 'PUT',
         path: '/brands/casa-vostra/inbox/seen',
-        body: { items: ['m:cv-soggy-pizza', 'r:g1'] },
+        // The earlier marks first, so the limit never cuts one the page cannot see.
+        body: { items: ['r:g1', 'm:cv-soggy-pizza'] },
       },
     ])
+  })
+
+  it('tells the person when the stored marks fail to load again, and saves nothing', async () => {
+    resetSeen()
+    mount()
+    server.failGet = true
+    await act(async () => {
+      await loadSeen().catch(() => undefined)
+    })
+    load(['cv-soggy-pizza'])
+    server.failGet = true
+    calls.length = 0
+    reported.length = 0
+    await act(async () => {
+      markAllRead(['casa-vostra'], {})
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([])
+    expect(reported).toEqual(['Mark all as read did not save. Try again.'])
   })
 
   it('keeps a Mark all as read whose save is still under way when the marks load again', async () => {

@@ -34,7 +34,7 @@ import {
   inboxStateOf,
   messagesOf,
   peopleOf,
-  sendReply,
+  replyNow,
   useInboxState,
 } from './inbox-store'
 import type { InboxView } from './inbox-view'
@@ -119,6 +119,8 @@ export function Combined({
   const [motion, setMotion] = React.useState<{
     key: string
     phase: 'confirm' | 'leave' | 'settle'
+    /** Hide: the item leaves with nothing sent, so its card shows no "Sent". */
+    hide?: boolean
   } | null>(null)
   const seq = React.useRef<{ key: string; timer?: number; act: () => void } | null>(null)
   const stop = React.useCallback(() => {
@@ -225,13 +227,13 @@ export function Combined({
   }
 
   /** The row folds away while the card cross-fades to the next item; then the work lands. */
-  function out(key: string, from: Item[]) {
+  function out(key: string, from: Item[], hide = false) {
     const i = from.findIndex((it) => it.key === key)
     const next = from[i + 1] ?? from[i - 1] ?? null
     setLeaving(new Set([key]))
     setSelected(phone ? null : (next?.key ?? null))
     setChosen(null)
-    setMotion({ key, phase: 'leave' })
+    setMotion({ key, phase: 'leave', hide })
     after(calm() ? 0 : OUT_MS, land)
   }
 
@@ -239,7 +241,7 @@ export function Combined({
   function leave(key: string, act: () => void) {
     stop()
     seq.current = { key, act }
-    out(key, staying)
+    out(key, staying, true)
   }
 
   /**
@@ -307,8 +309,8 @@ export function Combined({
         data={{ people: peopleFor(b), messages: [] }}
         sentTo={inboxStateOf(b.id).sentTo[m.id]}
         named={all}
-        sent={motion?.key === it.key}
-        onSend={(text) => finish(it.key, () => sendReply(b.id as BrandId, m.id, text))}
+        sent={motion?.key === it.key && !motion.hide}
+        onSend={(text) => finish(it.key, replyNow(b.id as BrandId, m.id, text))}
         onHide={
           canHide(b.id as BrandId, m)
             ? () => leave(it.key, () => hideComment(b.id as BrandId, m.id))
@@ -516,7 +518,7 @@ export function Combined({
 
 /**
  * The picker at the top of the list: Reviews or DMs (the comments, mentions and DMs), each with
- * what it has to reply to. Its final form waits on the owner's pick of the demo's three.
+ * what it has to reply to.
  */
 function Picker({
   onReviews,
