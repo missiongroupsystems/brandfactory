@@ -323,6 +323,8 @@ export function useNotes(person: RosterPerson): {
         const kept = one.keptBrands
         const had = people.find((p) => p.id === person.id)
         if (live && had && Array.isArray(kept) && (had.keptBrands ?? []).join() !== kept.join()) {
+          // A change: a list read that started before this one reads again, not over it.
+          changes++
           people = people.map((p) => (p === had ? { ...p, keptBrands: kept } : p))
           emit()
         }

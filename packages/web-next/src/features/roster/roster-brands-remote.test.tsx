@@ -214,7 +214,7 @@ describe('a creator’s brands on the core', { timeout: 20_000 }, () => {
     const panel = await openAna()
     fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
     expect(screen.getByRole('menu', { name: 'Brands' })).toHaveTextContent(
-      'Your company has no brands',
+      'No brand of this creator’s company to add',
     )
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()

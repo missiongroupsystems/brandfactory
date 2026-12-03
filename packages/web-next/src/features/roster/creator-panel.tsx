@@ -58,8 +58,6 @@ import {
  * - c: cards: the head with its numbers, the brands as a list, the profile as labelled rows.
  */
 
-export const LOOKS: Look[] = ['a', 'b', 'c']
-
 /** The look a page address asks for; a, when it asks for none or for one that is not there. */
 export function lookOf(search: string): Look {
   const v = new URLSearchParams(search).get('look')
@@ -396,7 +394,9 @@ function BrandAdd({
             BRANDS
           </span>
           {brands.length === 0 && (
-            <span className="px-2.5 pb-2 text-[13px] text-ink-4">Your company has no brands</span>
+            <span className="px-2.5 pb-2 text-[13px] text-ink-4">
+              No brand of this creator’s company to add
+            </span>
           )}
           {brands.map((b) => {
             const on = person.brands.includes(b.id)
