@@ -133,6 +133,14 @@ describe('the routes on the core', () => {
     expect(coreCall('POST', '/brands/casa/pasted', { id: 'p1' })?.op).toBe('pasted.add')
   })
 
+  it('reads the person’s Inbox read marks, and saves Mark all as read for the brand in the path', () => {
+    expect(coreCall('GET', '/inbox/seen', undefined)).toEqual({ op: 'inbox.seen', input: {} })
+    expect(coreCall('PUT', '/brands/casa/inbox/seen', { items: ['m:a'], brand: 'other' })).toEqual({
+      op: 'inbox.mark_seen',
+      input: { items: ['m:a'], brand: 'casa' },
+    })
+  })
+
   it('sends a saved location to the brand, and takes one off by its label, comma and all', () => {
     expect(coreCall('POST', '/brands/casa/locations', { label: 'Casa Vostra, JEM' })).toEqual({
       op: 'brand.location_add',

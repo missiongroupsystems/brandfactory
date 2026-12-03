@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
 - **2.87.1** — 2026-12-03 — `feat/pinterest-board-match`: the Pinterest board picker ticks the boards named for the brand when none is linked yet by whole words ("Casa Vostra" ticks "casa vostra", "Firebird by Suetomi" ticks "firebird"; case, accents and marks such as "temper." do not count; "Petra" never ticks "Carpet rack", nor "Chin Mee Chin" a board "Chin"), and lists them first. An account with one board ticks it. Else a brand with no board of its name gets no tick: the old guess, the first board with pins, ticked another brand's board. No pack or server change. The ideate tests pass (62); the full gate runs in CI.
@@ -177,6 +178,39 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.90.0 — 2026-12-03
+
+- **Why.** The owner wants one place to answer guests: the comments, mentions and DMs, and the
+  Google reviews. Proposal, plan and completion: `docs/completions/inbox-reviews-*.md`.
+- **Pack 1.35.0.** Migration 0039: `inbox_seen` (`user_id`, `brand_id`, `item`, `seen_at`), forced
+  row rules (the caller's own rows, on a brand they reach). Moves `inbox.seen` and
+  `inbox.mark_seen` (a brand's set replaced, at most 1000 items of up to 402 characters); rule
+  `inbox.seen_by_a_person` on both, so no agent reads or marks. `tests/seen.json`. The version
+  follows #63's 1.34.0 (which adds no migration).
+- **One Inbox.** One nav item with the red badge ("99+" above 99) on the header and the phone tab
+  bar; no Reviews item. `/inbox` is the reviews, `/inbox?view=dms` the messages, `/reviews` a
+  redirect. Bubbles' Inbox cards open the messages. The Inbox is now a page of every brand on
+  2.88.0's All brands, with the badge on the same brands on every page; it covers both sides.
+- **The layout (the owner's pick of the split).** A picker with Reviews first and each side's
+  count; one filter row (To reply N, Posted and a star menu; a chip per source for the DMs); rows
+  with the name, the stars, the age and an unread dot; the open review with its AI draft, or the
+  thread. The complaints lead the DMs, each marked. A brand whose account needs a new sign-in
+  shows "Reconnect your accounts". Contrast: every clicked text at 4.5:1 or more.
+- **The reply's motion.** One controller, one curve (`cubic-bezier(0.2, 0, 0, 1)`): confirm 300
+  ms, hold 800 ms, leave 350 ms; a click elsewhere, a filter change, a new view or `pagehide` ends
+  it and the work lands. A DM reply is sent when Send is pressed; a refusal ends the "Sent" and
+  the message stays; a reload meanwhile does not drop the row. Reduced motion is instant.
+- **Read marks.** On the core they load once the account loads (no badge until then, and none in
+  the server render), and again on the live signal and the poll. Mark all as read reads the stored
+  marks and saves what is open merged with them, so one device does not undo another; a failed
+  save reloads them; a save that ends during a load is kept. Past 1000 open items on a brand, one
+  quiet line says the rest stay unread.
+- **Poll.** Without the live signal, the Inbox of all brands asks every 30 s, not every 5 s.
+- **A refused reply** that the server refuses after its row left comes back with its words and
+  the line that it did not send.
+- **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
+  Inbox's old list.
+- **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 ## 2.89.0 — 2026-12-03
 
 - **Why.** The owner: add and remove a creator's brands in the Creators panel, "very clean,

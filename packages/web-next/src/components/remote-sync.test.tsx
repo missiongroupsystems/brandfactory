@@ -32,6 +32,9 @@ vi.mock('@/lib/live', () => ({
   },
 }))
 const nav = vi.hoisted(() => ({ path: '/', replace: vi.fn() }))
+// The Inbox's read marks: read again with the brand, so another device's marks show.
+const seen = vi.hoisted(() => ({ loadSeen: vi.fn(async () => {}) }))
+vi.mock('@/features/inbox/seen-store', () => seen)
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.path,
   useRouter: () => ({ replace: nav.replace }),
@@ -195,6 +198,55 @@ describe('RemoteSync', () => {
     })
     expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
     setAllBrands(false)
+  })
+
+  it('reloads every brand on the Inbox of all brands, on a signal and on the poll', async () => {
+    nav.path = '/inbox'
+    setAllBrands(true)
+    render(tree())
+    await screen.findByText('the app')
+    await waitFor(() => expect(live.opts).not.toBeNull())
+    vi.useFakeTimers()
+    act(() => live.opts!.onChanged())
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
+    remote.loadBrand.mockClear()
+    act(() => {
+      live.opts!.onLive!(false)
+    })
+    // Every brand is a heavy load: the poll asks every 30 seconds, not every five.
+    act(() => {
+      vi.advanceTimersByTime(25_000)
+    })
+    expect(remote.loadBrand).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
+    setAllBrands(false)
+  })
+
+  it('reads the Inbox marks again on a signal and on the poll', async () => {
+    nav.path = '/inbox'
+    render(tree())
+    await screen.findByText('the app')
+    await waitFor(() => expect(live.opts).not.toBeNull())
+    vi.useFakeTimers()
+    seen.loadSeen.mockClear()
+    act(() => live.opts!.onChanged())
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(seen.loadSeen).toHaveBeenCalledTimes(1)
+    act(() => {
+      live.opts!.onLive!(false)
+    })
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(seen.loadSeen).toHaveBeenCalledTimes(2)
   })
 
   it('asks every five seconds on the Inbox while the signal is down, and stops when it is back', async () => {

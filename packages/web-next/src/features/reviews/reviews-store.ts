@@ -5,7 +5,7 @@ import * as React from 'react'
 import { REVIEWS_BY_BRAND, type Review, type Stars } from '@/data/reviews'
 import { demoOf, onState, remote, request } from '@/lib/remote'
 
-import { counts, type ReviewWork, type Work } from './model'
+import { type ReviewWork, type Work } from './model'
 
 /**
  * What the team did on the Reviews page, in memory and outside React, so the nav's count and the
@@ -172,15 +172,6 @@ export function useWork(): Work {
     () => work,
     () => work,
   )
-}
-
-/**
- * How many reviews still wait for a posted reply: the nav's quiet count. The brand's, or every
- * brand's on the Reviews page's All brands, so the nav and the page say the same number.
- */
-export function useToReply(brandIds: string[]): number {
-  const w = useWork()
-  return counts(allReviews(brandIds), w).toReply
 }
 
 /** The team edits the draft. An emptied box puts the review back to "needs reply". */

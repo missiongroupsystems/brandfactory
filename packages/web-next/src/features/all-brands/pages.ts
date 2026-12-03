@@ -9,9 +9,7 @@
  */
 export type PageKind = 'many' | 'one' | 'item'
 
-const MANY = ['/', '/ideate', '/creators', '/bubbles', '/reviews', '/brand/connections']
-// The Inbox is not here: the Inbox + Reviews work gives it its own All brands view. Until then it
-// is an `item` page, as before: the switcher names the brand it shows.
+const MANY = ['/', '/ideate', '/creators', '/bubbles', '/inbox', '/reviews', '/brand/connections']
 const ONE = ['/feed', '/brand']
 
 export function pageKind(pathname: string): PageKind {
