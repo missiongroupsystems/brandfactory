@@ -13,6 +13,7 @@ import {
   ordered,
   replyOf,
   statusOf,
+  templateOf,
   type Work,
 } from './model'
 
@@ -46,9 +47,12 @@ describe('the demo reviews', () => {
         expect(r.reply?.text).toBeTruthy()
         expect(r.reply!.minutes).toBeLessThanOrEqual(r.minutes)
       } else {
-        expect(r.drafts).toHaveLength(2)
+        // A rating with no words by the guide's template has the one reply: the template, filled.
+        expect(r.drafts).toHaveLength(!r.text && r.templates ? 1 : 2)
         expect(r.reply).toBeUndefined()
       }
+      // Each draft by a template names it.
+      if (r.templates) expect(r.templates).toHaveLength(r.drafts.length)
     }
   })
 
@@ -148,4 +152,20 @@ describe('googleAgo', () => {
     [40 * 1440, 'a month ago'],
     [400 * 1440, 'a year ago'],
   ])('%i minutes is "%s"', (m, said) => expect(googleAgo(m)).toBe(said))
+})
+
+describe('what each draft used', () => {
+  // One brand, two drafts: the first from a template, the second in the voice.
+  const r = review({ status: 'drafted', drafts: ['one', 'two'], templates: ['Food', null] })
+  const at = (draft: string, editing = false) => ({ turn: 0, draft, editing, shown: true })
+
+  it('names the template of the draft on screen, and no other', () => {
+    expect(templateOf(r)).toBe('Food')
+    expect(templateOf(r, at('two'))).toBeNull()
+  })
+
+  it('names nothing for the team’s own words or an edit', () => {
+    expect(templateOf(r, at('mine'))).toBeNull()
+    expect(templateOf(r, at('one', true))).toBeNull()
+  })
 })
