@@ -203,8 +203,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   under the same caps and ledger; a second bad answer keeps no draft. With no guide, the drafts
   are as before.
 - **Web.** The Reviews page shows the template beside "Draft ready" ("Food · Casa Vostra
-  template"); a draft that followed no template says "In … voice". Each draft says what it used
-  itself, not what the brand has now. A template filled with no AI uses up none of the review's AI
+  template"), from the draft itself, not from what the brand has now. The "In … voice" line
+  beside Regenerate is gone (the owner's ask). A template filled with no AI uses up none of the review's AI
   asks. The Brand page has "Review replies" after Voice: an index of the templates under their
   sentiment, with "Tone and contact" first, beside the one picked, with Edit in place (the owner's
   pick of three looks; A, B and `?look=` are gone). A phone picks the item from one list above it.

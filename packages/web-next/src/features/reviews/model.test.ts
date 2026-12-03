@@ -10,7 +10,6 @@ import {
   draftOf,
   filtered,
   googleAgo,
-  inVoice,
   ordered,
   replyOf,
   statusOf,
@@ -162,14 +161,11 @@ describe('what each draft used', () => {
 
   it('names the template of the draft on screen, and no other', () => {
     expect(templateOf(r)).toBe('Food')
-    expect(inVoice(r)).toBe(false)
     expect(templateOf(r, at('two'))).toBeNull()
-    expect(inVoice(r, at('two'))).toBe(true)
   })
 
   it('names nothing for the team’s own words or an edit', () => {
     expect(templateOf(r, at('mine'))).toBeNull()
-    expect(inVoice(r, at('mine'))).toBe(false)
-    expect(inVoice(r, at('two', true))).toBe(false)
+    expect(templateOf(r, at('one', true))).toBeNull()
   })
 })

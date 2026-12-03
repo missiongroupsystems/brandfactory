@@ -42,8 +42,8 @@ migration `0037_review_guides.sql` (additive). No real OpenRouter call: every te
 The owner picked **C**, the index.
 
 1. Keep look C as the only layout; delete A, B, the `?look=` flag and their tests.
-2. Label each draft by what the draft itself used: the template it followed, or "In … voice" for
-   a draft that followed none, whatever the brand has now.
+2. Label each draft by the template the draft itself used, beside "Draft ready". Remove the
+   "In … voice" line beside Regenerate (the owner's ask).
 3. Move this plan and the proposal to `docs/completions/` beside the completion document
    (`review-templates-phases-1-to-2.md`).
 

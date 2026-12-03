@@ -129,7 +129,7 @@ describe('Reviews on the core', () => {
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
   })
 
-  it('names the template a draft followed, and a new draft in the voice names none', async () => {
+  it('names the template a draft followed, and a new draft in the voice names none, with no voice line', async () => {
     answers[LIST] = list([
       review('r1', { draft: { text: 'Thank you, Wei.', n: 1, template: 'Serious complaint' } }),
     ])
@@ -142,7 +142,8 @@ describe('Reviews on the core', () => {
     fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
     await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Grazie, Wei.'))
     expect(within(pane).queryByText(/Casa Vostra template/)).not.toBeInTheDocument()
-    expect(within(pane).getByText('In Casa Vostra’s voice')).toBeInTheDocument()
+    // No voice line beside Regenerate: the owner took it out.
+    expect(within(pane).queryByText(/’s voice$/)).not.toBeInTheDocument()
   })
 
   it('posts a reply through the server and shows it as Google has it', async () => {

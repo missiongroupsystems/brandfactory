@@ -48,23 +48,9 @@ export function draftOf(r: Review, w?: ReviewWork): string {
  * Brand Kit voice, the team's own words, or an AI draft they edited.
  */
 export function templateOf(r: Review, w?: ReviewWork): string | null {
-  const i = aiDraftAt(r, w)
+  if (statusOf(r, w) !== 'drafted' || w?.editing) return null
+  const i = r.drafts.indexOf(draftOf(r, w))
   return i === -1 ? null : (r.templates?.[i] ?? null)
-}
-
-/**
- * True when the draft on screen is an AI draft that followed no template: one in the Brand Kit
- * voice. Each draft says what it used, whatever the brand has now.
- */
-export function inVoice(r: Review, w?: ReviewWork): boolean {
-  const i = aiDraftAt(r, w)
-  return i !== -1 && !r.templates?.[i]
-}
-
-/** Where the draft on screen sits among the AI's drafts, or -1: none, or the team's own words. */
-function aiDraftAt(r: Review, w?: ReviewWork): number {
-  if (statusOf(r, w) !== 'drafted' || w?.editing) return -1
-  return r.drafts.indexOf(draftOf(r, w))
 }
 
 /** The reply on Google: posted in this visit, or there when the page loaded. */

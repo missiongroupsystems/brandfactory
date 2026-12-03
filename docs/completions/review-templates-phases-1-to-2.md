@@ -61,9 +61,9 @@ Branch `feat/review-templates`; web 2.86.0, pack 1.31.0, migration `0037_review_
 
 ### Each draft says what it used
 
-- `templateOf` and `inVoice` (`features/reviews/model.ts`) read the draft on screen: the template
-  it followed, or "In … voice" for an AI draft that followed none. Before, the voice line hid for
-  every draft of a brand with a guide, also for a draft written in the voice.
+- `templateOf` (`features/reviews/model.ts`) reads the draft on screen: the template it followed
+  shows beside "Draft ready"; a draft that followed none shows nothing there.
+- The owner asked to remove the "In … voice" line beside Regenerate. It is gone for every draft.
 
 ### Checks
 
