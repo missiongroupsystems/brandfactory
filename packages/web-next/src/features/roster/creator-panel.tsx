@@ -227,12 +227,10 @@ function BrandAdd({
   person,
   brands,
   kept,
-  label = 'Add brand',
 }: {
   person: RosterPerson
   brands: Brand[]
   kept: Set<string>
-  label?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
@@ -249,12 +247,12 @@ function BrandAdd({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={label === 'Add brand' ? undefined : 'Add brand'}
+        aria-label="Add brand"
         onClick={() => setOpen((o) => !o)}
         className={`${ADD} -mr-2.5`}
       >
         <PlusIcon size={10} />
-        {label}
+        Add
       </button>
       {open && (
         <div
@@ -351,10 +349,7 @@ function BrandsCard({ person, brands }: { person: RosterPerson; brands: Brand[] 
   const linked = brands.filter((b) => person.brands.includes(b.id))
   return (
     <div className="flex flex-col rounded-[18px] p-4 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
-      <Section
-        title="Brands"
-        action={<BrandAdd person={person} brands={brands} kept={kept} label="Add" />}
-      >
+      <Section title="Brands" action={<BrandAdd person={person} brands={brands} kept={kept} />}>
         {linked.length === 0 ? (
           <p className="text-[13.5px] text-ink-4">No brands yet</p>
         ) : (
