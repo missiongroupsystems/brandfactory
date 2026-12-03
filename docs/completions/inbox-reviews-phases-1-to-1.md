@@ -31,7 +31,11 @@ migration `0039_inbox_seen.sql` (additive), after #61 (pack 1.31.0, `0037`) and 
   keeps its earlier marks of that kind, first, under the 1000-mark limit. A save that fails loads
   the stored marks again; a press while the marks could not load reads them first, and says so
   when that fails too. An item holds the longest review id the pack takes (`r:` and 400
-  characters).
+  characters). Mark all as read reads the stored marks first and saves what is open merged with
+  them, so one device does not undo another; the marks load again on the live signal and the
+  poll. Past 1000 open items on a brand, one quiet line says the rest stay unread.
+- **Poll and refusals.** Without the live signal, the Inbox of all brands asks every 30 s. A reply
+  refused after its row left comes back with its words and the line that it did not send.
 - **Removed.** The old Reviews page (`Reviews`, `BrandStrip`, `ListAndPane`, `Filters`,
   `RatingBlock`, `useToReply`), the Inbox's old list and `nextAfter`.
 

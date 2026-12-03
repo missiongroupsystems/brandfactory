@@ -197,8 +197,13 @@ One line each — full write-ups are under the matching `##` heading further dow
   it and the work lands. A DM reply is sent when Send is pressed; a refusal ends the "Sent" and
   the message stays; a reload meanwhile does not drop the row. Reduced motion is instant.
 - **Read marks.** On the core they load once the account loads (no badge until then, and none in
-  the server render); a brand not loaded keeps its earlier marks, first under the limit; a failed
-  save reloads them; a save that ends during a load is kept.
+  the server render), and again on the live signal and the poll. Mark all as read reads the stored
+  marks and saves what is open merged with them, so one device does not undo another; a failed
+  save reloads them; a save that ends during a load is kept. Past 1000 open items on a brand, one
+  quiet line says the rest stay unread.
+- **Poll.** Without the live signal, the Inbox of all brands asks every 30 s, not every 5 s.
+- **A refused reply** that the server refuses after its row left comes back with its words and
+  the line that it did not send.
 - **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
   Inbox's old list.
 - **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
