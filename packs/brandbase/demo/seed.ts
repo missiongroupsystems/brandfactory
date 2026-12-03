@@ -19,6 +19,7 @@ import { type Post } from '../../../packages/web-next/src/data/demo'
 import type * as IdeasData from '../../../packages/web-next/src/data/ideas'
 import { type IdeaCard } from '../../../packages/web-next/src/data/ideas'
 import type * as InboxData from '../../../packages/web-next/src/data/inbox'
+import type * as GuidesData from '../../../packages/web-next/src/data/review-guides'
 import type * as PublishData from '../../../packages/web-next/src/data/publish'
 import type * as ShootsData from '../../../packages/web-next/src/data/shoots'
 
@@ -29,6 +30,7 @@ const load = async <T>(name: string): Promise<T> => {
   return (mod.default ?? mod) as T
 }
 const { BRAND_KIT } = await load<typeof KitData>('brand-kit.ts')
+const { REVIEW_GUIDES } = await load<typeof GuidesData>('review-guides.ts')
 const { BRAND_CONTENT } = await load<typeof BrandsData>('brands.ts')
 const { CONNECTIONS } = await load<typeof ConnectionsData>('connections.ts')
 const { feedsOf } = await load<typeof DemoData>('demo.ts')
@@ -326,7 +328,18 @@ async function seed(db: pg.Client) {
       // The demo's logo is the kit's first and main logo, under the id migration 0033 gives it.
       logo: brand.logo ? { id: 'logo', src: brand.logo, name: null } : { src: null, name: null },
       logos: brand.logo ? [{ id: 'logo', src: brand.logo, name: null }] : [],
+      // The client's guide for review replies, where the doc has one (as migration 0037 loads it).
+      reviewGuide: REVIEW_GUIDES[id] ?? null,
     })
+    if (REVIEW_GUIDES[id]) {
+      await insert('review_guide_versions', {
+        brandId: id,
+        n: 1,
+        by: 'Brand Autoreply Templates',
+        note: 'From the Google Doc',
+        guide: REVIEW_GUIDES[id],
+      })
+    }
     if (kit.files.length > 0) {
       await insert(
         'brand_files',

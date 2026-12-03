@@ -1,0 +1,434 @@
+import { describe, expect, it, vi } from 'vitest'
+import { fakeModel, gReview, setup, type Json } from './google-fakes'
+import {
+  emailFor,
+  filled,
+  flawOf,
+  GUIDE_SYSTEM,
+  guideOf,
+  noTextCase,
+  SYSTEM,
+  type Guide,
+} from './review-drafts'
+
+/** A guide as the pack keeps it: Casa Vostra's shape, with an outlet for the fake's location. */
+const GUIDE = {
+  tone: 'Warm and personal.',
+  pairs: [{ adopt: 'Warm thanks', avoid: 'Excessive enthusiasm' }],
+  email: 'hello@casa.test',
+  emails: [
+    { label: 'Raffles City', email: 'raffles@casa.test', location: null },
+    { label: 'Orchard', email: 'orchard@casa.test', location: null },
+  ],
+  cases: [
+    {
+      id: 'food',
+      sentiment: 'positive',
+      label: 'Food',
+      when: '',
+      noText: false,
+      minStars: 1,
+      maxStars: 5,
+      text: 'Ciao, {Name}! It warms our hearts that you enjoyed the food, especially the [specific dish if any]. See you again!',
+    },
+    {
+      id: 'serious',
+      sentiment: 'negative',
+      label: 'Exceptionally negative review',
+      when: '',
+      noText: false,
+      minStars: 1,
+      maxStars: 5,
+      text: 'We’re deeply sorry about [specific issue], {Name}. Please contact us at [relevant outlet email].',
+    },
+    {
+      id: 'no-text-positive',
+      sentiment: 'positive',
+      label: 'Rating without review',
+      when: 'No written review; 4–5 stars',
+      noText: true,
+      minStars: 4,
+      maxStars: 5,
+      text: 'Thank you for visiting, {Name}, and for the rating. Write to us at [relevant outlet email]. We hope to see you again soon!',
+    },
+  ],
+}
+
+const answer = (id: string, reply: string) => JSON.stringify({ case: id, reply })
+
+/** A brand with a location linked, its kit holding `guide`, and one review of the location. */
+async function withGuide(
+  model: ReturnType<typeof fakeModel>,
+  review: Json,
+  guide: unknown = GUIDE,
+) {
+  const t = await setup({ drafts: model })
+  await t.connect()
+  await t.pick()
+  await t.db.query(
+    `insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo, review_guide)
+     values ('casa', 'co-a', '{"summary": "Warm and cheeky.", "words": [], "examples": []}', '[]', '{}', $1)
+     on conflict (brand_id) do update set review_guide = excluded.review_guide`,
+    [guide === null ? null : JSON.stringify(guide)],
+  )
+  t.g.state.reviews = [review]
+  await t.job(null).once()
+  return t
+}
+
+const spent = async (t: Awaited<ReturnType<typeof setup>>) =>
+  (await t.db.query<{ n: number }>('select count(*)::int as n from brandbase.review_spend'))[0]!.n
+
+describe('drafts by the brand’s guide for review replies', () => {
+  it('sends the templates, the tone and the email of the review’s outlet, and keeps the template it used', async () => {
+    const model = fakeModel([
+      answer(
+        'serious',
+        'We’re deeply sorry about the cold carbonara, Wei. Please contact us at orchard@casa.test.',
+      ),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'ONE', '2026-10-05T10:00:00Z', { comment: 'The carbonara was cold.' }),
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toEqual({
+      text: 'We’re deeply sorry about the cold carbonara, Wei. Please contact us at orchard@casa.test.',
+      n: 1,
+      template: 'Exceptionally negative review',
+      free: false,
+    })
+    const sent = model.bodies[0] as { messages: { content: string }[] }
+    expect(sent.messages[0]!.content).toBe(GUIDE_SYSTEM)
+    const input = JSON.parse(sent.messages[1]!.content) as Json
+    expect(input).toMatchObject({
+      brand: 'Casa Vostra',
+      tone: 'Warm and personal.',
+      adoptAvoid: GUIDE.pairs,
+      email: 'orchard@casa.test',
+      review: { stars: 1, reviewer: 'Wei', words: 'The carbonara was cold.' },
+    })
+    // A review with words: the templates for a rating with none stay out.
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
+    // Another outlet's email, and the reviewer's full name, never reach the model.
+    expect(sent.messages[1]!.content).not.toContain('raffles@casa.test')
+    expect(sent.messages[1]!.content).not.toContain('Ong')
+    expect((await t.list()).reviews[0].draft).toMatchObject({
+      template: 'Exceptionally negative review',
+    })
+  })
+
+  it('writes a rating with no words from its template, with the name and the email, and asks no model', async () => {
+    const model = fakeModel([answer('food', 'Never asked.')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    const run = await t.job().once()
+    expect(run).toMatchObject({ drafted: 1 })
+    expect(model.fetch).not.toHaveBeenCalled()
+    expect((await t.list()).reviews[0].draft).toEqual({
+      n: 1,
+      text: 'Thank you for visiting, Wei, and for the rating. Write to us at orchard@casa.test. We hope to see you again soon!',
+      template: 'Rating without review',
+      free: true,
+    })
+    expect(await spent(t)).toBe(0)
+    expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
+      { c: '0.000000' },
+    ])
+  })
+
+  it('never offers a template for a rating with no words to a review with words', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Nice.' }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const input = JSON.parse(
+      (model.bodies[0] as { messages: { content: string }[] }).messages[1]!.content,
+    ) as Json
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
+  })
+
+  it('a free template uses up none of the review’s asks', async () => {
+    const model = fakeModel([answer('food', 'Never asked.')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    // The cap is 3 asks a review: four presses of a free template all answer.
+    for (let i = 0; i < 4; i++) {
+      expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data).toMatchObject({
+        free: true,
+      })
+    }
+    expect(model.fetch).not.toHaveBeenCalled()
+  })
+
+  it('a paid answer with a flaw and no second answer says "try again", and the press counts', async () => {
+    const flawed = fakeModel([answer('food', 'Ciao, [Name]!')])
+    let calls = 0
+    const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      calls++
+      return calls % 2 === 1 ? flawed.fetch(url, init) : new Response('{}', { status: 503 })
+    })
+    const t = await withGuide(
+      { fetch, bodies: flawed.bodies } as unknown as ReturnType<typeof fakeModel>,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    for (let i = 0; i < 3; i++) {
+      expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFTS_DOWN')
+    }
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFT_CAP')
+    expect(fetch).toHaveBeenCalledTimes(6)
+  })
+
+  it('offers a rating with no words only the no-words templates that take its stars', async () => {
+    const model = fakeModel([
+      answer('serious', 'We’re sorry, Wei. Please contact us at orchard@casa.test.'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'TWO', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const input = JSON.parse(
+      (model.bodies[0] as { messages: { content: string }[] }).messages[1]!.content,
+    ) as Json
+    // The 4–5 star thank-you is not offered to a 2-star rating.
+    expect((input.templates as Json[]).map((c) => c.id)).toEqual(['food', 'serious'])
+  })
+
+  it('a free template answers past the cap of AI asks', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    // Three paid drafts today fill the cap of 3 (stored before the guide had its template).
+    for (let i = 0; i < 3; i++) {
+      await t.db.query(
+        `insert into brandbase.review_drafts (brand_id, review_id, n, text, made_by, created_at)
+         values ('casa', 'r1', $1, 'Paid', 'test', $2)`,
+        [i + 1, '2026-10-06T03:00:00Z'],
+      )
+    }
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data).toMatchObject({
+      free: true,
+    })
+  })
+
+  it('asks the model for a rating with no words that no template covers', async () => {
+    const model = fakeModel([
+      answer('serious', 'We’re sorry, Wei. Please contact us at orchard@casa.test.'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'TWO', '2026-10-05T10:00:00Z', { comment: undefined }),
+    )
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).status).toBe(200)
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks once more when the reply keeps a placeholder, and keeps the clean one; both calls are paid', async () => {
+    const model = fakeModel([
+      answer(
+        'food',
+        'Ciao, Wei! It warms our hearts that you enjoyed the food, especially the [specific dish if any]. See you again!',
+      ),
+      answer('food', 'Ciao, Wei! It warms our hearts that you enjoyed the food. See you again!'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely evening, great food.' }),
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({
+      text: 'Ciao, Wei! It warms our hearts that you enjoyed the food. See you again!',
+      template: 'Food',
+    })
+    expect(model.fetch).toHaveBeenCalledTimes(2)
+    const again = (model.bodies[1] as { messages: { role: string; content: string }[] }).messages
+    expect(again.at(-1)).toMatchObject({ role: 'user' })
+    expect(again.at(-1)!.content).toContain('[specific dish if any]')
+    expect(await t.db.query('select cost_usd::text as c from brandbase.review_drafts')).toEqual([
+      { c: '0.000600' },
+    ])
+    await expect.poll(() => spent(t)).toBe(2)
+  })
+
+  it('keeps no draft when the second reply still holds a placeholder', async () => {
+    const model = fakeModel([answer('food', 'Ciao, {Name}! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 502,
+      data: { code: 'DRAFTS_EMPTY' },
+    })
+    expect(model.fetch).toHaveBeenCalledTimes(2)
+    expect(await t.db.query('select * from brandbase.review_drafts')).toEqual([])
+  })
+
+  it('asks once more when the reply writes an email the guide does not give for this review', async () => {
+    const model = fakeModel([
+      answer('serious', 'We’re sorry, Wei. Please contact us at raffles@casa.test.'),
+      answer('serious', 'We’re sorry, Wei. Please contact us at orchard@casa.test.'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'ONE', '2026-10-05T10:00:00Z', { comment: 'Cold food.' }),
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data.text).toBe('We’re sorry, Wei. Please contact us at orchard@casa.test.')
+    expect(model.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps no draft past the day’s cap: the second ask waits for the cap like the first, and the paid press still counts', async () => {
+    const model = fakeModel([answer('food', 'Ciao, [Name]!')], 0.5)
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    // $0.50 a call: the first passes the brand's share of the $1 day, so no second call is made.
+    // The first was paid for and gave no draft: "no reply", and the press is one of the 3 asks.
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 502,
+      data: { code: 'DRAFTS_EMPTY' },
+    })
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+    expect((await t.call('POST', '/brands/casa/reviews/r1/draft')).data.code).toBe('DRAFTS_BUDGET')
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks once more when the reply names no template of the guide', async () => {
+    const model = fakeModel([
+      JSON.stringify({ reply: 'Ciao, Wei! See you again!' }),
+      answer('food', 'Ciao, Wei! It warms our hearts that you enjoyed the food. See you again!'),
+    ])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({ template: 'Food' })
+    expect(model.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives a guided reply room for its template, and a reply in the voice the usual room', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect((model.bodies[0] as { max_tokens: number }).max_tokens).toBe(700)
+  })
+
+  it('keeps a reply in the voice as the model wrote it, brackets and all, with one call', async () => {
+    const model = fakeModel([JSON.stringify({ reply: 'Grazie, Wei! [See you soon]' })])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Lovely.' }),
+      null,
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({ text: 'Grazie, Wei! [See you soon]', template: null })
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+    expect((model.bodies[0] as { max_tokens: number }).max_tokens).toBe(400)
+  })
+
+  it('with no guide, drafts in the Brand Kit voice as before', async () => {
+    const model = fakeModel([JSON.stringify({ reply: 'Grazie, Wei!' })])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+      null,
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toEqual({ text: 'Grazie, Wei!', n: 1, template: null, free: false })
+    const sent = model.bodies[0] as { messages: { content: string }[] }
+    expect(sent.messages[0]!.content).toBe(SYSTEM)
+    expect(JSON.parse(sent.messages[1]!.content)).toMatchObject({
+      voice: { summary: 'Warm and cheeky.' },
+    })
+  })
+})
+
+describe('the guide’s parts', () => {
+  const guide = guideOf(GUIDE) as Guide
+
+  it('reads no guide from one with no template', () => {
+    expect(guideOf(null)).toBe(null)
+    expect(guideOf({ ...GUIDE, cases: [] })).toBe(null)
+    expect(guideOf({ ...GUIDE, cases: [{ id: 'x', text: '  ' }] })).toBe(null)
+  })
+
+  it('takes the outlet’s email by the location’s id, then by its name, then the default', () => {
+    const byId = guideOf({
+      ...GUIDE,
+      emails: [{ label: 'JEM', email: 'jem@casa.test', location: '9001' }],
+    }) as Guide
+    expect(emailFor(byId, '9001', 'Casa Vostra Orchard')).toBe('jem@casa.test')
+    expect(emailFor(guide, '9001', 'Casa Vostra RAFFLES CITY')).toBe('raffles@casa.test')
+    expect(emailFor(guide, '9001', 'Casa Vostra Jewel')).toBe('hello@casa.test')
+    expect(emailFor({ ...guide, email: '' }, '9001', 'Casa Vostra Jewel')).toBe(null)
+    // Whole words, the longest outlet name first; an outlet tied to another location never.
+    const close = guideOf({
+      ...GUIDE,
+      emails: [
+        { label: 'City', email: 'city@casa.test', location: null },
+        { label: 'Raffles City', email: 'raffles@casa.test', location: null },
+        { label: 'Orchard', email: 'orchard@casa.test', location: '7777' },
+      ],
+    }) as Guide
+    expect(emailFor(close, '9001', 'Casa Vostra Raffles City')).toBe('raffles@casa.test')
+    expect(emailFor(close, '9001', 'Casa Vostra Orchard')).toBe('hello@casa.test')
+    expect(emailFor(close, '9001', 'Casa Vostra Cityscape')).toBe('hello@casa.test')
+  })
+
+  it('fills the name and the email, and drops the name cleanly when there is none', () => {
+    expect(filled('Thank you, [Name]! See you.', 'Wei', null)).toBe('Thank you, Wei! See you.')
+    expect(filled('Thank you, [Name]! See you.', null, null)).toBe('Thank you! See you.')
+    expect(filled('Thank you, [Name], for the five stars!', null, null)).toBe(
+      'Thank you for the five stars!',
+    )
+    expect(filled('Hi {Name}, we’re sorry.', null, null)).toBe('Hi, we’re sorry.')
+    expect(filled('{Name}, thank you for the stars!', null, null)).toBe('Thank you for the stars!')
+    // A name the words need: no draft from the template, so the model writes it.
+    expect(filled('Dear [Name], thank you!', null, null)).toBe(null)
+    expect(filled('We hope [Name] enjoyed it.', null, null)).toBe(null)
+    // Every template of the doc for a rating with no words reads well with no name.
+    expect(filled('Thank you for visiting, {Name}, and for the rating.', null, null)).toBe(
+      'Thank you for visiting and for the rating.',
+    )
+    expect(filled('Email [relevant outlet email].', 'Wei', 'a@b.sg')).toBe('Email a@b.sg.')
+    // An email the guide does not give, or another placeholder: no draft from the template.
+    expect(filled('Email [relevant outlet email].', 'Wei', null)).toBe(null)
+    expect(filled('Thanks for the [Dish].', 'Wei', null)).toBe(null)
+  })
+
+  it('finds the template for a rating with no words by its stars', () => {
+    expect(noTextCase(guide, 5)?.id).toBe('no-text-positive')
+    expect(noTextCase(guide, 2)).toBe(undefined)
+  })
+
+  it('finds a placeholder left in a reply, and an email the guide does not give', () => {
+    const allowed = new Set(['orchard@casa.test'])
+    expect(flawOf('Thanks, Wei. Write to orchard@casa.test.', allowed)).toBe(null)
+    expect(flawOf('Thanks for the [Dish].', allowed)).toContain('[Dish]')
+    expect(flawOf('Thanks, {Name}.', allowed)).toContain('{Name}')
+    expect(flawOf('Write to raffles@casa.test.', allowed)).toContain('raffles@casa.test')
+    expect(flawOf('Write to raffles@casa.test.', null)).toBe(null)
+    // An email in other capitals is the same email.
+    expect(flawOf('Write to Orchard@Casa.test.', allowed)).toBe(null)
+    // An email the guide gives is found whole, whatever its characters.
+    expect(flawOf("Write to o'neil@casa.test.", new Set(["o'neil@casa.test"]))).toBe(null)
+    // An email that holds a given one is still another email.
+    expect(flawOf('Write to xorchard@casa.test.co.', allowed)).toContain('xorchard@casa.test.co')
+    expect(flawOf('Write to orchard@casa.test.co.', allowed)).toContain('orchard@casa.test.co')
+  })
+})
