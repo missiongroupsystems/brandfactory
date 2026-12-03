@@ -13,6 +13,7 @@ import { useSavedIg } from '@/features/publish/collaborators-store'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
+import { Avatar, MarkButton, PersonBody } from './creator-panel'
 import { ImportSheet } from './import-sheet'
 import {
   CATEGORY_NAME,
@@ -24,7 +25,6 @@ import {
   matchedTag,
   nichesOf,
   PLATFORM_NAME,
-  pictureOf,
   rateOf,
   reachOf,
   savedHandles,
@@ -32,31 +32,17 @@ import {
   SIZES,
   type SizeFilter,
   STATUS_NAME,
-  shownStatus,
   type StatusFilter,
-  tagOf,
 } from './model'
 import { initialsOf } from './people'
+import { LABEL } from './person-parts'
 import {
-  Accounts,
-  Categories,
-  ContactFields,
-  Details,
-  Engagements,
-  LABEL,
-  Section,
-} from './person-parts'
-import {
-  addTag,
-  dropTag,
-  editPerson,
   markNotCreator,
   nameHandle,
   useHidden,
   useOrgOf,
   useProfiles,
   useRoster,
-  useNotes,
   useRosterLoaded,
 } from './roster-store'
 
@@ -408,32 +394,6 @@ function Select({
   )
 }
 
-/** A person's picture, or their initials on the app's avatar colour. */
-function Avatar({ person, size }: { person: RosterPerson; size: number }) {
-  const picture = pictureOf(person)
-  return (
-    <ProfilePicture
-      src={picture ?? undefined}
-      size={size}
-      className="rounded-full shadow-[inset_0_0_0_1px_var(--line)]"
-    >
-      <span
-        aria-hidden="true"
-        className="flex shrink-0 items-center justify-center rounded-full font-semibold"
-        style={{
-          width: size,
-          height: size,
-          fontSize: Math.round(size * 0.36),
-          background: 'var(--avatar)',
-          color: 'var(--avatar-ink)',
-        }}
-      >
-        {initialsOf(person.name)}
-      </span>
-    </ProfilePicture>
-  )
-}
-
 /** A saved handle's picture, or the initials of its name (else of its handle). */
 function HandleAvatar({ h, size }: { h: SavedHandle; size: number }) {
   return (
@@ -726,189 +686,6 @@ function Panel({
   )
 }
 
-/** The panel's last line: "Not a creator", or for one that is hidden, the way back. */
-function MarkButton({ hidden, onMark }: { hidden: boolean; onMark: (on: boolean) => void }) {
-  return (
-    <div className="border-t border-line pt-5">
-      <button
-        type="button"
-        onClick={() => onMark(!hidden)}
-        className="text-[13px] text-ink-4 transition-colors hover:text-ink"
-      >
-        {hidden ? 'Show as a creator again' : 'Not a creator'}
-      </button>
-    </div>
-  )
-}
-
-function PersonBody({ person, onMark }: { person: RosterPerson; onMark: (on: boolean) => void }) {
-  const { brands, brand: current } = useBrand()
-  const orgOf = useOrgOf()
-  // Only the person's own company's brands can be linked.
-  const theirs = brands.filter((b) => !remote || orgOf(b.id) === person.orgId)
-
-  const head = (
-    <div className="flex flex-col items-start gap-4">
-      <Avatar person={person} size={72} />
-      <div className="flex w-full flex-col gap-3">
-        <NameField person={person} />
-        <Tags person={person} />
-      </div>
-    </div>
-  )
-  const status = (
-    <div role="radiogroup" aria-label="Status" className="flex gap-1.5">
-      {STATUSES.map((s) => {
-        const on = shownStatus(person.status) === s
-        return (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => !on && editPerson(person.id, { status: s })}
-            className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${on ? 'bg-ink text-page' : 'bg-surface-2 text-ink-3 hover:text-ink'}`}
-          >
-            {STATUS_NAME[s]}
-          </button>
-        )
-      })}
-    </div>
-  )
-  const linked = theirs.filter((b) => person.brands.includes(b.id))
-  const brandsPart = linked.length > 0 && (
-    <Section title="Brands">
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        {linked.map((b) => (
-          <span key={b.id} className="flex items-center gap-2">
-            <BrandMark brandId={b.id} size={20} />
-            <span className="text-[14px] text-ink">{b.name}</span>
-          </span>
-        ))}
-      </div>
-    </Section>
-  )
-  // Under the name, with no title of its own: the status, what they make, the sheet's fields.
-  const profile = (
-    <div className="flex flex-col gap-3">
-      {status}
-      <Categories person={person} />
-      <Details person={person} />
-    </div>
-  )
-  const engagements = (
-    <Engagements
-      person={person}
-      brands={theirs}
-      defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
-    />
-  )
-  const notes = (
-    <Section title="Notes">
-      <NotesField person={person} />
-    </Section>
-  )
-  const contact = <ContactFields person={person} />
-  const mark = <MarkButton hidden={person.hidden === true} onMark={onMark} />
-
-  return (
-    <div className="flex flex-col gap-8 px-8 pb-10 max-md:px-5">
-      {head}
-      {profile}
-      <Accounts person={person} />
-      {engagements}
-      {brandsPart}
-      {contact}
-      {notes}
-      {mark}
-    </div>
-  )
-}
-
-/**
- * The creator's tags as chips under the name, each with a quiet ×, and a field at the end that
- * adds one on Enter or when it is left. Escape empties the field and leaves the panel open.
- */
-function Tags({ person }: { person: RosterPerson }) {
-  const [draft, setDraft] = React.useState('')
-  // Escape leaves the field by a blur, which would add what it held: it adds nothing.
-  const cancelled = React.useRef(false)
-  const tags = person.tags ?? []
-  const add = () => {
-    if (cancelled.current) {
-      cancelled.current = false
-      return
-    }
-    const tag = tagOf(draft)
-    if (tag) addTag(person.id, tag)
-    if (tag || draft.trim() === '') type('')
-  }
-  // What the field holds, for a panel that goes while it holds a tag: it keeps it, as a blur would.
-  const pending = React.useRef('')
-  const type = (text: string) => {
-    pending.current = text
-    setDraft(text)
-  }
-  React.useEffect(
-    () => () => {
-      const tag = tagOf(pending.current)
-      if (tag) addTag(person.id, tag)
-    },
-    [person.id],
-  )
-  const invalid = draft.trim() !== '' && tagOf(draft) === null
-  return (
-    <ul aria-label="Tags" className="flex flex-wrap items-center gap-1.5">
-      {tags.map((t) => (
-        <li
-          key={t}
-          className="bb-pop flex h-7 items-center gap-0.5 rounded-full bg-surface-2 pr-1 pl-3 text-[13px] text-ink-2"
-        >
-          {t}
-          <button
-            type="button"
-            aria-label={`Remove ${t}`}
-            onClick={() => dropTag(person.id, t)}
-            className="flex size-5 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
-          >
-            <CloseIcon size={7} />
-          </button>
-        </li>
-      ))}
-      <li className="flex">
-        <input
-          value={draft}
-          onChange={(e) => type(e.target.value)}
-          onBlur={add}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              add()
-            } else if (e.key === 'Escape') {
-              // Only the field: the panel stays.
-              e.stopPropagation()
-              cancelled.current = true
-              type('')
-              ;(e.target as HTMLInputElement).blur()
-            }
-          }}
-          aria-label="Add a tag"
-          aria-invalid={invalid}
-          aria-describedby={invalid ? `tag-hint-${person.id}` : undefined}
-          placeholder="Add tag"
-          maxLength={40}
-          className="h-7 w-[84px] rounded-full bg-transparent px-3 text-[13px] text-ink outline-none shadow-[inset_0_0_0_1px_var(--line)] transition-[width,background-color] duration-200 placeholder:text-ink-4 focus:w-[160px] focus:bg-surface-2 focus:shadow-none aria-invalid:text-fail-ink"
-        />
-        {invalid && (
-          <span id={`tag-hint-${person.id}`} className="sr-only">
-            Up to 30 letters or digits, with spaces, &amp;, &apos; or - between them
-          </span>
-        )}
-      </li>
-    </ul>
-  )
-}
-
 /**
  * One of a creator's accounts, as a link to it on its platform: the platform's mark, the handle,
  * the platform and followers under it, and an arrow that leans out on hover.
@@ -1008,74 +785,6 @@ function HandleNameField({ h }: { h: SavedHandle }) {
       placeholder={h.handle}
       maxLength={200}
       className="-mx-1 w-full rounded-[8px] bg-transparent px-1 font-display text-[28px] leading-tight tracking-[-0.03em] outline-none placeholder:text-ink-4 hover:bg-surface-2 focus:bg-surface-2"
-    />
-  )
-}
-
-/** The name, edited in place; saved when the field is left with a name that changed. */
-function NameField({ person }: { person: RosterPerson }) {
-  const [name, setName] = React.useState(person.name)
-  const save = () => {
-    const next = name.trim()
-    if (next && next !== person.name) editPerson(person.id, { name: next })
-    else setName(person.name)
-  }
-  return (
-    <input
-      value={name}
-      onChange={(e) => setName(e.target.value)}
-      onBlur={save}
-      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-      aria-label="Name"
-      maxLength={120}
-      className="-mx-1 w-full rounded-[8px] bg-transparent px-1 font-display text-[28px] leading-tight tracking-[-0.03em] outline-none hover:bg-surface-2 focus:bg-surface-2"
-    />
-  )
-}
-
-/** The team's notes on the person, never published; saved when the field is left. */
-function NotesField({ person }: { person: RosterPerson }) {
-  const { notes, failed, retry } = useNotes(person)
-  if (failed)
-    return (
-      <p className="text-[13.5px] text-ink-4">
-        Couldn’t load the notes.{' '}
-        <button type="button" onClick={retry} className="text-ink underline underline-offset-2">
-          Try again
-        </button>
-      </p>
-    )
-  if (notes === null)
-    return <div aria-hidden="true" className="h-[88px] rounded-[12px] bg-surface-2" />
-  return <NotesInput person={person} saved={notes} />
-}
-
-function NotesInput({ person, saved }: { person: RosterPerson; saved: string }) {
-  const [notes, setNotes] = React.useState(saved)
-  const was = React.useRef(saved)
-  const field = React.useRef<HTMLTextAreaElement>(null)
-  // The field grows with what it holds.
-  React.useLayoutEffect(() => {
-    const el = field.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
-  }, [notes])
-  return (
-    <textarea
-      ref={field}
-      value={notes}
-      onChange={(e) => setNotes(e.target.value)}
-      onBlur={() => {
-        if (notes === was.current) return
-        was.current = notes
-        editPerson(person.id, { notes })
-      }}
-      aria-label="Notes"
-      placeholder="Rates, replies, who to ask…"
-      rows={3}
-      maxLength={20000}
-      className="min-h-[88px] resize-none rounded-[12px] bg-surface-2 px-3.5 py-3 text-[14px] leading-[1.5] whitespace-pre-wrap outline-none placeholder:text-ink-5 focus:bg-surface"
     />
   )
 }
