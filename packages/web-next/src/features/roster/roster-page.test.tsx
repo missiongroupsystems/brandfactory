@@ -103,13 +103,13 @@ describe('the Creators page in the demo', () => {
     expect(screen.queryByText('Aiko Tan')).toBeNull()
     fireEvent.click(screen.getByText('Clara Goh'))
     const panel = screen.getByRole('dialog', { name: 'Clara Goh' })
-    expect(within(panel).getByText('@winewithclara')).toBeInTheDocument()
+    expect(within(panel).getAllByText('@winewithclara')).not.toHaveLength(0)
     // The brands a person is linked to show; they follow the brand's posts, not a click.
     expect(within(panel).getByText(/Temper/)).toBeInTheDocument()
     expect(within(panel).queryByRole('checkbox')).toBeNull()
   })
 
-  it('shows no empty section or field: no brands, and the empty details behind one line', () => {
+  it('shows no empty field: no brands says so beside its add, and the empty details sit behind one line', () => {
     render(
       <BrandProvider>
         <RosterPage />
@@ -117,7 +117,9 @@ describe('the Creators page in the demo', () => {
     )
     fireEvent.click(screen.getByText('Aiko Tan'))
     const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
-    expect(within(panel).queryByRole('heading', { name: 'Brands' })).toBeNull()
+    expect(within(panel).getByRole('heading', { name: 'Brands' })).toBeInTheDocument()
+    expect(within(panel).getByText('No brands yet')).toBeInTheDocument()
+    expect(within(panel).queryByRole('list', { name: 'Brands' })).toBeNull()
     expect(within(panel).queryByRole('textbox', { name: 'Country' })).toBeNull()
     fireEvent.click(within(panel).getByRole('button', { name: 'Add details' }))
     expect(within(panel).getByRole('textbox', { name: 'Country' })).toBeInTheDocument()
@@ -241,6 +243,99 @@ describe('the Creators page in the demo', () => {
     expect(field).toHaveValue('')
     expect(within(tags).queryByText('oops')).toBeNull()
     expect(screen.getByRole('dialog', { name: 'Clara Goh' })).not.toHaveClass('bb-sheet-out')
+  })
+
+  it('adds a brand from the menu and removes it', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getByText('Clara Goh'))
+    const panel = screen.getByRole('dialog', { name: 'Clara Goh' })
+    const brands = within(panel).getByRole('list', { name: 'Brands' })
+    // Her engagements keep both brands: no remove for either.
+    expect(within(brands).getByText('Casa Vostra')).toBeInTheDocument()
+    expect(within(brands).queryByRole('button', { name: /^Remove/ })).toBeNull()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    const menu = screen.getByRole('menu', { name: 'Brands' })
+    expect(within(menu).getByRole('menuitemcheckbox', { name: /Temper/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    fireEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+    fireEvent.keyDown(menu, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Clara Goh' })).not.toHaveClass('bb-sheet-out')
+    const list = within(panel).getByRole('list', { name: 'Brands' })
+    fireEvent.click(within(list).getByRole('button', { name: 'Remove Carlitos' }))
+    expect(within(list).queryByText('Carlitos')).toBeNull()
+    // And again from the menu: a press on a ticked brand removes it.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' }))
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Carlitos' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+  })
+
+  it('names the account whose numbers the head shows, and each number after its label', () => {
+    const clara = DEMO_ROSTER.find((p) => p.name === 'Clara Goh')!
+    const account = (
+      platform: 'instagram' | 'tiktok',
+      handle: string,
+      followers: number,
+      er: number,
+    ) => ({
+      platform,
+      handle,
+      followers,
+      engagement: er,
+      url: null,
+      picture: null,
+    })
+    resetRoster([
+      {
+        ...clara,
+        accounts: [
+          account('instagram', 'clara', 5000, 2),
+          account('tiktok', 'claragoh', 120_000, 8),
+        ],
+      },
+    ])
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getByText('Clara Goh'))
+    const panel = screen.getByRole('dialog', { name: 'Clara Goh' })
+    // The handle under the name is the account the numbers are of.
+    const head = panel.textContent!.split('Followers')[0]
+    expect(head).toMatch(/@claragoh$/)
+    const terms = [...panel.querySelectorAll('dl > div')].map((d) =>
+      [...d.children].map((c) => `${c.tagName}:${c.textContent}`).join(' '),
+    )
+    expect(terms).toEqual(['DT:Followers DD:120K', 'DT:ER DD:8%', 'DT:Engagements DD:4'])
+  })
+
+  it('adds a first brand to a creator who has none', () => {
+    render(
+      <BrandProvider>
+        <RosterPage />
+      </BrandProvider>,
+    )
+    fireEvent.change(screen.getByRole('combobox', { name: 'Status' }), { target: { value: 'all' } })
+    fireEvent.click(screen.getByText('Aiko Tan'))
+    const panel = screen.getByRole('dialog', { name: 'Aiko Tan' })
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Temper' }))
+    expect(
+      within(within(panel).getByRole('list', { name: 'Brands' })).getByRole('button', {
+        name: 'Remove Temper',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('keeps a tag typed in the field when the panel goes', () => {

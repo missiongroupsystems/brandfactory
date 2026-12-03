@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 
-const ITEM = '[role="menuitem"], [role="menuitemradio"]'
+const ITEM = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
 
 /**
  * An open menu under `root`: the focus goes to its checked item or its first, Up and Down step through the items

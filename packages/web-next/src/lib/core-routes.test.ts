@@ -38,6 +38,17 @@ describe('the routes on the core', () => {
     })
   })
 
+  it('sends a creator’s brand routes to the link moves, the ids from the path', () => {
+    expect(coreCall('POST', '/roster/p1/brands', { brand: 'casa', id: 'other' })).toEqual({
+      op: 'influencer.brand_link',
+      input: { brand: 'casa', id: 'p1' },
+    })
+    expect(coreCall('DELETE', '/roster/p1/brands/casa-vostra', undefined)).toEqual({
+      op: 'influencer.brand_unlink',
+      input: { id: 'p1', brand: 'casa-vostra' },
+    })
+  })
+
   it('sends the logo routes and the brand’s line to their moves, the ids from the path', () => {
     expect(
       coreCall('POST', '/brands/casa/kit/logos', { id: 'l1', src: '/x.png', name: 'x.png' }),
