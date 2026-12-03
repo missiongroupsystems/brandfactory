@@ -1,0 +1,14 @@
+{
+  "name": "gcal.list",
+  "description": "Every Google calendar a brand within the caller's reach reads, with the linked account's sealed tokens and how its reading stands (the sync token, the last full read, the wait after failures): the Google Calendar job reads them. Internal: packages/connect, as the principal GCAL_AS names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  },
+  "before": ["account.exists"],
+  "internal": true,
+  "returns": "many",
+  "sql": "select jsonb_build_object('brand', c.brand_id, 'calendar', c.calendar_id, 'accountId', a.account_id, 'tokens', a.tokens, 'syncToken', c.sync_token, 'fullAt', brandbase.iso(c.full_at), 'nextAt', brandbase.iso(c.next_at), 'failures', c.failures) as result from brandbase.gcal_calendars c join brandbase.accounts a on a.brand_id = c.brand_id and a.platform = 'gcal' order by c.brand_id, c.position, c.calendar_id"
+}

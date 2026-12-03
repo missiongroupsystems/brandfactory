@@ -74,10 +74,14 @@ export function codeOf(err: unknown): string {
  * new ones for that brand only: Google keeps the refresh token, so every other brand of the same
  * sign-in keeps working with its own copy. One refresh at a time per grant in this process.
  */
-export function googleAccess(core: CoreDeps, google: GoogleApp) {
+export function googleAccess(
+  core: CoreDeps,
+  google: Pick<GoogleApp, 'openTokens' | 'refresh' | 'sealTokens'>,
+  platform: 'google' | 'gcal' = 'google',
+) {
   const refreshing = new Map<string, { running: Promise<Tokens>; until: number | null }>()
   return async (who: Who, brand: string, account: Account): Promise<string> => {
-    const seal = bound('google', brand, account.accountId)
+    const seal = bound(platform, brand, account.accountId)
     let tokens: Tokens
     try {
       tokens = google.openTokens(account.tokens, seal)
@@ -106,7 +110,7 @@ export function googleAccess(core: CoreDeps, google: GoogleApp) {
       entry = fresh
     }
     const next = await entry.running
-    await keepTokens(core, who, brand, 'google', account.accountId, google.sealTokens(next, seal))
+    await keepTokens(core, who, brand, platform, account.accountId, google.sealTokens(next, seal))
     return next.access
   }
 }

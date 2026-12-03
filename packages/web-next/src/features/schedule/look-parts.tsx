@@ -24,6 +24,8 @@ import type { Story } from './stories'
 /** What the schedule page hands the phone's agenda. */
 export interface LookProps {
   weeks: Week[]
+  /** The key to the event colours, under the title. */
+  legend?: React.ReactNode
   /** The month grid's rows: the borrowed first week, if any, and the weeks with outside days marked. */
   month: { lead?: Week; weeks: Week[] }
   /** A day in the borrowed first row: it opens in its own month. */
@@ -257,7 +259,7 @@ export function EventChips({ events }: { events: Week['events'] }) {
     <div className="flex flex-wrap gap-1.5">
       {events.map((e) => (
         <EventChip
-          key={e.shootId ?? e.eventId ?? e.teamId ?? e.text}
+          key={e.shootId ?? e.eventId ?? e.teamId ?? e.googleId ?? e.text}
           event={e}
           className="flex h-7 items-center rounded-[7px] px-2.5 text-[13px] font-medium"
         >

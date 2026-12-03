@@ -238,6 +238,7 @@ describe('TikTok', () => {
       meta: false,
       gbp: false,
       reviewDrafts: false,
+      gcal: false,
     })
     const off = await serve({})
     expect((await off.call('GET', '/platforms')).data).toEqual({
@@ -248,6 +249,7 @@ describe('TikTok', () => {
       meta: false,
       gbp: false,
       reviewDrafts: false,
+      gcal: false,
     })
     expect(await off.call('POST', '/brands/casa/tiktok/connect')).toMatchObject({
       status: 503,

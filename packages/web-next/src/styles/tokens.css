@@ -33,6 +33,10 @@
   --layer-shoot: #ece7f4;
   --layer-shoot-ink: #4a3b6a;
 
+  /* The calendar's sources (features/schedule/calendar-look.tsx): one colour each. */
+  --src-mission: #b4466a;
+  --src-google: #3b78e7;
+
   --brand-casa-vostra: #b4532a;
 
   /* Confetti: the calendar's own colours, a little brighter. */
