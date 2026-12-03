@@ -19,7 +19,7 @@ import { queue } from './model'
  * until a reply posts.
  *
  * In the demo the marks are kept in this browser. On the core they are the person's own
- * (`inbox.seen`, `inbox.mark_seen`, pack 1.33.0).
+ * (`inbox.seen`, `inbox.mark_seen`, pack 1.35.0).
  */
 type Seen = Readonly<Record<string, ReadonlySet<string>>>
 

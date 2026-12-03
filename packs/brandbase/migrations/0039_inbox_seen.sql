@@ -1,4 +1,4 @@
--- brandbase 1.33.0: each person's read marks in the Inbox (docs/completions/inbox-reviews-plan.md).
+-- brandbase 1.35.0: each person's read marks in the Inbox (docs/completions/inbox-reviews-plan.md).
 -- "Mark all as read" keeps, per person and brand, the items that person has seen: the open
 -- messages ('m:' and the message id) and the reviews still to reply to ('r:' and Google's id).
 -- The Inbox's red badge counts what is open and not seen. A new item is not in the set, so it

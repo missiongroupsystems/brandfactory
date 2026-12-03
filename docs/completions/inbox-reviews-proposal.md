@@ -27,7 +27,7 @@ reply to on its own.
   hides and clears nothing: a review stays in To reply until its reply posts. A message or a
   review that arrives after it counts again.
 - **Read marks per person.** In the demo they are kept in the browser. On the core they are the
-  person's own (pack 1.33.0): a table `inbox_seen` (person, brand, item) under row rules that
+  person's own (pack 1.35.0): a table `inbox_seen` (person, brand, item) under row rules that
   let a person see and change only their own marks on a brand they reach, and two moves,
   `inbox.seen` (the caller's marks) and `inbox.mark_seen` (the brand's marks become the items
   given, so marks for items that have left drop away). Only a person marks as read, not an agent.

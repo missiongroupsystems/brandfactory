@@ -2,9 +2,9 @@
 
 ## Phase 1: one Inbox, the split, the red badge
 
-Proposal: `inbox-reviews-proposal.md`. Plan: `inbox-reviews-plan.md`. Version 2.87.0. Pack 1.33.0,
-migration `0039_inbox_seen.sql` (additive). The version follows #61 (2.86.0, pack 1.31.0, `0037`)
-and #62 (pack 1.32.0, `0038`), which is still open.
+Proposal: `inbox-reviews-proposal.md`. Plan: `inbox-reviews-plan.md`. Version 2.90.0. Pack 1.35.0,
+migration `0039_inbox_seen.sql` (additive), after #61 (pack 1.31.0, `0037`) and #62 (pack 1.32.0,
+`0038`) and #63 (2.89.0, pack 1.34.0, no migration).
 
 ### What changed
 
@@ -48,10 +48,10 @@ and #62 (pack 1.32.0, `0038`), which is still open.
   and the card's boxes: no height jump and no blank frame.
 - Contrast on `--page` (#fff): ink-2 7.50:1, ink-3 5.21:1 (4.73:1 on `--surface`), white on
   `--live` 4.99:1, white on ink 18.73:1. ink-4 (3.47:1) is on text no one clicks.
-- Code review passes until no high or medium item was left.
+- Four code review passes; the last had no high or medium item, and its nits are fixed.
 
 ### Left
 
 - Production verification after the deploy: the badge, Mark all as read and a real reply on the
   live app.
-- Merge order: #62 first, then this; if this goes first, the pack still takes 1.33.0 and `0039`.
+- #63 (pack 1.34.0) merges first; #65 takes 2.88.0. The numbers are agreed.

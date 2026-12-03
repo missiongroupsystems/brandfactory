@@ -5,14 +5,14 @@ picked the split, which is now the only layout.
 
 ## Phase 1: one Inbox, the split, the red badge
 
-1. **Pack 1.33.0** (`packs/brandbase`). Migration `0039_inbox_seen.sql` (additive): `inbox_seen`
+1. **Pack 1.35.0** (`packs/brandbase`). Migration `0039_inbox_seen.sql` (additive): `inbox_seen`
    (`user_id`, `brand_id`, `item`, `seen_at`), forced row rules (the caller's own rows, on a brand
    they reach). Moves `inbox.seen` and `inbox.mark_seen`; rule `inbox.seen_by_a_person`. Cases in
    `tests/seen.json`: marks per person and brand, the replace (an item that left drops, a kept one
    keeps its time, an empty list clears), no one else's marks, a brand not reached, an agent, a
    caller with no account or a deactivated one, an item that names neither a message nor a review.
-   The ontology names the table. The version follows 1.31.0 (#61) and 1.32.0 (#62); the migration
-   number follows their 0037 and 0038.
+   The ontology names the table. The version follows 1.34.0 (#63, no migration); the migration
+   number follows 0037 (#61) and 0038 (#62).
 2. **Routes** (`src/lib/core-routes.ts`): `GET /inbox/seen` → `inbox.seen`;
    `PUT /brands/:b/inbox/seen` → `inbox.mark_seen`, the brand from the path.
 3. **Stores.** `features/inbox/seen-store.ts`: the marks (the demo's in `localStorage`, the core's
