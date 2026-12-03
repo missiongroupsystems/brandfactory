@@ -28,6 +28,7 @@ import { ColoursEditable } from './kit-colours'
 import { EYEBROW, QUIET, Section } from './kit-parts'
 import { removed, renamed, replaced, uploaded } from './model'
 import { storable } from './raster'
+import { RepliesSection } from './replies/replies-section'
 import { VoiceSection } from './voice/voice-section'
 
 const KIND_LABEL: Record<FileKind, string> = {
@@ -96,6 +97,7 @@ export function BrandPage() {
         </div>
 
         <VoiceSection />
+        <RepliesSection />
         <ColoursEditable />
         <LogoSection />
         <Files />

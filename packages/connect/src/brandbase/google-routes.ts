@@ -22,7 +22,7 @@ import {
   MAX_REPLY_BYTES,
   type Tokens,
 } from './google'
-import { type DraftInput, type ReviewDrafter } from './review-drafts'
+import { type DraftInput, freeDraft, type ReviewDrafter } from './review-drafts'
 
 /** Refresh a Google access token when less than five minutes are left (it lasts about an hour). */
 export const REFRESH_MARGIN_MS = 5 * 60 * 1000
@@ -444,7 +444,8 @@ export function googleRoutes(
         return c.json({ status: 'sent', reply })
       })
 
-      // Regenerate (and Draft reply): a new AI draft in the brand's voice, under the day's caps.
+      // Regenerate (and Draft reply): a new AI draft in the brand's voice, or by its guide for review
+      // replies, under the day's caps.
       // One draft at a time per review, and the review's asks today count with its stored drafts,
       // so parallel presses and answers with no reply cannot pass the cap per review.
       .post('/brands/:brand/reviews/:id/draft', async (c) => {
@@ -458,7 +459,8 @@ export function googleRoutes(
         const day = core.now().toISOString().slice(0, 10)
         if (asks.day !== day) Object.assign(asks, { day, counts: new Map<string, number>() })
         const asked = asks.counts.get(key) ?? 0
-        if (Math.max(input.drafts, asked) >= drafter.perReview) {
+        // A template filled with no model call costs nothing: no cap holds it back.
+        if (!freeDraft(input) && Math.max(input.drafts, asked) >= drafter.perReview) {
           throw new Refused(
             409,
             'DRAFT_CAP',
@@ -469,7 +471,14 @@ export function googleRoutes(
         // The drafter's lock is the job's too: one draft call in flight for a review.
         const out = await drafter.write(input, brand, id)
         // Nothing was asked of the model, or no answer came: the press does not use up an ask.
-        if (out === 'budget' || out === 'unreached' || out === 'down' || out === 'busy') {
+        // A template filled with no model call costs nothing: it uses up no ask either.
+        if (
+          out === 'budget' ||
+          out === 'unreached' ||
+          out === 'down' ||
+          out === 'busy' ||
+          (typeof out === 'object' && out.free)
+        ) {
           asks.counts.set(key, asked)
         }
         if (out === 'busy') {
@@ -485,14 +494,21 @@ export function googleRoutes(
             'today’s AI drafts are used up. Write the reply, or try tomorrow',
           )
         }
-        if (out === 'down') {
+        if (out === 'down' || out === 'lost') {
           throw new Refused(502, 'DRAFTS_DOWN', 'the AI did not answer. Try again in a minute')
         }
         if (out === 'malformed') {
           throw new Refused(502, 'DRAFTS_EMPTY', 'the AI gave no reply. Try again')
         }
         return c.json(
-          await move(c, 'review.draft_add', { brand, id, text: out.text, cost: out.cost }),
+          await move(c, 'review.draft_add', {
+            brand,
+            id,
+            text: out.text,
+            cost: out.cost,
+            template: out.template ?? null,
+            free: out.free === true,
+          }),
         )
       })
   )
