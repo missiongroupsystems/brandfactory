@@ -1,6 +1,6 @@
 {
   "id": "review.draft_room",
-  "sql": "select (select count(*) from brandbase.review_drafts d where d.brand_id = :brand and d.review_id = :id) < 20 as ok",
+  "sql": "select case when coalesce(:free::boolean, false) and :cost::numeric = 0 then count(*) < 60 else count(*) filter (where not d.free) < 20 end as ok from brandbase.review_drafts d where d.brand_id = :brand and d.review_id = :id",
   "status": 409,
   "code": "DRAFT_CAP",
   "message": "this review has had all its AI drafts"

@@ -288,6 +288,17 @@ const ROUTES: Route[] = [
     /^\/brands\/([^/]+)\/kit\/voice$/,
     ([b], body) => ({ op: 'kit.voice', input: { ...body, brand: b } }),
   ],
+  // The brand's guide for review replies, versioned as the voice (pack 1.31.0).
+  [
+    'GET',
+    /^\/brands\/([^/]+)\/kit\/review-guide$/,
+    ([b]) => ({ op: 'kit.review_guide', input: { brand: b } }),
+  ],
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/kit\/review-guide$/,
+    ([b], body) => ({ op: 'kit.review_guide_save', input: { ...body, brand: b } }),
+  ],
   [
     'POST',
     /^\/brands\/([^/]+)\/kit\/voice\/restore$/,

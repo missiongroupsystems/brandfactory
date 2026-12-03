@@ -7,6 +7,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.87.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.33.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). Three looks behind `?look=a|b|c` for the owner to pick one. TESTCOUNT.
+- **2.86.0** — 2026-12-02 — `feat/review-templates`: the AI drafts of Google review replies follow each brand's own reply templates, from the client's doc "Brand Autoreply Templates - Google Reviews" (pack 1.31.0, migration `0037_review_guides.sql`, additive, with a seed). A guide per brand on the Brand Kit, versioned as the voice: the tone, ways to adopt and to avoid, a default email and one per outlet, and templates by sentiment. The model picks the closest template and fills only its placeholders from the review; the email is the outlet's, from the guide only; a rating with no words takes its template with the name and the email, with no model call. Each draft names its template beside "Draft ready". The Brand Kit's "Review replies" is an index of the templates beside the one picked (the owner's pick of three looks; A, B and `?look=` are gone). 2347 tests by count: 2000 pass, 347 skipped without a Postgres server.
 - **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
 - **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. 2162 tests by count: 1849 pass, 313 skipped without a Postgres server.
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
@@ -196,6 +197,51 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Checks.** Playwright on static data at 1440 × 900 and iPhone 15, each look: at rest, the
   menu open, after an add, after a remove, a creator with no brands, and the panel before. Gate:
   TESTCOUNT.
+## 2.86.0 — 2026-12-02
+
+- **Why.** The client wrote its own reply templates for Google reviews, brand by brand. The AI
+  drafts must follow them. Proposal, plan and completion: `docs/completions/review-templates-*.md`.
+- **Pack 1.31.0.** Migration 0037: `brand_kits.review_guide` (null for none),
+  `review_guide_versions` (forced row rules by brand, insert only), `review_drafts.template` and
+  `review_drafts.free`, and `review_guide_edited`. Moves `kit.review_guide` and
+  `kit.review_guide_save` (a save over a newer version is refused, `STALE`), rules
+  `kit.guide_current` and `kit.guide_ids_free`. `review.voice` and `review.draft_due` give the
+  drafter the guide and the review's location; `review.draft_add` and `review.list` keep and show
+  the template. `tests/review-guides.json`: 6 cases.
+- **Seed.** The end of migration 0037 loads the doc into the brands that exist and have no guide,
+  as version 1 by "Brand Autoreply Templates": Petra (10 templates), Casa Vostra (12, four outlet
+  emails, no default email), Chin Mee Chin (9), Carlitos (17, its 😊 kept) and Temper (10, the
+  Adopt/Avoid table). Each template's words are the doc's, checked word for word. The two team
+  notes (the outlet emails linked to one inbox, the responders' names) stay out. Firebird and
+  Willow have no templates in the doc and keep the Brand Kit voice. The source is
+  `packages/web-next/src/data/review-guides.ts`; `packs/brandbase/demo/review-guides.ts` writes
+  the SQL, and a test keeps the two the same.
+- **Drafts.** With a guide, the model gets the templates, the tone, the pairs and one email: the
+  outlet's for the review's location (by its id, else by the outlet's name in the location's
+  name), else the default. A review with words is never offered a template for a rating with none.
+  A rating with no words takes its template with only the name and the email filled, and asks no
+  model (no spend, also when the day's cap is reached; the drafts still need
+  `REVIEWS_OPENROUTER_API_KEY` to be on). One press may make two paid calls (the second ask); the
+  cap of asks a review counts presses, and the day's dollar cap counts every call. A reply that keeps a `[…]` or `{…}`
+  placeholder, writes an email the guide does not give, or names no template, is asked once more
+  under the same caps and ledger; a second bad answer keeps no draft. With no guide, the drafts
+  are as before.
+- **Web.** The Reviews page shows the template beside "Draft ready" ("Food · Casa Vostra
+  template"), from the draft itself, not from what the brand has now. The "In … voice" line
+  beside Regenerate is gone (the owner's ask). A template filled with no AI uses up none of the review's AI
+  asks. The Brand page has "Review replies" after Voice: an index of the templates under their
+  sentiment, with "Tone and contact" first, beside the one picked, with Edit in place (the owner's
+  pick of three looks; A, B and `?look=` are gone). A phone picks the item from one list above it.
+  The adopt and avoid fields grow with their words.
+- **Release.** `release` 1.31.0, then `deploy`. No new internal move and no new variable. After
+  the deploy, check that the four production brands got their guide. Casa Vostra's outlet email
+  is found by the outlet's name in its linked Google location's name; check that name, or add a
+  default email on the Brand page (no screen ties an outlet to a location id yet).
+- **Checks.** Playwright at 1440 × 900 on the demo: the Reviews page with a positive template
+  draft, a negative with the outlet's email and a rating with no words; each look on Casa Vostra
+  and on Temper. After the pick, look C at 1440 × 900 and on an iPhone 15: at rest, a template
+  open, an edit, and Temper. Ten fresh reviews of the diff; the last has no high or medium item.
+  2347 tests by count: 2000 pass, 347 skipped without a Postgres server.
 
 ## 2.85.0 — 2026-12-01
 

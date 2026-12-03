@@ -2,7 +2,7 @@ import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, PACK } from './accounts'
 import { type GoogleApp, GoogleError, type GoogleReview } from './google'
 import { codeOf, googleAccess } from './google-routes'
-import { type DraftInput, type ReviewDrafter } from './review-drafts'
+import { type DraftInput, freeDraft, HOLD_USD, type ReviewDrafter } from './review-drafts'
 
 /**
  * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
@@ -67,6 +67,7 @@ export interface ReviewsRun {
   skipped: number
   failed: number
   drafted: number
+  /** What stopped some drafts in the run: a cap, or OpenRouter or the ledger down. */
   stopped: 'budget' | 'down' | null
 }
 
@@ -177,24 +178,46 @@ export function reviewsJob(
       id: string
     })[]
     let asked = 0
+    /** The brands this run found at their share of the day's cap. */
+    const spent = new Set<string>()
+    let dayOver = false
     for (const d of due) {
       if (asked === DRAFTS_PER_RUN) break
+      // A brand at its share, or every brand once the day is at its cap, gets only the drafts that
+      // ask no model: a rating with no words that its guide has a template for.
+      if ((dayOver || spent.has(d.brand)) && !freeDraft(d)) continue
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
       const out = await drafter.write(d, d.brand, d.id)
       // A person's press is drafting this review now: it gets its draft from that.
       if (out === 'busy') continue
-      if (out === 'budget' || out === 'down') {
-        counts.stopped = out
+      // The day is down: no other ask can go. A brand at its share (or the day at its cap) leaves
+      // the other brands their turn: a rating with no words drafted by its template costs nothing.
+      if (out === 'down' || out === 'lost') {
+        counts.stopped = 'down'
         break
+      }
+      if (out === 'budget') {
+        counts.stopped = out
+        spent.add(d.brand)
+        const today = await drafter.spentToday()
+        dayOver = today === null || today + HOLD_USD > drafter.dailyUsd
+        continue
       }
       if (out === 'malformed' || out === 'unreached') {
         tried.set(key, now + RETRY_DRAFT_MS)
         continue
       }
       try {
-        await move('review.draft_add', { brand: d.brand, id: d.id, text: out.text, cost: out.cost })
+        await move('review.draft_add', {
+          brand: d.brand,
+          id: d.id,
+          text: out.text,
+          cost: out.cost,
+          template: out.template ?? null,
+          free: out.free === true,
+        })
         counts.drafted++
         tried.delete(key)
       } catch (err) {

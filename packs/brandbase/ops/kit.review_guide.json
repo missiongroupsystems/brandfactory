@@ -1,0 +1,18 @@
+{
+  "name": "kit.review_guide",
+  "description": "The brand's guide for its replies to Google reviews (tone, ways to adopt and to avoid, contact emails, the templates by kind of review), null when it has none, and its saved versions, newest first (at most 50).",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "kit.found"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('guide', k.review_guide, 'versions', coalesce((select jsonb_agg(jsonb_build_object('n', v.n, 'by', v.by, 'note', v.note, 'createdAt', brandbase.iso(v.created_at)) order by v.n desc) from (select * from brandbase.review_guide_versions x where x.brand_id = :brand order by x.n desc limit 50) v), '[]')) as result from brandbase.brand_kits k where k.brand_id = :brand"
+}
