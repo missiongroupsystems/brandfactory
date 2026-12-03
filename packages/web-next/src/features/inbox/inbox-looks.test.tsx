@@ -85,7 +85,7 @@ describe('Mark all as read', () => {
     page('a', 'reviews')
     fireEvent.click(screen.getByRole('button', { name: 'Mark all as read' }))
     expect(inboxLink()).toHaveAccessibleName('Inbox')
-    expect(screen.queryByRole('button', { name: 'Mark all as read' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeDisabled()
     // Nothing was answered: the reviews still wait for a reply.
     expect(screen.getByRole('tab', { name: /Reviews/ })).toHaveTextContent('Reviews5')
     expect(screen.getByRole('button', { name: /^To reply/ })).toHaveTextContent('To reply5')

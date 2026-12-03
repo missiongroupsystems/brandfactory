@@ -10,19 +10,30 @@ import { InboxPage } from './inbox-page'
 // state to it, and only to it (the other stores read other parts).
 const hydrators = vi.hoisted(() => [] as Array<(brandId: string, state: Remote.BrandState) => void>)
 const linkers = vi.hoisted(() => [] as Array<(brandId: string, state: Remote.BrandState) => void>)
-vi.mock('@/lib/remote', async (original) => ({
-  ...(await original<typeof Remote>()),
-  remote: true,
-  // As on the core: no demo table reaches a brand (the real module reads its own `remote`).
-  demoOf: () => undefined,
-  onState: (h: (brandId: string, state: Remote.BrandState) => void) => {
-    const stack = new Error().stack ?? ''
-    if (stack.includes('inbox-store')) hydrators.push(h)
-    if (stack.includes('connections-store')) linkers.push(h)
-    return () => undefined
-  },
-  onAccount: () => () => undefined,
-}))
+vi.mock('@/lib/remote', async (original) => {
+  const real = await original<typeof Remote>()
+  return {
+    ...real,
+    remote: true,
+    // The person's read marks: none yet.
+    request: ((method: string, path: string, body?: unknown) =>
+      path === '/inbox/seen'
+        ? Promise.resolve({ brands: {} })
+        : real.request(method, path, body)) as typeof real.request,
+    // As on the core: no demo table reaches a brand (the real module reads its own `remote`).
+    demoOf: () => undefined,
+    onState: (h: (brandId: string, state: Remote.BrandState) => void) => {
+      const stack = new Error().stack ?? ''
+      if (stack.includes('inbox-store')) hydrators.push(h)
+      if (stack.includes('connections-store')) linkers.push(h)
+      return () => undefined
+    },
+    onAccount: (l: () => void) => {
+      if ((new Error().stack ?? '').includes('seen-store')) l()
+      return () => undefined
+    },
+  }
+})
 vi.mock('next/navigation', () => ({
   usePathname: () => '/inbox',
   useSearchParams: () => new URLSearchParams(),
@@ -61,11 +72,11 @@ describe('the inbox on the core', () => {
     expect(screen.getByRole('link', { name: /Inbox/ }).textContent).toBe('Inbox')
   })
 
-  it('shows a message the server holds', () => {
+  it('shows a message the server holds', async () => {
     page()
     load(['cv-soggy-pizza'])
     expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Inbox, 1 unread' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Inbox, 1 unread' })).toBeTruthy()
   })
 
   it('says the accounts are not set up yet, not "All caught up", and links to no connect', () => {

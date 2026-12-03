@@ -6,10 +6,10 @@ import * as React from 'react'
  * is kept for the session, so a click on the nav's Inbox keeps it. The owner picks one look; the
  * others then go.
  */
-export type Look = 'a' | 'b' | 'c'
+export type Look = 'a' | 'b' | 'c' | 'd'
 export type InboxView = 'messages' | 'reviews'
 
-export const LOOKS: readonly Look[] = ['a', 'b', 'c']
+export const LOOKS: readonly Look[] = ['a', 'b', 'c', 'd']
 
 export const lookOf = (v: string | null | undefined): Look | undefined => LOOKS.find((l) => l === v)
 

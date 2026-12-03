@@ -129,8 +129,8 @@ export function InboxPage({
         // A switch of brand or look starts the page over: its own items, nothing selected.
         <Combined
           key={`${look}-${all ? 'all' : brand.id}`}
-          order={look === 'b' ? 'newest' : 'urgent'}
-          filters={look === 'b' ? 'source' : 'kind'}
+          order={look === 'c' ? 'urgent' : 'newest'}
+          filters={look === 'd' ? 'split' : look === 'b' ? 'source' : 'kind'}
           view={view}
           setView={setView}
           all={all}
@@ -255,13 +255,14 @@ function Segments({
 export function MarkRead({ scope, className = '' }: { scope: string[]; className?: string }) {
   const unread = useUnread(scope)
   const work = useWork()
-  if (unread === 0) return null
   return (
     <button
       type="button"
+      disabled={unread === 0}
       onClick={() => markAllRead(scope, work)}
-      className={`ml-auto flex h-8 shrink-0 items-center rounded-full px-2 text-[13px] whitespace-nowrap text-ink-4 transition-colors hover:text-ink ${className}`}
+      className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[13px] whitespace-nowrap text-ink-2 transition-colors hover:border-ink hover:text-ink disabled:border-line disabled:text-ink-5 disabled:hover:border-line ${className}`}
     >
+      <CheckIcon size={11} strokeWidth={2} />
       Mark all as read
     </button>
   )
@@ -625,7 +626,7 @@ export function Noise({ noise, onClear }: { noise: InboxMessage[]; onClear: () =
         aria-expanded={open}
         aria-label={`Muted, ${noise.length} need no reply`}
         onClick={() => setOpen((o) => !o)}
-        className="group flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13px] text-ink-4 transition-colors hover:text-ink"
+        className="group flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13px] text-ink-3 transition-colors hover:text-ink"
       >
         <span
           aria-hidden="true"
@@ -970,7 +971,7 @@ function SendTo({
         aria-expanded={menu}
         aria-label="More"
         onClick={() => setMenu((o) => !o)}
-        className={`flex size-9 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink ${menu ? 'bg-surface text-ink' : ''}`}
+        className={`flex size-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface hover:text-ink ${menu ? 'bg-surface text-ink' : ''}`}
       >
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
           <circle cx="2.5" cy="7" r="1.3" />

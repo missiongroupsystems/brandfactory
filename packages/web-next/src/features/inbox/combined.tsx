@@ -4,7 +4,7 @@ import Link from 'next/link'
 import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
-import { CheckIcon, SparkIcon } from '@/components/icons'
+import { CheckIcon } from '@/components/icons'
 import { PlatformLogo } from '@/components/platform-logos'
 import { usePhone } from '@/components/use-phone'
 import type { Brand, BrandId } from '@/data/brands'
@@ -28,6 +28,7 @@ import { average } from '@/features/reviews/model'
 import { demoOf, remote } from '@/lib/remote'
 
 import { Avatar, ComplaintMark, FullScreen, LEAVE_MS, MarkRead, Noise, Thread } from './inbox-page'
+import { useSeen } from './seen-store'
 import {
   canHide,
   clearNoise,
@@ -109,7 +110,7 @@ export function Combined({
 }: {
   only?: 'messages'
   order: 'newest' | 'urgent'
-  filters: 'source' | 'kind'
+  filters: 'source' | 'kind' | 'split'
   view: InboxView
   setView: (v: InboxView) => void
   all: boolean
@@ -123,6 +124,8 @@ export function Combined({
   useInboxState()
   const src = useReviewsSource(all, brand, brands)
   const { work } = src
+  const marks = useSeen()
+  const status = (it: Item) => (it.kind === 'review' ? statusOf(it.r, work[it.r.id]) : null)
   const [filter, setFilter] = React.useState<Filter>(
     view === 'reviews' && !only ? 'reviews' : 'all',
   )
@@ -191,7 +194,10 @@ export function Combined({
   if (onReviews) {
     list = ordered(filtered(reviews, work, show, rating, keep), work, keep).map(asItem)
   } else {
-    const items = [...messages, ...filtered(reviews, work, 'to-reply', 'all', keep).map(asItem)]
+    const items =
+      filters === 'split'
+        ? messages
+        : [...messages, ...filtered(reviews, work, 'to-reply', 'all', keep).map(asItem)]
     const rank = (it: Item) => (order === 'urgent' && urgent(it) ? 0 : 1)
     list = items
       .filter((it) => fits(it, filter))
@@ -281,6 +287,13 @@ export function Combined({
             current={current?.key === it.key}
             leaving={leaving.has(it.key)}
             sentTo={it.kind === 'message' ? inboxStateOf(it.brand.id).sentTo[it.m.id] : undefined}
+            unread={
+              !(
+                marks[it.brand.id]?.has(
+                  it.kind === 'message' ? `m:${it.m.id}` : `r:${it.r.googleId ?? it.r.id}`,
+                ) ?? false
+              ) && !(it.kind === 'review' && status(it) === 'posted')
+            }
             onOpen={() => {
               setSelected(it.key)
               setChosen(it.key)
@@ -303,8 +316,105 @@ export function Combined({
     />
   )
 
-  const body =
+  const split = filters === 'split'
+  const reviewsState = {
+    all,
+    brands,
+    own: src.own,
+    loading: src.loading,
+    failed: src.failed,
+    unlinked: src.unlinked,
+    empty: reviews.length === 0,
+  }
+  const reviewFilters = (
+    <Filters
+      show={show}
+      setShow={(s) => {
+        setShow(s)
+        setKeep(new Set())
+      }}
+      rating={rating}
+      setRating={(r) => {
+        setRating(r)
+        setKeep(new Set())
+      }}
+      toReply={reviewsCount(reviews, work, rating).toReply}
+      posted={reviewsCount(reviews, work, rating).posted}
+      total={reviewsCount(reviews, work, rating).total}
+    />
+  )
+  const sources = SOURCES.filter((o) => o.value !== 'reviews')
+  const withMessages = sources.filter((o) => o.value !== 'all' && n(o.value) > 0)
+  const splitHead = split && (
+    <div className="flex flex-col gap-3 pb-2 max-md:px-1">
+      <Picker
+        onReviews={onReviews}
+        choose={choose}
+        messages={messages.length}
+        reviews={reviewsOpen.length}
+      />
+      {onReviews
+        ? !src.loading &&
+          !src.failed &&
+          !src.unlinked &&
+          reviews.length > 0 && (
+            <div className="flex flex-col gap-1 px-3">
+              {reviewFilters}
+              <SmallRating avg={average(reviews)} total={reviews.length} />
+            </div>
+          )
+        : (withMessages.length > 1 || filter !== 'all') && (
+            <Chips
+              options={sources.filter(
+                (o) => o.value === 'all' || o.value === filter || n(o.value) > 0,
+              )}
+              filter={filter}
+              choose={choose}
+              n={n}
+            />
+          )}
+    </div>
+  )
+  const splitEmpty = onReviews ? (
+    <Clear show={show} rating={rating} />
+  ) : unlinked && messages.length === 0 && !all ? (
+    remote ? (
+      <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <p className="text-[14px] text-ink-3">No comments or DMs yet.</p>
+        <NotAvailable
+          reason="Comments and DMs arrive once accounts are connected."
+          align="center"
+        />
+      </div>
+    ) : (
+      <p className="py-16 text-center text-[14px] text-ink-3">
+        <Link
+          href="/brand/connections"
+          className="text-ink underline decoration-ink-5 underline-offset-4 hover:decoration-ink"
+        >
+          Connect your accounts
+        </Link>{' '}
+        to see comments and DMs.
+      </p>
+    )
+  ) : (
+    <Caught filter={filter} />
+  )
+  const splitList =
     staying.length === 0 ? (
+      <>
+        {splitEmpty}
+        {noiseFold}
+      </>
+    ) : (
+      <>
+        {list_}
+        {noiseFold}
+      </>
+    )
+
+  const body =
+    staying.length === 0 && !split ? (
       <div className="flex flex-col">
         {only && picker}
         <div className="flex flex-col items-center">
@@ -337,9 +447,18 @@ export function Combined({
     ) : (
       <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-6 max-md:grid-cols-1">
         <div className="flex flex-col max-md:-mx-1">
-          {only && picker}
-          {list_}
-          {noiseFold}
+          {split ? (
+            <>
+              {splitHead}
+              {onReviews ? <ReviewsBody {...reviewsState}>{splitList}</ReviewsBody> : splitList}
+            </>
+          ) : (
+            <>
+              {only && picker}
+              {list_}
+              {noiseFold}
+            </>
+          )}
         </div>
         {current &&
           (phone ? (
@@ -371,21 +490,27 @@ export function Combined({
   return (
     <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
       <PageHead
-        eyebrow={all ? 'All brands' : brand.name}
+        eyebrow={split ? undefined : all ? 'All brands' : brand.name}
         action={below || !phone ? undefined : <MarkRead scope={scope} className="-mr-2" />}
         aside={
-          onReviews ? <RatingBlock avg={average(reviews)} total={reviews.length} /> : undefined
+          split ? (
+            <MarkRead scope={scope} />
+          ) : onReviews ? (
+            <RatingBlock avg={average(reviews)} total={reviews.length} />
+          ) : undefined
         }
         below={
-          below ?? (
-            <div className="flex items-center gap-4 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
-              {picker}
-              {!phone && <MarkRead scope={scope} />}
-            </div>
-          )
+          split
+            ? undefined
+            : (below ?? (
+                <div className="flex items-center gap-4 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none]">
+                  {picker}
+                  {!phone && <MarkRead scope={scope} />}
+                </div>
+              ))
         }
       />
-      {onReviews ? (
+      {onReviews && !split ? (
         <ReviewsBody
           all={all}
           brands={brands}
@@ -432,6 +557,65 @@ function reviewsCount(
   return { total: list.length, posted, toReply: list.length - posted }
 }
 
+/** The Google rating, small, under the reviews' filters. */
+function SmallRating({ avg, total }: { avg: string | null; total: number }) {
+  if (avg === null) return null
+  return (
+    <p className="flex items-center gap-1.5 text-[12px] text-ink-4">
+      <span className="text-ink-2 tabular-nums">{avg}</span>
+      <Stars n={Math.round(Number(avg))} size={10} label={`${avg} out of 5 stars`} />
+      <span>
+        {'· '}
+        {total} {total === 1 ? 'review' : 'reviews'} on Google
+      </span>
+    </p>
+  )
+}
+
+/**
+ * The split's picker, at the top of the list: DMs (the comments and DMs) or Reviews, each with
+ * what it has to reply to.
+ */
+function Picker({
+  onReviews,
+  choose,
+  messages,
+  reviews,
+}: {
+  onReviews: boolean
+  choose: (f: Filter) => void
+  messages: number
+  reviews: number
+}) {
+  const items = [
+    { on: !onReviews, label: 'DMs', n: messages, to: 'all' as Filter },
+    { on: onReviews, label: 'Reviews', n: reviews, to: 'reviews' as Filter },
+  ]
+  return (
+    <div
+      role="tablist"
+      aria-label="Inbox"
+      className="grid grid-cols-2 rounded-full bg-surface p-[3px]"
+    >
+      {items.map((it) => (
+        <button
+          key={it.label}
+          type="button"
+          role="tab"
+          aria-selected={it.on}
+          onClick={() => !it.on && choose(it.to)}
+          className={`flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[13.5px] transition-[background-color,color,box-shadow] ${it.on ? 'bg-page font-medium text-ink shadow-soft' : 'text-ink-2 hover:text-ink'}`}
+        >
+          {it.label}
+          {it.n > 0 && (
+            <span className="text-[11.5px] font-normal text-ink-3 tabular-nums">{it.n}</span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** Look B's filters: a chip per source, its logo and what it has to reply to. */
 function Chips({
   options,
@@ -455,7 +639,7 @@ function Chips({
             type="button"
             aria-pressed={on}
             onClick={() => choose(o.value)}
-            className={`bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
+            className={`bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${on ? 'bg-page text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
           >
             {o.value === 'all' ? (
               'All'
@@ -469,7 +653,7 @@ function Chips({
               </>
             )}
             {count > 0 && (
-              <span className={`text-[11.5px] tabular-nums ${on ? 'text-page/70' : 'text-ink-4'}`}>
+              <span className={`text-[11.5px] tabular-nums ${on ? 'text-ink-2' : 'text-ink-3'}`}>
                 {count}
               </span>
             )}
@@ -547,6 +731,7 @@ function ItemRow({
   current,
   leaving,
   sentTo,
+  unread = false,
   onOpen,
 }: {
   it: Item
@@ -555,6 +740,8 @@ function ItemRow({
   current: boolean
   leaving: boolean
   sentTo?: string[]
+  /** Not marked as read: a small dot, by the time. */
+  unread?: boolean
   onOpen: () => void
 }) {
   const name = it.kind === 'message' ? it.m.from.name : it.r.author
@@ -590,16 +777,10 @@ function ItemRow({
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2">
               <span className="truncate text-[14px] font-medium">{name}</span>
-              {it.kind === 'message' && it.m.tone === 'complaint' && (
+              {it.kind === 'message' && it.m.tone === 'complaint' && sentTo && (
                 <ComplaintMark sentTo={sentTo} />
               )}
               {it.kind === 'review' && <Stars n={it.r.stars} size={10} />}
-              {status === 'drafted' && (
-                <span title="Draft ready" className="flex shrink-0 text-ink-3">
-                  <SparkIcon size={10} />
-                  <span className="sr-only">Draft ready</span>
-                </span>
-              )}
               {status === 'posted' && (
                 <span title="Posted" className="flex shrink-0 text-live">
                   <CheckIcon size={11} strokeWidth={2} />
@@ -614,6 +795,7 @@ function ItemRow({
                   </span>
                 )}
                 {short(it.minutes)}
+                {unread && <span aria-label="Unread" className="size-1.5 rounded-full bg-ink" />}
               </span>
             </span>
             <span className="truncate text-[13px] text-ink-3">

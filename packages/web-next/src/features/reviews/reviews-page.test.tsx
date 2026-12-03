@@ -90,7 +90,7 @@ describe('the Inbox’s reviews', () => {
     expect(box().value).toMatch(/^Wei Ling, we are sorry/)
     // The keyboard goes on from the new draft.
     expect(document.activeElement).toBe(box())
-    expect(r.getByText('In Casa Vostra’s voice')).toBeInTheDocument()
+    expect(r.queryByText(/’s voice/)).toBeNull()
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
     wait()
     expect(box().value).toMatch(/^Wei Ling, thank you for telling us straight/)

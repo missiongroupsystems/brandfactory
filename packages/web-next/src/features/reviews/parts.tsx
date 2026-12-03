@@ -166,6 +166,8 @@ export function StatusMark({
         {words('Posted')}
       </span>
     )
+  // A draft shows in the open review; a list row carries no mark for it.
+  if (s === 'drafted' && compact) return null
   if (s === 'drafted')
     return (
       <span
@@ -316,7 +318,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           />
         ))}
       </span>
-      Writing in {brand.name}’s voice
+      Writing a draft
     </span>
   )
 
@@ -374,12 +376,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
                 Regenerate
               </button>
             )}
-            {status ||
-              (ai && !(failed && !sending) && (
-                <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
-                  In {brand.name}’s voice
-                </span>
-              ))}
+            {status}
             {w?.editing && !sending && (
               <button
                 type="button"
@@ -477,7 +474,7 @@ export function Filters({
   total: number
 }) {
   const tab = (on: boolean) =>
-    `flex h-8 items-center gap-1.5 text-[13px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`
+    `flex h-8 items-center gap-1.5 rounded-full text-[13px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-3 hover:text-ink'}`
   const shows: Array<{ value: Show; label: string; n: number }> = [
     { value: 'to-reply', label: 'To reply', n: toReply },
     { value: 'posted', label: 'Posted', n: posted },
@@ -495,7 +492,7 @@ export function Filters({
             className={tab(show === s.value)}
           >
             {s.label}
-            <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{s.n}</span>
+            <span className="text-[11.5px] font-normal text-ink-3 tabular-nums">{s.n}</span>
           </button>
         ))}
       </div>
@@ -504,7 +501,7 @@ export function Filters({
         aria-label="1–3 stars only"
         aria-pressed={rating === 'critical'}
         onClick={() => setRating(rating === 'critical' ? 'all' : 'critical')}
-        className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${rating === 'critical' ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
+        className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${rating === 'critical' ? 'bg-page text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
       >
         1–3
         <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
