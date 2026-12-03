@@ -20,7 +20,7 @@ import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
 
 import { Combined } from './combined'
-import { DoneButton } from './motion'
+import { BoxToPanel, DoneButton, SentPanel } from './motion'
 
 import { sendTo, useWaiting } from './inbox-store'
 import { inboxUrl, viewOf, type InboxView } from './inbox-view'
@@ -389,47 +389,53 @@ export function Thread({
               )
             })}
           </div>
-          <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
-            <label htmlFor={`reply-${m.id}`} className="sr-only">
-              Reply to {m.from.name}
-            </label>
-            {writing ? (
-              <span
-                role="status"
-                aria-label="Writing"
-                className="flex min-h-[64px] items-center gap-1 px-4 pt-3.5 pb-1"
-              >
-                {[0, 1, 2].map((i) => (
+          <BoxToPanel
+            gone={sent}
+            box={
+              <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
+                <label htmlFor={`reply-${m.id}`} className="sr-only">
+                  Reply to {m.from.name}
+                </label>
+                {writing ? (
                   <span
-                    key={i}
-                    className="bb-pulse size-1.5 rounded-full bg-ink-4"
-                    style={{ animationDelay: `${i * 160}ms` }}
+                    role="status"
+                    aria-label="Writing"
+                    className="flex min-h-[64px] items-center gap-1 px-4 pt-3.5 pb-1"
+                  >
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className="bb-pulse size-1.5 rounded-full bg-ink-4"
+                        style={{ animationDelay: `${i * 160}ms` }}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <textarea
+                    key={picked ?? 'own'}
+                    id={`reply-${m.id}`}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    readOnly={sent}
+                    placeholder={m.replies.length > 0 ? 'Or write your own' : 'Write a reply'}
+                    rows={2}
+                    className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors duration-300 placeholder:text-ink-5 max-md:max-h-[162px] ${sent ? 'text-ink-2' : 'text-ink'} ${picked === null ? '' : 'bb-rise'}`}
                   />
-                ))}
-              </span>
-            ) : (
-              <textarea
-                key={picked ?? 'own'}
-                id={`reply-${m.id}`}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                readOnly={sent}
-                placeholder={m.replies.length > 0 ? 'Or write your own' : 'Write a reply'}
-                rows={2}
-                className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors duration-300 placeholder:text-ink-5 max-md:max-h-[162px] ${sent ? 'text-ink-2' : 'text-ink'} ${picked === null ? '' : 'bb-rise'}`}
-              />
-            )}
-            <div className="flex justify-end py-2 pr-2">
-              <DoneButton
-                done={sent}
-                doneLabel="Sent"
-                onClick={() => onSend(text)}
-                disabled={writing || !text.trim()}
-              >
-                Send
-              </DoneButton>
-            </div>
-          </div>
+                )}
+                <div className="flex justify-end py-2 pr-2">
+                  <DoneButton
+                    done={sent}
+                    doneLabel="Sent"
+                    onClick={() => onSend(text)}
+                    disabled={writing || !text.trim()}
+                  >
+                    Send
+                  </DoneButton>
+                </div>
+              </div>
+            }
+            panel={sent && <SentPanel where={`Sent on ${PLATFORM[m.platform]}`} text={text} draw />}
+          />
         </div>
       </div>
     </article>

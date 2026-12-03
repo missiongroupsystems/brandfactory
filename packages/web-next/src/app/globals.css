@@ -350,6 +350,68 @@
 @utility bb-pane-next {
   animation: bb-swap 290ms 60ms cubic-bezier(0.2, 0, 0, 1) both;
 }
+/* The reply box becomes the posted panel: the box fades as the panel rises in, and the panel's
+   green circle scales in from 0.8 before its check draws. */
+@utility bb-box-out {
+  animation: bb-pane-out 220ms 120ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+@utility bb-box-in {
+  animation: bb-swap 300ms 120ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* The pop: 0.6 to 1.08 on a spring, then it settles at 1 (420ms in all, from 160ms). */
+@keyframes bb-dot-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@utility bb-dot-in {
+  animation: bb-dot-in 420ms 160ms both;
+}
+/* The check draws from left to right, 120ms into the pop. */
+@keyframes bb-check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@utility bb-check-draw {
+  stroke-dasharray: 1;
+  animation: bb-check-draw 260ms 280ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* One soft ring goes out from the circle as it pops. */
+@keyframes bb-dot-ring {
+  from {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+@utility bb-dot-ring {
+  animation: bb-dot-ring 500ms 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+/* "Posted on Google · Just now" rises 4px in, 80ms after the check is drawn. */
+@keyframes bb-dot-label {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@utility bb-dot-label {
+  animation: bb-dot-label 260ms 620ms cubic-bezier(0.2, 0, 0, 1) both;
+}
 
 @utility bb-fold {
   display: grid;
@@ -374,8 +436,16 @@
   /* The reply flow's card changes at once, with no frame of it faded out. */
   .bb-pane-in,
   .bb-pane-next,
-  .bb-pane-out {
+  .bb-pane-out,
+  .bb-box-in,
+  .bb-box-out,
+  .bb-dot-in,
+  .bb-check-draw,
+  .bb-dot-label {
     animation: none !important;
+  }
+  .bb-dot-ring {
+    display: none;
   }
   .bb-bounce,
   .bb-beacon {

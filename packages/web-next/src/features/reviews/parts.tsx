@@ -9,7 +9,7 @@ import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
 import { draftsOn } from '@/features/connections/google'
-import { DoneButton } from '@/features/inbox/motion'
+import { BoxToPanel, CheckDot, DoneButton } from '@/features/inbox/motion'
 import { remote, report } from '@/lib/remote'
 
 import {
@@ -200,10 +200,13 @@ export function PostedReply({
   w,
   brand,
   focus = false,
+  draw = false,
 }: {
   r: Review
   w?: ReviewWork
   brand: Brand
+  /** Just posted: the green circle scales in and its check draws. */
+  draw?: boolean
   /** Just posted from this box: the reply takes the focus Post reply had, so a keyboard keeps its place. */
   focus?: boolean
 }) {
@@ -219,16 +222,14 @@ export function PostedReply({
       ref={root}
       tabIndex={focus ? -1 : undefined}
       role={fresh ? 'status' : undefined}
-      className={`flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 outline-none ${fresh ? 'bb-rise' : ''}`}
+      className="flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 outline-none"
     >
       <span className="flex items-center gap-2 text-[12.5px]">
-        <span
-          className={`flex size-[18px] items-center justify-center rounded-full bg-live text-page ${fresh ? 'bb-pop' : ''}`}
-        >
-          <CheckIcon size={9} strokeWidth={2.4} />
+        <CheckDot draw={draw} />
+        <span className={`flex items-center gap-2 ${draw ? 'bb-dot-label' : ''}`}>
+          <span className="font-medium text-ink">Posted on Google</span>
+          <span className="text-ink-4">· {googleAgo(repliedMinutes(r, w))}</span>
         </span>
-        <span className="font-medium text-ink">Posted on Google</span>
-        <span className="text-ink-4">· {googleAgo(repliedMinutes(r, w))}</span>
         {remote && (
           <button
             type="button"
@@ -267,7 +268,6 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
   const [posting, setPosting] = React.useState(false)
   React.useEffect(() => () => void job.current++, [])
   const posted = statusOf(r, w) === 'posted'
-  if (posted && !confirm) return <PostedReply r={r} w={w} brand={brand} focus={posting} />
   const text = posted ? (replyOf(r, w) ?? draftOf(r, w)) : draftOf(r, w)
   const empty = !text.trim()
   // On the core, AI drafts need the server's OpenRouter key; without one the team writes its own.
@@ -326,7 +326,7 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
     </span>
   )
 
-  return (
+  const composer = (!posted || confirm) && (
     <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
       <label htmlFor={`reply-${r.id}`} className="sr-only">
         Reply to {r.author}
@@ -406,6 +406,13 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
         )}
       </div>
     </div>
+  )
+  return (
+    <BoxToPanel
+      gone={posted && confirm}
+      box={composer}
+      panel={posted && <PostedReply r={r} w={w} brand={brand} focus={posting} draw={confirm} />}
+    />
   )
 }
 
