@@ -24,8 +24,10 @@ Branch `feat/review-templates`; web 2.86.0, pack 1.31.0, migration `0037_review_
 - The end of migration 0037 loads each guide into its brand when the brand exists and has none,
   as version 1 by "Brand Autoreply Templates". `packs/brandbase/demo/review-guides.ts` writes that
   SQL from the data file; `packs/brandbase/review-guides.test.ts` keeps the two the same.
-- Petra, Casa Vostra, Chin Mee Chin, Carlitos and Temper have guides. Firebird and Willow have no
-  templates in the doc and keep the Brand Kit voice. The two team notes in the doc stay out.
+- Petra, Casa Vostra, Chin Mee Chin, Carlitos and Temper have guides from the doc's first
+  export; Firebird (10 templates) and Willow (17) from its second. The two team notes in the doc
+  stay out. Firebird's and Willow's serious-complaint replies keep the manager's signature. The
+  client calls Firebird's and Willow's templates not final yet.
 
 ### The drafts
 

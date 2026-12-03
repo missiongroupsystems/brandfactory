@@ -7,7 +7,8 @@ migration `0037_review_guides.sql` (additive). No real OpenRouter call: every te
 
 1. **Data.** `packages/web-next/src/data/review-guides.ts`: the doc's guides by brand id (petra,
    casa-vostra, chin-mee-chin, carlitos, temper), every template's words exactly as written, the
-   😊 in Carlitos's kept. Firebird and Willow have none (`NO_GUIDE`).
+   😊 in Carlitos's kept. Firebird and Willow had none in the first export; the second export added them (10 and 17
+   templates), and the seed loads them too.
 2. **Pack.** Migration 0037: `brand_kits.review_guide` (jsonb, null for none),
    `review_guide_versions` (row rules by brand, insert only), `review_drafts.template`, and
    `review_guide_edited` (trims, drops blank parts, orders a star range). Moves:

@@ -677,8 +677,8 @@ const WILLOW: ReviewGuide = {
 }
 
 /**
- * The guides by brand id. Petra and Chin Mee Chin are production brands the demo does not show;
- * the demo shows Casa Vostra's, Carlitos's and Temper's.
+ * The guides by brand id. Petra, Chin Mee Chin, Firebird and Willow are production brands the
+ * demo does not show; the demo shows Casa Vostra's, Carlitos's and Temper's.
  */
 export const REVIEW_GUIDES: Readonly<Record<string, ReviewGuide>> = {
   petra: PETRA,
