@@ -453,6 +453,12 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['PUT', /^\/brands\/[^/]+\/google\/location$/],
   ['DELETE', /^\/brands\/[^/]+\/google$/],
   ['POST', /^\/brands\/[^/]+\/reviews\/[^/]+\/(reply|draft)$/],
+  // Google Calendar: the sign-in, the calendars a brand reads, Disconnect.
+  ['POST', /^\/brands\/[^/]+\/gcal\/connect$/],
+  ['POST', /^\/gcal\/(callback|connect-all)$/],
+  ['GET', /^\/brands\/[^/]+\/gcal$/],
+  ['PUT', /^\/brands\/[^/]+\/gcal\/calendars$/],
+  ['DELETE', /^\/brands\/[^/]+\/gcal$/],
 ]
 
 /** Whether a route is one of the accounts' routes on the server. */

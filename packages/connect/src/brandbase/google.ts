@@ -119,13 +119,13 @@ function stamp(v: unknown): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString()
 }
 /** Strips the characters Postgres refuses or that break a line (NUL, lone surrogates). */
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .replaceAll(String.fromCharCode(0), '')
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
 
 /** Google's `error.status` word from a failed answer. */
-async function wordOf(res: Response) {
+export async function wordOf(res: Response) {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null
   const e = obj(body?.error)
   const word =
@@ -168,15 +168,12 @@ function addressOf(v: unknown) {
 }
 
 /**
- * Google Business Profile, for the Google account each brand links: the sign-in, the tokens, the
- * locations the account manages, a location's reviews and the reply to one. Access tokens last
- * about an hour; Google keeps the refresh token on a refresh, so the one sign-in stays good for
- * every brand holding a copy.
+ * Google's OAuth for one client: the calls with a time limit, the code exchange and the refresh
+ * (`token`), and the Google user's own id from the ID token. Shared by Business Profile (this file)
+ * and Calendar (`google-calendar.ts`), which use the same OAuth client with their own scopes.
  */
-export function googleApp(config: GoogleConfig) {
+export function googleTokens(config: GoogleConfig) {
   const doFetch = config.fetch ?? fetch
-  const stateKey = deriveKey(config.masterKey, 'google-state')
-  const tokenKey = deriveKey(config.masterKey, 'google-tokens')
 
   async function send(url: string, init: RequestInit, what: string): Promise<Response> {
     try {
@@ -243,6 +240,20 @@ export function googleApp(config: GoogleConfig) {
     const sub = str(claims.sub)
     return DIGITS.test(sub) ? sub : null
   }
+
+  return { send, token, subjectOf }
+}
+
+/**
+ * Google Business Profile, for the Google account each brand links: the sign-in, the tokens, the
+ * locations the account manages, a location's reviews and the reply to one. Access tokens last
+ * about an hour; Google keeps the refresh token on a refresh, so the one sign-in stays good for
+ * every brand holding a copy.
+ */
+export function googleApp(config: GoogleConfig) {
+  const { send, token } = googleTokens(config)
+  const stateKey = deriveKey(config.masterKey, 'google-state')
+  const tokenKey = deriveKey(config.masterKey, 'google-tokens')
 
   async function call<T>(access: string, url: string, what: string, init: RequestInit = {}) {
     const res = await send(

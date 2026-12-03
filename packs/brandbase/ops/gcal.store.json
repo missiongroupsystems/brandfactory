@@ -1,0 +1,140 @@
+{
+  "name": "gcal.store",
+  "description": "Keeps a page of a Google calendar's events as Google lists them, only while the brand reads that calendar: each new or changed event is written and marked seen now, and the events Google says are gone (cancelled, out of the window, or a copy of a Brand Base event from the calendar feed) are removed. An event in both lists is kept. The events' words never reach the call log. Internal: the Google Calendar job.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "calendar", "items", "gone"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "calendar": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^[^\\s/]+$"
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 250,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "uid",
+            "title",
+            "status",
+            "allDay",
+            "start",
+            "end",
+            "day",
+            "lastDay",
+            "link",
+            "refs"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_@.:+=-]{1,1024}$"
+            },
+            "uid": {
+              "type": ["string", "null"],
+              "maxLength": 1024
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "status": {
+              "enum": ["confirmed", "tentative"]
+            },
+            "allDay": {
+              "type": "boolean"
+            },
+            "start": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "end": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "day": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lastDay": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "link": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "pattern": "^https://(www|calendar)\\.google\\.com/"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "refs": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            }
+          }
+        }
+      },
+      "gone": {
+        "type": "array",
+        "maxItems": 2500,
+        "items": {
+          "type": "string",
+          "maxLength": 1024
+        }
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "one",
+  "secret": ["items"],
+  "sql": "with c as (select g.brand_id, g.calendar_id from brandbase.gcal_calendars g where g.brand_id = :brand and g.calendar_id = :calendar), x as (select distinct on (e.id) e.* from c, jsonb_to_recordset(:items::jsonb) as e (id text, uid text, title text, status text, \"allDay\" boolean, start text, \"end\" text, day text, \"lastDay\" text, link text, refs jsonb) order by e.id), up as (insert into brandbase.gcal_events as g (brand_id, calendar_id, event_id, uid, title, status, all_day, starts_at, ends_at, day, last_day, link, refs, seen_at) select :brand, :calendar, x.id, x.uid, x.title, x.status, x.\"allDay\", case when not x.\"allDay\" then x.start::timestamptz end, case when not x.\"allDay\" then greatest(coalesce(x.\"end\", x.start)::timestamptz, x.start::timestamptz) end, case when x.\"allDay\" then x.day::date end, case when x.\"allDay\" then greatest(coalesce(x.\"lastDay\", x.day)::date, x.day::date) end, x.link, array(select jsonb_array_elements_text(x.refs)), :now::timestamptz from x where (x.\"allDay\" and x.day is not null) or (not x.\"allDay\" and x.start is not null) on conflict (brand_id, calendar_id, event_id) do update set uid = excluded.uid, title = excluded.title, status = excluded.status, all_day = excluded.all_day, starts_at = excluded.starts_at, ends_at = excluded.ends_at, day = excluded.day, last_day = excluded.last_day, link = excluded.link, refs = excluded.refs, seen_at = excluded.seen_at returning 1), del as (delete from brandbase.gcal_events g using c where g.brand_id = c.brand_id and g.calendar_id = c.calendar_id and g.event_id in (select jsonb_array_elements_text(:gone::jsonb)) and not exists (select 1 from x where x.id = g.event_id) returning 1) select jsonb_build_object('calendar', exists (select 1 from c), 'kept', (select count(*) from up), 'removed', (select count(*) from del)) as result"
+}

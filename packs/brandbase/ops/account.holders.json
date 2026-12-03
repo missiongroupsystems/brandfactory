@@ -7,7 +7,7 @@
     "required": ["platform", "accountId"],
     "properties": {
       "platform": {
-        "enum": ["pinterest", "tiktok", "instagram", "facebook", "google"]
+        "enum": ["pinterest", "tiktok", "instagram", "facebook", "google", "gcal"]
       },
       "accountId": {
         "type": "string",

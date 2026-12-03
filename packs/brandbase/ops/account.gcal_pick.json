@@ -1,0 +1,50 @@
+{
+  "name": "account.gcal_pick",
+  "description": "Keeps the Google calendars a brand reads, 1 to 10, each with its name and colour as Google gives them (packages/connect checks with Google that the linked account reads each one), in order. A calendar no longer picked goes, with its events; one picked again keeps its events and read state. Only while the brand links that Google account, and only the person who connected it, or an owner or admin of the brand's company. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "accountId", "calendars"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "accountId": {
+        "type": "string",
+        "pattern": "^[0-9]{1,40}$"
+      },
+      "calendars": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "name", "colour"],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024,
+              "pattern": "^[^\\s/]+$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "colour": {
+              "type": ["string", "null"],
+              "pattern": "^#[0-9a-f]{6}$"
+            }
+          }
+        }
+      }
+    }
+  },
+  "before": ["brand.reachable", "account.gcal_manager"],
+  "internal": true,
+  "returns": "many",
+  "sql": "with a as (select a.brand_id from brandbase.accounts a where a.brand_id = :brand and a.platform = 'gcal' and a.account_id = :accountId), want as (select distinct on (e.v ->> 'id') e.v ->> 'id' as id, e.v ->> 'name' as name, e.v ->> 'colour' as colour, (e.n - 1)::int as position from a, jsonb_array_elements(:calendars::jsonb) with ordinality as e (v, n) order by e.v ->> 'id', e.n), gone as (delete from brandbase.gcal_calendars c using a where c.brand_id = a.brand_id and not exists (select 1 from want w where w.id = c.calendar_id)), up as (insert into brandbase.gcal_calendars as c (brand_id, calendar_id, name, colour, position) select :brand, w.id, w.name, w.colour, w.position from want w on conflict (brand_id, calendar_id) do update set name = excluded.name, colour = excluded.colour, position = excluded.position returning c.calendar_id, c.name, c.colour, c.position) select jsonb_build_object('id', up.calendar_id, 'name', up.name, 'colour', up.colour) as result from up order by up.position"
+}

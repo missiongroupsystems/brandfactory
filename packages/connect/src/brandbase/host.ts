@@ -5,6 +5,7 @@ import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
 import { reviewsFromEnv, reviewsJob, startReviews } from './google-reviews'
+import { calendarFromEnv, calendarJob, startCalendar } from './google-calendar-sync'
 import { socialConnector } from './make'
 import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
@@ -23,7 +24,9 @@ import { PACK } from './accounts'
  * OpenRouter key, a job tags the roster's creators every five minutes. Each person's calendar feed
  * (`calendar-feed.ts`) is an iCalendar address a calendar app reads. With a Google client, each
  * brand links a Business Profile location, and a job reads its reviews every 15 minutes, with an
- * AI draft of each new review's reply when an OpenRouter key is set (`google-reviews.ts`).
+ * AI draft of each new review's reply when an OpenRouter key is set (`google-reviews.ts`); each
+ * brand may also pick Google calendars, whose events a job reads every 15 minutes
+ * (`google-calendar-sync.ts`).
  */
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
@@ -34,6 +37,8 @@ const stats = platforms.meta ? statsFromEnv() : undefined
 // REVIEWS_OPENROUTER_API_KEY, capped at REVIEWS_DAILY_USD a day).
 const reviews = platforms.google ? reviewsFromEnv() : undefined
 const drafts = platforms.google ? draftsFromEnv() : undefined
+// Google Calendar: the job's principal (off without one, or with GOOGLE_CALENDAR=off).
+const calendar = platforms.gcal ? calendarFromEnv() : undefined
 
 await serveCore((core) => {
   const signedReadUrl =
@@ -81,6 +86,7 @@ await serveCore((core) => {
   if (platforms.google && reviews) {
     startReviews(reviewsJob(core, platforms.google, reviews, platforms.drafts))
   }
+  if (platforms.gcal && calendar) startCalendar(calendarJob(core, platforms.gcal, calendar))
   return {
     connectors: {
       social: socialConnector({

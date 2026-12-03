@@ -101,6 +101,7 @@ export function LookAgenda({
   onOpenStories,
   onStages,
   onLayers,
+  legend,
 }: LookProps) {
   const { brand, library, byId } = useBrand()
   const items = (d: Day) => itemsOf(d, byId, stages)
@@ -315,6 +316,7 @@ export function LookAgenda({
           shootDay={shootDay}
         />
       </LookBar>
+      {legend}
 
       {!whole && (
         <DayRail
