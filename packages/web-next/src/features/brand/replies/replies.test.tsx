@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { REVIEW_GUIDES } from '@/data/review-guides'
 import { BrandProvider } from '@/features/schedule/posts-store'
@@ -19,11 +19,8 @@ beforeEach(() => {
   resetVoiceVersions()
   resetGuides()
 })
-afterEach(() => window.history.replaceState(null, '', '/'))
-
-/** The Brand page in a look (`?look=`), on Casa Vostra, the demo's first brand. */
-function open(look: 'a' | 'b' | 'c') {
-  window.history.replaceState(null, '', `/brand?look=${look}`)
+/** The Brand page, on Casa Vostra, the demo's first brand. */
+function open() {
   render(
     <BrandProvider>
       <BrandPage />
@@ -36,14 +33,12 @@ function open(look: 'a' | 'b' | 'c') {
 const settle = () => act(async () => undefined)
 
 describe('Review replies on the Brand page', () => {
-  it('A: reads as the page, edits in place and saves a new version', async () => {
-    const s = open('a')
+  it('opens on the tone and contact, edits in place and saves a new version', async () => {
+    const s = open()
     expect(s.getByText('Contact')).toBeInTheDocument()
     expect(s.getByText('raffles@casavostra.sg')).toBeInTheDocument()
-    expect(s.getByText('Dining limit')).toBeInTheDocument()
-    // A placeholder reads in its own quiet tint.
-    expect(s.getAllByText('{Name}').length).toBeGreaterThan(0)
-    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+    expect(s.getByRole('button', { name: 'Dining limit' })).toBeInTheDocument()
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Default email' }), {
       target: { value: 'hello@casavostra.sg' },
     })
@@ -53,9 +48,9 @@ describe('Review replies on the Brand page', () => {
     expect(s.getByText('v2')).toBeInTheDocument()
   })
 
-  it('A: an edit opened before someone else saved is refused, and keeps its words', async () => {
-    const s = open('a')
-    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+  it('an edit opened before someone else saved is refused, and keeps its words', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     // Someone saves v2 meanwhile.
     await act(() => saveGuide('casa-vostra', REVIEW_GUIDES['casa-vostra']!, 1))
     fireEvent.change(s.getByRole('textbox', { name: 'Default email' }), {
@@ -68,9 +63,9 @@ describe('Review replies on the Brand page', () => {
     expect(await saveGuide('casa-vostra', REVIEW_GUIDES['casa-vostra']!, 1)).toBe(false)
   })
 
-  it('A: will not save an email that is not one', async () => {
-    const s = open('a')
-    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+  it('will not save an email that is not one', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Default email' }), {
       target: { value: 'not an email' },
     })
@@ -83,43 +78,45 @@ describe('Review replies on the Brand page', () => {
     expect(s.getByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 
-  it('B: a tab per sentiment, a row opens, and an edit of one template saves', async () => {
-    const s = open('b')
-    fireEvent.click(s.getByRole('tab', { name: /Negative/ }))
-    fireEvent.click(s.getByRole('button', { name: /Dining limit/ }))
+  it('the index picks a template, its placeholders marked, and an edit of it saves', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Dining limit' }))
+    // A placeholder reads in its own quiet tint.
+    expect(s.getAllByText('{Name}').length).toBeGreaterThan(0)
     fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
       target: { value: 'Seating time' },
     })
     fireEvent.click(s.getByRole('button', { name: 'Save' }))
     await settle()
-    expect(s.getByText('Seating time')).toBeInTheDocument()
-    expect(s.queryByText('Dining limit')).not.toBeInTheDocument()
+    expect(s.getByRole('button', { name: 'Seating time' })).toBeInTheDocument()
+    expect(s.queryByRole('button', { name: 'Dining limit' })).not.toBeInTheDocument()
   })
 
-  it('B: a template saved while the tone is open, then the tone saves too', async () => {
-    const s = open('b')
-    fireEvent.click(s.getByRole('button', { name: 'Edit tone and contact' }))
+  it('a template saved while the tone is open, then the tone saves too', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Tone' }), { target: { value: 'Warm.' } })
-    fireEvent.click(s.getByRole('button', { name: /^Food/ }))
-    fireEvent.click(s.getAllByRole('button', { name: 'Edit' }).at(-1)!)
+    fireEvent.click(s.getByRole('button', { name: 'Food quality' }))
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     fireEvent.change(s.getByRole('textbox', { name: 'Template name' }), {
       target: { value: 'The food' },
     })
-    fireEvent.click(s.getAllByRole('button', { name: 'Save' }).at(-1)!)
+    fireEvent.click(s.getByRole('button', { name: 'Save' }))
     await settle()
-    expect(s.getByText('The food')).toBeInTheDocument()
-    // The tone is still open with its words, and saves on top of the template.
+    expect(s.getByRole('button', { name: 'The food' })).toBeInTheDocument()
+    // The tone waits under its item, with its words, and saves on top of the template.
+    fireEvent.click(s.getByRole('button', { name: 'Tone and contact' }))
     expect(s.getByRole('textbox', { name: 'Tone' })).toHaveValue('Warm.')
     fireEvent.click(s.getByRole('button', { name: 'Save' }))
     await settle()
     expect(s.getByText('Warm.')).toBeInTheDocument()
-    expect(s.getByText('The food')).toBeInTheDocument()
+    expect(s.getByRole('button', { name: 'The food' })).toBeInTheDocument()
     expect(s.getByText('v3')).toBeInTheDocument()
   })
 
-  it('C: the index picks a template, and a new one joins its sentiment', async () => {
-    const s = open('c')
+  it('a new template joins its sentiment in the index', async () => {
+    const s = open()
     fireEvent.click(s.getByRole('button', { name: 'Food quality' }))
     expect(s.getByText(/We take great care of the quality of food/)).toBeInTheDocument()
     fireEvent.click(s.getByRole('button', { name: '+ New template' }))
@@ -153,8 +150,10 @@ describe('the guide’s rules on the page', () => {
   })
 
   it('a no-words rule takes its own hint along, and leaves the team’s own words', () => {
-    const s = open('a')
-    fireEvent.click(s.getByRole('button', { name: 'Edit review replies' }))
+    const s = open()
+    // The first "Rating without review" is the positive one, for 4–5 stars.
+    fireEvent.click(s.getAllByRole('button', { name: 'Rating without review' })[0]!)
+    fireEvent.click(s.getByRole('button', { name: 'Edit' }))
     const hints = () =>
       (s.getAllByRole('textbox', { name: 'Applies when' }) as HTMLInputElement[]).map(
         (f) => f.value,

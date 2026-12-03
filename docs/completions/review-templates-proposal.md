@@ -44,7 +44,8 @@ A brand with no guide (Firebird, Willow) drafts from its Brand Kit voice, as tod
 ## The edit screen
 
 "Review replies" is a new part of the Brand page, after Voice. It is a new layout, so three looks
-go up behind `?look=a|b|c` for the owner to pick:
+went up behind `?look=a|b|c` for the owner to pick. **The owner picked C**; A, B and `?look=` are
+gone (`review-templates-phases-1-to-2.md`).
 
 - **A, the page.** The guide reads as a document, as the rest of the Brand page; Edit turns the
   whole section into fields in place.

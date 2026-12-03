@@ -10,9 +10,11 @@ import {
   draftOf,
   filtered,
   googleAgo,
+  inVoice,
   ordered,
   replyOf,
   statusOf,
+  templateOf,
   type Work,
 } from './model'
 
@@ -151,4 +153,23 @@ describe('googleAgo', () => {
     [40 * 1440, 'a month ago'],
     [400 * 1440, 'a year ago'],
   ])('%i minutes is "%s"', (m, said) => expect(googleAgo(m)).toBe(said))
+})
+
+describe('what each draft used', () => {
+  // One brand, two drafts: the first from a template, the second in the voice.
+  const r = review({ status: 'drafted', drafts: ['one', 'two'], templates: ['Food', null] })
+  const at = (draft: string, editing = false) => ({ turn: 0, draft, editing, shown: true })
+
+  it('names the template of the draft on screen, and no other', () => {
+    expect(templateOf(r)).toBe('Food')
+    expect(inVoice(r)).toBe(false)
+    expect(templateOf(r, at('two'))).toBeNull()
+    expect(inVoice(r, at('two'))).toBe(true)
+  })
+
+  it('names nothing for the team’s own words or an edit', () => {
+    expect(templateOf(r, at('mine'))).toBeNull()
+    expect(inVoice(r, at('mine'))).toBe(false)
+    expect(inVoice(r, at('two', true))).toBe(false)
+  })
 })

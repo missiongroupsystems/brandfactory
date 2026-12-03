@@ -15,7 +15,7 @@
  * name, never a token or anything else. The log holds counts only.
  *
  * A brand with a guide for review replies (`kit.review_guide_save`,
- * docs/executing/review-templates-plan.md) gets drafts from its own templates instead: the model
+ * docs/completions/review-templates-plan.md) gets drafts from its own templates instead: the model
  * picks the closest template and fills only its placeholders from the review, with the one
  * contact email the guide gives for the review's location. A rating with no words takes the
  * guide's "no written feedback" template with the name and the email filled, and asks no model

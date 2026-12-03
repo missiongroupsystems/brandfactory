@@ -15,6 +15,7 @@ import { remote, report } from '@/lib/remote'
 import {
   draftOf,
   googleAgo,
+  inVoice,
   repliedMinutes,
   replyOf,
   statusOf,
@@ -262,8 +263,8 @@ const ROWS = 4
 
 export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
-  // A brand with templates gets drafts from them; one with none, in its voice. The demo's own
-  // drafts say which they are.
+  // The next draft: a brand with templates gets it from them; one with none, in its voice. The
+  // demo's own drafts say which they are. The draft on screen says what it used itself.
   const hasGuide = (useGuide(brand.id).guide?.cases.length ?? 0) > 0
   const guided = remote ? hasGuide : (r.templates ?? []).some(Boolean)
   const from = guided
@@ -391,7 +392,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               </button>
             )}
             {status ||
-              (ai && !(failed && !sending) && !guided && (
+              (ai && !(failed && !sending) && inVoice(r, w) && (
                 <span className="truncate px-2 text-[12px] text-ink-4 max-sm:hidden">
                   In {brand.name}’s voice
                 </span>

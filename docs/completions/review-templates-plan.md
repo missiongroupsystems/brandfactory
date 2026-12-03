@@ -39,10 +39,18 @@ migration `0037_review_guides.sql` (additive). No real OpenRouter call: every te
 
 ## Phase 2: after the owner's pick
 
-1. Keep the look the owner picks; delete the others and the `?look=` flag.
-2. Release pack 1.31.0 and deploy; check on production that the seed loaded Petra, Casa Vostra,
+The owner picked **C**, the index.
+
+1. Keep look C as the only layout; delete A, B, the `?look=` flag and their tests.
+2. Label each draft by what the draft itself used: the template it followed, or "In … voice" for
+   a draft that followed none, whatever the brand has now.
+3. Move this plan and the proposal to `docs/completions/` beside the completion document
+   (`review-templates-phases-1-to-2.md`).
+
+## After the merge
+
+1. Release pack 1.31.0 and deploy; check on production that the seed loaded Petra, Casa Vostra,
    Chin Mee Chin and Temper. Casa Vostra's outlet email is found by the outlet's name in its
    linked location's name: check that name, or add a default email on the Brand page. A picker
    that ties an outlet to a location id (`emails[].location`, which the drafter reads first) is
    not built yet.
-3. Move this plan and the proposal to `docs/completions/` beside the completion document.

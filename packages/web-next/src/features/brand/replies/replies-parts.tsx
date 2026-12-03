@@ -9,38 +9,16 @@ import { EYEBROW } from '../kit-parts'
 import { emailOk, MAX_TEMPLATE, SENTIMENTS, whenOf } from './guide-store'
 
 /**
- * The pieces the three looks of "Review replies" share: a template's words with its placeholders
- * marked, the fields, and the reading of a guide at rest.
+ * The pieces of "Review replies": a template's words with its placeholders marked, the fields,
+ * and the reading of a guide at rest.
  */
-
-// ── The look ─────────────────────────────────────────────────────────────────────────────────
-
-export type Look = 'a' | 'b' | 'c'
-export const DEFAULT_LOOK: Look = 'a'
-
-function lookOf(search: string): Look {
-  const v = new URLSearchParams(search).get('look')
-  return v === 'a' || v === 'b' || v === 'c' ? v : DEFAULT_LOOK
-}
-
-/** The look the address asks for (`?look=a|b|c`). Read in the browser: the page needs no Suspense. */
-export function useLook(): Look {
-  return React.useSyncExternalStore(
-    (l) => {
-      window.addEventListener('popstate', l)
-      return () => window.removeEventListener('popstate', l)
-    },
-    () => lookOf(window.location.search),
-    () => DEFAULT_LOOK,
-  )
-}
 
 // ── Reading ──────────────────────────────────────────────────────────────────────────────────
 
 const PLACEHOLDER = /(\[[^[\]\n]{1,120}\]|\{[^{}\n]{1,60}\})/g
 
 /** A template's words; each placeholder ("[dish names]", "{Name}") in a quiet tint. */
-export function TemplateText({ text, className = '' }: { text: string; className?: string }) {
+function TemplateText({ text, className = '' }: { text: string; className?: string }) {
   const parts = text.split(PLACEHOLDER)
   return (
     <p className={`whitespace-pre-line text-[15px] leading-[1.6] text-ink-2 ${className}`}>
@@ -100,8 +78,6 @@ export function ContactsView({ guide }: { guide: ReviewGuide }) {
     </dl>
   )
 }
-
-export const sentimentLabel = (s: Sentiment) => SENTIMENTS.find((x) => x.value === s)!.label
 
 /** The templates of each sentiment, in the guide's order; a sentiment with none is left out. */
 export function bySentiment(cases: ReplyCase[]) {
@@ -192,7 +168,7 @@ export function Area({
 }
 
 /** A small round × that removes one row. */
-export function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -221,18 +197,25 @@ export function PairsFields({
   return (
     <div className="flex flex-col gap-2">
       {pairs.map((p, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <Field
+        <div key={i} className="flex items-center gap-2 max-sm:mb-2 max-sm:flex-wrap">
+          {/* Each grows to its words: a pair is often a short phrase, sometimes a sentence. */}
+          <Area
             label={`Adopt ${i + 1}`}
             value={p.adopt}
+            rows={1}
+            maxLength={200}
             placeholder="Adopt"
             onChange={(v) => at(i, { adopt: v })}
+            className="min-w-0 flex-1 self-stretch max-sm:flex-none"
           />
-          <Field
+          <Area
             label={`Avoid ${i + 1}`}
             value={p.avoid}
+            rows={1}
+            maxLength={200}
             placeholder="Avoid"
             onChange={(v) => at(i, { avoid: v })}
+            className="min-w-0 flex-1 self-stretch"
           />
           <RemoveButton
             label={`Remove pair ${i + 1}`}
@@ -265,8 +248,10 @@ export function EmailsFields({
     onChange({ emails: emails.map((e, j) => (j === i ? { ...e, ...next } : e)) })
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="w-[34%] shrink-0 px-3.5 text-[14px] text-ink-3">Default</span>
+      <div className="flex items-center gap-2 max-sm:mb-2 max-sm:flex-wrap">
+        <span className="w-[34%] shrink-0 px-3.5 max-sm:w-full max-sm:px-0 text-[14px] text-ink-3">
+          Default
+        </span>
         <Field
           label="Default email"
           value={email}
@@ -277,14 +262,14 @@ export function EmailsFields({
         <span className="size-8 shrink-0" />
       </div>
       {emails.map((e, i) => (
-        <div key={i} className="flex items-center gap-2">
+        <div key={i} className="flex items-center gap-2 max-sm:mb-2 max-sm:flex-wrap">
           <Field
             label={`Outlet ${i + 1}`}
             value={e.label}
             placeholder="Outlet"
             maxLength={80}
             onChange={(v) => at(i, { label: v })}
-            className="w-[34%] shrink-0"
+            className="w-[34%] shrink-0 max-sm:w-full"
           />
           <Field
             label={`Outlet ${i + 1} email`}
