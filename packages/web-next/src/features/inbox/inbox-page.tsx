@@ -327,6 +327,7 @@ export function Thread({
           <button
             type="button"
             onClick={onHide}
+            disabled={sent}
             className="bb-press h-8 shrink-0 rounded-full bg-surface px-3 text-[13px] text-ink-2 hover:bg-tile hover:text-ink"
           >
             Hide
@@ -382,6 +383,7 @@ export function Thread({
                   aria-pressed={on}
                   title={`Written in ${brand.name}’s voice: ${voice}`}
                   onClick={() => pick(i)}
+                  disabled={sent}
                   className={`bb-press h-8 rounded-full px-3 text-[13px] transition-colors ${on ? 'bg-page text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
                 >
                   {r.direction}

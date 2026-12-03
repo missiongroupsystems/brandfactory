@@ -212,8 +212,8 @@ describe('the inbox', () => {
     act(() => {
       vi.advanceTimersByTime(1500)
     })
-    // The next in the list opens.
-    expect(screen.getByRole('article', { name: /Jonathan Koh/ })).toBeTruthy()
+    // The next complaint opens: the complaints lead the list.
+    expect(screen.getByRole('article', { name: /Aisha Rahman/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Rachel Tan/ })).toBeNull()
     // Seven messages left, and Casa Vostra's five reviews to reply to, in the one badge.
     expect(screen.getByRole('tab', { name: /DMs/ })).toHaveTextContent('DMs7')

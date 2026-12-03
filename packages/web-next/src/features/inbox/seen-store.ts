@@ -26,6 +26,8 @@ type Seen = Readonly<Record<string, ReadonlySet<string>>>
 const KEY = 'brandbase.inbox-seen'
 const EMPTY: Seen = {}
 const NONE: ReadonlySet<string> = new Set()
+/** The last load of the marks failed: a save waits for a load that works. */
+let failed = false
 let seen: Seen = EMPTY
 let started = false
 /**
@@ -76,7 +78,14 @@ function current(): Seen {
  */
 export async function loadSeen() {
   const since = clock
-  const got = await request<{ brands: Record<string, string[]> }>('GET', '/inbox/seen')
+  let got: { brands: Record<string, string[]> }
+  try {
+    got = await request<{ brands: Record<string, string[]> }>('GET', '/inbox/seen')
+  } catch (err) {
+    failed = true
+    throw err
+  }
+  failed = false
   const next: Record<string, ReadonlySet<string>> = { ...fromLists(got.brands) }
   for (const [b, mine] of Object.entries(seen)) {
     if ((saving[b] ?? 0) > 0 || (markedAt[b] ?? 0) > since) next[b] = mine
@@ -120,6 +129,13 @@ export function unread(brandIds: string[], work: Work, marks: Seen): number {
   return n
 }
 
+const isReady = () => ready
+
+/** False on the core until the person's marks first load: no unread dots flash meanwhile. */
+export function useSeenReady(): boolean {
+  return React.useSyncExternalStore(subscribe, isReady, () => !remote)
+}
+
 /** The red badge's number, for the brands on screen. */
 export function useUnread(brandIds: string[]): number {
   useInboxState()
@@ -138,6 +154,14 @@ export const badge = (n: number) => (n > 99 ? '99+' : String(n))
  * first); anything open past that stays unread. A save that fails loads the stored marks again.
  */
 export function markAllRead(brandIds: string[], work: Work) {
+  // The stored marks did not load: a save now would drop the ones this page cannot see yet.
+  if (remote && failed) {
+    loadSeen().then(
+      () => markAllRead(brandIds, work),
+      (err: unknown) => console.error('inbox seen', err),
+    )
+    return
+  }
   const marks = current()
   const next: Record<string, ReadonlySet<string>> = { ...marks }
   for (const b of brandIds) {
@@ -179,6 +203,7 @@ export function markAllRead(brandIds: string[], work: Work) {
 export function resetSeen() {
   started = true
   clock = 0
+  failed = false
   ready = !remote
   for (const b of Object.keys(markedAt)) delete markedAt[b]
   for (const b of Object.keys(saving)) delete saving[b]

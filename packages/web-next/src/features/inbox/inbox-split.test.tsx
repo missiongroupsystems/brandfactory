@@ -199,6 +199,17 @@ describe('a DM', () => {
     expect(inboxLink()).toHaveAccessibleName('Inbox, 12 unread')
   })
 
+  it('puts the complaints first, each marked as one', () => {
+    page('messages')
+    const names = rows().map((r) => r.textContent ?? '')
+    // Rachel (25 minutes) and Aisha (2 hours) complained: both lead, then the newest.
+    expect(names[0]).toMatch(/Rachel Tan/)
+    expect(names[1]).toMatch(/Aisha Rahman/)
+    expect(names[2]).toMatch(/Jonathan Koh/)
+    expect(within(rows()[1]!).getByLabelText('Complaint')).toBeInTheDocument()
+    expect(within(rows()[2]!).queryByLabelText(/Complaint/)).toBeNull()
+  })
+
   it('lands at once when the person opens another message mid-flow', () => {
     page('messages')
     fireEvent.change(screen.getByRole('textbox', { name: /Reply to Rachel Tan/ }), {
@@ -212,6 +223,30 @@ describe('a DM', () => {
     // No step of the old sequence fires later and moves the person away.
     wait(FLOW)
     expect(screen.getByRole('article')).toHaveTextContent(/Jonathan Koh/)
+  })
+
+  it('locks the reply directions while the sent reply shows', () => {
+    page('messages')
+    fireEvent.change(screen.getByRole('textbox', { name: /Reply to Rachel Tan/ }), {
+      target: { value: 'Sorry, Rachel.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    for (const b of within(screen.getByRole('group', { name: 'Reply' })).getAllByRole('button')) {
+      expect(b).toBeDisabled()
+    }
+  })
+
+  it('sends the reply at once when the tab is closed mid-flow', () => {
+    page('messages')
+    fireEvent.change(screen.getByRole('textbox', { name: /Reply to Rachel Tan/ }), {
+      target: { value: 'Sorry, Rachel.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    expect(list().queryByText('Rachel Tan')).toBeNull()
+    expect(inboxLink()).toHaveAccessibleName('Inbox, 12 unread')
   })
 
   it('with reduced motion, shows the check, then changes at once', () => {

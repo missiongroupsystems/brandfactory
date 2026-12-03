@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
   get: null as Promise<unknown> | null,
   refusePut: false,
   put: null as Promise<unknown> | null,
+  failGet: false,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
@@ -29,6 +30,10 @@ vi.mock('@/lib/remote', async (original) => ({
   },
   request: (method: string, path: string, body?: unknown) => {
     calls.push({ method, path, body })
+    if (path === '/inbox/seen' && server.failGet) {
+      server.failGet = false
+      return Promise.reject(new Error('down'))
+    }
     if (path === '/inbox/seen' && server.get) {
       const held = server.get
       server.get = null
@@ -144,6 +149,30 @@ describe('the read marks on the core', () => {
     server.refusePut = false
     // The server kept one mark: one message counts again.
     expect(inbox()).toHaveAccessibleName('Inbox, 1 unread')
+  })
+
+  it('reads the stored marks again before a save, when they failed to load', async () => {
+    resetSeen()
+    mount()
+    server.failGet = true
+    await act(async () => {
+      await loadSeen().catch(() => undefined)
+    })
+    load(['cv-soggy-pizza'])
+    // The server holds a mark of a review the page has not read yet: the save must keep it.
+    server.get = Promise.resolve({ brands: { 'casa-vostra': ['r:g1'] } })
+    calls.length = 0
+    await act(async () => {
+      markAllRead(['casa-vostra'], {})
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([
+      {
+        method: 'PUT',
+        path: '/brands/casa-vostra/inbox/seen',
+        body: { items: ['m:cv-soggy-pizza', 'r:g1'] },
+      },
+    ])
   })
 
   it('keeps a Mark all as read whose save is still under way when the marks load again', async () => {

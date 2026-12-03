@@ -34,7 +34,7 @@ import type { InboxView } from './inbox-view'
 import { ago, queue } from './model'
 import { PageHead } from './page-head'
 import { calm, CONFIRM_MS, EASE, HeightTween, HOLD_MS, OUT_MS } from './motion'
-import { useSeen } from './seen-store'
+import { useSeen, useSeenReady } from './seen-store'
 
 /** One thing in the Inbox's list: a message to reply to, or a Google review. */
 type Item =
@@ -52,6 +52,9 @@ const SOURCES: ReadonlyArray<{ value: Filter; label: string }> = [
 ]
 
 const fits = (m: InboxMessage, f: Filter) => f === 'all' || m.platform === f
+
+/** 0 for a complaint, 1 for the rest: a complaint leads the DMs. */
+const complaint = (it: { m: InboxMessage }) => (it.m.tone === 'complaint' ? 0 : 1)
 
 /** 25 → "25m", 130 → "2h", 3 days → "3d", then weeks, months and years. */
 function short(minutes: number): string {
@@ -93,6 +96,7 @@ export function Combined({
   const src = useReviewsSource(all, brand, brands)
   const { work } = src
   const marks = useSeen()
+  const ready = useSeenReady()
   const [filter, setFilter] = React.useState<Filter>(view === 'reviews' ? 'reviews' : 'all')
   const [show, setShow] = React.useState<Show>('to-reply')
   const [rating, setRating] = React.useState<Rating>('all')
@@ -119,8 +123,14 @@ export function Combined({
     setLeaving(new Set())
     s.act()
   }, [])
-  // Leaving the page mid-sequence still sends the reply.
-  React.useEffect(() => stop, [stop])
+  // Leaving the page mid-sequence still sends the reply, as does a tab closed or put away.
+  React.useEffect(() => {
+    window.addEventListener('pagehide', stop)
+    return () => {
+      window.removeEventListener('pagehide', stop)
+      stop()
+    }
+  }, [stop])
   const pick = (key: string | null) => {
     if (seq.current && seq.current.key !== key) stop()
     setSelected(key)
@@ -175,7 +185,10 @@ export function Combined({
 
   const list: Item[] = onReviews
     ? ordered(filtered(reviews, work, show, rating, keep), work, keep).map(asItem)
-    : messages.filter((it) => fits(it.m, filter)).sort((a, b) => a.minutes - b.minutes)
+    : messages
+        .filter((it) => fits(it.m, filter))
+        // As each brand's own queue: the complaints first, then the newest, across the brands.
+        .sort((a, b) => complaint(a) - complaint(b) || a.minutes - b.minutes)
   const staying = list.filter((it) => !leaving.has(it.key))
   const current = staying.find((it) => it.key === selected) ?? (phone ? null : (staying[0] ?? null))
   // The item a desktop opens by itself stays open when a new one arrives above it.
@@ -184,6 +197,8 @@ export function Combined({
   // One brand with no account connected: nothing can arrive, so "caught up" would be untrue.
   const links = useConnections(brand.id)
   const unlinked = !all && !(['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'connected')
+  // An account that needs signing in again is linked, but nothing comes through it meanwhile.
+  const lapsed = (['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'attention')
 
   /** The next phase after `ms`: one timer at a time, so no two steps race. */
   function after(ms: number, then: () => void) {
@@ -334,11 +349,13 @@ export function Combined({
             leaving={leaving.has(it.key)}
             sentTo={it.kind === 'message' ? inboxStateOf(it.brand.id).sentTo[it.m.id] : undefined}
             unread={
+              ready &&
               !(
                 marks[it.brand.id]?.has(
                   it.kind === 'message' ? `m:${it.m.id}` : `r:${it.r.googleId ?? it.r.id}`,
                 ) ?? false
-              ) && !(it.kind === 'review' && statusOf(it.r, work[it.r.id]) === 'posted')
+              ) &&
+              !(it.kind === 'review' && statusOf(it.r, work[it.r.id]) === 'posted')
             }
             onOpen={() => {
               if (seq.current && seq.current.key !== it.key) stop()
@@ -380,11 +397,13 @@ export function Combined({
             <ReviewTabs
               show={show}
               setShow={(s) => {
+                stop()
                 setShow(s)
                 setKeep(new Set())
               }}
               rating={rating}
               setRating={(r) => {
+                stop()
                 setRating(r)
                 setKeep(new Set())
               }}
@@ -420,7 +439,7 @@ export function Combined({
           href="/brand/connections"
           className="text-ink underline decoration-ink-5 underline-offset-4 hover:decoration-ink"
         >
-          Connect your accounts
+          {lapsed ? 'Reconnect your accounts' : 'Connect your accounts'}
         </Link>{' '}
         to see comments and DMs.
       </p>
@@ -747,7 +766,7 @@ function ItemRow({
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2">
               <span className="truncate text-[14px] font-medium">{name}</span>
-              {it.kind === 'message' && it.m.tone === 'complaint' && sentTo && (
+              {it.kind === 'message' && it.m.tone === 'complaint' && (
                 <ComplaintMark sentTo={sentTo} />
               )}
               {it.kind === 'review' && <Stars n={it.r.stars} size={10} />}
