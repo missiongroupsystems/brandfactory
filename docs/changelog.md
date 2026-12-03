@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.87.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2315 tests by count: 1975 pass, 340 skipped without a Postgres server.
 - **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
 - **2.84.0** — 2026-12-01 — `feat/event-time-picker`: the New event dialog's Time field is a pill that opens two short lists, Start and End, every quarter hour, inside the dialog, on the next hour, never on 00:00 (the owner's pick of three looks; the native select is gone). An end the person cleared stays cleared, and a start at 23:59 takes no end. No pack or server change. 2162 tests by count: 1849 pass, 313 skipped without a Postgres server.
 - **2.83.0** — 2026-12-01 — `feat/reviews`: a Reviews page (`/reviews`, in the nav after Inbox) on demo data: every brand's Google reviews with an AI draft in the brand's voice beside each, edited in place, Regenerate, Post reply and the posted reply as Google shows it. All brands from the header's switcher, each review led by its brand's coin and name, with a strip of each brand's rating and what it has left. A list and the open review beside it, as the Inbox (the owner's pick of three looks; A and C and the `?look=` flag are gone). The proposal holds the research for phase 2 (Google Business Profile API). No pack or server change. 2139 tests by count: 1826 pass, 313 skipped without a Postgres server.
@@ -171,6 +172,36 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.87.0 — 2026-12-03
+
+- **Why.** The owner: "All brands should be consistent throughout the website. You should be able
+  to see Ideas, Creators, Bubbles, etc. on All brands. For things like Feed, we need to handle it
+  in a premium and clean way instead of just silently switching." All brands was three flags (the
+  calendar's, Connections' since 2.82.1, Reviews' since 2.83.0), offered on three pages; Creators
+  had a second All brands menu of its own.
+- **The rule.** `features/all-brands/all-brands.ts`: one flag, in session storage
+  (`brandbase.all`), so per tab. A reload keeps it; a new tab and a shared link open on one brand;
+  sign-out clears it. The calendar's place follows it, so no calendar file changes. Picking a
+  brand anywhere ends it. Pages are many (Schedule, Ideas, Creators, Bubbles, Reviews,
+  Connections), one (Feed, Brand kit) or item (a post, an idea, a shoot; the Inbox, until the Inbox + Reviews work): on an item the
+  pill names the item's brand and All brands waits for Back. The 2.82.1 fix holds: the links to
+  Connections from one brand's post pick that brand first, and Connections opened from an item
+  page (a post, the Inbox) is that page's brand. The sign-in page ends All brands.
+- **Writes.** `posts-store.tsx`: each brand-bound write takes its brand, and `<BrandScope>` gives
+  a card its own brand's reads and writes. Plan it, a moodboard pick and a Bubbles card write to
+  their item's brand, never to the brand the header held last. A scope for a brand the account
+  does not have takes no write and shows no other brand. `RemoteSync` reloads every brand on an All brands page.
+- **Pages.** Ideas: every brand's ideas in one grid with a brand filter; New idea asks the brand
+  with logos; the moodboard takes picks from one brand at a time. Creators follows the switcher (its
+  own brand menu is gone); Import asks the company when there are several; an account of one brand
+  sees everyone. Bubbles tells the agent "all brands", and a question with moodboard posts names
+  their brand; each card shows its logo.
+- **Feed, Brand kit.** `<OneBrand>` asks which brand with a row per brand. Feed: logo, followers
+  and posts in 30 days, then the five latest posts. Brand kit: logo and line, the colour bar, the
+  first sentence of the voice. The owner picked this look (c) of three; tiles (a), one grid of
+  every brand's posts (b) and the `?look=` flag are gone.
+- **Docs.** `docs/completions/all-brands-everywhere-proposal.md`, `-plan.md` and `-phases-1-to-1.md`.
 
 ## 2.85.0 — 2026-12-01
 

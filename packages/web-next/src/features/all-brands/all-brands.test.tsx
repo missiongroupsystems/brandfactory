@@ -7,7 +7,7 @@ import { BrandProvider, BrandScope, useBrand } from '@/features/schedule/posts-s
 import { ALL_BRANDS_KEY, signOut } from '@/lib/remote'
 
 import { allBrands, restoreAllBrands, setAllBrands } from './all-brands'
-import { useAllBrandsRoutes } from './hooks'
+import { useAllBrandsRoutes } from './routes'
 import { pageKind } from './pages'
 
 const nav = vi.hoisted(() => ({ path: '/', push: vi.fn() }))

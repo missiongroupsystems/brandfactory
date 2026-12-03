@@ -1,6 +1,6 @@
 # All brands everywhere — plan
 
-Proposal: `docs/executing/all-brands-everywhere-proposal.md`. One phase.
+Proposal: `docs/completions/all-brands-everywhere-proposal.md`. One phase.
 
 ## Phase 1
 

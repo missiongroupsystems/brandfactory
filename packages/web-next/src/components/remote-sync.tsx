@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { allBrands } from '@/features/all-brands/all-brands'
-import { useAllBrandsRoutes } from '@/features/all-brands/hooks'
+import { useAllBrandsRoutes } from '@/features/all-brands/routes'
 import { pageKind } from '@/features/all-brands/pages'
 import { watchChanges } from '@/lib/live'
 import {
