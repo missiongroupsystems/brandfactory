@@ -14,7 +14,7 @@ import { usePhone } from '@/components/use-phone'
 import type { Brand } from '@/data/brands'
 import { type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
 import { useBrandKit } from '@/features/brand/brand-store'
-import { counts } from '@/features/reviews/model'
+import { filtered } from '@/features/reviews/model'
 import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
 import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
@@ -84,7 +84,7 @@ export function InboxPage({ view: initial = 'reviews' }: { view?: InboxView } = 
 
 /** What is left to reply to, said to a screen reader as it changes. */
 function ToReply({ scope }: { scope: string[] }) {
-  const n = useWaiting(scope) + counts(allReviews(scope), useWork()).toReply
+  const n = useWaiting(scope) + filtered(allReviews(scope), useWork(), 'to-reply', 'all').length
   return (
     <p className="sr-only" aria-live="polite">
       {n === 0 ? 'Nothing to reply to' : `${n} to reply to`}

@@ -11,6 +11,7 @@ import { resetInbox } from './inbox-store'
 // brand's state; requests are kept and answered at once.
 const hydrators = vi.hoisted(() => [] as Array<(brandId: string, state: Remote.BrandState) => void>)
 const requests = vi.hoisted(() => [] as string[])
+const server = vi.hoisted(() => ({ refuse: false }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
@@ -20,9 +21,14 @@ vi.mock('@/lib/remote', async (original) => ({
   },
   onAccount: () => () => undefined,
   push: (_brandId: string, send: () => Promise<unknown>) => void send(),
-  sent: (_brandId: string, send: () => Promise<unknown>) => send().then(() => null),
+  sent: (_brandId: string, send: () => Promise<unknown>) =>
+    send().then(
+      () => null,
+      () => 'Refused',
+    ),
   request: async (method: string, path: string) => {
     requests.push(`${method} ${path}`)
+    if (server.refuse) throw new Error('Refused')
     return {}
   },
 }))
@@ -70,6 +76,7 @@ const load = () =>
 beforeEach(() => {
   act(() => resetInbox())
   requests.length = 0
+  server.refuse = false
 })
 
 describe('comments and DMs from Instagram and Facebook on the core', () => {
@@ -129,6 +136,24 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
       () => expect(screen.queryByRole('button', { name: /Do you do takeaway/ })).toBeNull(),
       { timeout: 3000 },
     )
+  })
+
+  it('ends the "Sent" and keeps the message when the server refuses the reply', async () => {
+    server.refuse = true
+    render(
+      <BrandProvider>
+        <InboxPage view="messages" />
+      </BrandProvider>,
+    )
+    load()
+    fireEvent.click(screen.getByRole('button', { name: /Do you do takeaway/ }))
+    fireEvent.change(await screen.findByPlaceholderText('Write a reply'), {
+      target: { value: 'Yes, from 6pm.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(screen.queryByText(/Sent on Instagram/)).toBeNull())
+    await new Promise((r) => setTimeout(r, 1600))
+    expect(screen.getByRole('button', { name: /Do you do takeaway/ })).toBeInTheDocument()
   })
 
   it('hides a comment on the platform', async () => {

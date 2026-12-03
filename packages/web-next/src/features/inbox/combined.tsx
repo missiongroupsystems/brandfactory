@@ -153,6 +153,8 @@ export function Combined({
   // The address names the view (the nav's Inbox, or a link from `/reviews`): follow it. A source
   // chip the person picked stays picked.
   const [lastView, setLastView] = React.useState(view)
+  // A new view from the address ends a reply under way, as every other change of the list does.
+  React.useEffect(() => stop(), [view, stop])
   if (view !== lastView) {
     setLastView(view)
     const next = view === 'reviews' ? 'reviews' : filter === 'reviews' ? 'all' : filter
@@ -314,7 +316,19 @@ export function Combined({
         sentTo={inboxStateOf(b.id).sentTo[m.id]}
         named={all}
         sent={motion?.key === it.key && !motion.hide}
-        onSend={(text) => finish(it.key, replyNow(b.id as BrandId, m.id, text))}
+        onSend={(text) =>
+          finish(
+            it.key,
+            // Refused while "Sent" shows: the motion ends and the message stays open.
+            replyNow(b.id as BrandId, m.id, text, () => {
+              if (seq.current?.key !== it.key) return
+              window.clearTimeout(seq.current.timer)
+              seq.current = null
+              setMotion(null)
+              setLeaving(new Set())
+            }),
+          )
+        }
         onHide={
           canHide(b.id as BrandId, m)
             ? () => leave(it.key, () => hideComment(b.id as BrandId, m.id))
@@ -501,13 +515,13 @@ export function Combined({
             ))
           : shown_ &&
             (shown_.kind === 'message' ? (
-              <div className="[contain:size]">
+              <div className="[contain:size] max-md:hidden">
                 <div className="sticky top-[calc(var(--header)+24px)] flex h-full max-h-[max(440px,calc(100svh-280px))] min-h-[440px] flex-col rounded-[20px] border border-line bg-page">
                   <div className="relative flex min-h-0 flex-1 flex-col">{layers(true)}</div>
                 </div>
               </div>
             ) : (
-              <div className="[contain:size]">
+              <div className="[contain:size] max-md:hidden">
                 <div className="sticky top-[calc(var(--header)+24px)] flex flex-col rounded-[20px] border border-line bg-page p-7 max-lg:p-5">
                   <HeightTween active={motion !== null}>
                     <div className="relative">{layers(false)}</div>
@@ -792,7 +806,12 @@ function ItemRow({
                   </span>
                 )}
                 {short(it.minutes)}
-                {unread && <span aria-label="Unread" className="size-1.5 rounded-full bg-ink" />}
+                {unread && (
+                  <>
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-ink" />
+                    <span className="sr-only">Unread</span>
+                  </>
+                )}
               </span>
             </span>
             <span className="truncate text-[13px] text-ink-3">

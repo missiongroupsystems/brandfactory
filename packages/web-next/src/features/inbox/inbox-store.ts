@@ -175,7 +175,12 @@ const isMeta = (brandId: BrandId, id: string) => (real[brandId] ?? []).some((m) 
  * message leaves the inbox when the returned function runs, at the end of the reply's motion;
  * a reply the server refused by then stays, as the reload shows it.
  */
-export function replyNow(brandId: BrandId, id: string, text: string): () => void {
+export function replyNow(
+  brandId: BrandId,
+  id: string,
+  text: string,
+  onRefused?: () => void,
+): () => void {
   let refused = false
   const key = `${brandId}:${id}`
   replying.add(key)
@@ -184,6 +189,10 @@ export function replyNow(brandId: BrandId, id: string, text: string): () => void
     request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }),
   ).then((words) => {
     refused = words !== null
+    if (refused) {
+      replying.delete(key)
+      onRefused?.()
+    }
   })
   return () => {
     replying.delete(key)
