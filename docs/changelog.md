@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.90.1** — 2026-12-03 — `fix/pasted-link`: a link pasted onto the moodboard (Ideas, Shared) made an empty grey card with "instagram.com" under it and no way to open the post. The paste never read the post: it kept the site's name and no picture, and dropped the link. Now the card keeps the post's own address and opens it, names the account when the address does, and says "No preview from Instagram" (or TikTok) in a short tile; text that is no Instagram or TikTok link stays in the field with a one-line reason (pack 1.36.0, no migration: `pasted.add` takes `link`). A picture needs Meta's oEmbed approval. 2491 tests by count: 2133 pass, 358 skipped without a Postgres server.
+- **2.90.1** — 2026-12-03 — `fix/pasted-link`: a link pasted onto the moodboard (Ideas, Shared) made an empty grey card with "instagram.com" under it and no way to open the post. The paste never read the post: it kept the site's name and no picture, and dropped the link. Now the card keeps the post's own address and opens it, names the account when the address does, and says "No preview from Instagram" (or TikTok) in a short tile; text that is no Instagram or TikTok link stays in the field with a one-line reason (pack 1.36.0, no migration: `pasted.add` takes `link`). A picture needs Meta's oEmbed approval. 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.87.0** — 2026-12-02 — `feat/google-calendar`: Google Calendar into the calendar (pack 1.32.0, migration `0038_google_calendar.sql`, additive). Each brand links a Google account for its calendar by its own sign-in (`calendar.readonly`; one brand, or every brand from All brands) and picks up to ten calendars; a server job reads their events every 15 minutes, one way, with a sync token, a full read on Google's 410 and once a day, and backoff. Each real event shows once: our own feed's copies are skipped, and a Google copy of a Mission event (by its id, or by its title and start) shows as the Mission event with "Also in Google Calendar" in its new detail. Each source's event is a white chip led by its mark (Mission's M, the brand's logo, Google's G), the owner's pick, with a legend and the source on hover; All brands draws events the same way, and a week's height follows what it holds (at least 180 px), on one brand and on All brands. No real Google call. 2389 tests by count: 2039 pass, 350 skipped without a Postgres server.
 - **2.86.0** — 2026-12-02 — `feat/review-templates`: the AI drafts of Google review replies follow each brand's own reply templates, from the client's doc "Brand Autoreply Templates - Google Reviews" (pack 1.31.0, migration `0037_review_guides.sql`, additive, with a seed). A guide per brand on the Brand Kit, versioned as the voice: the tone, ways to adopt and to avoid, a default email and one per outlet, and templates by sentiment. The model picks the closest template and fills only its placeholders from the review; the email is the outlet's, from the guide only; a rating with no words takes its template with the name and the email, with no model call. Each draft names its template beside "Draft ready". The Brand Kit's "Review replies" is an index of the templates beside the one picked (the owner's pick of three looks; A, B and `?look=` are gone). 2347 tests by count: 2000 pass, 347 skipped without a Postgres server.
@@ -192,17 +192,26 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **The card.** A pasted link keeps the post's own address and opens it on a tap ("Open on
   Instagram" or "Open on TikTok" on hover), as a captured post does. The account is the `@name`
   in the address when it has one (`instagram.com/<name>/p/…`, `tiktok.com/@<name>/…`), else
-  "Instagram" or "TikTok". With no picture the tile is short and says "No preview from Instagram"
-  (or TikTok). A `/p/` post seeds a carousel idea; the rest seed a reel.
-- **The field.** Text that is not a link to Instagram or TikTok makes no card. It stays in the
-  field, with "Paste a link to an Instagram or TikTok post." under it.
-- **Pack 1.36.0, no migration** (1.35.0 is Inbox, #67; this PR merges after it). `pasted.add` takes an optional `link` (an `https` address on
-  `instagram.com` or `tiktok.com`) and keeps it in the reference, which `brand.state` already
-  returns whole. Links pasted before this change have no address: they get the short "No preview" tile, and a tap picks them.
+  "Instagram" or "TikTok"; the name is decoded and must be a valid account name. With no picture
+  the tile is short and says "No preview from Instagram" (or TikTok). A story seeds a story idea;
+  the rest seed a reel, as before (no format means "a post of any kind").
+- **The link it keeps.** The share trackers go (`igsh`, `igshid`, `utm_*`, TikTok's `_t`, `_r`,
+  `is_from_webapp` and `sender_device`), and so does the `#` part.
+- **The field.** Only a link to one post makes a card: on Instagram `/p/`, `/reel/`, `/reels/` or
+  `/tv/` (also after the account's name) or `/stories/<name>/<id>`; on TikTok `/@<name>/video/…`,
+  `/@<name>/photo/…` or a short link. A profile, the login page, explore, highlights,
+  `instagr.am`, and a link with a user name, a password or a port make no card, as the core
+  refuses them. The text stays in the field, with "Paste a link to an Instagram or TikTok post."
+  under it. The rules are in `features/ideate/post-link.ts`.
+- **Pack 1.36.0, no migration** (1.35.0 is Inbox, #67; this PR merges after it). `pasted.add`
+  takes an optional `link` (an `https` address on `instagram.com` or `tiktok.com`) and keeps it in
+  the reference, which `brand.state` already returns whole. Links pasted before this change have
+  no address: they get the short "No preview" tile, and a tap picks them.
 - Tests: two moodboard tests in `ideate-page.test.tsx` (the Instagram and TikTok card; the refused
-  text) and the pack case "keeps a pasted link's own address, and refuses one off Instagram and
+  text), five in `post-link.test.ts` (a post and its account; a user name, password or port; a
+  page that is no post; a decoded name; the trackers) and the pack case "keeps a pasted link's own address, and refuses one off Instagram and
   TikTok" fail without the fix; `ideas-store-remote.test.ts` checks that the paste sends the link.
-- **Gate.** 2491 tests by count: 2133 pass, 358 skipped without a Postgres server.
+- **Gate.** 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 
 ## 2.89.0 — 2026-12-03
 

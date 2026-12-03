@@ -60,6 +60,7 @@ import {
   type MoodSource,
 } from './ideas-store'
 import { IDEAS_HREF } from './idea-page'
+import { readPostLink } from './post-link'
 import { FanArt } from './fan-art'
 import {
   knownSetup,
@@ -1808,47 +1809,6 @@ function Masonry({
       ))}
     </div>
   )
-}
-
-/** The paths of a post on Instagram that are not an account's name. */
-const IG_KINDS = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore'])
-
-/**
- * A pasted link to a post on Instagram or TikTok: its own address, its platform, and the account
- * when the address names it. Anything else is null.
- */
-function readPostLink(
-  raw: string,
-): { link: string; platform: 'ig' | 'tt'; account: string; format: 'reel' | 'carousel' } | null {
-  let url: URL
-  try {
-    url = new URL(raw.includes('://') ? raw : `https://${raw}`)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
-  const host = url.hostname.toLowerCase()
-  // The site or one name before it (www., m., vm.), as the core takes it.
-  const on = (site: 'instagram' | 'tiktok') =>
-    new RegExp(`^([a-z0-9-]+\\.)?${site}\\.com$`).test(host)
-  const parts = url.pathname.split('/').filter(Boolean)
-  if (parts.length === 0) return null
-  url.protocol = 'https:'
-  if (on('instagram')) {
-    const kind = parts.findIndex((p) => IG_KINDS.has(p))
-    const name = kind === 0 ? (parts[0] === 'stories' ? parts[1] : undefined) : parts[0]
-    return {
-      link: url.href,
-      platform: 'ig',
-      account: name ? `@${name}` : 'Instagram',
-      format: parts[kind] === 'p' ? 'carousel' : 'reel',
-    }
-  }
-  if (on('tiktok')) {
-    const name = parts.find((p) => p.startsWith('@') && p.length > 1)
-    return { link: url.href, platform: 'tt', account: name ?? 'TikTok', format: 'reel' }
-  }
-  return null
 }
 
 function PasteLink({ onPaste }: { onPaste: (r: Reference) => void }) {

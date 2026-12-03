@@ -86,18 +86,17 @@ describe('the moodboard', () => {
     })
     fireEvent.click(screen.getByRole('tab', { name: /Shared/ }))
     const field = screen.getByRole('textbox', { name: 'Paste an Instagram or TikTok link' })
-    for (const [url, open, account] of [
-      [
-        'https://www.instagram.com/firebird.sg/p/DQx1abcDEF2/?igsh=x',
-        'Open on Instagram',
-        '@firebird.sg',
-      ],
-      ['https://www.tiktok.com/@suetomi/video/7400000000000000000', 'Open on TikTok', '@suetomi'],
+    // The card keeps the post's address without the share trackers.
+    const post = 'https://www.instagram.com/firebird.sg/p/DQx1abcDEF2/'
+    const video = 'https://www.tiktok.com/@suetomi/video/7400000000000000000'
+    for (const [url, href, open, account] of [
+      [`${post}?igsh=x`, post, 'Open on Instagram', '@firebird.sg'],
+      [`${video}?is_from_webapp=1`, video, 'Open on TikTok', '@suetomi'],
     ] as const) {
       fireEvent.change(field, { target: { value: url } })
       fireEvent.submit(field)
       const card = screen.getAllByRole('link', { name: new RegExp(`^${open}`) })[0]!
-      expect(card).toHaveAttribute('href', url)
+      expect(card).toHaveAttribute('href', href)
       expect(card).toHaveTextContent('No preview')
       expect(screen.getAllByText(account).length).toBeGreaterThan(0)
     }
