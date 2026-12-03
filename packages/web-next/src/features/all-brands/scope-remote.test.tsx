@@ -79,4 +79,26 @@ describe('a write inside a BrandScope', () => {
     expect(sent.every((s) => s.includes('/brands/temper/'))).toBe(true)
     expect(sent.some((s) => s.includes('casa-vostra'))).toBe(false)
   })
+
+  it('goes nowhere for a brand the account does not have: never to another brand', async () => {
+    sent.length = 0
+    let scoped: BrandValue | null = null
+    function Scoped() {
+      scoped = useBrand()
+      return null
+    }
+    render(
+      <BrandProvider>
+        <BrandScope brandId="temper">
+          <BrandScope brandId="ghost">
+            <Scoped />
+          </BrandScope>
+        </BrandScope>
+      </BrandProvider>,
+    )
+    await act(async () => {
+      scoped!.addIdeaToCalendar({ ideaId: 'i2', format: 'reel', hook: 'Ash', why: 'Team idea' })
+    })
+    expect(sent).toEqual([])
+  })
 })

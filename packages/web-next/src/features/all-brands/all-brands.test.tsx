@@ -7,6 +7,7 @@ import { BrandProvider, BrandScope, useBrand } from '@/features/schedule/posts-s
 import { ALL_BRANDS_KEY, signOut } from '@/lib/remote'
 
 import { allBrands, restoreAllBrands, setAllBrands } from './all-brands'
+import { useAllBrandsRoutes } from './hooks'
 import { pageKind } from './pages'
 
 const nav = vi.hoisted(() => ({ path: '/', push: vi.fn() }))
@@ -17,6 +18,8 @@ vi.mock('next/navigation', () => ({
 
 /** The brand on screen and the switcher, as the header holds them. */
 function Header() {
+  // The app's root follows the route for All brands (`RemoteSync`).
+  useAllBrandsRoutes()
   const { brand } = useBrand()
   return (
     <>
@@ -102,6 +105,22 @@ describe('All brands, one choice for every page', () => {
     expect(allBrands()).toBe(true)
   })
 
+  it('opens Connections on the brand of the item page the person came from', () => {
+    setAllBrands(true)
+    // The Inbox (an item page until the Inbox + Reviews work) links to Connections for its brand.
+    const app = at('/inbox')
+    go(app, '/brand/connections')
+    expect(allBrands()).toBe(false)
+    expect(pill()).toHaveAccessibleName(/^Brand: /)
+  })
+
+  it('keeps All brands on Connections opened from a page of many brands', () => {
+    setAllBrands(true)
+    const app = at('/ideate')
+    go(app, '/brand/connections')
+    expect(allBrands()).toBe(true)
+  })
+
   it('is the calendar’s All brands too', () => {
     setAllBrands(true)
     expect(calendarPlace().all).toBe(true)
@@ -152,29 +171,23 @@ describe('a BrandScope', () => {
   })
 
   it('never answers another brand for a brand the account does not have', () => {
-    render(
-      <BrandProvider>
-        <Header />
-        <BrandScope brandId="no-such-brand">
-          <Probe />
-        </BrandScope>
-      </BrandProvider>,
-    )
-    // A card that names a brand the list lacks stays with the brand on screen.
-    expect(screen.getByRole('status', { name: 'casa-vostra' })).toBeInTheDocument()
-    expect(screen.queryByRole('status', { name: 'no-such-brand' })).toBeNull()
-  })
-
-  it('a scope for an unknown brand on another brand keeps that brand', () => {
+    function Name() {
+      return <output aria-label="Name">{useBrand().brand.name}</output>
+    }
     render(
       <BrandProvider>
         <BrandScope brandId="temper">
           <BrandScope brandId="no-such-brand">
             <Probe />
+            <Name />
           </BrandScope>
         </BrandScope>
       </BrandProvider>,
     )
-    expect(screen.getByRole('status', { name: 'temper' })).toBeInTheDocument()
+    // A card that names a brand the list lacks is that brand's, with nothing in it: never the
+    // brand around it, never the demo's first brand.
+    expect(screen.getByRole('status', { name: 'no-such-brand' })).toHaveTextContent('0')
+    const named = screen.getByRole('status', { name: 'Name' }).textContent
+    expect(['Casa Vostra', 'Temper', 'Carlitos']).not.toContain(named)
   })
 })

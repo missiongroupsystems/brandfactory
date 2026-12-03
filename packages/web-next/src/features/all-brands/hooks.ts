@@ -36,6 +36,28 @@ export function useClaimBrand(): () => void {
   }, [id, setBrandId])
 }
 
+/** The page open before this one, for `useAllBrandsRoutes`. */
+let lastPath: string | null = null
+
+/**
+ * The rules of All brands that follow the route, for the app's root:
+ *
+ * - Connections opened from an item page (a post, the Inbox) means that page's brand: All brands
+ *   ends there, so a "Connect" link shows that brand's accounts (the 2.82.1 fix).
+ * - The sign-in page ends it: whoever signs in next starts on one brand.
+ */
+export function useAllBrandsRoutes() {
+  const pathname = usePathname()
+  React.useEffect(() => {
+    const from = lastPath
+    lastPath = pathname
+    if (pathname === '/sign-in') setAllBrands(false)
+    else if (pathname === '/brand/connections' && from !== null && pageKind(from) === 'item') {
+      setAllBrands(false)
+    }
+  }, [pathname])
+}
+
 /** The person picks one brand: All brands ends, and the brand opens on every page. */
 export function usePickBrand(): (id: string) => void {
   const { setBrandId } = useBrand()

@@ -6,7 +6,7 @@ import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
 import { isVideo, Media } from '@/components/media'
-import { usePickBrand, useShowAll } from '@/features/all-brands/hooks'
+import { useClaimBrand, usePickBrand, useShowAll } from '@/features/all-brands/hooks'
 import { pageKind } from '@/features/all-brands/pages'
 import { useReducedMotion } from '@/features/publish/preview-media'
 import { useBrand } from '@/features/schedule/posts-store'
@@ -64,9 +64,10 @@ export function Card({
 }) {
   const frame = `flex w-full flex-col gap-2.5 rounded-[16px] border border-line bg-page p-3 text-left ${href && !removed ? 'bb-press transition-colors hover:bg-surface-2' : ''}`
   // The card's own brand (`BrandScope`): on All brands its logo leads the verb.
-  const { brand, setBrandId } = useBrand()
+  const { brand, brands } = useBrand()
   const all = useShowAll()
   const pickBrand = usePickBrand()
+  const claim = useClaimBrand()
   const body = (
     <>
       <span className="flex items-center gap-1.5">
@@ -76,11 +77,15 @@ export function Card({
       {children}
     </>
   )
-  // A page of one brand (its feed, its kit, its inbox) is that brand's, so the card picks it. Any
-  // other page opens on the card's brand, and All brands stays: a post or an idea waits for Back
-  // under it, and a page of many brands (Ideas, Connections) still shows them all.
-  const open = () =>
-    href && pageKind(href.split('?')[0]!) === 'one' ? pickBrand(brand.id) : setBrandId(brand.id)
+  // A page of one brand (its feed, its kit) is that brand's, so the card picks it. Any other page
+  // opens on the card's brand, and All brands stays: a post or an idea waits for Back under it,
+  // and a page of many brands (Ideas, Connections) still shows them all. A brand the account does
+  // not have changes nothing.
+  const open = () => {
+    if (!brands.some((b) => b.id === brand.id)) return
+    if (href && pageKind(href.split('?')[0]!) === 'one') pickBrand(brand.id)
+    else claim()
+  }
   return (
     <li
       className={`bb-rise flex shrink-0 snap-start ${wide ? 'w-full' : 'w-[calc(50%-6px)] max-md:w-[calc(100vw-64px)]'} ${removed ? 'opacity-50' : ''}`}

@@ -359,6 +359,7 @@ export function RosterPage() {
       {askingImport && (
         <BrandPicker
           title="Import for"
+          brandIds={brands.filter((b) => !remote || orgOf(b.id)).map((b) => b.id)}
           lead="The sheet goes to the brand's company."
           onPick={(id) => {
             setAskingImport(false)

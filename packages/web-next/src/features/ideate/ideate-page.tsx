@@ -95,10 +95,9 @@ export function IdeatePage({ view: initial }: { view?: View }) {
   // On All brands: every brand's ideas and moodboard at once, or one brand's from the row of
   // brands, which also makes it the brand on screen for the pages its items open.
   const all = useShowAll()
-  const [only, setOnlyNow] = React.useState<string | null>(ideasOnly)
+  const only = useIdeasOnly()
   const setOnly = (id: string | null) => {
-    ideasOnly = id
-    setOnlyNow(id)
+    setIdeasOnly(id)
     if (id) setBrandId(id as BrandId)
   }
   const one = all ? only : brand.id
@@ -209,10 +208,28 @@ export const ideaHref = (id: string) => `/ideate/${id}`
 
 /** The brand the ideas page narrows All brands to, kept while the person opens an idea and comes back. */
 let ideasOnly: string | null = null
+const onlyListeners = new Set<() => void>()
+function setIdeasOnly(id: string | null) {
+  if (ideasOnly === id) return
+  ideasOnly = id
+  onlyListeners.forEach((l) => l())
+}
 // A brand picked anywhere ends All brands, and the narrowing with it: All brands comes back whole.
 onAllBrands(() => {
-  if (!allBrands()) ideasOnly = null
+  if (!allBrands()) setIdeasOnly(null)
 })
+function onOnly(l: () => void) {
+  onlyListeners.add(l)
+  return () => {
+    onlyListeners.delete(l)
+  }
+}
+const useIdeasOnly = () =>
+  React.useSyncExternalStore(
+    onOnly,
+    () => ideasOnly,
+    () => null,
+  )
 
 /** One brand's ideas, with its slots: the brand of the `BrandScope` around it. */
 function OwnIdeas({ onToast, onNew }: { onToast: (t: string) => void; onNew: () => void }) {

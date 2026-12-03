@@ -205,6 +205,17 @@ const sendIdea = (
   if (id) push(brandId, () => request('POST', `/brands/${brandId}/ideas/${id}${path}`, body))
 }
 
+/** The writes of a brand the account does not have: each does nothing and says so. */
+const INERT = {
+  movePost: () => false,
+  addIdeaToCalendar: () => null,
+  planPost: () => '',
+  reschedule: () => false,
+  renameIdea: () => {},
+  placeIdea: () => {},
+  unplanPost: () => {},
+} satisfies Partial<BrandValue>
+
 /** Where the browser keeps the brand last open. */
 const BRAND_KEY = 'brandbase.brand'
 /**
@@ -655,7 +666,11 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       const posts = postsByBrand[id] ?? []
       return {
         ...content,
-        brand: brands.find((b) => b.id === id) ?? content.brand,
+        // A brand this list lacks (a model's typo, a brand not loaded yet) is its own, with no
+        // name or logo of another brand's: its reads are empty and its writes go to its id.
+        brand:
+          brands.find((b) => b.id === id) ??
+          (demo ? content.brand : { id, name: id, handle: '', colour: '--brand-other', line: '' }),
         weeks: weeksByBrand[id] ?? (remote ? openWeeks() : content.weeks),
         posts,
         movePost: bind(movePostIn),
@@ -667,6 +682,8 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         renameIdea: bind(renameIdeaIn),
         placeIdea: bind(placeIdeaIn),
         unplanPost: bind(unplanPostIn),
+        // A brand this list lacks takes no write: it would land on no brand, or the wrong one.
+        ...(brands.some((b) => b.id === id) ? {} : INERT),
         setChannels,
         saved: (postId) => savedRef.current[postId],
         times: remote ? timesByBrand[id] : demoTimes(id),
@@ -773,15 +790,8 @@ export function useMoveToDrafts(): (id: string) => Promise<boolean> {
  */
 export function BrandScope({ brandId, children }: { brandId: string; children: React.ReactNode }) {
   const build = React.useContext(ScopeContext)
-  const outer = React.useContext(BrandContext)
-  if (!build || !outer) throw new Error('BrandScope needs a BrandProvider above it')
-  // A brand the account does not have (a model's typo, a brand not loaded yet) is never shown as
-  // another brand: the brand around the scope stays.
-  const known = outer.brands.some((b) => b.id === brandId)
-  const value = React.useMemo(
-    () => (known ? build(brandId as BrandId) : outer),
-    [known, build, brandId, outer],
-  )
+  if (!build) throw new Error('BrandScope needs a BrandProvider above it')
+  const value = React.useMemo(() => build(brandId as BrandId), [build, brandId])
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
 }
 

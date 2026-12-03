@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { allBrands } from '@/features/all-brands/all-brands'
+import { useAllBrandsRoutes } from '@/features/all-brands/hooks'
 import { pageKind } from '@/features/all-brands/pages'
 import { watchChanges } from '@/lib/live'
 import {
@@ -42,6 +43,7 @@ type State = 'loading' | 'password' | 'ready' | 'waiting'
 export function RemoteSync({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
+  useAllBrandsRoutes()
   // The sign-in page, the terms and the privacy policy open with no sign-in, as do share links.
   const open = !remote || pathname.startsWith('/share') || PUBLIC_PATHS.includes(pathname)
   const [state, setState] = React.useState<State>('loading')
