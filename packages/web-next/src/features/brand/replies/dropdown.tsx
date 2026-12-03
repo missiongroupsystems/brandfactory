@@ -42,6 +42,27 @@ export function Dropdown<T extends string | number>({
     React.useCallback(() => setOpen(false), []),
     root,
   )
+  // Escape closes this menu only: a form or a page around it keeps its own Escape. The focus
+  // going elsewhere (Tab) closes the menu too.
+  React.useEffect(() => {
+    const node = root.current
+    if (!open || !node) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      node.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus()
+    }
+    const away = (e: FocusEvent) => {
+      if (!node.contains(e.relatedTarget as Node | null)) setOpen(false)
+    }
+    node.addEventListener('keydown', key)
+    node.addEventListener('focusout', away)
+    return () => {
+      node.removeEventListener('keydown', key)
+      node.removeEventListener('focusout', away)
+    }
+  }, [open])
   const chosen = choices.find((c) => c.value === value)
   return (
     <div ref={root} className="relative shrink-0">
@@ -51,6 +72,13 @@ export function Dropdown<T extends string | number>({
         aria-expanded={open}
         aria-label={`${label}: ${chosen?.label ?? ''}`}
         onClick={() => setOpen((o) => !o)}
+        // Up or Down on the closed button opens the menu, on the choice in use.
+        onKeyDown={(e) => {
+          if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
         className={`flex items-center gap-2 rounded-full border bg-page text-ink transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'} ${size === 'sm' ? 'h-8 px-3 text-[12.5px]' : 'h-[42px] px-4 text-[14px]'}`}
       >
         {prefix && <span className="text-ink-4">{prefix}</span>}
@@ -70,6 +98,8 @@ export function Dropdown<T extends string | number>({
               key={c.value}
               type="button"
               role="menuitemradio"
+              // A press keeps the focus in the menu, so no focus change closes it first.
+              onMouseDown={(e) => e.preventDefault()}
               aria-checked={c.value === value}
               onClick={() => {
                 onChange(c.value)

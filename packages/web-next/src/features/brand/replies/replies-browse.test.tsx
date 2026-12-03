@@ -84,6 +84,36 @@ describe('searching the templates', () => {
   })
 })
 
+describe('the set height', () => {
+  it('scrolls the list inside the section and fades its foot while more is below', () => {
+    const s = open()
+    const list = s.getByRole('navigation', { name: 'Templates' })
+    expect(list).toHaveClass('overflow-y-auto', 'overscroll-contain')
+    expect(screen.getByTestId('replies-body')).toHaveClass('md:h-[min(560px,70vh)]')
+    expect(screen.getByTestId('replies-pane')).toHaveClass('overflow-y-auto')
+    expect(list).not.toHaveAttribute('data-more')
+    // jsdom lays nothing out: the list is given more rows than it shows.
+    Object.defineProperty(list, 'scrollHeight', { value: 1200, configurable: true })
+    Object.defineProperty(list, 'clientHeight', { value: 500, configurable: true })
+    fireEvent.scroll(list)
+    expect(list).toHaveAttribute('data-more', 'true')
+    list.scrollTop = 700
+    fireEvent.scroll(list)
+    expect(list).not.toHaveAttribute('data-more')
+  })
+
+  it('keeps "Tone and contact" in the list while it is open and a search runs', () => {
+    const s = open()
+    fireEvent.change(s.getByRole('searchbox', { name: 'Search templates' }), {
+      target: { value: 'dining' },
+    })
+    expect(s.getByRole('button', { name: 'Tone and contact' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+})
+
 describe('the sentiment groups', () => {
   it('folds a group shut and open again, with its count', () => {
     const s = open()
@@ -103,6 +133,11 @@ describe('the sentiment groups', () => {
 describe('a new template', () => {
   it('takes a name, a sentiment and words with a placeholder, previews them and is picked after save', async () => {
     const s = open()
+    // The group it joins is shut and a search hides it: the save shows it all the same.
+    fireEvent.click(s.getByRole('button', { name: 'Negative, 7 templates' }))
+    fireEvent.change(s.getByRole('searchbox', { name: 'Search templates' }), {
+      target: { value: 'dining' },
+    })
     fireEvent.click(s.getByRole('button', { name: 'New template' }))
     const form = within(s.getByRole('form', { name: 'New template' }))
     fireEvent.change(form.getByRole('textbox', { name: 'Name' }), {
@@ -123,8 +158,35 @@ describe('a new template', () => {
     await settle()
     const row = s.getByRole('button', { name: 'Late table' })
     expect(row).toHaveAttribute('aria-current', 'true')
+    expect(s.getByRole('button', { name: 'Negative, 8 templates' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(s.getByRole('searchbox', { name: 'Search templates' })).toHaveValue('')
     expect(s.getByText('Negative review')).toBeInTheDocument()
     expect(s.getByRole('heading', { name: 'Late table' })).toBeInTheDocument()
+  })
+
+  it('a second New opens a fresh form, with no errors from the first', () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save template' }))
+    expect(s.getByText('Give the template a name.')).toBeInTheDocument()
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    expect(s.queryByText('Give the template a name.')).not.toBeInTheDocument()
+    expect(s.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+  })
+
+  it('opens the sentiment menu from the keyboard and closes it with Escape', () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    const button = s.getByRole('button', { name: 'Sentiment: Positive' })
+    fireEvent.keyDown(button, { key: 'ArrowDown' })
+    expect(s.getByRole('menu', { name: 'Sentiment' })).toBeInTheDocument()
+    fireEvent.keyDown(s.getByRole('menuitemradio', { name: 'Positive' }), { key: 'Escape' })
+    expect(s.queryByRole('menu', { name: 'Sentiment' })).not.toBeInTheDocument()
+    // The form stays open: the Escape was the menu's.
+    expect(s.getByRole('form', { name: 'New template' })).toBeInTheDocument()
   })
 
   it('Cancel leaves nothing behind', () => {

@@ -68,7 +68,8 @@ export function TemplateForm({
     const at = caret.current
     if (at === null || !area.current) return
     caret.current = null
-    area.current.focus()
+    // The focus goes back to the words without moving the page: the chip pressed is just above.
+    area.current.focus({ preventScroll: true })
     area.current.setSelectionRange(at, at)
   })
 

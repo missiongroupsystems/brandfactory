@@ -71,20 +71,29 @@ export function SectionNav() {
     return () => window.removeEventListener('resize', place)
   }, [active])
 
+  // The one hold in force: a new press, or the nav going, clears the last one's listener and timer.
+  const stopHold = React.useRef<(() => void) | null>(null)
+  React.useEffect(() => () => stopHold.current?.(), [])
+
   function go(e: React.MouseEvent, id: string) {
+    // A press for a new tab or window, or another button, is the browser's own.
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     const el = document.getElementById(id)
     if (!el) return
     e.preventDefault()
+    stopHold.current?.()
     setActive(id)
     held.current = id
     const release = () => {
-      if (held.current !== id) return
-      held.current = null
       window.removeEventListener('scrollend', release)
+      window.clearTimeout(timer)
+      if (stopHold.current === release) stopHold.current = null
+      if (held.current === id) held.current = null
     }
     window.addEventListener('scrollend', release)
     // A browser with no `scrollend` (and a scroll that goes nowhere) lets the spy go in time.
-    window.setTimeout(release, 1200)
+    const timer = window.setTimeout(release, 1200)
+    stopHold.current = release
     el.scrollIntoView?.({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })
     window.history.replaceState(null, '', `${window.location.search}#${id}`)
   }

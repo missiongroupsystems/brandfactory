@@ -62,20 +62,27 @@ export function RepliesSection() {
   const [shut, setShut] = React.useState<ReadonlySet<Sentiment>>(new Set())
   const list = React.useRef<HTMLDivElement>(null)
   const top = React.useRef<HTMLDivElement>(null)
-  // After a long form closes, the page may sit below the section: it comes back to its top.
+  const pane = React.useRef<HTMLDivElement>(null)
+  // A save after the page moved on: the item it lands on is under the sticky header. Only then
+  // the window scrolls, back to the section's top.
   const keepInView = () => {
     const el = top.current?.closest('section')
-    if (!el) return
+    if (!el || !pane.current) return
     const header = Number.parseFloat(
       getComputedStyle(document.documentElement).getPropertyValue('--header'),
     )
-    if (el.getBoundingClientRect().top >= (header || 0)) return
+    if (pane.current.getBoundingClientRect().top >= (header || 0)) return
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     el.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
   }
+  // A count of the forms opened: each opens fresh (no old errors, the focus in its first field).
+  const [draftKey, setDraftKey] = React.useState(0)
+  // A count of the saves: the list scrolls to the item saved even when the pick stays the same.
+  const [landed, setLanded] = React.useState(0)
   const editCase = (c: ReplyCase) => {
     setCaseOn(edit.n)
     setDraftCase(c)
+    setDraftKey((k) => k + 1)
   }
   const found = guide.cases.find((c) => c.id === picked)
   // A template that is gone (deleted elsewhere, or by a save) shows the tone and contact again.
@@ -84,16 +91,17 @@ export function RepliesSection() {
   const placeholders = React.useMemo(() => knownPlaceholders(guide.cases), [guide.cases])
 
   // The item picked stays in view in the list, after a save as after a press. Only the list
-  // scrolls: the page stays where the person is.
+  // scrolls, never the window; the right pane starts at its top for each item.
   React.useEffect(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (pane.current) pane.current.scrollTop = 0
     if (!box || !row) return
-    const top = row.offsetTop - box.offsetTop
+    const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
     if (top < box.scrollTop) box.scrollTop = top
     else if (top + row.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = top + row.offsetHeight - box.clientHeight
-  }, [pick])
+  }, [pick, draftCase?.id, landed])
 
   // A move in the list keeps an open edit of the tone and contact: it waits under its item.
   function choose(p: Item) {
@@ -125,6 +133,7 @@ export function RepliesSection() {
       setDraftCase(null)
       setPick(c === null ? 'basics' : id)
       if (c) reveal(c)
+      setLanded((n) => n + 1)
       requestAnimationFrame(keepInView)
     }
   }
@@ -142,9 +151,12 @@ export function RepliesSection() {
     <Section label="Review replies">
       <div
         ref={top}
-        className="grid scroll-mt-[calc(var(--header)+24px)] grid-cols-[264px_minmax(0,1fr)] items-start gap-10 max-md:grid-cols-1 max-md:gap-6"
+        data-testid="replies-body"
+        // A set height at a desktop: the list and the item scroll inside it, so the section never
+        // grows with its templates.
+        className="grid scroll-mt-[calc(var(--header)+24px)] grid-cols-[264px_minmax(0,1fr)] gap-10 max-md:grid-cols-1 max-md:gap-6 md:h-[min(560px,70vh)]"
       >
-        <div className="flex flex-col gap-3 md:sticky md:top-[calc(var(--header)+24px)] md:max-h-[calc(100svh-var(--header)-48px)]">
+        <div className="flex min-h-0 flex-col gap-3">
           <div className="flex items-center gap-2">
             <SearchField value={query} onChange={setQuery} />
             <button
@@ -158,13 +170,16 @@ export function RepliesSection() {
               New
             </button>
           </div>
-          <div
+          <ScrollBox
             ref={list}
             role="navigation"
             aria-label="Templates"
-            className="-mx-1 flex min-h-0 flex-col gap-1 overflow-y-auto px-1 pb-2 max-md:max-h-[380px]"
+            className="-mx-1 flex flex-col gap-1 px-1 pb-6 max-md:max-h-[380px]"
           >
-            {!searching && (
+            {/* A search keeps "Tone and contact" while it is open, or when its name matches. */}
+            {(!searching ||
+              pick === 'basics' ||
+              'tone and contact'.includes(query.trim().toLowerCase())) && (
               <Row
                 label="Tone and contact"
                 line="The tone, the words to use, the emails"
@@ -202,10 +217,14 @@ export function RepliesSection() {
                 onPick={choose}
               />
             )}
-          </div>
+          </ScrollBox>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
+        <ScrollBox
+          ref={pane}
+          data-testid="replies-pane"
+          className="-mr-4 flex min-w-0 flex-col gap-6 pr-4 pb-6"
+        >
           {pick === 'basics' ? (
             edit.draft ? (
               <div className="flex flex-col gap-6">
@@ -259,7 +278,7 @@ export function RepliesSection() {
             )
           ) : draftCase ? (
             <TemplateForm
-              key={draftCase.id}
+              key={draftKey}
               c={draftCase}
               fresh={fresh}
               placeholders={placeholders}
@@ -284,11 +303,58 @@ export function RepliesSection() {
             </div>
           ) : null}
           <VersionLine edit={edit} />
-        </div>
+        </ScrollBox>
       </div>
     </Section>
   )
 }
+
+/**
+ * A box that scrolls inside the height it is given, with a thin, quiet scrollbar, and a soft fade
+ * at its foot while more is below. A scroll that reaches its end stops there, not on the page.
+ */
+const ScrollBox = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { 'data-testid'?: string }
+>(function ScrollBox({ className = '', children, ...rest }, ref) {
+  const box = React.useRef<HTMLDivElement | null>(null)
+  const [more, setMore] = React.useState(false)
+  React.useImperativeHandle(ref, () => box.current!)
+  React.useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 2)
+    measure()
+    el.addEventListener('scroll', measure, { passive: true })
+    // A fold, a search or a new item changes what the box holds.
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    watch?.observe(el)
+    for (const child of Array.from(el.children)) watch?.observe(child)
+    const kids = new MutationObserver(measure)
+    kids.observe(el, { childList: true, subtree: true })
+    return () => {
+      el.removeEventListener('scroll', measure)
+      watch?.disconnect()
+      kids.disconnect()
+    }
+  }, [])
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={box}
+        data-more={more || undefined}
+        {...rest}
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] ${className}`}
+      >
+        {children}
+      </div>
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-linear-to-b from-transparent to-page transition-opacity duration-300 ${more ? 'opacity-100' : 'opacity-0'}`}
+      />
+    </div>
+  )
+})
 
 /** The search over the templates: it filters as the person types; Escape empties it. */
 function SearchField({ value, onChange }: { value: string; onChange: (v: string) => void }) {

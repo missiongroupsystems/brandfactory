@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.92.0** — 2026-12-03 — `feat/brand-nav-replies`: the brand page gets a sticky section nav on the left (Voice, Review replies, Colours, Logos, Files) whose ink bar slides to the section in view, and real section headings in sentence case with Edit and Upload as clear buttons; the small grey mono caps labels are gone. Review replies: a search over the templates' names and words (Escape clears it), sentiment groups that fold with a count, rows with a name and a line of the words, the open template at 16 px, and the page's own dropdowns in place of native selects. A new template opens a form with Name, Sentiment, the words with one-press placeholder chips from the brand's own templates, a live preview and plain error messages, and is picked after its save (the owner's pick of two looks: look A's groups; look B and `?look=` are gone). No pack or server change. 1175 web-next tests pass; the next build did not run here (the sandbox cannot reach Google Fonts).
+- **2.92.0** — 2026-12-03 — `feat/brand-nav-replies`: the brand page gets a sticky section nav on the left (Voice, Review replies, Colours, Logos, Files) whose ink bar slides to the section in view, and real section headings in sentence case with Edit and Upload as clear buttons; the small grey mono caps labels are gone. Review replies: a search over the templates' names and words (Escape clears it), sentiment groups that fold with a count, rows with a name and a line of the words, a set height (at most 560 px) in which the list and the open template scroll on their own, the open template at 16 px, and the page's own dropdowns in place of native selects. A new template opens a form with Name, Sentiment, the words with one-press placeholder chips from the brand's own templates, a live preview and plain error messages, and is picked after its save (the owner's pick of two looks: look A's groups; look B and `?look=` are gone). No pack or server change. 1179 web-next tests pass (148 files; only web-next ran, as no other package changed); the next build did not run here (the sandbox cannot reach Google Fonts).
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
 - **2.87.1** — 2026-12-03 — `feat/pinterest-board-match`: the Pinterest board picker ticks the boards named for the brand when none is linked yet by whole words ("Casa Vostra" ticks "casa vostra", "Firebird by Suetomi" ticks "firebird"; case, accents and marks such as "temper." do not count; "Petra" never ticks "Carpet rack", nor "Chin Mee Chin" a board "Chin"), and lists them first. An account with one board ticks it. Else a brand with no board of its name gets no tick: the old guess, the first board with pins, ticked another brand's board. No pack or server change. The ideate tests pass (62); the full gate runs in CI.
@@ -190,11 +190,14 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Headings.** `kit-parts.tsx`: each section's `h2` is sans, 21 px, weight 600, in ink;
   `ACTION` is the clear button beside it (Edit, Upload). The inner labels (Say, Not, Sounds
   like, Adopt, Avoid) are sans, sentence case, 13 px, weight 500, ink-3. The version lines stay.
-- **Review replies.** `replies/replies-section.tsx`: a search field and "+ New" above the list;
+- **Review replies.** `replies/replies-section.tsx`: a search field and "New" above the list;
   the search matches a template's name or words, any case, opens every group, and says
   "No template matches …" with "Clear search". "Tone and contact" leads; each sentiment is a
-  group with a chevron and a count that folds (`Fold`). The list scrolls on its own beside the
-  item, so 60 templates fit. The open template: its sentiment, its name as a heading, its words
+  group with a chevron and a count that folds (`Fold`). At a desktop the section has a set
+  height, `min(560px, 70vh)`: the list and the right pane each scroll inside it
+  (`overscroll-contain`, a thin scrollbar, a soft fade at the foot while more is below), so 60
+  templates fit and the section never grows. A pick or a save scrolls the list to its row, never
+  the window; a search keeps "Tone and contact" while it is open. The open template: its sentiment, its name as a heading, its words
   at 16 px, line height 1.6, paragraphs kept, placeholders as quiet chips.
 - **Template form.** `replies/template-form.tsx`, for a new template and an edit: Name and
   Sentiment (`replies/dropdown.tsx`, a menu with a check on the choice, Up and Down, Escape),
@@ -209,8 +212,13 @@ One line each — full write-ups are under the matching `##` heading further dow
   words with Escape, the empty state, a group fold, and the new-template flow (sentiment menu,
   insert chip, preview, picked after save, Cancel). `replies.test.tsx` follows the new labels
   and the stars dropdown.
-- **Gate.** web-next typecheck, `pnpm lint`, `pnpm format:check` pass; 1175 web-next tests pass
-  (148 files). The other packages' tests did not run (no change there). `next build` failed in
+- **Review fixes.** A save scrolls the list to the new row even when the pick stays the same; the
+  window scrolls only when the right pane's top is under the header; each form opens fresh (a
+  key per opening); the nav keeps one hold on a press and clears it on the next press and on
+  unmount, and leaves a press with a modifier key or another button to the browser; the
+  dropdown opens on Up or Down, closes when the focus leaves it, and keeps its Escape to itself.
+- **Gate.** web-next typecheck, `pnpm lint`, `pnpm format:check` pass; 1179 web-next tests pass
+  (148 files). Only web-next's tests ran: the other packages did not change. `next build` failed in
   this sandbox only because it cannot download Google Fonts; CI runs it.
 
 ## 2.89.0 — 2026-12-03
