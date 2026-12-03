@@ -186,10 +186,12 @@ One line each — full write-ups are under the matching `##` heading further dow
   the template. `tests/review-guides.json`: 6 cases.
 - **Seed.** The end of migration 0037 loads the doc into the brands that exist and have no guide,
   as version 1 by "Brand Autoreply Templates": Petra (10 templates), Casa Vostra (12, four outlet
-  emails, no default email), Chin Mee Chin (9), Carlitos (17, its 😊 kept) and Temper (10, the
-  Adopt/Avoid table). Each template's words are the doc's, checked word for word. The two team
-  notes (the outlet emails linked to one inbox, the responders' names) stay out. Firebird and
-  Willow have no templates in the doc and keep the Brand Kit voice. The source is
+  emails, no default email), Chin Mee Chin (9), Carlitos (17, its 😊 kept), Temper (10, the
+  Adopt/Avoid table), and, from the doc's second export, Firebird (10) and Willow (17). Each
+  template's words are the doc's, checked word for word. The two team notes (the outlet emails
+  linked to one inbox, the responders' lines) stay out; Firebird's and Willow's serious-complaint
+  replies keep the manager's signature, as the client wrote them. The client calls Firebird's and
+  Willow's templates not final yet. The source is
   `packages/web-next/src/data/review-guides.ts`; `packs/brandbase/demo/review-guides.ts` writes
   the SQL, and a test keeps the two the same.
 - **Drafts.** With a guide, the model gets the templates, the tone, the pairs and one email: the
