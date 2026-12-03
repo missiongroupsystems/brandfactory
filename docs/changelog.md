@@ -217,6 +217,11 @@ One line each — full write-ups are under the matching `##` heading further dow
   key per opening); the nav keeps one hold on a press and clears it on the next press and on
   unmount, and leaves a press with a modifier key or another button to the browser; the
   dropdown opens on Up or Down, closes when the focus leaves it, and keeps its Escape to itself.
+  A second review: a save into a shut group scrolls to the row once the group has opened; the
+  fade follows a marker at each box's foot (an IntersectionObserver); no scroll is trapped in the
+  section; a menu opens upward when the pane has no room below it, and a press on its button
+  keeps the focus; during a search "Tone and contact" shows when it is open or named, and a
+  press on a result never moves the rows.
 - **Gate.** web-next typecheck, `pnpm lint`, `pnpm format:check` pass; 1179 web-next tests pass
   (148 files). Only web-next's tests ran: the other packages did not change. `next build` failed in
   this sandbox only because it cannot download Google Fonts; CI runs it.

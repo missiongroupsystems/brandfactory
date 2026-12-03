@@ -36,7 +36,29 @@ export function Dropdown<T extends string | number>({
   align?: 'left' | 'right'
 }) {
   const [open, setOpen] = React.useState(false)
+  // The menu opens upward when the box that clips it (a scrolling pane, or the window) has no
+  // room for it below the button.
+  const [up, setUp] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
+  function show() {
+    const button = root.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
+    if (button) {
+      const rect = button.getBoundingClientRect()
+      let floor = window.innerHeight
+      let ceiling = 0
+      for (let el = button.parentElement; el; el = el.parentElement) {
+        if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+          const box = el.getBoundingClientRect()
+          floor = Math.min(floor, box.bottom)
+          ceiling = Math.max(ceiling, box.top)
+          break
+        }
+      }
+      const tall = choices.length * 36 + 14
+      setUp(floor - rect.bottom < tall && rect.top - ceiling > floor - rect.bottom)
+    }
+    setOpen(true)
+  }
   useMenu(
     open,
     React.useCallback(() => setOpen(false), []),
@@ -71,12 +93,15 @@ export function Dropdown<T extends string | number>({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`${label}: ${chosen?.label ?? ''}`}
-        onClick={() => setOpen((o) => !o)}
+        // A press keeps the focus where it is: in Safari and Firefox a focus change would close
+        // the open menu first, and the press would open it again.
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => (open ? setOpen(false) : show())}
         // Up or Down on the closed button opens the menu, on the choice in use.
         onKeyDown={(e) => {
           if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
             e.preventDefault()
-            setOpen(true)
+            show()
           }
         }}
         className={`flex items-center gap-2 rounded-full border bg-page text-ink transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'} ${size === 'sm' ? 'h-8 px-3 text-[12.5px]' : 'h-[42px] px-4 text-[14px]'}`}
@@ -91,7 +116,8 @@ export function Dropdown<T extends string | number>({
         <div
           role="menu"
           aria-label={label}
-          className={`bb-menu absolute top-[calc(100%+6px)] z-30 flex min-w-full flex-col rounded-[12px] bg-page p-1 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)] ${align === 'right' ? 'right-0 origin-top-right' : 'left-0 origin-top-left'}`}
+          data-side={up ? 'top' : 'bottom'}
+          className={`bb-menu absolute z-30 flex min-w-full flex-col rounded-[12px] bg-page p-1 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)] ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'} ${align === 'right' ? (up ? 'right-0 origin-bottom-right' : 'right-0 origin-top-right') : up ? 'left-0 origin-bottom-left' : 'left-0 origin-top-left'}`}
         >
           {choices.map((c) => (
             <button

@@ -39,6 +39,16 @@ type Item = string
 
 const SUBHEAD = 'text-[14px] font-semibold text-ink'
 
+/** True when a search names "Tone and contact": "tone", "cont", or more of its name. */
+export function toneMatches(query: string) {
+  const q = query.trim().toLowerCase()
+  if (!q) return false
+  return (
+    ['tone', 'contact'].some((w) => w.startsWith(q)) ||
+    (q.length > 4 && 'tone and contact'.includes(q))
+  )
+}
+
 const sentimentLabel = (s: Sentiment) => SENTIMENTS.find((x) => x.value === s)!.label
 
 /**
@@ -58,6 +68,9 @@ export function RepliesSection() {
   // The version the template edit opened on: its save builds on that one.
   const [caseOn, setCaseOn] = React.useState<number | null>(null)
   const [query, setQuery] = React.useState('')
+  // Whether "Tone and contact" shows during a search: decided as the person types (it is open,
+  // or its name matches), never by a press on a result, so no row moves under the pointer.
+  const [toneInSearch, setToneInSearch] = React.useState(false)
   // The sentiments folded shut.
   const [shut, setShut] = React.useState<ReadonlySet<Sentiment>>(new Set())
   const list = React.useRef<HTMLDivElement>(null)
@@ -92,16 +105,29 @@ export function RepliesSection() {
 
   // The item picked stays in view in the list, after a save as after a press. Only the list
   // scrolls, never the window; the right pane starts at its top for each item.
-  React.useEffect(() => {
+  const scrollToPick = React.useCallback(() => {
     const box = list.current
     const row = box?.querySelector<HTMLElement>('[aria-current="true"]')
-    if (pane.current) pane.current.scrollTop = 0
     if (!box || !row) return
     const top = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
     if (top < box.scrollTop) box.scrollTop = top
     else if (top + row.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = top + row.offsetHeight - box.clientHeight
-  }, [pick, draftCase?.id, landed])
+  }, [])
+  // A save into a shut group opens it, and the group grows for 360 ms: the list scrolls to the
+  // row again when the group has opened (its transition's end, or a timer as a fallback).
+  const afterFold = React.useRef(false)
+  React.useEffect(() => {
+    if (pane.current) pane.current.scrollTop = 0
+    scrollToPick()
+    if (!landed) return
+    afterFold.current = true
+    const t = window.setTimeout(() => {
+      afterFold.current = false
+      scrollToPick()
+    }, 420)
+    return () => window.clearTimeout(t)
+  }, [pick, draftCase?.id, landed, scrollToPick])
 
   // A move in the list keeps an open edit of the tone and contact: it waits under its item.
   function choose(p: Item) {
@@ -158,7 +184,13 @@ export function RepliesSection() {
       >
         <div className="flex min-h-0 flex-col gap-3">
           <div className="flex items-center gap-2">
-            <SearchField value={query} onChange={setQuery} />
+            <SearchField
+              value={query}
+              onChange={(v) => {
+                setQuery(v)
+                setToneInSearch(pick === 'basics' || toneMatches(v))
+              }}
+            />
             <button
               type="button"
               aria-label="New template"
@@ -174,12 +206,12 @@ export function RepliesSection() {
             ref={list}
             role="navigation"
             aria-label="Templates"
+            onTransitionEnd={(e) => {
+              if (afterFold.current && e.propertyName === 'grid-template-rows') scrollToPick()
+            }}
             className="-mx-1 flex flex-col gap-1 px-1 pb-6 max-md:max-h-[380px]"
           >
-            {/* A search keeps "Tone and contact" while it is open, or when its name matches. */}
-            {(!searching ||
-              pick === 'basics' ||
-              'tone and contact'.includes(query.trim().toLowerCase())) && (
+            {(!searching || toneInSearch) && (
               <Row
                 label="Tone and contact"
                 line="The tone, the words to use, the emails"
@@ -318,25 +350,28 @@ const ScrollBox = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement> & { 'data-testid'?: string }
 >(function ScrollBox({ className = '', children, ...rest }, ref) {
   const box = React.useRef<HTMLDivElement | null>(null)
+  const end = React.useRef<HTMLSpanElement | null>(null)
   const [more, setMore] = React.useState(false)
   React.useImperativeHandle(ref, () => box.current!)
   React.useEffect(() => {
     const el = box.current
-    if (!el) return
+    const foot = end.current
+    if (!el || !foot) return
+    // A marker at the foot: more is below while the marker is out of the box's view, whatever
+    // changed the content (a fold, a search, "More options", rows that mount later).
+    if (typeof IntersectionObserver === 'function') {
+      const seen = new IntersectionObserver(
+        (entries) => setMore(!entries[entries.length - 1]!.isIntersecting),
+        { root: el },
+      )
+      seen.observe(foot)
+      return () => seen.disconnect()
+    }
+    // No IntersectionObserver: the box is measured on each scroll.
     const measure = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 2)
     measure()
     el.addEventListener('scroll', measure, { passive: true })
-    // A fold, a search or a new item changes what the box holds.
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-    watch?.observe(el)
-    for (const child of Array.from(el.children)) watch?.observe(child)
-    const kids = new MutationObserver(measure)
-    kids.observe(el, { childList: true, subtree: true })
-    return () => {
-      el.removeEventListener('scroll', measure)
-      watch?.disconnect()
-      kids.disconnect()
-    }
+    return () => el.removeEventListener('scroll', measure)
   }, [])
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -344,9 +379,10 @@ const ScrollBox = React.forwardRef<
         ref={box}
         data-more={more || undefined}
         {...rest}
-        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] ${className}`}
+        className={`min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--line-strong)_transparent] [scrollbar-width:thin] ${className}`}
       >
         {children}
+        <span ref={end} aria-hidden="true" className="block h-px shrink-0" />
       </div>
       <span
         aria-hidden="true"

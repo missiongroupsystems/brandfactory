@@ -88,7 +88,9 @@ describe('the set height', () => {
   it('scrolls the list inside the section and fades its foot while more is below', () => {
     const s = open()
     const list = s.getByRole('navigation', { name: 'Templates' })
-    expect(list).toHaveClass('overflow-y-auto', 'overscroll-contain')
+    expect(list).toHaveClass('overflow-y-auto')
+    // The page scrolls on past the section: no scroll is trapped in it.
+    expect(list).not.toHaveClass('overscroll-contain')
     expect(screen.getByTestId('replies-body')).toHaveClass('md:h-[min(560px,70vh)]')
     expect(screen.getByTestId('replies-pane')).toHaveClass('overflow-y-auto')
     expect(list).not.toHaveAttribute('data-more')
@@ -100,6 +102,63 @@ describe('the set height', () => {
     list.scrollTop = 700
     fireEvent.scroll(list)
     expect(list).not.toHaveAttribute('data-more')
+  })
+
+  it('fades the foot while the end marker is out of view, whatever changed the content', () => {
+    const seen: Array<(e: Array<{ isIntersecting: boolean }>) => void> = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb: (e: Array<{ isIntersecting: boolean }>) => void) {
+          seen.push(cb)
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    try {
+      const s = open()
+      const list = s.getByRole('navigation', { name: 'Templates' })
+      // The list's observer is the first: its end marker leaves the view, then comes back.
+      act(() => seen[0]!([{ isIntersecting: false }]))
+      expect(list).toHaveAttribute('data-more', 'true')
+      act(() => seen[0]!([{ isIntersecting: true }]))
+      expect(list).not.toHaveAttribute('data-more')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows "Tone and contact" in a search only when it is open or named, and keeps it on a press', () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Food' }))
+    const search = s.getByRole('searchbox', { name: 'Search templates' })
+    fireEvent.change(search, { target: { value: 'dining' } })
+    expect(s.queryByRole('button', { name: 'Tone and contact' })).not.toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'cont' } })
+    expect(s.getByRole('button', { name: 'Tone and contact' })).toBeInTheDocument()
+    // Open, then a search that does not name it: it stays, and a press on a result keeps it.
+    fireEvent.click(s.getByRole('button', { name: 'Tone and contact' }))
+    fireEvent.change(search, { target: { value: 'dining' } })
+    expect(s.getByRole('button', { name: 'Tone and contact' })).toBeInTheDocument()
+    fireEvent.click(s.getByRole('button', { name: 'Dining limit' }))
+    expect(s.getByRole('button', { name: 'Tone and contact' })).toBeInTheDocument()
+  })
+
+  it('opens a menu upward when the pane has no room below it', () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'New template' }))
+    const button = s.getByRole('button', { name: 'Sentiment: Positive' })
+    const at = (top: number) =>
+      ({ top, bottom: top + 42, left: 0, right: 0, width: 0, height: 42, x: 0, y: top }) as DOMRect
+    button.getBoundingClientRect = () => at(720)
+    screen.getByTestId('replies-pane').getBoundingClientRect = () => ({ ...at(100), bottom: 760 })
+    fireEvent.click(button)
+    expect(s.getByRole('menu', { name: 'Sentiment' })).toHaveAttribute('data-side', 'top')
+    fireEvent.click(button)
+    button.getBoundingClientRect = () => at(200)
+    fireEvent.click(button)
+    expect(s.getByRole('menu', { name: 'Sentiment' })).toHaveAttribute('data-side', 'bottom')
   })
 
   it('keeps "Tone and contact" in the list while it is open and a search runs', () => {

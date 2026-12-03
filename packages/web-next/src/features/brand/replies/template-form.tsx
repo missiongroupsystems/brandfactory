@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 
-import { Fold } from '@/components/controls'
 import { ChevronIcon } from '@/components/icons'
 import type { ReplyCase, Sentiment } from '@/data/review-guides'
 
@@ -221,8 +220,9 @@ export function TemplateForm({
           More options
           <ChevronIcon open={more} size={9} />
         </button>
-        <Fold open={more}>
-          <div className="flex flex-col gap-3 pt-3">
+        {/* No fold here: a fold clips what it holds, and the stars menus must show whole. */}
+        {more && (
+          <div className="bb-rise flex flex-col gap-3 pt-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${id}-when`} className={LABEL}>
                 Applies when
@@ -272,7 +272,7 @@ export function TemplateForm({
               </p>
             )}
           </div>
-        </Fold>
+        )}
       </div>
 
       <div className="flex items-center gap-2 border-t border-line pt-4">
