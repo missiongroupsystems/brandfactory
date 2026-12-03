@@ -768,6 +768,306 @@ INSERT INTO brandbase.review_guide_versions (brand_id, n, by, note, guide)
   FROM brandbase.brand_kits k WHERE k.brand_id = 'temper' AND k.review_guide IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM brandbase.review_guide_versions v WHERE v.brand_id = 'temper');
 
+UPDATE brandbase.brand_kits SET review_guide = $guide${
+  "tone": "Firebird's responses should reflect the restaurant's character: warm, welcoming and polished, with a personal touch. The tone should feel genuine and conversational while maintaining a sense of refinement.",
+  "pairs": [],
+  "email": "enquiries@firebirdbysuetomi.sg",
+  "emails": [],
+  "cases": [
+    {
+      "id": "general-positive",
+      "sentiment": "positive",
+      "label": "General Positive Experience",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for spending an evening with us at Firebird. We're so pleased to hear that you had a memorable experience. We'll be sure to share your kind words with the team. We look forward to having you back at the counter."
+    },
+    {
+      "id": "food",
+      "sentiment": "positive",
+      "label": "Compliments on Food",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're delighted that you enjoyed the courses, especially [specific dish]. There's a lot of care that goes into bringing each ingredient to life over the wood fire, and we'll be sure to pass your compliments on to Chef Alvin and the kitchen team. We hope to have you back to try more of our creations."
+    },
+    {
+      "id": "chefs",
+      "sentiment": "positive",
+      "label": "Compliments on the Chefs & Counter Experience",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're glad you enjoyed the experience at our counter and had the chance to see our team in action. We'll be sure to share your kind words with Chef Alvin and the kitchen team. It would be lovely to have you back for another evening with us."
+    },
+    {
+      "id": "service",
+      "sentiment": "positive",
+      "label": "Compliments on Service, Sake & Hospitality",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're so pleased to hear that our team [staff member name] made you feel welcome throughout the evening. We'll be sure to pass along your compliments, and look forward to welcoming you back for another meal and perhaps a few more sake discoveries as well."
+    },
+    {
+      "id": "occasion",
+      "sentiment": "positive",
+      "label": "Special Occasions & Recommendations",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for choosing Firebird for your [occasion] and for recommending us to others. We're honoured to have been part of your celebration and delighted that the evening left a lasting impression. We look forward to welcoming you and your guests back for more occasions together."
+    },
+    {
+      "id": "mixed",
+      "sentiment": "mixed",
+      "label": "Positive Experience with Areas for Improvement",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for sharing your experience, [Name]. We're pleased to hear that you appreciated [positive highlights], but regret that [specific issue] could have been better. We want every part of the evening, from the food to the service, to come together seamlessly, and appreciate you bringing this to our attention and your feedback will be shared with the team."
+    },
+    {
+      "id": "mixed-food",
+      "sentiment": "mixed",
+      "label": "Food, Portions & Menu Feedback",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for your feedback, [Name]. We're sorry to hear that [specific dish, portion size or aspect of the menu] did not quite meet your expectations and affected your overall experience. We appreciate you taking the time to share your perspective, and will pass your comments on to Chef Alvin and the kitchen team for review. We hope to have the opportunity to welcome you back for a more pleasant experience."
+    },
+    {
+      "id": "mixed-service",
+      "sentiment": "mixed",
+      "label": "Service & Overall Experience Feedback",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for taking the time to share your feedback, [Name]. We're glad you appreciated [positive highlights], but regret that [specific service issue or aspect of the experience] fell short of what you had hoped for. We want our guests to feel comfortable and well looked after throughout their time with us, and your comments will be shared with the team for review. We hope to have the chance to welcome you back."
+    },
+    {
+      "id": "general-negative",
+      "sentiment": "negative",
+      "label": "General Negative Experience",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for bringing this to our attention, [Name]. We're truly sorry to hear that your visit to Firebird did not meet your expectations, particularly regarding [specific issue]. We take pride in the experience we create, from our wood-fire cooking to the hospitality of our team, and regret that we fell short on this occasion.\nWe would appreciate the opportunity to better understand your experience and address your concerns. We hope to have the chance to welcome you back on a better note."
+    },
+    {
+      "id": "serious",
+      "sentiment": "negative",
+      "label": "Serious Complaints Requiring Personal Follow-Up",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for taking the time to share your feedback, [Name]. I'm truly sorry to hear that your experience at Firebird fell short of your expectations, particularly regarding [specific issues]. This is certainly not the experience we want our guests to leave with, and I would appreciate the opportunity to look into your concerns personally.\nPlease feel free to reach me directly at enquiries@firebirdbysuetomi.sg so that I can follow up with you.\nI hope to hear from you soon.\nWarm regards,\nJacky Su\nRestaurant Manager | Firebird by Suetomi"
+    }
+  ]
+}$guide$::jsonb,
+  version = version + 1, updated_at = now()
+  WHERE brand_id = 'firebird' AND review_guide IS NULL;
+INSERT INTO brandbase.review_guide_versions (brand_id, n, by, note, guide)
+  SELECT k.brand_id, 1, 'Brand Autoreply Templates', 'From the Google Doc', k.review_guide
+  FROM brandbase.brand_kits k WHERE k.brand_id = 'firebird' AND k.review_guide IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM brandbase.review_guide_versions v WHERE v.brand_id = 'firebird');
+
+UPDATE brandbase.brand_kits SET review_guide = $guide${
+  "tone": "Warm, personal and sincere, with a refined and understated approach. Responses should reflect Willow's standards of a Michelin-starred contemporary Asian dining and hospitality, without sounding overly formal or corporate. Acknowledge each guest's experience thoughtfully, and where possible, personalise responses to reflect specific dishes, team members or occasions mentioned in the review.",
+  "pairs": [],
+  "email": "hello@willowrestaurant.sg",
+  "emails": [],
+  "cases": [
+    {
+      "id": "general-positive",
+      "sentiment": "positive",
+      "label": "General Positive Experience",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for taking the time to share your experience with us. We're delighted to hear you enjoyed your time at Willow. We look forward to welcoming you back soon."
+    },
+    {
+      "id": "food",
+      "sentiment": "positive",
+      "label": "Compliments on Food & Specific Dishes",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're pleased you enjoyed the meal, particularly our [specific dish]. We'll be sure to share your kind words with Chef Nicolas and our kitchen team. We look forward to having you back to experience more of our seasonal creations."
+    },
+    {
+      "id": "chef",
+      "sentiment": "positive",
+      "label": "Compliments on Chef Nicolas & the Culinary Team",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're delighted to hear that you enjoyed Chef Nicolas's cooking and the experience our kitchen team has put together. We look forward to welcoming you back to Willow."
+    },
+    {
+      "id": "service",
+      "sentiment": "positive",
+      "label": "Compliments on Service & Hospitality",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]! We're so pleased to hear that our team [can add staff member name] made your visit a memorable one. We believe great hospitality is an important part of the dining experience, and we're glad you felt well looked after. We look forward to welcoming you back."
+    },
+    {
+      "id": "occasion",
+      "sentiment": "positive",
+      "label": "Special Occasions (Birthdays, Anniversaries & Celebrations)",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for choosing to celebrate your [occasion] with us. It was our pleasure to be part of such a special occasion, and we're delighted to hear you enjoyed your experience at Willow. We hope it made for some lovely memories and look forward to welcoming you back for many more."
+    },
+    {
+      "id": "recommending",
+      "sentiment": "positive",
+      "label": "Guests Recommending Willow to Others",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name]. We're grateful for your recommendation and pleased to hear that you had a memorable experience at Willow. Your support means a lot to our team, and we look forward to welcoming you and your guests back in the future."
+    },
+    {
+      "id": "mixed",
+      "sentiment": "mixed",
+      "label": "Positive Experience with Areas for Improvement",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for sharing your feedback with us. We're pleased to hear you enjoyed [positive highlights], and appreciate you bringing [area of improvement] to our attention. We've shared your comments with the relevant team and will certainly take them on board as we continue to refine the dining experience at Willow. We hope to have the opportunity to welcome you back."
+    },
+    {
+      "id": "mixed-food",
+      "sentiment": "mixed",
+      "label": "Food & Menu Feedback",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for your honest feedback. We're glad you enjoyed [positive highlights], though we're sorry to hear that [specific dish or aspect of the menu] did not quite meet your expectations. We appreciate you sharing your thoughts and will pass them along to Chef Nicolas and our kitchen team. We hope to welcome you back for another experience."
+    },
+    {
+      "id": "mixed-service",
+      "sentiment": "mixed",
+      "label": "Service & Hospitality Feedback",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you, [Name], for taking the time to share your experience. We're glad you appreciated [positive highlights], and regret to hear that [specific service issue] did not meet your expectations. We believe every guest should feel welcomed and well looked after at Willow, and appreciate you bringing this to our attention. Your feedback has been shared with our service team for review, and we hope to have the opportunity to welcome you back."
+    },
+    {
+      "id": "general-negative",
+      "sentiment": "negative",
+      "label": "General Negative Experience",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for taking the time to share your feedback, [Name]. We're truly sorry to hear that your experience at Willow fell short of your expectations, particularly regarding [specific issue]. We hold ourselves to a high standard of food and hospitality, and regret that we did not deliver the experience you deserved on this occasion.\nWe appreciate you bringing this to our attention and would value the opportunity to better understand your experience. We hope to have the chance to address your concerns and welcome you back to Willow for a more positive experience."
+    },
+    {
+      "id": "no-text-negative",
+      "sentiment": "negative",
+      "label": "One-Star Rating",
+      "when": "No written review; 1 star",
+      "noText": true,
+      "minStars": 1,
+      "maxStars": 1,
+      "text": "Thank you for your feedback, [Name]. We're sorry to see that your experience at Willow did not meet your expectations. We'd appreciate the opportunity to understand more about your experience and how we could have done better. If you're open to sharing more, please reach us at hello@willowrestaurant.sg. We look forward to hearing from you."
+    },
+    {
+      "id": "food-quality",
+      "sentiment": "negative",
+      "label": "Food Quality & Execution",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for sharing your feedback, [Name]. We're sorry to hear that [specific dish or aspect of the meal] fell short of your expectations. Our kitchen takes great care in the preparation and execution of each dish, and we regret that this was not reflected in your experience.\nWe'll be sharing your comments with Chef Nicolas and our kitchen team for further review. We appreciate you bringing this to our attention and hope to have the opportunity to welcome you back."
+    },
+    {
+      "id": "value",
+      "sentiment": "negative",
+      "label": "Portion Sizes & Value for Money",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for your honest feedback, [Name]. We're sorry to hear that the portion sizes and overall dining experience did not meet your expectations. We understand that these are important aspects of the dining experience, and appreciate you sharing your perspective with us.\nYour comments will be shared with our team and we hope to have the opportunity to welcome you back and provide an experience that leaves a better impression."
+    },
+    {
+      "id": "service-negative",
+      "sentiment": "negative",
+      "label": "Poor Service & Hospitality",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for taking the time to share your feedback, [Name]. We're truly sorry that the service and hospitality during your visit did not meet your expectations, particularly regarding [specific service issue]. We want every guest to feel welcomed and well looked after at Willow, and regret that we fell short on this occasion.\nYour comments have been shared with our service team and we appreciate you bringing this to our attention and hope to have the opportunity to welcome you back for a better experience."
+    },
+    {
+      "id": "reservation",
+      "sentiment": "negative",
+      "label": "Reservation & Seating Issues",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for bringing this to our attention, [Name]. We're sorry for the inconvenience caused by [specific reservation or seating issue]. We recognise that a good dining experience begins well before guests arrive at the table, and regret that we fell short in this regard.\nWe'll be reviewing your feedback with our reservations and front-of-house teams. We appreciate your understanding and hope to have the opportunity to welcome you back."
+    },
+    {
+      "id": "experience",
+      "sentiment": "negative",
+      "label": "Dining Experience & Expectations",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for sharing your feedback, [Name]. We're deeply sorry to hear that the overall dining experience did not meet your expectations, particularly regarding [specific aspect, such as pacing, ambience or menu progression]. We appreciate that every part of the experience contributes to an enjoyable visit, and regret that we fell short on this occasion.\nYour feedback has been shared with the relevant team and we hope to have the opportunity to welcome you back for a more enjoyable experience."
+    },
+    {
+      "id": "serious",
+      "sentiment": "negative",
+      "label": "Serious Complaints Requiring Personal Follow-Up",
+      "when": "",
+      "noText": false,
+      "minStars": 1,
+      "maxStars": 5,
+      "text": "Thank you for taking the time to share your feedback with us, [Name]. I'm truly sorry to hear that your experience at Willow did not meet your expectations, particularly regarding [specific issues]. We take great pride in the dining experience and hospitality we offer, and I sincerely regret that we fell short on this occasion.\nI would be grateful for the opportunity to look into your experience and better understand your concerns. Please feel welcome to reach me directly at hello@willowrestaurant.sg, so that I may follow up with you personally.\nI hope to hear from you soon.\nWarm regards,\nKit Chan\nGeneral Manager | Willow Restaurant"
+    }
+  ]
+}$guide$::jsonb,
+  version = version + 1, updated_at = now()
+  WHERE brand_id = 'willow' AND review_guide IS NULL;
+INSERT INTO brandbase.review_guide_versions (brand_id, n, by, note, guide)
+  SELECT k.brand_id, 1, 'Brand Autoreply Templates', 'From the Google Doc', k.review_guide
+  FROM brandbase.brand_kits k WHERE k.brand_id = 'willow' AND k.review_guide IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM brandbase.review_guide_versions v WHERE v.brand_id = 'willow');
+
 -- seed: end
 
 ALTER TABLE brandbase.brand_kits FORCE ROW LEVEL SECURITY;

@@ -46,7 +46,7 @@ describe('migration 0037: the review guides', () => {
       )) as { brand_id: string; review_guide: unknown }[]
       expect(kits).toEqual([
         { brand_id: 'casa-vostra', review_guide: REVIEW_GUIDES['casa-vostra'] },
-        { brand_id: 'firebird', review_guide: null },
+        { brand_id: 'firebird', review_guide: REVIEW_GUIDES.firebird },
         { brand_id: 'petra', review_guide: REVIEW_GUIDES.petra },
         { brand_id: 'temper', review_guide: REVIEW_GUIDES.temper },
       ])
@@ -56,6 +56,7 @@ describe('migration 0037: the review guides', () => {
         ),
       ).toEqual([
         { brand_id: 'casa-vostra', n: 1, by: 'Brand Autoreply Templates' },
+        { brand_id: 'firebird', n: 1, by: 'Brand Autoreply Templates' },
         { brand_id: 'petra', n: 1, by: 'Brand Autoreply Templates' },
         { brand_id: 'temper', n: 1, by: 'Brand Autoreply Templates' },
       ])
