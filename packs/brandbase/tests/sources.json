@@ -4,6 +4,63 @@
   "as": "member",
   "cases": [
     {
+      "name": "keeps a pasted link's own address, and refuses one off Instagram and TikTok",
+      "steps": [
+        {
+          "call": "pasted.add",
+          "input": {
+            "brand": "casa",
+            "id": "p-link",
+            "platform": "ig",
+            "account": "@firebird.sg",
+            "image": "",
+            "link": "https://www.instagram.com/firebird.sg/p/DQx1abcDEF2/",
+            "borrow": "Say what to borrow.",
+            "seed": {
+              "format": "reel",
+              "pillar": "Craft",
+              "hook": "New idea from a reference.",
+              "angle": "What to borrow, in your words.",
+              "feature": "Casa Vostra",
+              "shots": [],
+              "sharper": []
+            }
+          },
+          "expect": {
+            "result": {
+              "reference": {
+                "link": "https://www.instagram.com/firebird.sg/p/DQx1abcDEF2/"
+              }
+            }
+          }
+        },
+        {
+          "call": "pasted.add",
+          "input": {
+            "brand": "casa",
+            "id": "p-bad",
+            "platform": "ig",
+            "account": "x",
+            "image": "",
+            "link": "https://evil.example/instagram.com/p/x",
+            "borrow": "Say what to borrow.",
+            "seed": {
+              "format": "reel",
+              "pillar": "Craft",
+              "hook": "New idea from a reference.",
+              "angle": "What to borrow, in your words.",
+              "feature": "Casa Vostra",
+              "shots": [],
+              "sharper": []
+            }
+          },
+          "expect": {
+            "status": 400
+          }
+        }
+      ]
+    },
+    {
       "name": "keeps a pasted link with its brand, newest first, and one link for a paste sent twice",
       "steps": [
         {

@@ -552,9 +552,17 @@ export function pasteLink(brandId: BrandId, ref: Reference) {
   pasteReference(brandId, ref)
   // The board reads the links on render: a new state tells it to.
   update(brandId, (s) => ({ ...s }))
-  const { id, platform, account, image, borrow, seed } = ref
+  const { id, platform, account, image, link = null, borrow, seed } = ref
   push(brandId, () =>
-    request('POST', `/brands/${brandId}/pasted`, { id, platform, account, image, borrow, seed }),
+    request('POST', `/brands/${brandId}/pasted`, {
+      id,
+      platform,
+      account,
+      image,
+      link,
+      borrow,
+      seed,
+    }),
   )
 }
 
