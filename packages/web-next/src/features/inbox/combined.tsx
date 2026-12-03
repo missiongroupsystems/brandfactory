@@ -199,6 +199,11 @@ export function Combined({
         // As each brand's own queue: the complaints first, then the newest, across the brands.
         .sort((a, b) => complaint(a) - complaint(b) || a.minutes - b.minutes)
   const staying = list.filter((it) => !leaving.has(it.key))
+  // The list as it is now, for a step that runs later: the neighbour that opens is today's.
+  const latest = React.useRef(staying)
+  React.useLayoutEffect(() => {
+    latest.current = staying
+  })
   const current = staying.find((it) => it.key === selected) ?? (phone ? null : (staying[0] ?? null))
   // The item a desktop opens by itself stays open when a new one arrives above it.
   if (current && selected !== current.key) setSelected(current.key)
@@ -249,12 +254,11 @@ export function Combined({
    * in the list (`go` false), the box settles into the posted reply.
    */
   function finish(key: string, act: () => void, go = true) {
-    const from = staying
     if (seq.current?.key !== key) stop()
     seq.current = { key, act }
     setMotion({ key, phase: 'confirm' })
     after(CONFIRM_MS + HOLD_MS, () => {
-      if (go) return out(key, from)
+      if (go) return out(key, latest.current)
       setMotion({ key, phase: 'settle' })
       after(OUT_MS, land)
     })

@@ -97,6 +97,40 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
     expect(screen.queryByRole('button', { name: 'Hide' })).toBeNull()
   })
 
+  it('keeps a replied message on screen through its "Sent", though a reload says it is done', async () => {
+    render(
+      <BrandProvider>
+        <InboxPage view="messages" />
+      </BrandProvider>,
+    )
+    load()
+    fireEvent.click(screen.getByRole('button', { name: /Do you do takeaway/ }))
+    fireEvent.change(await screen.findByPlaceholderText('Write a reply'), {
+      target: { value: 'Yes, from 6pm.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    // The core's change signal reloads the brand while "Sent" still shows.
+    act(() =>
+      hydrators[0]!('casa-vostra', {
+        brand: { id: 'casa-vostra' },
+        inbox: {
+          people: [],
+          messages: [
+            row('meta-dm', 'dm', 'Instagram user', 'A table at 8 tonight?'),
+            { ...row('meta-comment', 'comment', 'guest', 'Do you do takeaway?'), doneAt: 'now' },
+          ],
+        },
+      }),
+    )
+    expect(screen.getByRole('button', { name: /Do you do takeaway/ })).toBeInTheDocument()
+    expect(screen.getByText(/Sent on Instagram/)).toBeInTheDocument()
+    // Then the row leaves, as its motion ends.
+    await waitFor(
+      () => expect(screen.queryByRole('button', { name: /Do you do takeaway/ })).toBeNull(),
+      { timeout: 3000 },
+    )
+  })
+
   it('hides a comment on the platform', async () => {
     render(
       <BrandProvider>

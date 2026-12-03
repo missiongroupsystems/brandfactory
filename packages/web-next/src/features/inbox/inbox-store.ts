@@ -80,6 +80,12 @@ interface Row {
  */
 const real: Partial<Record<BrandId, InboxMessage[]>> = {}
 
+/**
+ * The replies whose "Sent" still shows (`brand:id`): a reload in that time keeps the message open,
+ * so the row leaves with its motion and not before.
+ */
+const replying = new Set<string>()
+
 const fromMeta = (r: Row): InboxMessage => ({
   id: r.id,
   platform: r.platform,
@@ -104,7 +110,9 @@ if (remote) {
     real[brandId as BrandId] = rows.filter((r) => r.external).map(fromMeta)
     update(brandId as BrandId, () => ({
       held: new Set(rows.map((m) => m.id)),
-      done: new Set(rows.filter((m) => m.doneAt).map((m) => m.id)),
+      done: new Set(
+        rows.filter((m) => m.doneAt && !replying.has(`${brandId}:${m.id}`)).map((m) => m.id),
+      ),
       sentTo: Object.fromEntries(
         rows
           .filter((m) => m.sentTo.length > 0)
@@ -169,6 +177,8 @@ const isMeta = (brandId: BrandId, id: string) => (real[brandId] ?? []).some((m) 
  */
 export function replyNow(brandId: BrandId, id: string, text: string): () => void {
   let refused = false
+  const key = `${brandId}:${id}`
+  replying.add(key)
   const path = isMeta(brandId, id) ? 'meta-reply' : 'reply'
   void sent(brandId, () =>
     request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }),
@@ -176,6 +186,7 @@ export function replyNow(brandId: BrandId, id: string, text: string): () => void
     refused = words !== null
   })
   return () => {
+    replying.delete(key)
     if (!refused) markDone(brandId, [id])
   }
 }
@@ -207,5 +218,6 @@ export function sendTo(brandId: BrandId, id: string, names: string[]) {
 export function resetInbox() {
   state = initial()
   for (const id of Object.keys(real)) delete real[id as BrandId]
+  replying.clear()
   listeners.forEach((l) => l())
 }

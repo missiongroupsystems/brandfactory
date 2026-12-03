@@ -78,6 +78,8 @@ function current(): Seen {
  */
 export async function loadSeen() {
   const since = clock
+  // A save under way now may end before the answer, which the server may have read before it.
+  const during = new Set(Object.keys(saving).filter((b) => (saving[b] ?? 0) > 0))
   let got: { brands: Record<string, string[]> }
   try {
     got = await request<{ brands: Record<string, string[]> }>('GET', '/inbox/seen')
@@ -88,7 +90,7 @@ export async function loadSeen() {
   failed = false
   const next: Record<string, ReadonlySet<string>> = { ...fromLists(got.brands) }
   for (const [b, mine] of Object.entries(seen)) {
-    if ((saving[b] ?? 0) > 0 || (markedAt[b] ?? 0) > since) next[b] = mine
+    if ((saving[b] ?? 0) > 0 || during.has(b) || (markedAt[b] ?? 0) > since) next[b] = mine
   }
   ready = true
   set(next)
@@ -131,9 +133,12 @@ export function unread(brandIds: string[], work: Work, marks: Seen): number {
 
 const isReady = () => ready
 
-/** False on the core until the person's marks first load: no unread dots flash meanwhile. */
+/**
+ * False until the person's marks are read: on the core until they first load, and in the server
+ * render, which has no browser storage. No badge and no unread dot flashes meanwhile.
+ */
 export function useSeenReady(): boolean {
-  return React.useSyncExternalStore(subscribe, isReady, () => !remote)
+  return React.useSyncExternalStore(subscribe, isReady, () => false)
 }
 
 /** The red badge's number, for the brands on screen. */
@@ -141,7 +146,8 @@ export function useUnread(brandIds: string[]): number {
   useInboxState()
   const work = useWork()
   const marks = useSeen()
-  return ready ? unread(brandIds, work, marks) : 0
+  const ok = useSeenReady()
+  return ok ? unread(brandIds, work, marks) : 0
 }
 
 /** "99+" above 99, as the platforms' own badges say it. */

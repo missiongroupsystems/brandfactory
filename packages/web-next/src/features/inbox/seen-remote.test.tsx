@@ -216,4 +216,27 @@ describe('the read marks on the core', () => {
       await Promise.resolve()
     })
   })
+
+  it('keeps a Mark all as read whose save ends while an older read of the marks is out', async () => {
+    resetSeen()
+    mount()
+    load(['cv-soggy-pizza', 'cv-lost-booking'])
+    let saved: (v: unknown) => void = () => undefined
+    server.put = new Promise((r) => (saved = r))
+    act(() => markAllRead(['casa-vostra'], {}))
+    // The server reads the marks before the save is stored, and answers after the save ends.
+    let answer: (v: unknown) => void = () => undefined
+    server.get = new Promise((r) => (answer = r))
+    const loading = loadSeen()
+    server.put = null
+    await act(async () => {
+      saved({})
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    await act(async () => {
+      answer({ brands: { 'casa-vostra': [] } })
+      await loading
+    })
+    expect(inbox()).toHaveAccessibleName('Inbox')
+  })
 })
