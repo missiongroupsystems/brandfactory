@@ -31,8 +31,8 @@ import {
   ToneView,
 } from './replies-parts'
 
-/** What the right column shows: the tone and contact, or one template by id. */
-type Pick = 'basics' | string
+/** What the right column shows: 'basics' (the tone and contact), or one template by id. */
+type Item = string
 
 /**
  * "Review replies": the brand's own guide for its replies to Google reviews (its tone, the ways to
@@ -45,7 +45,7 @@ export function RepliesSection() {
   const { brand } = useBrand()
   const edit = useGuideEdit(brand.id)
   const guide = edit.guide ?? BLANK_GUIDE
-  const [pick, setPick] = React.useState<Pick>('basics')
+  const [picked, setPick] = React.useState<Item>('basics')
   const [draftCase, setDraftCase] = React.useState<ReplyCase | null>(null)
   // The version the template edit opened on: its save builds on that one.
   const [caseOn, setCaseOn] = React.useState<number | null>(null)
@@ -53,16 +53,23 @@ export function RepliesSection() {
     setCaseOn(edit.n)
     setDraftCase(c)
   }
-  const picked = guide.cases.find((c) => c.id === pick)
+  const found = guide.cases.find((c) => c.id === picked)
+  // A template that is gone (deleted elsewhere, or by a save) shows the tone and contact again.
+  const pick = found || draftCase ? picked : 'basics'
   const fresh = draftCase && !guide.cases.some((c) => c.id === draftCase.id)
 
   // A move in the index keeps an open edit of the tone and contact: it waits under its item.
-  function choose(p: Pick) {
+  function choose(p: Item) {
     setPick(p)
     setDraftCase(null)
   }
 
   async function saveCase(c: ReplyCase | null, id: string) {
+    // A template with no name and no words would be dropped by the save: say so, keep it open.
+    if (c && !c.label.trim() && !c.text.trim()) {
+      report('A template needs a name and its words.')
+      return
+    }
     const next: ReviewGuide = {
       ...guide,
       cases:
@@ -188,6 +195,11 @@ export function RepliesSection() {
             ) : (
               <div className="flex flex-col gap-6">
                 <Head title="Tone and contact" onEdit={edit.start} />
+                {guide.cases.length === 0 && (
+                  <p className="text-[15px] text-ink-4">
+                    No templates yet. AI drafts of review replies follow the voice.
+                  </p>
+                )}
                 <ToneView tone={guide.tone} />
                 <PairsView pairs={guide.pairs} />
                 <div className="flex flex-col gap-3">
@@ -221,14 +233,14 @@ export function RepliesSection() {
                 </div>
               </div>
             </div>
-          ) : picked ? (
-            <div key={picked.id} className="bb-rise flex flex-col gap-4">
+          ) : found ? (
+            <div key={found.id} className="bb-rise flex flex-col gap-4">
               <Head
-                title={SENTIMENTS.find((s) => s.value === picked.sentiment)!.label}
+                title={SENTIMENTS.find((s) => s.value === found.sentiment)!.label}
                 eyebrow
-                onEdit={() => editCase(picked)}
+                onEdit={() => editCase(found)}
               />
-              <CaseView c={picked} />
+              <CaseView c={found} />
             </div>
           ) : null}
           <VersionLine edit={edit} />

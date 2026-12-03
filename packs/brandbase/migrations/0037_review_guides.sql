@@ -1,5 +1,5 @@
 -- brandbase 1.31.0: each brand's guide for its replies to Google reviews
--- (docs/executing/review-templates-plan.md). The guide sits on the brand's kit beside its voice:
+-- (docs/completions/review-templates-plan.md). The guide sits on the brand's kit beside its voice:
 -- the tone, the ways to adopt and to avoid, a default contact email and one per outlet, and the
 -- templates by kind of review. Each save is a new version in `review_guide_versions`, as the
 -- voice's. An AI draft keeps the name of the template it followed. Additive. The seed at the end

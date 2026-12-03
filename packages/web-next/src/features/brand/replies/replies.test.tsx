@@ -132,6 +132,40 @@ describe('Review replies on the Brand page', () => {
   })
 })
 
+describe('Review replies when the guide changes under it', () => {
+  it('will not save a new template with no name and no words', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: '+ New template' }))
+    fireEvent.click(s.getByRole('button', { name: 'Save' }))
+    await settle()
+    // Still open: the save would have dropped it and shown nothing.
+    expect(s.getByRole('textbox', { name: 'Template name' })).toBeInTheDocument()
+    expect(s.queryByText('v2')).not.toBeInTheDocument()
+  })
+
+  it('shows the tone and contact once the template on screen is gone', async () => {
+    const s = open()
+    fireEvent.click(s.getByRole('button', { name: 'Dining limit' }))
+    const g = REVIEW_GUIDES['casa-vostra']!
+    // Someone else deletes it.
+    await act(() =>
+      saveGuide(
+        'casa-vostra',
+        { ...g, cases: g.cases.filter((c) => c.label !== 'Dining limit') },
+        1,
+      ),
+    )
+    expect(s.getByText('raffles@casavostra.sg')).toBeInTheDocument()
+  })
+
+  it('says a brand with no templates drafts in its voice', async () => {
+    const g = REVIEW_GUIDES['casa-vostra']!
+    await saveGuide('casa-vostra', { ...g, cases: [] }, 1)
+    const s = open()
+    expect(s.getByText(/No templates yet/)).toBeInTheDocument()
+  })
+})
+
 describe('the guide’s rules on the page', () => {
   const guide = REVIEW_GUIDES['casa-vostra']!
 

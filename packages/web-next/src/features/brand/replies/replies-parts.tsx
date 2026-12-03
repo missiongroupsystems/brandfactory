@@ -167,6 +167,9 @@ export function Area({
   )
 }
 
+/** A pair is one line: a line break typed or pasted becomes a space. */
+const oneLine = (v: string) => v.replace(/\s*\n\s*/g, ' ')
+
 /** A small round × that removes one row. */
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -205,7 +208,7 @@ export function PairsFields({
             rows={1}
             maxLength={200}
             placeholder="Adopt"
-            onChange={(v) => at(i, { adopt: v })}
+            onChange={(v) => at(i, { adopt: oneLine(v) })}
             className="min-w-0 flex-1 self-stretch max-sm:flex-none"
           />
           <Area
@@ -214,7 +217,7 @@ export function PairsFields({
             rows={1}
             maxLength={200}
             placeholder="Avoid"
-            onChange={(v) => at(i, { avoid: v })}
+            onChange={(v) => at(i, { avoid: oneLine(v) })}
             className="min-w-0 flex-1 self-stretch"
           />
           <RemoveButton
@@ -329,7 +332,7 @@ export function CaseFields({
 }: {
   c: ReplyCase
   onChange: (c: ReplyCase) => void
-  /** Offer the sentiment too (a look that does not group by it). */
+  /** Offer the sentiment too, so a template can move to another group. */
   sentiment?: boolean
 }) {
   const set = (next: Partial<ReplyCase>) => {
