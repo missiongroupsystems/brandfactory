@@ -282,6 +282,55 @@ describe('the Creators page in the demo', () => {
     })
   }
 
+  it('names the account whose numbers the head shows, and each number after its label', () => {
+    const clara = DEMO_ROSTER.find((p) => p.name === 'Clara Goh')!
+    const account = (
+      platform: 'instagram' | 'tiktok',
+      handle: string,
+      followers: number,
+      er: number,
+    ) => ({
+      platform,
+      handle,
+      followers,
+      engagement: er,
+      url: null,
+      picture: null,
+    })
+    resetRoster([
+      {
+        ...clara,
+        accounts: [
+          account('instagram', 'clara', 5000, 2),
+          account('tiktok', 'claragoh', 120_000, 8),
+        ],
+      },
+    ])
+    for (const look of ['a', 'b']) {
+      window.history.replaceState(null, '', `/creators?look=${look}`)
+      try {
+        const { unmount } = render(
+          <BrandProvider>
+            <RosterPage />
+          </BrandProvider>,
+        )
+        fireEvent.click(screen.getByText('Clara Goh'))
+        const panel = screen.getByRole('dialog', { name: 'Clara Goh' })
+        if (look === 'a') {
+          expect(panel).toHaveTextContent('@claragoh · 120K followers · 8% ER')
+        } else {
+          const terms = [...panel.querySelectorAll('dl > div')].map((d) =>
+            [...d.children].map((c) => `${c.tagName}:${c.textContent}`).join(' '),
+          )
+          expect(terms).toEqual(['DT:Followers DD:120K', 'DT:ER DD:8%', 'DT:Engagements DD:4'])
+        }
+        unmount()
+      } finally {
+        window.history.replaceState(null, '', '/')
+      }
+    }
+  })
+
   it('adds a first brand to a creator who has none', () => {
     render(
       <BrandProvider>

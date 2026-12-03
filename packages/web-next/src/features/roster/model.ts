@@ -331,13 +331,18 @@ export function inSize(followers: number | null, size: SizeFilter): boolean {
  * followers and engagement rate are the ones the list shows, filters and sorts by.
  */
 export function reachOf(p: RosterPerson): { followers: number | null; engagement: number | null } {
+  const main = reachAccountOf(p)
+  return { followers: main?.followers ?? null, engagement: main?.engagement ?? null }
+}
+
+/** The account `reachOf` reads: the most followers (the first of equals), else the first. */
+export function reachAccountOf(p: RosterPerson): RosterAccount | null {
   let best: RosterAccount | null = null
   for (const a of p.accounts) {
     if (a.followers === null) continue
     if (!best || a.followers > (best.followers ?? -1)) best = a
   }
-  const main = best ?? p.accounts[0] ?? null
-  return { followers: main?.followers ?? null, engagement: main?.engagement ?? null }
+  return best ?? p.accounts[0] ?? null
 }
 
 /** 2.4 → "2.4%", 0.05 → "0.05%". */

@@ -16,6 +16,7 @@ import {
   mainOf,
   pictureOf,
   rateOf,
+  reachAccountOf,
   reachOf,
   STATUS_NAME,
   shownStatus,
@@ -221,7 +222,8 @@ function useNumbers(person: RosterPerson) {
   const reach = reachOf(person)
   const list = useEngagements(person)
   return {
-    handle: mainOf(person)?.handle ?? null,
+    // The account the numbers are of, so a handle never takes another account's numbers.
+    handle: reachAccountOf(person)?.handle ?? null,
     followers: followersOf(reach.followers),
     rate: rateOf(reach.engagement),
     engagements: list === null ? '' : String(list.length),
@@ -256,10 +258,10 @@ function Numbers({ person }: { person: RosterPerson }) {
     <dl className="grid grid-cols-3 divide-x divide-line">
       {cells.map((c) => (
         <div key={c.label} className="flex flex-col items-center gap-0.5 px-2">
+          <dt className="text-[11.5px] text-ink-4 max-md:text-[11px]">{c.label}</dt>
           <dd className="text-[17px] font-semibold text-ink tabular-nums">
             {c.value || <span className="text-ink-5">–</span>}
           </dd>
-          <dt className="order-first text-[11.5px] text-ink-4 max-md:text-[11px]">{c.label}</dt>
         </div>
       ))}
     </dl>
@@ -351,8 +353,13 @@ function BrandAdd({
 }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
+  const menu = React.useRef<HTMLDivElement>(null)
   const close = React.useCallback(() => setOpen(false), [])
   useMenu(open, close, root)
+  // A menu with no rows takes the focus itself, so its Escape closes only the menu.
+  React.useEffect(() => {
+    if (open && brands.length === 0) menu.current?.focus()
+  }, [open, brands.length])
   return (
     <div ref={root} className={`${anchored ? 'relative' : ''} ${className}`}>
       <button
@@ -368,10 +375,13 @@ function BrandAdd({
       </button>
       {open && (
         <div
+          ref={menu}
           role="menu"
           aria-label="Brands"
           tabIndex={-1}
           onKeyDown={(e) => {
+            // Tab leaves the menu, as in the brand switcher: it closes.
+            if (e.key === 'Tab') return close()
             if (e.key !== 'Escape') return
             // Only the menu: the panel stays.
             e.stopPropagation()

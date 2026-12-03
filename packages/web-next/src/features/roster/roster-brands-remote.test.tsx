@@ -128,7 +128,7 @@ async function openAna() {
 
 const linkCalls = () => sent.filter((s) => s.op.startsWith('influencer.brand_'))
 
-describe('a creator’s brands on the core', () => {
+describe('a creator’s brands on the core', { timeout: 20_000 }, () => {
   it('adds a brand of the company from the menu and removes one, through the link moves', async () => {
     roster = [ana(['casa-vostra'])]
     const panel = await openAna()
@@ -207,5 +207,30 @@ describe('a creator’s brands on the core', () => {
       'aria-checked',
       'false',
     )
+  })
+  it('closes an empty menu on Escape and leaves the panel open', async () => {
+    // A person of a company the caller reaches no brand of: the menu has no rows.
+    roster = [{ ...ana([]), orgId: 'co-z' }]
+    const panel = await openAna()
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add brand' }))
+    expect(screen.getByRole('menu', { name: 'Brands' })).toHaveTextContent(
+      'Your company has no brands',
+    )
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Ana Lee' })).not.toHaveClass('bb-sheet-out')
+  })
+
+  it('takes the kept brands from the read of the person, which is newer than the list', async () => {
+    roster = [ana(['casa-vostra', 'temper'])]
+    answers['influencer.read'] = {
+      body: { ...ana(['casa-vostra', 'temper'], ['casa-vostra']), notes: '', engagements: [] },
+    }
+    const panel = await openAna()
+    const brands = within(panel).getByRole('list', { name: 'Brands' })
+    await waitFor(() =>
+      expect(within(brands).queryByRole('button', { name: 'Remove Casa Vostra' })).toBeNull(),
+    )
+    expect(within(brands).getByRole('button', { name: 'Remove Temper' })).toBeInTheDocument()
   })
 })

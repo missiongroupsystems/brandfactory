@@ -86,10 +86,11 @@ export function AddButton({
 
 /**
  * A remove control that shows only on hover, or once the item holds the focus (a tap on a touch
- * screen focuses the item: give it `tabIndex={-1}`). It takes no room while hidden.
+ * screen focuses the item: give it `tabIndex={-1}`). It takes no room while hidden, and a tap
+ * cannot reach it until it shows: the first tap on a phone only shows it.
  */
 const REVEAL =
-  'opacity-0 transition-[opacity,color,background-color] group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100'
+  'pointer-events-none opacity-0 transition-[opacity,color,background-color] group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100'
 /** The remove control as a small badge on the item's corner: the item needs `relative group`. */
 export const REMOVE_BADGE = `absolute -top-1.5 -right-1.5 z-10 flex size-[18px] items-center justify-center rounded-full bg-page text-ink-4 shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(18,18,18,0.1)] outline-none hover:text-ink ${REVEAL}`
 /** The remove control at the end of a row: the row needs `group`. */
