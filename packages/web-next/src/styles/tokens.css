@@ -33,12 +33,10 @@
   --layer-shoot: #ece7f4;
   --layer-shoot-ink: #4a3b6a;
 
-  /* The calendar's sources (features/schedule/calendar-look.tsx): Mission Events and Google. */
-  --src-mission: #f7e4e9;
-  --src-mission-ink: #7a2742;
-  --src-mission-edge: #b4466a;
-  --src-mission-solid: #8f2f4d;
-  --src-google-edge: #4285f4;
+  /* The calendar's sources (features/schedule/calendar-look.tsx): one colour each. */
+  --src-mission: #b4466a;
+  --src-team: #2f7d52;
+  --src-google: #3b78e7;
 
   --brand-casa-vostra: #b4532a;
 

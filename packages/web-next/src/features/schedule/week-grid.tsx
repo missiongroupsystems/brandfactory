@@ -244,6 +244,7 @@ function WeekRow({
           <EventChip
             key={event.shootId ?? event.eventId ?? event.teamId ?? event.googleId ?? event.text}
             event={event}
+            markSize={12}
             className="bb-lane pointer-events-auto mx-1 flex min-w-0 items-center rounded-[4px] px-2 text-[10.5px] leading-none font-medium"
             style={{ gridColumn: `${event.col} / span ${event.span}`, gridRow: lane + 1 }}
           >

@@ -68,14 +68,11 @@ Today the Mission events and the team's events share one colour (the "Our events
      copy is not shown.
    - The same Google event in two picked calendars (the same UID and start) shows once.
 8. **Colour.** Three sources must read at a glance: Mission Events, the team's own events and
-   Google Calendar. Holidays and city events keep their colours. Three looks behind `?look=a|b|c`;
-   the owner picks one and the others go.
-   - **A, colour by source**: Mission rose, the team's green, Google white with a thin line; a small
-     legend beside the title.
-   - **B, edge and mark**: every event chip is quiet; a coloured left edge says the source, and a
-     small mark leads it (Mission's M, Google's G).
-   - **C, Google's own colours**: Mission solid dark, the team's green, each Google event in a tint
-     of its Google calendar's own colour.
+   Google Calendar. Holidays and city events keep their colours. Three looks went up first; the
+   owner picked B (a quiet chip and a mark: Mission's M, Google's G) and asked for it more
+   premium, without its curved left edge. Three refinements of B are behind `?look=b1|b2|b3`
+   (a tint of the source's colour; a white chip with a dot; a coloured tile); the owner picks one
+   and the others go.
 9. **Event detail.** A Mission or Google event now opens a small detail: its time and place, and
    for a Mission event matched to Google, "Also in Google Calendar". A Google event links to Google.
 

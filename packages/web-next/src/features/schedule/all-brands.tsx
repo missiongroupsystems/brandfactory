@@ -11,14 +11,7 @@ import { useAllShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, mondayOf, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
 import { itemsOf, postTime, STAGES, type StageFilter, type StageKey } from './calendar-items'
-import {
-  edgeOf,
-  type Source,
-  SourceLegend,
-  SourceMark,
-  sourceOf,
-  useCalendarLook,
-} from './calendar-look'
+import { type Source, SourceLegend, SourceMark, sourceOf } from './calendar-look'
 import { googleOf, missionOf, openDetail, useAllSources, withSources } from './calendar-sources'
 import { setCalendarPlace, type CalendarMode } from './calendar-view'
 import { monthView } from './month'
@@ -41,11 +34,8 @@ export interface Item {
   title: string
   /** The post's stage, or `idea`, for its mark. */
   stage?: StageKey
-  /** An event's source (Mission, the team's, Google), and a Google calendar's colour. */
+  /** An event's source (Mission, the team's, Google), for its mark. */
   source?: Source
-  colour?: string
-  /** An event, for look B's mark. */
-  event?: CalendarEvent
   open?: () => void
 }
 
@@ -177,8 +167,6 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
               ...(mission?.time && mission.day === date && { time: mission.time }),
               title: own ? own.name : (google?.title ?? e.text),
               source: sourceOf(e) ?? undefined,
-              ...(e.colour && { colour: e.colour }),
-              event: e,
               ...(teamId && { open: () => openTeamEvent({ brandId: b.id, id: teamId }) }),
               ...(detail && { open: () => openDetail({ brandId: b.id, ...detail }) }),
             })
@@ -313,27 +301,15 @@ function BrandFilter({ hidden }: { hidden: string[] }) {
 
 /** A post's stage dot, an idea's dashed square, a shoot's or an event's layer bar. */
 function KindMark({ item }: { item: Item }) {
-  const look = useCalendarLook()
-  if (
-    item.kind === 'event' &&
-    item.event &&
-    item.source &&
-    item.source !== 'team' &&
-    (look === 'b' || (look === 'c' && item.source === 'google'))
-  ) {
-    return <SourceMark e={item.event} size={9} />
+  if (item.kind === 'event' && item.source) {
+    return <SourceMark source={item.source} size={12} alone />
   }
   if (item.kind === 'shoot' || item.kind === 'event') {
     return (
       <span
         aria-hidden="true"
         className="h-3 w-[3px] shrink-0 rounded-full"
-        style={{
-          background:
-            item.kind === 'event' && item.source
-              ? edgeOf(item.source, item.colour, look)
-              : `var(--layer-${item.kind === 'shoot' ? 'shoot' : 'ours'}-ink)`,
-        }}
+        style={{ background: `var(--layer-${item.kind === 'shoot' ? 'shoot' : 'ours'}-ink)` }}
       />
     )
   }

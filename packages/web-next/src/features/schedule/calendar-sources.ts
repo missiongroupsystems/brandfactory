@@ -128,7 +128,6 @@ export function withSources(weeks: Week[], sources: Sources, missionShown = true
   // With "Our events" filtered out, a Mission event's Google copy is the one left to show it.
   const mission = missionShown ? sources.mission : []
   const { google, alsoInGoogle } = dedupe(mission, sources.google)
-  const colours = new Map(sources.calendars.map((c) => [c.id, c.colour]))
   return weeks.map((week) => {
     const monday = week.days[0]!.date
     const sunday = addDays(monday, 6)
@@ -140,14 +139,12 @@ export function withSources(weeks: Week[], sources: Sources, missionShown = true
       .map((g): CalendarEvent => {
         const first = g.day < monday ? monday : g.day
         const last = g.lastDay > sunday ? sunday : g.lastDay
-        const colour = colours.get(g.calendar)
         return {
           layer: 'google',
           text: googleText(g),
           col: weekdayOf(first) + 1,
           span: weekdayOf(last) - weekdayOf(first) + 1,
           googleId: googleKey(g),
-          ...(colour && { colour }),
         }
       })
     const kept = week.events.filter((e) => !e.eventId && e.layer !== 'google')

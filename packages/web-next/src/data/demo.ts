@@ -208,8 +208,6 @@ export interface CalendarEvent {
   teamId?: string
   /** A Google Calendar event (`layer: 'google'`): its calendar and Google's id, `calendar/id`. */
   googleId?: string
-  /** A Google event's calendar colour, `#rrggbb`, as Google gives it. */
-  colour?: string
   /** A Mission event that a Google event copies: it shows once, and its detail says so. */
   alsoGoogle?: boolean
 }

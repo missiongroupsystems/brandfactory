@@ -5,7 +5,7 @@ import type * as React from 'react'
 
 import type { CalendarEvent } from '@/data/demo'
 
-import { chipStyle, SourceMark, useCalendarLook } from './calendar-look'
+import { chipStyle, SourceMark, sourceOf, useCalendarLook } from './calendar-look'
 import { openDetail } from './calendar-sources'
 import { useBrand } from './posts-store'
 import { openTeamEvent } from './team-events'
@@ -19,17 +19,20 @@ export function EventChip({
   event,
   className,
   style,
+  markSize = 14,
   children,
 }: {
   event: CalendarEvent
   className: string
   style?: React.CSSProperties
+  /** The source mark's size: smaller in the week grid's thin lanes. */
+  markSize?: number
   children: React.ReactNode
 }) {
   const brandId = useBrand().brand.id
   const look = useCalendarLook()
   const colours = { ...chipStyle(event, look), ...style }
-  const mark = <SourceMark e={event} />
+  const mark = <SourceMark source={sourceOf(event)} size={markSize} />
   const detail = event.eventId
     ? { kind: 'mission' as const, id: event.eventId }
     : event.googleId
@@ -55,7 +58,8 @@ export function EventChip({
   }
   if (!event.shootId) {
     return (
-      <span title={event.text} className={className} style={colours}>
+      <span title={event.text} className={`${className} gap-1.5`} style={colours}>
+        {mark}
         {children}
       </span>
     )

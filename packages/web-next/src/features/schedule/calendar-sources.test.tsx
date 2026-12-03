@@ -105,7 +105,6 @@ describe('withSources', () => {
         col: 6,
         span: 2,
         googleId: 'cal/trip',
-        colour: '#039be5',
       },
     ])
     expect(b!.events).toEqual([
@@ -115,7 +114,6 @@ describe('withSources', () => {
         col: 1,
         span: 2,
         googleId: 'cal/trip',
-        colour: '#039be5',
       },
     ])
   })
@@ -143,7 +141,7 @@ describe('withSources', () => {
 describe('the looks', () => {
   const mission = { layer: 'ours' as const, eventId: 'm' }
   const team = { layer: 'ours' as const, teamId: 't' }
-  const google = { layer: 'google' as const, colour: '#33b679' }
+  const google = { layer: 'google' as const }
 
   it('names each source; city events, holidays and shoots have none', () => {
     expect([mission, team, google].map(sourceOf)).toEqual(['mission', 'team', 'google'])
@@ -151,29 +149,64 @@ describe('the looks', () => {
     expect(sourceOf({ layer: 'shoot' })).toBeNull()
   })
 
-  it('gives three sources three looks in each, and leaves the holidays as they are', () => {
-    for (const look of ['a', 'b', 'c'] as const) {
-      const styles = [mission, team, google].map((e) => JSON.stringify(chipStyle(e, look)))
-      expect(new Set(styles).size).toBe(3)
+  it('colours the three sources apart in each look, and leaves the holidays as they are', () => {
+    for (const look of ['b1', 'b2', 'b3'] as const) {
       expect(chipStyle({ layer: 'holiday' }, look)).toEqual({
         background: 'var(--layer-holiday)',
         color: 'var(--layer-holiday-ink)',
       })
     }
-    // C tints a Google event with its own calendar's colour.
-    expect(String(chipStyle(google, 'c').background)).toContain('#33b679')
+    // B1 tints each chip with its source's colour; B2 and B3 keep every chip neutral.
+    const tints = [mission, team, google].map((e) => String(chipStyle(e, 'b1').background))
+    expect(tints).toEqual([
+      'color-mix(in srgb, var(--src-mission) 8%, var(--page))',
+      'color-mix(in srgb, var(--src-team) 8%, var(--page))',
+      'color-mix(in srgb, var(--src-google) 8%, var(--page))',
+    ])
+    for (const look of ['b2', 'b3'] as const) {
+      const styles = [mission, team, google].map((e) => JSON.stringify(chipStyle(e, look)))
+      expect(new Set(styles).size).toBe(1)
+    }
   })
 
-  it('shows a legend in A and C, none in B, and none for one source', () => {
-    setCalendarLook('a')
+  it('marks Mission with an M and Google with the G, and the team by the look', () => {
+    const marks = (look: 'b1' | 'b2' | 'b3') => {
+      setCalendarLook(look)
+      const { container } = render(
+        <BrandProvider>
+          {[mission, team, google].map((e, i) => (
+            <EventChip key={i} event={{ ...e, text: `e${i}`, col: 1, span: 1 }} className="">
+              {`e${i}`}
+            </EventChip>
+          ))}
+        </BrandProvider>,
+      )
+      const chips = [...container.querySelectorAll('[title]')]
+      const out = chips.map((c) => ({
+        m: c.textContent?.startsWith('M') ?? false,
+        svg: c.querySelector('svg') !== null,
+        marked: c.querySelector('[aria-hidden="true"]') !== null,
+      }))
+      cleanup()
+      return out
+    }
+    // B1: the tint says the team's; B2: a dot; B3: an empty tile.
+    expect(marks('b1')).toEqual([
+      { m: true, svg: false, marked: true },
+      { m: false, svg: false, marked: false },
+      { m: false, svg: true, marked: true },
+    ])
+    for (const look of ['b2', 'b3'] as const) {
+      expect(marks(look).map((x) => x.marked)).toEqual([true, true, true])
+    }
+  })
+
+  it('shows a quiet legend for two sources or more, none for one', () => {
+    setCalendarLook('b2')
     const { rerender } = render(<SourceLegend sources={['mission', 'google']} />)
-    expect(screen.getByRole('list', { name: 'Event colours' })).toHaveTextContent(
-      'Mission EventsGoogle Calendar',
+    expect(screen.getByRole('list', { name: 'Event sources' })).toHaveTextContent(
+      'MMission EventsGoogle Calendar',
     )
-    setCalendarLook('b')
-    rerender(<SourceLegend sources={['mission', 'team']} />)
-    expect(screen.queryByRole('list')).toBeNull()
-    setCalendarLook('c')
     rerender(<SourceLegend sources={['team']} />)
     expect(screen.queryByRole('list')).toBeNull()
     expect(sourcesIn([{ ...google, text: '', col: 1, span: 1 }])).toEqual(['google'])

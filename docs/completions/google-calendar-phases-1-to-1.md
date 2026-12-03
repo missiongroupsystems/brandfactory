@@ -71,24 +71,35 @@ Calendar card (one sign-in, then each brand's calendars as chips). `/connect/goo
 sign-ins and tells them apart by the state. The demo's Connect is a pretend sign-in with the
 demo's calendars.
 
-**The three looks** (`schedule/calendar-look.tsx`, `?look=a|b|c`, A without one). Holidays, city
+**The looks** (`schedule/calendar-look.tsx`, `?look=b1|b2|b3`, B1 without one). The owner picked
+B (a quiet chip and a mark) from the first three looks and asked for it more premium, without the
+curved left edge, and colour-coded. A and C are gone. Each source has one colour: Mission rose
+(`--src-mission`), the team's green (`--src-team`), Google blue (`--src-google`). Holidays, city
 events and shoots keep their colours.
 
-- **A, colour by source**: Mission rose, the team's green, Google white with a thin line; a legend.
-- **B, edge and mark**: every source chip quiet grey, a coloured left edge, and an M or Google's G
-  before the name; no legend.
-- **C, Google's own colours**: Mission solid rose, the team's green, each Google event in a tint of
-  its calendar's colour with Google's G before it; a legend.
+- **B1, tint**: each chip a flat tint of its source's colour (8%), dark text, Mission's M on a rose
+  tile and Google's G in blue; the team's chip has no mark (the green tint says it).
+- **B2, dot**: a white chip with a hairline; a 6 px dot in the team's green, the M or the G for the
+  others.
+- **B3, tile**: a neutral grey chip led by a 14 px tile (12 px in the week's lanes) in the source's
+  colour, holding a white M, a white G, or nothing for the team.
 
-The owner picks one; the other two and the flag go.
+A quiet legend (11 px, the marks and the names) shows when two sources or more are on screen. Away
+from a chip (All brands' rows, the detail), the team's mark is an empty green tile, as a dot reads
+as a post's stage there. The owner picks one; the other two and the flag go.
 
 **Visual check.** Playwright on the dev server with the static demo, at 1440 × 900 (Chromium), on a
-Pixel 7 (Chromium) and an iPhone 15 (WebKit): each look's week, the next week (all three sources),
+Pixel 7 (Chromium) and an iPhone 15 (WebKit): each first look's week, the next week (all three sources),
 a Mission event's detail with "Also in Google Calendar", a Google event's detail, the day view and
 All brands; Connections with the row, its menu, the picker, a brand with no calendar, Connect, and
 All brands with its picker. Fixes from the screenshots: a Google calendar in green read as the
 team's green in look C (Google's G now leads each Google event in C), a Mission event on All brands
 had no time, All brands and the phone had no legend, and no demo week showed all three sources.
+
+The refined looks went through the same check at 1440 × 900 and on an iPhone 15 (the week, a
+detail, the day and All brands), with a crop of three chips at twice the pixels. Fix from the
+screenshots: the team's dot on All brands read as a post's stage dot, so a mark away from a chip
+is a tile.
 
 **Release** (the owner's steps; the core shows nothing new until a brand connects):
 

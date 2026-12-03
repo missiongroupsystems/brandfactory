@@ -5,7 +5,7 @@ import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
 import { dayNumber, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
-import { edgeOf, SOURCE_NAME, useCalendarLook } from './calendar-look'
+import { SOURCE_NAME, SourceMark } from './calendar-look'
 import { dedupe } from './calendar-dedupe'
 import { googleOf, missionOf, openDetail, useDetail, useSources } from './calendar-sources'
 import { Dialog } from './event-form'
@@ -34,7 +34,6 @@ export function EventDetail() {
   const open = useDetail()
   const phone = usePhone()
   const sources = useSources(open?.brandId ?? '')
-  const look = useCalendarLook()
   if (!open) return null
   const close = () => openDetail(null)
   const mission = open.kind === 'mission' ? missionOf(sources, open.id) : undefined
@@ -49,11 +48,7 @@ export function EventDetail() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-2 text-[12px] text-ink-4">
-          <span
-            aria-hidden="true"
-            className="h-3 w-[3px] rounded-full"
-            style={{ background: edgeOf(source, calendar?.colour ?? undefined, look) }}
-          />
+          <SourceMark source={source} size={14} alone />
           {SOURCE_NAME[source]}
           {calendar && ` · ${calendar.name}`}
         </span>
