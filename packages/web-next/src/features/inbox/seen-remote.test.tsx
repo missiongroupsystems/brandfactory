@@ -16,6 +16,8 @@ const server = vi.hoisted(() => ({
   refusePut: false,
   put: null as Promise<unknown> | null,
   failGet: false,
+  /** What every later read of the marks answers, when a test sets it. */
+  stored: null as string[] | null,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
@@ -41,7 +43,7 @@ vi.mock('@/lib/remote', async (original) => ({
       return held
     }
     if (path === '/inbox/seen')
-      return Promise.resolve({ brands: { 'casa-vostra': ['m:m1', 'r:g1'] } })
+      return Promise.resolve({ brands: { 'casa-vostra': server.stored ?? ['m:m1', 'r:g1'] } })
     if (method === 'PUT' && server.refusePut) return Promise.reject(new Error('Not saved'))
     if (method === 'PUT' && server.put) return server.put
     // No review is read for the brand yet.
@@ -110,11 +112,15 @@ describe('the read marks on the core', () => {
     expect(inbox()).toHaveAccessibleName('Inbox, 2 unread')
     act(() => markAllRead(['casa-vostra'], {}))
     expect(inbox()).toHaveAccessibleName('Inbox')
-    // Mark all as read sends what is open now; a mark of a review not loaded yet is not lost.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    // Mark all as read sends what is open now, with the stored marks of items this page does not
+    // know (a review not loaded yet, a message it does not hold): no mark is lost.
     expect(calls.at(-1)).toEqual({
       method: 'PUT',
       path: '/brands/casa-vostra/inbox/seen',
-      body: { items: ['r:g1', 'm:cv-soggy-pizza', 'm:cv-lost-booking'] },
+      body: { items: ['m:cv-soggy-pizza', 'm:cv-lost-booking', 'm:m1', 'r:g1'] },
     })
     // A new message after it counts again.
     load(['cv-soggy-pizza', 'cv-lost-booking', 'cv-group-friday'])
@@ -143,12 +149,13 @@ describe('the read marks on the core', () => {
     mount()
     load(['cv-soggy-pizza', 'cv-lost-booking'])
     server.refusePut = true
-    server.get = Promise.resolve({ brands: { 'casa-vostra': ['m:cv-soggy-pizza'] } })
+    server.stored = ['m:cv-soggy-pizza']
     await act(async () => {
       markAllRead(['casa-vostra'], {})
       await new Promise((r) => setTimeout(r, 0))
     })
     server.refusePut = false
+    server.stored = null
     // The server kept one mark: one message counts again.
     expect(inbox()).toHaveAccessibleName('Inbox, 1 unread')
   })
@@ -172,8 +179,32 @@ describe('the read marks on the core', () => {
       {
         method: 'PUT',
         path: '/brands/casa-vostra/inbox/seen',
-        // The earlier marks first, so the limit never cuts one the page cannot see.
-        body: { items: ['r:g1', 'm:cv-soggy-pizza'] },
+        body: { items: ['m:cv-soggy-pizza', 'r:g1'] },
+      },
+    ])
+  })
+
+  it('keeps the marks another device saved', async () => {
+    resetSeen()
+    mount()
+    load(['cv-soggy-pizza', 'cv-lost-booking'])
+    await act(async () => {
+      await loadSeen()
+    })
+    // Meanwhile the phone marked a message this laptop has not loaded yet.
+    server.get = Promise.resolve({
+      brands: { 'casa-vostra': ['m:cv-new-on-phone'] },
+    })
+    calls.length = 0
+    await act(async () => {
+      markAllRead(['casa-vostra'], {})
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(calls.filter((c) => c.method === 'PUT')).toEqual([
+      {
+        method: 'PUT',
+        path: '/brands/casa-vostra/inbox/seen',
+        body: { items: ['m:cv-soggy-pizza', 'm:cv-lost-booking', 'm:cv-new-on-phone'] },
       },
     ])
   })

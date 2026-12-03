@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { connectionsAll } from '@/features/connections/connections-all'
+import { loadSeen } from '@/features/inbox/seen-store'
 import { reviewsAll } from '@/features/reviews/reviews-all'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 import { watchChanges } from '@/lib/live'
@@ -140,11 +141,14 @@ export function RemoteSync({ children }: { children: React.ReactNode }) {
   }, [open, state])
 
   // Without the signal (a proxy that cuts streams, the server restarting), the Inbox asks again
-  // every five seconds while it is in view.
+  // every five seconds while it is in view; on All brands, a load of every brand, every 30.
   const onInbox = pathname.startsWith('/inbox')
   React.useEffect(() => {
     if (open || state !== 'ready' || live || !onInbox) return
+    let ticks = 0
     const t = setInterval(() => {
+      ticks++
+      if (everyBrand(path.current) && ticks % (POLL_ALL_MS / POLL_MS) !== 0) return
       if (document.visibilityState === 'visible') reloadBrand(path.current)
     }, POLL_MS)
     return () => clearInterval(t)
@@ -186,6 +190,8 @@ const noChange = () => () => {}
 const CHANGE_WAIT_MS = 1000
 /** The Inbox's own check while the change signal is down. */
 const POLL_MS = 5000
+/** The same check on the Inbox of all brands, which loads every brand. */
+const POLL_ALL_MS = 30_000
 
 /** True while the focus is in a field a person types in. */
 function editing() {
@@ -198,10 +204,14 @@ function editing() {
  * brand. A failure leaves the screen as it is until the next try.
  */
 function reloadBrand(pathname?: string) {
-  const all =
-    (pathname === '/' && calendarPlace().all) ||
-    (pathname === '/brand/connections' && connectionsAll()) ||
-    (pathname === '/inbox' && reviewsAll())
-  const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
+  const brands = everyBrand(pathname) ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
+  // The person's read marks, as another device of theirs may have changed them.
+  void loadSeen().catch(() => undefined)
 }
+
+/** True on a page that shows every brand at once. */
+const everyBrand = (pathname?: string) =>
+  (pathname === '/' && calendarPlace().all) ||
+  (pathname === '/brand/connections' && connectionsAll()) ||
+  (pathname === '/inbox' && reviewsAll())

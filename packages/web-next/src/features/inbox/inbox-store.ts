@@ -86,6 +86,9 @@ const real: Partial<Record<BrandId, InboxMessage[]>> = {}
  */
 const replying = new Set<string>()
 
+/** The words of a reply the server refused (`brand:id`), kept to send again, as Meta's are. */
+const unsent: Record<string, string> = {}
+
 const fromMeta = (r: Row): InboxMessage => ({
   id: r.id,
   platform: r.platform,
@@ -139,7 +142,13 @@ export function useInbox(brandId: BrandId): BrandInboxState {
 export function messagesOf(brandId: BrandId): InboxMessage[] {
   const messages = INBOX_BY_BRAND[brandId]?.messages ?? []
   const held = state[brandId]?.held
-  return remote ? [...messages.filter((m) => held?.has(m.id)), ...(real[brandId] ?? [])] : messages
+  const all = remote
+    ? [...messages.filter((m) => held?.has(m.id)), ...(real[brandId] ?? [])]
+    : messages
+  return all.map((m) => {
+    const words = unsent[`${brandId}:${m.id}`]
+    return words === undefined ? m : { ...m, failedReply: words }
+  })
 }
 
 /** Every brand's inbox state: a reader of several brands draws again when any of them changes. */
@@ -184,6 +193,7 @@ export function replyNow(
   let refused = false
   const key = `${brandId}:${id}`
   replying.add(key)
+  delete unsent[key]
   const path = isMeta(brandId, id) ? 'meta-reply' : 'reply'
   void sent(brandId, () =>
     request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }),
@@ -191,6 +201,13 @@ export function replyNow(
     refused = words !== null
     if (refused) {
       replying.delete(key)
+      unsent[key] = text
+      // Refused after the row left: the message comes back, its words ready to send again.
+      update(brandId, (s) => {
+        const done = new Set(s.done)
+        done.delete(id)
+        return { ...s, done }
+      })
       onRefused?.()
     }
   })
@@ -228,5 +245,6 @@ export function resetInbox() {
   state = initial()
   for (const id of Object.keys(real)) delete real[id as BrandId]
   replying.clear()
+  for (const k of Object.keys(unsent)) delete unsent[k]
   listeners.forEach((l) => l())
 }

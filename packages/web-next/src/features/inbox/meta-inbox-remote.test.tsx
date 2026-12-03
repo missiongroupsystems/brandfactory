@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
-import { InboxPage } from './inbox-page'
+import { InboxPage, MarkRead } from './inbox-page'
 import { resetInbox } from './inbox-store'
 
 // On the core, with a comment and a DM that came through Meta's webhook. The inbox store gets the
 // brand's state; requests are kept and answered at once.
 const hydrators = vi.hoisted(() => [] as Array<(brandId: string, state: Remote.BrandState) => void>)
 const requests = vi.hoisted(() => [] as string[])
-const server = vi.hoisted(() => ({ refuse: false }))
+const server = vi.hoisted(() => ({ refuse: false, refuseLate: false }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
@@ -29,6 +29,9 @@ vi.mock('@/lib/remote', async (original) => ({
   request: async (method: string, path: string) => {
     requests.push(`${method} ${path}`)
     if (server.refuse) throw new Error('Refused')
+    // Refused once the reply's motion is over and the row has left.
+    if (server.refuseLate)
+      await new Promise((_, no) => setTimeout(() => no(new Error('Refused')), 2000))
     return {}
   },
 }))
@@ -77,6 +80,7 @@ beforeEach(() => {
   act(() => resetInbox())
   requests.length = 0
   server.refuse = false
+  server.refuseLate = false
 })
 
 describe('comments and DMs from Instagram and Facebook on the core', () => {
@@ -154,6 +158,54 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
     await waitFor(() => expect(screen.queryByText(/Sent on Instagram/)).toBeNull())
     await new Promise((r) => setTimeout(r, 1600))
     expect(screen.getByRole('button', { name: /Do you do takeaway/ })).toBeInTheDocument()
+  })
+
+  it('keeps the words of a reply the server refused late, with the line that it did not send', async () => {
+    server.refuseLate = true
+    render(
+      <BrandProvider>
+        <InboxPage view="messages" />
+      </BrandProvider>,
+    )
+    // A message the demo seeded on the server: no Meta behind it.
+    act(() =>
+      hydrators[0]!('casa-vostra', {
+        brand: { id: 'casa-vostra' },
+        inbox: {
+          people: [],
+          messages: [{ id: 'cv-soggy-pizza', doneAt: null, sentTo: [] }],
+        },
+      }),
+    )
+    fireEvent.change(await screen.findByRole('textbox', { name: /Reply to Rachel Tan/ }), {
+      target: { value: 'Sorry, Rachel.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Rachel Tan/ })).toBeNull(), {
+      timeout: 3000,
+    })
+    // The refusal comes after the row left: the message is back, its words ready to send again.
+    fireEvent.click(await screen.findByRole('button', { name: /Rachel Tan/ }, { timeout: 3000 }))
+    expect(await screen.findByText(/Your reply did not send/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /Reply to Rachel Tan/ })).toHaveValue(
+      'Sorry, Rachel.',
+    )
+  }, 10_000)
+
+  it('says so beside Mark all as read when a brand has more open items than it marks', () => {
+    act(() =>
+      hydrators[0]!('casa-vostra', {
+        brand: { id: 'casa-vostra' },
+        inbox: {
+          people: [],
+          messages: Array.from({ length: 1001 }, (_, i) =>
+            row(`meta-${i}`, 'dm', `Guest ${i}`, 'Hi'),
+          ),
+        },
+      }),
+    )
+    render(<MarkRead scope={['casa-vostra']} />)
+    expect(screen.getByText('Marks up to 1,000 a brand; the rest stay unread.')).toBeInTheDocument()
   })
 
   it('hides a comment on the platform', async () => {

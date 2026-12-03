@@ -26,7 +26,7 @@ import { sendTo, useWaiting } from './inbox-store'
 import { inboxUrl, viewOf, type InboxView } from './inbox-view'
 import { conversation, firstName, firstNames, PLATFORM, stamps, whereFrom } from './model'
 
-import { markAllRead, useUnread } from './seen-store'
+import { markAllRead, useOverLimit, useUnread } from './seen-store'
 
 /** How long a picked direction takes to write its reply. */
 const WRITE_MS = 750
@@ -100,7 +100,9 @@ function ToReply({ scope }: { scope: string[] }) {
 export function MarkRead({ scope, className = '' }: { scope: string[]; className?: string }) {
   const unread = useUnread(scope)
   const work = useWork()
-  return (
+  // Past the limit a press leaves the rest unread: say so, or the button seems to do nothing.
+  const over = useOverLimit(scope)
+  const button = (
     <button
       type="button"
       disabled={unread === 0}
@@ -110,6 +112,15 @@ export function MarkRead({ scope, className = '' }: { scope: string[]; className
       <CheckIcon size={11} strokeWidth={2} />
       Mark all as read
     </button>
+  )
+  if (!over) return button
+  return (
+    <span className="ml-auto flex items-center gap-3">
+      <span className="text-[12.5px] text-ink-3 max-md:hidden">
+        Marks up to 1,000 a brand; the rest stay unread.
+      </span>
+      {button}
+    </span>
   )
 }
 
@@ -368,8 +379,7 @@ export function Thread({
         <div className="mx-auto flex max-w-[552px] flex-col gap-2.5">
           {m.failedReply !== undefined && (
             <p role="status" className="text-[13px] text-fail-ink">
-              Your reply did not send. Send it again, or answer in the{' '}
-              {m.platform === 'fb' ? 'Facebook' : 'Instagram'} app.
+              Your reply did not send. Send it again, or answer in the {PLATFORM[m.platform]} app.
             </p>
           )}
           {/* Three ways to reply, as a dialogue gives them. The pick writes the reply below. */}
