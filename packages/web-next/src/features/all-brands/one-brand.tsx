@@ -103,7 +103,9 @@ const latest = (items: PostedItem[] | undefined) =>
 /** "18.4k followers", "9 posts in 30 days": what is known, each part whole. */
 function feedNumbers(brandId: string, items: PostedItem[] | undefined, today: string): string[] {
   const from = addDays(today, -29)
-  const recent = latest(items).filter((i) => i.day >= from && i.day <= today).length
+  const recent = (items ?? []).filter(
+    (i) => i.post.format !== 'story' && i.day >= from && i.day <= today,
+  ).length
   const followers = followersOf(brandId)
   return [
     followers !== undefined ? `${k(followers)} followers` : '',
@@ -140,7 +142,9 @@ function FeedRow({ items, today }: { items: PostedItem[] | undefined; today: str
         {/* Each part stays whole: a line too long breaks between them, never inside one. */}
         <span className="text-[12.5px] leading-snug text-ink-4">
           {numbers.length === 0
-            ? 'Nothing posted yet'
+            ? items === undefined
+              ? '' // Still loading: say nothing rather than something false.
+              : 'Nothing posted yet'
             : numbers.map((n, i) => (
                 <React.Fragment key={n}>
                   {i > 0 && ' '}

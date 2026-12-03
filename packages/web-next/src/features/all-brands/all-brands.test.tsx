@@ -114,6 +114,22 @@ describe('All brands, one choice for every page', () => {
     expect(pill()).toHaveAccessibleName(/^Brand: /)
   })
 
+  it('keeps All brands on Connections after a Connect on every brand comes back', () => {
+    setAllBrands(true)
+    const app = at('/connect/pinterest')
+    go(app, '/brand/connections')
+    expect(allBrands()).toBe(true)
+  })
+
+  it('does not bring All brands back on a fresh load of the sign-in page', () => {
+    sessionStorage.setItem(ALL_BRANDS_KEY, '1')
+    window.history.replaceState(null, '', '/sign-in')
+    restoreAllBrands()
+    window.history.replaceState(null, '', '/')
+    expect(allBrands()).toBe(false)
+    expect(sessionStorage.getItem(ALL_BRANDS_KEY)).toBeNull()
+  })
+
   it('keeps All brands on Connections opened from a page of many brands', () => {
     setAllBrands(true)
     const app = at('/ideate')

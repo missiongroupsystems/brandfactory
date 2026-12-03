@@ -14,7 +14,8 @@ let lastPath: string | null = null
  * store, so the root loads nothing more for it.
  *
  * - Connections opened from an item page (a post, the Inbox) means that page's brand: All brands
- *   ends there, so a "Connect" link shows that brand's accounts (the 2.82.1 fix).
+ *   ends there, so a "Connect" link shows that brand's accounts (the 2.82.1 fix). A return from a
+ *   sign-in (`/connect/...`) is not such a page: it sets the choice itself.
  * - The sign-in page ends it: whoever signs in next starts on one brand.
  */
 export function useAllBrandsRoutes() {
@@ -23,7 +24,12 @@ export function useAllBrandsRoutes() {
     const from = lastPath
     lastPath = pathname
     if (pathname === '/sign-in') setAllBrands(false)
-    else if (pathname === '/brand/connections' && from !== null && pageKind(from) === 'item') {
+    else if (
+      pathname === '/brand/connections' &&
+      from !== null &&
+      !from.startsWith('/connect/') &&
+      pageKind(from) === 'item'
+    ) {
       setAllBrands(false)
     }
   }, [pathname])

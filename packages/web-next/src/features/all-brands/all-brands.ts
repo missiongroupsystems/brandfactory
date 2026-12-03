@@ -43,7 +43,9 @@ export function setAllBrands(next: boolean) {
  */
 export function restoreAllBrands() {
   try {
-    if (sessionStorage.getItem(KEY) === '1') setAllBrands(true)
+    // The sign-in page ends the choice, after a reload too: whoever signs in next starts on one.
+    if (window.location.pathname === '/sign-in') sessionStorage.removeItem(KEY)
+    else if (sessionStorage.getItem(KEY) === '1') setAllBrands(true)
   } catch {
     // Storage off: nothing was kept.
   }

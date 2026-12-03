@@ -671,7 +671,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         brand:
           brands.find((b) => b.id === id) ??
           (demo ? content.brand : { id, name: id, handle: '', colour: '--brand-other', line: '' }),
-        weeks: weeksByBrand[id] ?? (remote ? openWeeks() : content.weeks),
+        weeks: weeksByBrand[id] ?? (demo ? content.weeks : openWeeks()),
         posts,
         movePost: bind(movePostIn),
         addIdeaToCalendar: bind(addIdeaToCalendarIn),
