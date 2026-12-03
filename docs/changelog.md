@@ -201,16 +201,6 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Checks.** Playwright on static data at 1440 × 900 and iPhone 15, each of the three looks,
   then the pick at 1440 × 900: at rest, the menu open, after an add, the remove on hover, after a
   remove, a creator with no brands. Gate: typecheck, lint, format:check and the build pass; 2326 tests by count: 1978 pass, 348 skipped without a Postgres server (two connect tests that timed out under machine load pass alone). After the merge with main: web-next 1135 and the pack tests 324 pass (320 skipped), with typecheck, lint and format:check.
-## 2.87.1 — 2026-12-03
-
-`feat/pinterest-board-match`. The owner asked for the board picker to preselect boards by name.
-
-- `namedFor(brand, boards)` in `features/ideate/ideate-page.tsx` compares names by whole words, in lower case and without accents or marks. A board matches when its name is the brand's name, holds it as whole words, or is the brand name's first words (5 letters or more: "firebird" for "Firebird by Suetomi"). A part inside a word ("Carpet rack" for "Petra") or a short part ("Chin" for "Chin Mee Chin") never matches. An account with one board ticks it.
-- The ticks show at once from the setup read last, not only after the new read.
-- When the brand reads no board yet, the picker ticks the boards named for it (up to the board limit), and lists them first under "Other boards".
-- A brand with no board of its name gets no tick. The old guess, the first board with pins, ticked another brand's board (Temper opened on "carlitos").
-- Tests: `board-match.test.ts` (new) and a case in `pinterest-boards-remote.test.tsx`. No pack or server change.
-
 ## 2.88.0 — 2026-12-03
 
 - **Why.** The owner: "All brands should be consistent throughout the website. You should be able
@@ -243,6 +233,16 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Gate.** typecheck, lint, format:check and the web-next build pass. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres
   server (web-next 1152, core 911, connect 346, bubbles 30, pack-brandbase 33). Each package ran
   on its own; four slow tests in core and connect timed out under load and passed alone.
+
+## 2.87.1 — 2026-12-03
+
+`feat/pinterest-board-match`. The owner asked for the board picker to preselect boards by name.
+
+- `namedFor(brand, boards)` in `features/ideate/ideate-page.tsx` compares names by whole words, in lower case and without accents or marks. A board matches when its name is the brand's name, holds it as whole words, or is the brand name's first words (5 letters or more: "firebird" for "Firebird by Suetomi"). A part inside a word ("Carpet rack" for "Petra") or a short part ("Chin" for "Chin Mee Chin") never matches. An account with one board ticks it.
+- The ticks show at once from the setup read last, not only after the new read.
+- When the brand reads no board yet, the picker ticks the boards named for it (up to the board limit), and lists them first under "Other boards".
+- A brand with no board of its name gets no tick. The old guess, the first board with pins, ticked another brand's board (Temper opened on "carlitos").
+- Tests: `board-match.test.ts` (new) and a case in `pinterest-boards-remote.test.tsx`. No pack or server change.
 
 ## 2.87.0 — 2026-12-02
 
