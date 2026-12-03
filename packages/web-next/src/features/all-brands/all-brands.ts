@@ -49,7 +49,8 @@ export function restoreAllBrands() {
   }
 }
 
-function subscribe(l: () => void) {
+/** Calls `l` each time the choice changes; returns the call that stops it. */
+export function onAllBrands(l: () => void) {
   listeners.add(l)
   return () => {
     listeners.delete(l)
@@ -58,7 +59,7 @@ function subscribe(l: () => void) {
 
 export const useAllBrands = () =>
   React.useSyncExternalStore(
-    subscribe,
+    onAllBrands,
     () => all,
     () => false,
   )

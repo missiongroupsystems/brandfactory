@@ -76,10 +76,11 @@ export function Card({
       {children}
     </>
   )
-  // A post, an idea or a shoot opens on its own brand, and All brands waits for Back; a brand's
-  // page (its kit, its inbox, its connections) is that brand's, so the card picks it.
+  // A page of one brand (its feed, its kit, its inbox) is that brand's, so the card picks it. Any
+  // other page opens on the card's brand, and All brands stays: a post or an idea waits for Back
+  // under it, and a page of many brands (Ideas, Connections) still shows them all.
   const open = () =>
-    href && pageKind(href.split('?')[0]!) === 'item' ? setBrandId(brand.id) : pickBrand(brand.id)
+    href && pageKind(href.split('?')[0]!) === 'one' ? pickBrand(brand.id) : setBrandId(brand.id)
   return (
     <li
       className={`bb-rise flex shrink-0 snap-start ${wide ? 'w-full' : 'w-[calc(50%-6px)] max-md:w-[calc(100vw-64px)]'} ${removed ? 'opacity-50' : ''}`}

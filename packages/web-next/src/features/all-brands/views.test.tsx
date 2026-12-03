@@ -78,6 +78,17 @@ describe('Ideas on All brands', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'All' }))
   })
 
+  it('forgets the brand it narrowed to once All brands ends', () => {
+    const first = page(<IdeatePage view="ideas" />, '/ideate')
+    fireEvent.click(screen.getByRole('radio', { name: 'Temper' }))
+    first.unmount()
+    // A brand picked on another page, then All brands again.
+    act(() => setAllBrands(false))
+    act(() => setAllBrands(true))
+    page(<IdeatePage view="ideas" />, '/ideate')
+    expect(screen.getByRole('radio', { name: 'All' })).toHaveAttribute('aria-checked', 'true')
+  })
+
   it('asks which brand a new idea is for, then opens that brand’s moodboard', () => {
     page(<IdeatePage view="ideas" />, '/ideate')
     fireEvent.click(screen.getByRole('button', { name: 'New idea' }))

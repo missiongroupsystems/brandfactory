@@ -107,9 +107,10 @@ export function RosterPage() {
   const people = useRoster()
   const loaded = useRosterLoaded()
   const { brands, brand: current } = useBrand()
-  // The brand is the switcher's: one brand's creators, or every brand's on All brands.
+  // The brand is the switcher's: one brand's creators, or every brand's on All brands. An
+  // account of one brand has no All brands: it sees everyone, those linked to no brand too.
   const all = useShowAll()
-  const brand = all ? 'all' : current.id
+  const brand = all || brands.length <= 1 ? 'all' : current.id
   const [query, setQuery] = React.useState('')
   const [niche, setNiche] = React.useState('all')
   const [size, setSize] = React.useState<SizeFilter>('all')
@@ -165,7 +166,6 @@ export function RosterPage() {
     : handle
       ? { kind: 'handle', h: handle }
       : null
-  const filtered = query.trim() !== '' || status !== 'all' || niche !== 'all' || size !== 'all'
   const ofBrand = (ids: string[]) => brand === 'all' || ids.includes(brand)
   const count =
     people.filter((p) => !p.hidden && ofBrand(p.brands)).length +
@@ -319,9 +319,9 @@ export function RosterPage() {
           <p className="py-16 text-center text-[14px] text-ink-4">
             {status === 'hidden'
               ? 'No accounts are hidden.'
-              : filtered
+              : count > 0
                 ? 'No one matches.'
-                : all
+                : brand === 'all'
                   ? 'No creators yet.'
                   : `No creators work with ${current.name} yet.`}
           </p>

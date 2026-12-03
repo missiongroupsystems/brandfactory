@@ -222,7 +222,10 @@ function AttachedRow({ attached }: { attached: Attached[] }) {
     <ul aria-label="Attached" className="flex flex-wrap justify-end gap-1.5 pt-1">
       {attached.map((a) => (
         <li key={a.id} aria-label={a.label} title={a.label}>
-          <Thumb src={a.image ?? referenceById(brandId, a.id)?.image} className="size-14" />
+          <Thumb
+            src={a.image ?? referenceById((a.brand as BrandId | undefined) ?? brandId, a.id)?.image}
+            className="size-14"
+          />
         </li>
       ))}
     </ul>
@@ -396,7 +399,10 @@ function Composer({
     setText('')
     setIds([])
     setOpen(false)
-    onSend(question, attached.map(toAttached))
+    onSend(
+      question,
+      attached.map((post) => ({ ...toAttached(post), brand: brandId })),
+    )
   }
   return (
     <div ref={root} className="relative w-full">

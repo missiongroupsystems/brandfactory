@@ -773,8 +773,15 @@ export function useMoveToDrafts(): (id: string) => Promise<boolean> {
  */
 export function BrandScope({ brandId, children }: { brandId: string; children: React.ReactNode }) {
   const build = React.useContext(ScopeContext)
-  if (!build) throw new Error('BrandScope needs a BrandProvider above it')
-  const value = React.useMemo(() => build(brandId as BrandId), [build, brandId])
+  const outer = React.useContext(BrandContext)
+  if (!build || !outer) throw new Error('BrandScope needs a BrandProvider above it')
+  // A brand the account does not have (a model's typo, a brand not loaded yet) is never shown as
+  // another brand: the brand around the scope stays.
+  const known = outer.brands.some((b) => b.id === brandId)
+  const value = React.useMemo(
+    () => (known ? build(brandId as BrandId) : outer),
+    [known, build, brandId, outer],
+  )
   return <BrandContext.Provider value={value}>{children}</BrandContext.Provider>
 }
 

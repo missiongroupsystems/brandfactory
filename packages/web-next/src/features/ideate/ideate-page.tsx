@@ -31,6 +31,7 @@ import {
   type Moment,
   type Reference,
 } from '@/data/ideas'
+import { allBrands, onAllBrands } from '@/features/all-brands/all-brands'
 import { useClaimBrand, useShowAll } from '@/features/all-brands/hooks'
 import { BrandFilter, BrandTag } from '@/features/all-brands/parts'
 import { BrandLogo } from '@/features/brand/brand-logo'
@@ -208,6 +209,10 @@ export const ideaHref = (id: string) => `/ideate/${id}`
 
 /** The brand the ideas page narrows All brands to, kept while the person opens an idea and comes back. */
 let ideasOnly: string | null = null
+// A brand picked anywhere ends All brands, and the narrowing with it: All brands comes back whole.
+onAllBrands(() => {
+  if (!allBrands()) ideasOnly = null
+})
 
 /** One brand's ideas, with its slots: the brand of the `BrandScope` around it. */
 function OwnIdeas({ onToast, onNew }: { onToast: (t: string) => void; onNew: () => void }) {

@@ -151,4 +151,31 @@ describe('a BrandScope', () => {
     expect(screen.getByRole('status', { name: 'temper' })).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'On screen' })).toHaveTextContent('casa-vostra')
   })
+
+  it('never answers another brand for a brand the account does not have', () => {
+    render(
+      <BrandProvider>
+        <Header />
+        <BrandScope brandId="no-such-brand">
+          <Probe />
+        </BrandScope>
+      </BrandProvider>,
+    )
+    // A card that names a brand the list lacks stays with the brand on screen.
+    expect(screen.getByRole('status', { name: 'casa-vostra' })).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'no-such-brand' })).toBeNull()
+  })
+
+  it('a scope for an unknown brand on another brand keeps that brand', () => {
+    render(
+      <BrandProvider>
+        <BrandScope brandId="temper">
+          <BrandScope brandId="no-such-brand">
+            <Probe />
+          </BrandScope>
+        </BrandScope>
+      </BrandProvider>,
+    )
+    expect(screen.getByRole('status', { name: 'temper' })).toBeInTheDocument()
+  })
 })
