@@ -7,27 +7,6 @@ import { sectionId } from './kit-parts'
 /** The brand page's sections, in the page's order: the nav's items. */
 export const BRAND_SECTIONS = ['Voice', 'Review replies', 'Colours', 'Logos', 'Files'] as const
 
-/**
- * The two looks of the review replies on trial (`?look=a`, the default, or `?look=b`), until the
- * owner picks one: A folds each sentiment's templates in a group, B filters one flat list by a
- * sentiment menu.
- */
-export type Look = 'a' | 'b'
-
-const lookOf = (): Look =>
-  new URLSearchParams(window.location.search).get('look') === 'b' ? 'b' : 'a'
-
-export function useLook(): Look {
-  return React.useSyncExternalStore(
-    (l) => {
-      window.addEventListener('popstate', l)
-      return () => window.removeEventListener('popstate', l)
-    },
-    lookOf,
-    () => 'a',
-  )
-}
-
 const reduced = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches

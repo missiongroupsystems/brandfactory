@@ -8,9 +8,7 @@ import type { ReplyCase, ReviewGuide, Sentiment } from '@/data/review-guides'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
-import { useLook } from '../brand-nav'
 import { ACTION, SavedWhisper, Section } from '../kit-parts'
-import { Dropdown } from './dropdown'
 import {
   BLANK_GUIDE,
   guideState,
@@ -39,8 +37,6 @@ import { TemplateForm } from './template-form'
 /** What the right column shows: 'basics' (the tone and contact), or one template by id. */
 type Item = string
 
-type Filter = 'all' | Sentiment
-
 const SUBHEAD = 'text-[14px] font-semibold text-ink'
 
 const sentimentLabel = (s: Sentiment) => SENTIMENTS.find((x) => x.value === s)!.label
@@ -50,12 +46,11 @@ const sentimentLabel = (s: Sentiment) => SENTIMENTS.find((x) => x.value === s)!.
  * adopt and to avoid, the contact emails and one template per kind of review), which the AI drafts
  * on the Reviews page follow. On the left, a search over the templates' names and words, "New",
  * and the list: "Tone and contact" first, then the templates, each a name and a line of its words.
- * Look A folds them by sentiment; look B filters one flat list by a sentiment menu. On the right,
+ * Each sentiment's templates are a group that folds, with its count. On the right,
  * the one picked, in full, with Edit; a new template opens its form there.
  */
 export function RepliesSection() {
   const { brand } = useBrand()
-  const look = useLook()
   const edit = useGuideEdit(brand.id)
   const guide = edit.guide ?? BLANK_GUIDE
   const [picked, setPick] = React.useState<Item>('basics')
@@ -63,9 +58,8 @@ export function RepliesSection() {
   // The version the template edit opened on: its save builds on that one.
   const [caseOn, setCaseOn] = React.useState<number | null>(null)
   const [query, setQuery] = React.useState('')
-  // Look A: the sentiments folded shut. Look B: the sentiment the list shows.
+  // The sentiments folded shut.
   const [shut, setShut] = React.useState<ReadonlySet<Sentiment>>(new Set())
-  const [filter, setFilter] = React.useState<Filter>('all')
   const list = React.useRef<HTMLDivElement>(null)
   const top = React.useRef<HTMLDivElement>(null)
   // After a long form closes, the page may sit below the section: it comes back to its top.
@@ -107,14 +101,13 @@ export function RepliesSection() {
     setDraftCase(null)
   }
 
-  /** Shows a template in the list, whatever the search, the folds or the filter hid. */
+  /** Shows a template in the list, whatever the search or the folds hid. */
   function reveal(c: ReplyCase) {
     setShut((s) => {
       const next = new Set(s)
       next.delete(c.sentiment)
       return next
     })
-    setFilter((f) => (f === 'all' || f === c.sentiment ? f : 'all'))
     if (!matches(c, query)) setQuery('')
   }
 
@@ -137,7 +130,7 @@ export function RepliesSection() {
   }
 
   function addNew() {
-    const c = newCase(guide, look === 'b' && filter !== 'all' ? filter : 'positive')
+    const c = newCase(guide, 'positive')
     setPick(c.id)
     editCase(c)
   }
@@ -165,24 +158,6 @@ export function RepliesSection() {
               New
             </button>
           </div>
-          {look === 'b' && (
-            <Dropdown
-              label="Sentiment"
-              prefix="Sentiment"
-              size="sm"
-              value={filter}
-              choices={[
-                { value: 'all', label: 'All', note: shown.length },
-                // A sentiment with no template is left out, unless it is the one in use.
-                ...SENTIMENTS.map((s) => ({
-                  value: s.value,
-                  label: s.label,
-                  note: shown.filter((c) => c.sentiment === s.value).length,
-                })).filter((s) => s.note > 0 || s.value === filter),
-              ]}
-              onChange={setFilter}
-            />
-          )}
           <div
             ref={list}
             role="navigation"
@@ -210,7 +185,7 @@ export function RepliesSection() {
                   </button>
                 </div>
               ) : null
-            ) : look === 'a' ? (
+            ) : (
               <Groups
                 cases={shown}
                 searching={searching}
@@ -223,13 +198,6 @@ export function RepliesSection() {
                     return next
                   })
                 }
-                pick={pick}
-                onPick={choose}
-              />
-            ) : (
-              <Flat
-                cases={shown.filter((c) => filter === 'all' || c.sentiment === filter)}
-                filter={filter}
                 pick={pick}
                 onPick={choose}
               />
@@ -391,7 +359,7 @@ function Row({
   )
 }
 
-/** Look A: the templates under their sentiment, each sentiment a group that folds. */
+/** The templates under their sentiment, each sentiment a group that folds. */
 function Groups({
   cases,
   searching,
@@ -452,39 +420,6 @@ function Groups({
         )
       })}
     </>
-  )
-}
-
-/** Look B: one flat list, already filtered by the sentiment menu. */
-function Flat({
-  cases,
-  filter,
-  pick,
-  onPick,
-}: {
-  cases: ReplyCase[]
-  filter: Filter
-  pick: Item
-  onPick: (p: Item) => void
-}) {
-  if (cases.length === 0) {
-    return <p className="px-3 py-6 text-[14px] text-ink-3">No templates for this sentiment.</p>
-  }
-  return (
-    <div className="flex flex-col gap-0.5 pt-1">
-      {cases.map((c) => (
-        <Row
-          key={c.id}
-          label={c.label}
-          // Under "All", each line says the sentiment first.
-          line={
-            filter === 'all' ? `${sentimentLabel(c.sentiment)} · ${previewOf(c)}` : previewOf(c)
-          }
-          on={pick === c.id}
-          onPick={() => onPick(c.id)}
-        />
-      ))}
-    </div>
   )
 }
 

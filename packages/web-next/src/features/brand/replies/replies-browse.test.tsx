@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
 
@@ -18,11 +18,9 @@ beforeEach(() => {
   resetVoiceVersions()
   resetGuides()
 })
-afterEach(() => window.history.replaceState(null, '', '/'))
 
-/** The Brand page on Casa Vostra, in look A unless `look` says otherwise. */
-function open(look?: 'a' | 'b') {
-  window.history.replaceState(null, '', look ? `/brand?look=${look}` : '/brand')
+/** The Brand page on Casa Vostra. */
+function open() {
   render(
     <BrandProvider>
       <BrandPage />
@@ -86,9 +84,9 @@ describe('searching the templates', () => {
   })
 })
 
-describe('look A: sentiment groups', () => {
+describe('the sentiment groups', () => {
   it('folds a group shut and open again, with its count', () => {
-    const s = open('a')
+    const s = open()
     const positive = s.getByRole('button', { name: 'Positive, 5 templates' })
     expect(positive).toHaveAttribute('aria-expanded', 'true')
     expect(s.getByRole('button', { name: 'Service' })).toBeInTheDocument()
@@ -99,18 +97,6 @@ describe('look A: sentiment groups', () => {
     expect(s.getByRole('button', { name: 'Dining limit' })).toBeInTheDocument()
     fireEvent.click(positive)
     expect(s.getByRole('button', { name: 'Service' })).toBeInTheDocument()
-  })
-})
-
-describe('look B: a sentiment filter', () => {
-  it('shows one sentiment’s templates from the menu, with a check on the one in use', () => {
-    const s = open('b')
-    expect(s.queryByRole('button', { name: /templates$/ })).not.toBeInTheDocument()
-    fireEvent.click(s.getByRole('button', { name: 'Sentiment: All' }))
-    expect(s.getByRole('menuitemradio', { name: /^All/ })).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(s.getByRole('menuitemradio', { name: /^Negative/ }))
-    expect(s.getByRole('button', { name: 'Dining limit' })).toBeInTheDocument()
-    expect(s.queryByRole('button', { name: 'Service' })).not.toBeInTheDocument()
   })
 })
 

@@ -7,7 +7,8 @@ import type { BrandKit } from '@/data/brand-kit'
 
 /** The pieces of the Brand page that its sections share. */
 
-export const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
+/** A small label inside a section (Say, Not, Sounds like): sans, sentence case, quiet. */
+export const EYEBROW = 'text-[13px] font-medium text-ink-3'
 
 export const QUIET =
   'flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] text-ink-3 transition-colors hover:bg-surface hover:text-ink'
