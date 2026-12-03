@@ -50,7 +50,7 @@ const ROUTES: Route[] = [
     ([id, tag]) => ({ op: 'influencer.tag_drop', input: { id, tag } }),
   ],
   // The brands a creator works with, added and removed in the Creators panel; the move checks
-  // that the brand is one of the person's own company (pack 1.33.0 names the ones that stay).
+  // that the brand is one of the person's own company (pack 1.34.0 names the ones that stay).
   [
     'POST',
     /^\/roster\/([^/]+)\/brands$/,

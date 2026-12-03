@@ -51,18 +51,8 @@ import {
 
 export const LABEL = 'text-[12px] font-medium text-ink-4'
 
-/**
- * The panel's three looks (`?look=a|b|c`), for the owner to pick one. Each section's title takes
- * the look's one style.
- */
-export type Look = 'a' | 'b' | 'c'
-export const LookContext = React.createContext<Look>('a')
-
-const TITLE: Record<Look, string> = {
-  a: 'text-[13px] font-semibold text-ink',
-  b: 'font-mono text-[10.5px] font-medium tracking-[0.08em] text-ink-4 uppercase',
-  c: 'text-[13px] font-semibold text-ink',
-}
+/** The one style of every section title in the panel. */
+const TITLE = 'text-[13px] font-semibold text-ink'
 
 /**
  * The one style of every "add" control in the panel: a quiet plus and a word, a soft fill on
@@ -93,8 +83,6 @@ const REVEAL =
   'pointer-events-none opacity-0 transition-[opacity,color,background-color] group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100'
 /** The remove control as a small badge on the item's corner: the item needs `relative group`. */
 export const REMOVE_BADGE = `absolute -top-1.5 -right-1.5 z-10 flex size-[18px] items-center justify-center rounded-full bg-page text-ink-4 shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(18,18,18,0.1)] outline-none hover:text-ink ${REVEAL}`
-/** The remove control at the end of a row: the row needs `group`. */
-export const REMOVE_INLINE = `flex size-7 shrink-0 items-center justify-center rounded-full text-ink-4 outline-none hover:bg-page hover:text-ink ${REVEAL}`
 const FIELD =
   'h-8 min-w-0 rounded-[8px] bg-transparent px-2 text-[14px] text-ink outline-none placeholder:text-ink-5 hover:bg-surface-2 focus:bg-surface-2'
 
@@ -110,7 +98,7 @@ export function Section({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex min-h-7 items-center justify-between gap-3">
-        <h3 className={TITLE[React.useContext(LookContext)]}>{title}</h3>
+        <h3 className={TITLE}>{title}</h3>
         {action}
       </div>
       {children}

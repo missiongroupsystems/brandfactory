@@ -1,6 +1,6 @@
 {
   "name": "influencer.read",
-  "description": "One person on the roster, as influencer.list answers each, with the team’s notes and their engagements (newest first, undated last). Never their contact details: influencer.contact_read. `keptBrands` (pack 1.33.0) names the brands of `brands` that `influencer.brand_unlink` cannot take off: a post that went out or a saved post names the person, or an engagement names the brand.",
+  "description": "One person on the roster, as influencer.list answers each, with the team’s notes and their engagements (newest first, undated last). Never their contact details: influencer.contact_read. `keptBrands` (pack 1.34.0) names the brands of `brands` that `influencer.brand_unlink` cannot take off: a post that went out or a saved post names the person, or an engagement names the brand.",
   "input": {
     "type": "object",
     "additionalProperties": false,

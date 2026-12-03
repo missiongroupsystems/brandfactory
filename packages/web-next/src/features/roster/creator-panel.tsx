@@ -29,10 +29,7 @@ import {
   ContactFields,
   Details,
   Engagements,
-  type Look,
-  LookContext,
   REMOVE_BADGE,
-  REMOVE_INLINE,
   Row,
   Section,
 } from './person-parts'
@@ -48,21 +45,11 @@ import {
 } from './roster-store'
 
 /**
- * A creator's side panel, in three looks for the owner to pick one (`?look=a|b|c`; none is a).
- * Each keeps one order: who they are (picture, name, the key numbers), the brands they work with
- * (added from a menu of the company's brands, removed on hover or in the menu), then the details.
- * Status, categories and tags read as three kinds: a switch, filled chips, and plain `#` words.
- *
- * - a: a compact head, the brands as a line of logos and names, the profile as labelled rows.
- * - b: a centred head with three numbers, the brands as logo tiles, the profile stacked.
- * - c: cards: the head with its numbers, the brands as a list, the profile as labelled rows.
+ * A creator's side panel, in one order: who they are (picture, name, the key numbers), the brands
+ * they work with (added from a menu of the company's brands, removed on hover or in the menu),
+ * then the details. Each is a card. Status, categories and tags read as three kinds: a switch,
+ * filled chips, and plain `#` words.
  */
-
-/** The look a page address asks for; a, when it asks for none or for one that is not there. */
-export function lookOf(search: string): Look {
-  const v = new URLSearchParams(search).get('look')
-  return v === 'b' || v === 'c' ? v : 'a'
-}
 
 /** The statuses to set: a prospect counts as active (`shownStatus`). */
 const STATUSES = ['active', 'past'] as const
@@ -115,10 +102,6 @@ export function PersonBody({
   person: RosterPerson
   onMark: (on: boolean) => void
 }) {
-  // The panel opens on a press, so the address is there; it stays the same while it is open.
-  const [look] = React.useState(() =>
-    typeof window === 'undefined' ? 'a' : lookOf(window.location.search),
-  )
   const { brands, brand: current } = useBrand()
   const orgOf = useOrgOf()
   // Only the person's own company's brands can be linked.
@@ -144,71 +127,27 @@ export function PersonBody({
   )
 
   return (
-    <LookContext.Provider value={look}>
-      <div data-look={look} className="flex flex-col gap-8 px-8 pb-10 max-md:px-5">
-        {look === 'a' && (
-          <>
-            <div className="flex flex-col gap-5">
-              <HeadA person={person} />
-              <BrandsLine person={person} brands={theirs} />
-            </div>
-            <Section title="Profile">
-              <div className="flex flex-col gap-1">
-                <Row label="Status">
-                  <StatusSwitch person={person} />
-                </Row>
-                <Row label="Categories">
-                  <Categories person={person} />
-                </Row>
-                <Row label="Tags">
-                  <Tags person={person} />
-                </Row>
-                <Details person={person} />
-              </div>
-            </Section>
-            {rest}
-          </>
-        )}
-        {look === 'b' && (
-          <>
-            <HeadB person={person} />
-            <BrandsTiles person={person} brands={theirs} />
-            <Section title="About">
-              <div className="flex flex-col gap-3">
-                <StatusSwitch person={person} />
-                <Categories person={person} />
-                <Tags person={person} />
-                <Details person={person} />
-              </div>
-            </Section>
-            {rest}
-          </>
-        )}
-        {look === 'c' && (
-          <>
-            <HeadC person={person} />
-            <BrandsCard person={person} brands={theirs} />
-            <div className="flex flex-col gap-2 rounded-[18px] p-4 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
-              <Section title="About">
-                <div className="flex flex-col gap-1">
-                  <Row label="Status">
-                    <StatusSwitch person={person} />
-                  </Row>
-                  <Row label="Categories">
-                    <Categories person={person} />
-                  </Row>
-                  <Row label="Tags">
-                    <Tags person={person} />
-                  </Row>
-                  <Details person={person} />
-                </div>
-              </Section>
-            </div>
-            {rest}
-          </>
-        )}
+    <div className="flex flex-col gap-8 px-8 pb-10 max-md:px-5">
+      <Head person={person} />
+      <BrandsCard person={person} brands={theirs} />
+      <div className="flex flex-col gap-2 rounded-[18px] p-4 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
+        <Section title="About">
+          <div className="flex flex-col gap-1">
+            <Row label="Status">
+              <StatusSwitch person={person} />
+            </Row>
+            <Row label="Categories">
+              <Categories person={person} />
+            </Row>
+            <Row label="Tags">
+              <Tags person={person} />
+            </Row>
+            <Details person={person} />
+          </div>
+        </Section>
       </div>
-    </LookContext.Provider>
+      {rest}
+    </div>
   )
 }
 
@@ -225,22 +164,6 @@ function useNumbers(person: RosterPerson) {
     rate: rateOf(reach.engagement),
     engagements: list === null ? '' : String(list.length),
   }
-}
-
-/** "@winewithclara · 22K followers · 1.2% ER": what is known, in one quiet line. */
-function MetaLine({ person, center = false }: { person: RosterPerson; center?: boolean }) {
-  const n = useNumbers(person)
-  const parts = [
-    n.handle && `@${n.handle}`,
-    n.followers && `${n.followers} followers`,
-    n.rate && `${n.rate} ER`,
-  ].filter(Boolean)
-  if (parts.length === 0) return null
-  return (
-    <p className={`truncate text-[13.5px] text-ink-4 tabular-nums ${center ? 'text-center' : ''}`}>
-      {parts.join(' · ')}
-    </p>
-  )
 }
 
 /** The handle of the account the numbers are of, under the name. */
@@ -271,34 +194,7 @@ function Numbers({ person }: { person: RosterPerson }) {
   )
 }
 
-function HeadA({ person }: { person: RosterPerson }) {
-  return (
-    <div className="flex items-center gap-4">
-      <Avatar person={person} size={64} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <NameField person={person} />
-        <MetaLine person={person} />
-      </div>
-    </div>
-  )
-}
-
-function HeadB({ person }: { person: RosterPerson }) {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <Avatar person={person} size={88} />
-      <div className="flex w-full flex-col items-center gap-0.5">
-        <NameField person={person} center />
-        <Handle person={person} />
-      </div>
-      <div className="w-full pt-2">
-        <Numbers person={person} />
-      </div>
-    </div>
-  )
-}
-
-function HeadC({ person }: { person: RosterPerson }) {
+function Head({ person }: { person: RosterPerson }) {
   return (
     <div className="flex flex-col gap-4 rounded-[18px] bg-surface-2 p-4">
       <div className="flex items-center gap-3.5">
@@ -319,13 +215,6 @@ function HeadC({ person }: { person: RosterPerson }) {
 
 type Brand = { id: string; name: string }
 
-/** What every look of the brands needs: the linked brands in the switcher's order, the kept ones. */
-function useLinked(person: RosterPerson, brands: Brand[]) {
-  const list = useEngagements(person)
-  const kept = new Set(keptBrandsOf(person, list))
-  return { linked: brands.filter((b) => person.brands.includes(b.id)), kept }
-}
-
 const KEPT_HINT = 'An engagement or a post links this brand'
 
 /**
@@ -338,19 +227,12 @@ function BrandAdd({
   person,
   brands,
   kept,
-  align = 'left',
   label = 'Add brand',
-  className = '',
-  anchored = true,
 }: {
   person: RosterPerson
   brands: Brand[]
   kept: Set<string>
-  align?: 'left' | 'right'
   label?: string
-  className?: string
-  /** False: the menu opens under the nearest box with a position, not under the button. */
-  anchored?: boolean
 }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
@@ -362,14 +244,14 @@ function BrandAdd({
     if (open && brands.length === 0) menu.current?.focus()
   }, [open, brands.length])
   return (
-    <div ref={root} className={`${anchored ? 'relative' : ''} ${className}`}>
+    <div ref={root} className="relative">
       <button
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={label === 'Add brand' ? undefined : 'Add brand'}
         onClick={() => setOpen((o) => !o)}
-        className={`${ADD} ${align === 'left' ? '-ml-2.5' : '-mr-2.5'}`}
+        className={`${ADD} -mr-2.5`}
       >
         <PlusIcon size={10} />
         {label}
@@ -388,7 +270,7 @@ function BrandAdd({
             e.stopPropagation()
             close()
           }}
-          className={`bb-menu absolute top-full z-30 mt-1.5 flex w-[264px] max-w-[calc(100vw-40px)] flex-col rounded-[12px] bg-page p-1.5 shadow-pop ${align === 'left' ? 'left-0 origin-top-left' : 'right-0 origin-top-right'}`}
+          className={`bb-menu absolute top-full z-30 mt-1.5 flex w-[264px] max-w-[calc(100vw-40px)] flex-col rounded-[12px] bg-page p-1.5 shadow-pop right-0 origin-top-right`}
         >
           <span className="px-2.5 pt-2 pb-1.5 font-mono text-[10.5px] tracking-[0.06em] text-ink-4">
             BRANDS
@@ -462,109 +344,43 @@ function RemoveBrand({
   )
 }
 
-/** Look a: logos and names in a line under the head, the add control at its end. */
-function BrandsLine({ person, brands }: { person: RosterPerson; brands: Brand[] }) {
-  const { linked, kept } = useLinked(person, brands)
-  return (
-    <ul aria-label="Brands" className="relative flex flex-wrap items-center gap-x-1 gap-y-1.5">
-      {linked.map((b) => (
-        <li
-          key={b.id}
-          tabIndex={-1}
-          title={kept.has(b.id) ? KEPT_HINT : undefined}
-          className="group flex h-8 items-center gap-2 rounded-full py-1 pr-3 pl-1 outline-none"
-        >
-          <span className="relative flex">
-            <BrandMark brandId={b.id} size={24} />
-            {!kept.has(b.id) && <RemoveBrand person={person} brand={b} className={REMOVE_BADGE} />}
-          </span>
-          <span className="text-[14px] font-medium text-ink">{b.name}</span>
-          {kept.has(b.id) && <span className="sr-only">. {KEPT_HINT}</span>}
-        </li>
-      ))}
-      <li className="flex">
-        <BrandAdd
-          person={person}
-          brands={brands}
-          kept={kept}
-          anchored={false}
-          className={linked.length > 0 ? 'ml-2.5' : ''}
-        />
-      </li>
-    </ul>
-  )
-}
-
-/** Look b: a titled section of logo tiles, each with its name under it. */
-function BrandsTiles({ person, brands }: { person: RosterPerson; brands: Brand[] }) {
-  const { linked, kept } = useLinked(person, brands)
-  return (
-    <Section
-      title="Brands"
-      action={<BrandAdd person={person} brands={brands} kept={kept} align="right" label="Add" />}
-    >
-      {linked.length === 0 ? (
-        <p className="text-[13.5px] text-ink-4">No brands yet</p>
-      ) : (
-        <ul aria-label="Brands" className="flex flex-wrap gap-x-2 gap-y-3">
-          {linked.map((b) => (
-            <li
-              key={b.id}
-              title={kept.has(b.id) ? KEPT_HINT : undefined}
-              tabIndex={-1}
-              className="group flex w-[76px] flex-col items-center gap-1.5 outline-none"
-            >
-              <span className="relative flex">
-                <BrandMark brandId={b.id} size={44} />
-                {!kept.has(b.id) && (
-                  <RemoveBrand person={person} brand={b} className={REMOVE_BADGE} />
-                )}
-              </span>
-              <span className="w-full truncate text-center text-[12.5px] text-ink-2">{b.name}</span>
-              {kept.has(b.id) && <span className="sr-only">. {KEPT_HINT}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  )
-}
-
-/** Look c: a card that lists the brands, one a line, and adds one at its foot. */
+/** A card of logo tiles, each with its name under it; the add control in its title row. */
 function BrandsCard({ person, brands }: { person: RosterPerson; brands: Brand[] }) {
-  const { linked, kept } = useLinked(person, brands)
+  const list = useEngagements(person)
+  const kept = new Set(keptBrandsOf(person, list))
+  const linked = brands.filter((b) => person.brands.includes(b.id))
   return (
     <div className="flex flex-col rounded-[18px] p-4 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
-      <Section title="Brands">
+      <Section
+        title="Brands"
+        action={<BrandAdd person={person} brands={brands} kept={kept} label="Add" />}
+      >
         {linked.length === 0 ? (
           <p className="text-[13.5px] text-ink-4">No brands yet</p>
         ) : (
-          <ul aria-label="Brands" className="-mx-2 flex flex-col">
+          <ul aria-label="Brands" className="flex flex-wrap gap-x-2 gap-y-3 pt-1">
             {linked.map((b) => (
               <li
                 key={b.id}
+                title={kept.has(b.id) ? KEPT_HINT : undefined}
                 tabIndex={-1}
-                className="group flex h-11 items-center gap-3 rounded-[10px] px-2 outline-none transition-colors hover:bg-surface-2 focus-within:bg-surface-2"
+                className="group flex w-[76px] flex-col items-center gap-1.5 outline-none"
               >
-                <BrandMark brandId={b.id} size={28} />
-                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
+                <span className="relative flex">
+                  <BrandMark brandId={b.id} size={44} />
+                  {!kept.has(b.id) && (
+                    <RemoveBrand person={person} brand={b} className={REMOVE_BADGE} />
+                  )}
+                </span>
+                <span className="w-full truncate text-center text-[12.5px] text-ink-2">
                   {b.name}
                 </span>
-                {kept.has(b.id) ? (
-                  <span className="text-[12px] text-ink-4 opacity-0 transition-opacity group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
-                    From an engagement or a post
-                  </span>
-                ) : (
-                  <RemoveBrand person={person} brand={b} className={REMOVE_INLINE} />
-                )}
+                {kept.has(b.id) && <span className="sr-only">. {KEPT_HINT}</span>}
               </li>
             ))}
           </ul>
         )}
       </Section>
-      <div className="pt-1.5">
-        <BrandAdd person={person} brands={brands} kept={kept} />
-      </div>
     </div>
   )
 }

@@ -319,7 +319,7 @@ export function useNotes(person: RosterPerson): {
         const version = engagementVersion.get(person.id) ?? 0
         const one = await request<RosterPerson>('GET', `/roster/${person.id}`)
         if (live) setRead({ id: person.id, notes: one.notes ?? '' })
-        // The brands a remove cannot take off, as the core counts them now (pack 1.33.0).
+        // The brands a remove cannot take off, as the core counts them now (pack 1.34.0).
         const kept = one.keptBrands
         const had = people.find((p) => p.id === person.id)
         if (live && had && Array.isArray(kept) && (had.keptBrands ?? []).join() !== kept.join()) {

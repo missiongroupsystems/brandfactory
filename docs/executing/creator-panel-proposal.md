@@ -37,7 +37,7 @@ would come back on the next read.
 
 ## Proposal
 
-1. **Pack 1.33.0** (1.31.0 and 1.32.0 are taken by PRs #61 and #62). `influencer.list` and
+1. **Pack 1.34.0** (1.31.0 is #61, 1.32.0 is #62 and 1.33.0 is the Inbox and Reviews PR). `influencer.list` and
    `influencer.read` also answer `keptBrands`: the brands of `brands` that a remove cannot take
    off. No migration; no new move; the add and remove moves are the ones above.
 2. **Web routes.** `POST /roster/{id}/brands` → `influencer.brand_link`;
@@ -60,6 +60,11 @@ would come back on the next read.
 
 Every existing function stays: name, tags, status, categories, the sheet's fields, accounts,
 engagements, contact, notes, "Not a creator".
+
+## The pick
+
+The owner picked a hybrid: look C's cards (head, Brands, About) with look B's brand row (logo
+tiles with names, "Add" in the card's title row). Only this look ships.
 
 ## Out of scope
 

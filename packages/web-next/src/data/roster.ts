@@ -89,7 +89,7 @@ export interface RosterPerson {
   /** The ids of the brands they are linked to. */
   brands: string[]
   /**
-   * The brands of `brands` that a remove cannot take off (pack 1.33.0): a post names the person,
+   * The brands of `brands` that a remove cannot take off (pack 1.34.0): a post names the person,
    * or an engagement names the brand. A core before it sends none.
    */
   keptBrands?: string[]
