@@ -3,10 +3,10 @@
 import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { connectionsAll } from '@/features/connections/connections-all'
+import { allBrands } from '@/features/all-brands/all-brands'
+import { useAllBrandsRoutes } from '@/features/all-brands/routes'
+import { pageKind } from '@/features/all-brands/pages'
 import { loadSeen } from '@/features/inbox/seen-store'
-import { reviewsAll } from '@/features/reviews/reviews-all'
-import { calendarPlace } from '@/features/schedule/calendar-view'
 import { watchChanges } from '@/lib/live'
 import {
   accountEmpty,
@@ -44,6 +44,7 @@ type State = 'loading' | 'password' | 'ready' | 'waiting'
 export function RemoteSync({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
+  useAllBrandsRoutes()
   // The sign-in page, the terms and the privacy policy open with no sign-in, as do share links.
   const open = !remote || pathname.startsWith('/share') || PUBLIC_PATHS.includes(pathname)
   const [state, setState] = React.useState<State>('loading')
@@ -200,8 +201,9 @@ function editing() {
 }
 
 /**
- * Loads the brand on screen again; on the calendar, Connections or the Inbox of all brands, every
- * brand. A failure leaves the screen as it is until the next try.
+ * Loads the brand on screen again; on All brands, every brand, on any page that shows them (a
+ * post's or an idea's own page shows its own brand). A failure leaves the screen as it is until
+ * the next try.
  */
 function reloadBrand(pathname?: string) {
   const brands = everyBrand(pathname) ? loadedBrands() : [currentBrand()].filter(Boolean)
@@ -210,8 +212,6 @@ function reloadBrand(pathname?: string) {
   void loadSeen().catch(() => undefined)
 }
 
-/** True on a page that shows every brand at once. */
+/** True on All brands, on a page that shows every brand at once. */
 const everyBrand = (pathname?: string) =>
-  (pathname === '/' && calendarPlace().all) ||
-  (pathname === '/brand/connections' && connectionsAll()) ||
-  (pathname === '/inbox' && reviewsAll())
+  allBrands() && pathname !== undefined && pageKind(pathname) !== 'item'

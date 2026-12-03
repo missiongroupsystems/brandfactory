@@ -49,6 +49,18 @@ const ROUTES: Route[] = [
     /^\/roster\/([^/]+)\/tags\/([^/]+)$/,
     ([id, tag]) => ({ op: 'influencer.tag_drop', input: { id, tag } }),
   ],
+  // The brands a creator works with, added and removed in the Creators panel; the move checks
+  // that the brand is one of the person's own company (pack 1.34.0 names the ones that stay).
+  [
+    'POST',
+    /^\/roster\/([^/]+)\/brands$/,
+    ([id], body) => ({ op: 'influencer.brand_link', input: { ...body, id } }),
+  ],
+  [
+    'DELETE',
+    /^\/roster\/([^/]+)\/brands\/([^/]+)$/,
+    ([id, brand]) => ({ op: 'influencer.brand_unlink', input: { id, brand } }),
+  ],
   // The accounts that are no creators, and the mark "Not a creator" (pack 1.28.0).
   ['GET', /^\/roster\/hidden$/, () => ({ op: 'influencer.hidden_list', input: {} })],
   [

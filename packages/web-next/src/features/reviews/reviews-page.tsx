@@ -4,7 +4,6 @@ import Link from 'next/link'
 import * as React from 'react'
 
 import type { Brand } from '@/data/brands'
-import { setConnectionsAll } from '@/features/connections/connections-all'
 import { remote } from '@/lib/remote'
 
 import { Star } from './parts'
@@ -128,7 +127,6 @@ function ConnectGoogle({ all }: { all: boolean }) {
       </div>
       <Link
         href="/brand/connections"
-        onClick={() => all && setConnectionsAll(true)}
         className="bb-press flex h-10 items-center rounded-full bg-ink px-5 text-[13.5px] font-medium text-page"
       >
         Open Connections

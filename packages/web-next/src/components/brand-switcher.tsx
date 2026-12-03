@@ -4,41 +4,31 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import * as React from 'react'
 
+import { setAllBrands, useAllBrands } from '@/features/all-brands/all-brands'
+import { usePickBrand } from '@/features/all-brands/hooks'
+import { pageKind } from '@/features/all-brands/pages'
 import { NewBrandForm } from '@/features/brand/new-brand-form'
-import { setConnectionsAll, useConnectionsAll } from '@/features/connections/connections-all'
 import { useConnections } from '@/features/connections/connections-store'
-import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
-import { setCalendarPlace, useCalendarPlace } from '@/features/schedule/calendar-view'
 import { useBrand } from '@/features/schedule/posts-store'
 
 import { BrandMark } from './brand-mark'
 import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 
 /**
- * The header pill: shows the current brand and opens a menu to switch to another. On the
- * calendar of a wide screen it also offers every brand at once, "All brands", and on Connections
- * (one Pinterest account for every brand) and Inbox (every brand's messages and Google reviews) on
- * any screen.
+ * The header pill: shows the current brand and opens a menu to switch to another, or to every
+ * brand at once, "All brands". All brands is one choice for every page (`all-brands.ts`): it stays
+ * chosen from page to page until the person picks one brand. A page of one post or one idea names
+ * that item's brand, and All brands waits underneath. A phone's calendar shows one brand: there
+ * the row is hidden and the pill names the brand.
  */
 export function BrandSwitcher() {
-  const { brand, brands, setBrandId, companies, addBrand } = useBrand()
+  const { brand, brands, companies, addBrand } = useBrand()
+  const pickBrand = usePickBrand()
   const pathname = usePathname()
   const onCalendar = pathname === '/'
-  const onConnections = pathname === '/brand/connections'
-  const onInbox = pathname === '/inbox'
-  // A phone's calendar shows one brand: the row is hidden there, not on Connections or Inbox.
-  const offerAll = (onCalendar || onConnections || onInbox) && brands.length > 1
-  // Each page keeps its own All brands: the calendar's does not carry over to Connections.
-  const calendarAll = useCalendarPlace().all
-  const connectionsAll = useConnectionsAll()
-  const reviewsAll = useReviewsAll()
-  const all = (onConnections ? connectionsAll : onInbox ? reviewsAll : calendarAll) && offerAll
-  const setAll = (on: boolean) =>
-    onConnections
-      ? setConnectionsAll(on)
-      : onInbox
-        ? setReviewsAll(on)
-        : setCalendarPlace({ all: on })
+  const offerAll = brands.length > 1 && pageKind(pathname) !== 'item'
+  const chosen = useAllBrands()
+  const all = chosen && offerAll
   // "All brands" takes the first place in the menu; the brands follow it.
   const lead = offerAll ? 1 : 0
   const attention = Object.values(useConnections(brand.id)).includes('attention')
@@ -151,7 +141,7 @@ export function BrandSwitcher() {
               tabIndex={-1}
               onClick={() => {
                 close(true)
-                setAll(true)
+                setAllBrands(true)
               }}
               className={`flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface ${onCalendar ? 'max-md:hidden' : ''}`}
             >
@@ -176,8 +166,7 @@ export function BrandSwitcher() {
                 tabIndex={-1}
                 onClick={() => {
                   close(true)
-                  if (all) setAll(false)
-                  if (b.id !== brand.id) setBrandId(b.id)
+                  pickBrand(b.id)
                 }}
                 className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface"
               >
@@ -224,7 +213,7 @@ export function BrandSwitcher() {
             className="flex items-center justify-between rounded-[8px] px-2.5 py-[7px] text-[13.5px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface"
           >
             Brand kit
-            <span className="text-[12px] text-ink-4">{brand.name}</span>
+            {!all && <span className="text-[12px] text-ink-4">{brand.name}</span>}
           </Link>
           {/* What the brand has linked; a dot when something needs signing in again. */}
           <Link
@@ -245,7 +234,17 @@ export function BrandSwitcher() {
         </div>
       )}
       {adding && (
-        <NewBrandForm companies={companies} onAdd={addBrand} onClose={() => setAdding(false)} />
+        <NewBrandForm
+          companies={companies}
+          // A new brand opens: All brands ends, as a pick of a brand does.
+          onAdd={(input) =>
+            addBrand(input).then((id) => {
+              setAllBrands(false)
+              return id
+            })
+          }
+          onClose={() => setAdding(false)}
+        />
       )}
     </div>
   )

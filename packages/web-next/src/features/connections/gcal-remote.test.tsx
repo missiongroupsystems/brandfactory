@@ -5,7 +5,7 @@ import { resetSources, sourcesOf } from '@/features/schedule/calendar-sources'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
-import { setConnectionsAll } from './connections-all'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { ConnectionsPage } from './connections-page'
 import { takeGcalPickerNext } from './gcal'
 import { GoogleReturn } from './google-return'
@@ -73,7 +73,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   act(() => resetSources({}))
   takeGcalPickerNext()
-  setConnectionsAll(false)
+  setAllBrands(false)
 })
 
 const page = () =>
@@ -203,7 +203,7 @@ describe('Google Calendar on Connections, on the core', () => {
     answers['POST https://core.test/gcal/connect-all'] = {
       body: { url: 'https://accounts.google.com/o/oauth2/v2/auth?all', skipped: [] },
     }
-    act(() => setConnectionsAll(true))
+    act(() => setAllBrands(true))
     page()
     const card = screen.getByRole('region', { name: 'Google Calendar' })
     fireEvent.click(
@@ -236,7 +236,7 @@ describe('the calendar picker on All brands', () => {
     answers['PUT https://core.test/brands/casa-vostra/gcal/calendars'] = {
       body: { calendars: [] },
     }
-    act(() => setConnectionsAll(true))
+    act(() => setAllBrands(true))
     page()
     const card = screen.getByRole('region', { name: 'Google Calendar' })
     fireEvent.click(within(card).getByRole('button', { name: 'Calendars' }))
@@ -285,7 +285,7 @@ describe('the calendar picker on All brands', () => {
       },
     }
     answers['PUT https://core.test/brands/casa-vostra/gcal/calendars'] = { body: { calendars: [] } }
-    act(() => setConnectionsAll(true))
+    act(() => setAllBrands(true))
     page()
     const card = screen.getByRole('region', { name: 'Google Calendar' })
     fireEvent.click(within(card).getByRole('button', { name: 'Calendars' }))

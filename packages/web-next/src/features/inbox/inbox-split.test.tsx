@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setReviewsAll } from '@/features/reviews/reviews-all'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { resetReviews } from '@/features/reviews/reviews-store'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
@@ -31,7 +31,7 @@ beforeEach(() => {
   resetInbox()
   resetReviews()
   resetSeen()
-  setReviewsAll(false)
+  setAllBrands(false)
   window.history.replaceState(null, '', '/inbox')
   vi.useFakeTimers()
 })

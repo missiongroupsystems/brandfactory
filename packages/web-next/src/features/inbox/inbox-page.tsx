@@ -15,7 +15,7 @@ import type { Brand } from '@/data/brands'
 import { type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
 import { useBrandKit } from '@/features/brand/brand-store'
 import { filtered } from '@/features/reviews/model'
-import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
+import { useAllBrands } from '@/features/all-brands/all-brands'
 import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
 
@@ -55,16 +55,8 @@ export function InboxPage({ view: initial = 'reviews' }: { view?: InboxView } = 
     setShown(next)
     window.history.replaceState(null, '', inboxUrl(next))
   }
-  const all = useReviewsAll() && brands.length > 1
-  // Leaving the Inbox clears All brands; the URL has changed once the timer runs.
-  React.useEffect(
-    () => () => {
-      window.setTimeout(() => {
-        if (window.location.pathname !== '/inbox') setReviewsAll(false)
-      })
-    },
-    [],
-  )
+  // "All brands" in the header's switcher, the one choice every page shares.
+  const all = useAllBrands() && brands.length > 1
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />

@@ -1,11 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  connectionsAll,
-  keepPinterestFlow,
-  setConnectionsAll,
-} from '@/features/connections/connections-all'
+import { allBrands, setAllBrands } from '@/features/all-brands/all-brands'
+import { keepPinterestFlow } from '@/features/connections/connections-all'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
@@ -29,7 +26,7 @@ vi.mock('next/navigation', () => ({
 
 describe('the return from Pinterest', () => {
   afterEach(() => {
-    setConnectionsAll(false)
+    setAllBrands(false)
     keepPinterestFlow('brand')
   })
 
@@ -70,6 +67,6 @@ describe('the return from Pinterest', () => {
     const back = await screen.findByRole('link', { name: 'Back to Connections' })
     expect(back).toHaveAttribute('href', '/brand/connections')
     back.click()
-    expect(connectionsAll()).toBe(true)
+    expect(allBrands()).toBe(true)
   })
 })

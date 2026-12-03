@@ -69,6 +69,8 @@ export interface Attached {
   id: string
   label: string
   image?: string
+  /** The brand whose moodboard holds the post: on All brands the question is about it. */
+  brand?: string
 }
 
 export interface Turn {

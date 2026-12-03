@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { useBrand } from '@/features/schedule/posts-store'
+import { usePickBrand } from '@/features/all-brands/hooks'
 import { loadBrand } from '@/lib/remote'
 
 import { finishTikTok } from './tiktok'
@@ -35,7 +35,7 @@ export function TikTokReturn({
   declined: string | null
 }) {
   const router = useRouter()
-  const { setBrandId } = useBrand()
+  const setBrandId = usePickBrand()
   const [error, setError] = React.useState<string | null>(
     code && state && !declined ? null : `TikTok was not connected.${reasonOf(declined)}`,
   )
