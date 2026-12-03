@@ -233,4 +233,15 @@ describe('a creator’s brands on the core', { timeout: 20_000 }, () => {
     )
     expect(within(brands).getByRole('button', { name: 'Remove Temper' })).toBeInTheDocument()
   })
+  it('keeps the roster as it is when the read of a person brings the same kept brands', async () => {
+    roster = [ana(['casa-vostra'], ['casa-vostra'])]
+    const { loadRoster, useNotes, useRoster } = await import('./roster-store')
+    const { renderHook } = await import('@testing-library/react')
+    await act(() => loadRoster())
+    const list = renderHook(() => useRoster())
+    const before = list.result.current
+    const notes = renderHook(() => useNotes(before[0]!))
+    await waitFor(() => expect(notes.result.current.notes).toBe(''))
+    expect(list.result.current).toBe(before)
+  })
 })

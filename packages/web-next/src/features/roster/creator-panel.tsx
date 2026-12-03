@@ -13,7 +13,6 @@ import { remote } from '@/lib/remote'
 import {
   followersOf,
   keptBrandsOf,
-  mainOf,
   pictureOf,
   rateOf,
   reachAccountOf,
@@ -246,6 +245,12 @@ function MetaLine({ person, center = false }: { person: RosterPerson; center?: b
   )
 }
 
+/** The handle of the account the numbers are of, under the name. */
+function Handle({ person }: { person: RosterPerson }) {
+  const { handle } = useNumbers(person)
+  return handle ? <p className="truncate text-[13.5px] text-ink-4">@{handle}</p> : null
+}
+
 /** Three numbers side by side, each over its word; a dash for one not known. */
 function Numbers({ person }: { person: RosterPerson }) {
   const n = useNumbers(person)
@@ -286,7 +291,7 @@ function HeadB({ person }: { person: RosterPerson }) {
       <Avatar person={person} size={88} />
       <div className="flex w-full flex-col items-center gap-0.5">
         <NameField person={person} center />
-        {mainOf(person) && <p className="text-[13.5px] text-ink-4">@{mainOf(person)!.handle}</p>}
+        <Handle person={person} />
       </div>
       <div className="w-full pt-2">
         <Numbers person={person} />
@@ -302,9 +307,7 @@ function HeadC({ person }: { person: RosterPerson }) {
         <Avatar person={person} size={56} />
         <div className="flex min-w-0 flex-1 flex-col">
           <NameField person={person} />
-          {mainOf(person) && (
-            <p className="truncate text-[13.5px] text-ink-4">@{mainOf(person)!.handle}</p>
-          )}
+          <Handle person={person} />
         </div>
       </div>
       <div className="rounded-[12px] bg-page py-3">
@@ -476,6 +479,7 @@ function BrandsLine({ person, brands }: { person: RosterPerson; brands: Brand[] 
             {!kept.has(b.id) && <RemoveBrand person={person} brand={b} className={REMOVE_BADGE} />}
           </span>
           <span className="text-[14px] font-medium text-ink">{b.name}</span>
+          {kept.has(b.id) && <span className="sr-only">. {KEPT_HINT}</span>}
         </li>
       ))}
       <li className="flex">
@@ -517,6 +521,7 @@ function BrandsTiles({ person, brands }: { person: RosterPerson; brands: Brand[]
                 )}
               </span>
               <span className="w-full truncate text-center text-[12.5px] text-ink-2">{b.name}</span>
+              {kept.has(b.id) && <span className="sr-only">. {KEPT_HINT}</span>}
             </li>
           ))}
         </ul>
@@ -546,7 +551,7 @@ function BrandsCard({ person, brands }: { person: RosterPerson; brands: Brand[] 
                   {b.name}
                 </span>
                 {kept.has(b.id) ? (
-                  <span className="text-[12px] text-ink-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                  <span className="text-[12px] text-ink-4 opacity-0 transition-opacity group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
                     From an engagement or a post
                   </span>
                 ) : (

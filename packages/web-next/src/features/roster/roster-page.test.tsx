@@ -306,7 +306,7 @@ describe('the Creators page in the demo', () => {
         ],
       },
     ])
-    for (const look of ['a', 'b']) {
+    for (const look of ['a', 'b', 'c']) {
       window.history.replaceState(null, '', `/creators?look=${look}`)
       try {
         const { unmount } = render(
@@ -319,6 +319,9 @@ describe('the Creators page in the demo', () => {
         if (look === 'a') {
           expect(panel).toHaveTextContent('@claragoh · 120K followers · 8% ER')
         } else {
+          // The handle under the name is the account the numbers are of.
+          const head = panel.textContent!.split('Followers')[0]
+          expect(head).toMatch(/@claragoh$/)
           const terms = [...panel.querySelectorAll('dl > div')].map((d) =>
             [...d.children].map((c) => `${c.tagName}:${c.textContent}`).join(' '),
           )

@@ -321,12 +321,9 @@ export function useNotes(person: RosterPerson): {
         if (live) setRead({ id: person.id, notes: one.notes ?? '' })
         // The brands a remove cannot take off, as the core counts them now (pack 1.33.0).
         const kept = one.keptBrands
-        if (Array.isArray(kept)) {
-          people = people.map((p) =>
-            p.id === person.id && (p.keptBrands ?? []).join() !== kept.join()
-              ? { ...p, keptBrands: kept }
-              : p,
-          )
+        const had = people.find((p) => p.id === person.id)
+        if (live && had && Array.isArray(kept) && (had.keptBrands ?? []).join() !== kept.join()) {
+          people = people.map((p) => (p === had ? { ...p, keptBrands: kept } : p))
           emit()
         }
         // The person's engagements come with the notes; a change made since the read began stays.
