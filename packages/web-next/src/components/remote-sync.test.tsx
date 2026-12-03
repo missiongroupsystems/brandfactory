@@ -37,6 +37,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: nav.replace }),
 }))
 
+import { setReviewsAll } from '@/features/reviews/reviews-all'
 import { setCalendarPlace } from '@/features/schedule/calendar-view'
 
 import { RemoteSync } from './remote-sync'
@@ -195,6 +196,29 @@ describe('RemoteSync', () => {
     })
     expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
     setCalendarPlace({ all: false })
+  })
+
+  it('reloads every brand on the Inbox of all brands, on a signal and on the poll', async () => {
+    nav.path = '/inbox'
+    setReviewsAll(true)
+    render(tree())
+    await screen.findByText('the app')
+    await waitFor(() => expect(live.opts).not.toBeNull())
+    vi.useFakeTimers()
+    act(() => live.opts!.onChanged())
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
+    remote.loadBrand.mockClear()
+    act(() => {
+      live.opts!.onLive!(false)
+    })
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    expect(remote.loadBrand.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['casa', 'temper'])
+    setReviewsAll(false)
   })
 
   it('asks every five seconds on the Inbox while the signal is down, and stops when it is back', async () => {

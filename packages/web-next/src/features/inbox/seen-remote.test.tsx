@@ -13,6 +13,7 @@ const calls = vi.hoisted(() => [] as Array<{ method: string; path: string; body?
 const server = vi.hoisted(() => ({
   get: null as Promise<unknown> | null,
   refusePut: false,
+  put: null as Promise<unknown> | null,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
@@ -36,6 +37,7 @@ vi.mock('@/lib/remote', async (original) => ({
     if (path === '/inbox/seen')
       return Promise.resolve({ brands: { 'casa-vostra': ['m:m1', 'r:g1'] } })
     if (method === 'PUT' && server.refusePut) return Promise.reject(new Error('Not saved'))
+    if (method === 'PUT' && server.put) return server.put
     // No review is read for the brand yet.
     if (path.endsWith('/reviews')) return new Promise(() => undefined)
     return Promise.resolve({})
@@ -90,7 +92,8 @@ describe('the read marks on the core', () => {
     )
     // The demo's message ids the server holds for the brand.
     load(['cv-soggy-pizza', 'cv-lost-booking'])
-    expect(inbox()).toHaveAccessibleName('Inbox, 2 unread')
+    // No badge until the person's marks have loaded: it does not flash full.
+    expect(inbox()).toHaveAccessibleName('Inbox')
     await act(async () => {
       accounts.forEach((l) => l())
       await Promise.resolve()
@@ -141,5 +144,25 @@ describe('the read marks on the core', () => {
     server.refusePut = false
     // The server kept one mark: one message counts again.
     expect(inbox()).toHaveAccessibleName('Inbox, 1 unread')
+  })
+
+  it('keeps a Mark all as read whose save is still under way when the marks load again', async () => {
+    resetSeen()
+    mount()
+    load(['cv-soggy-pizza', 'cv-lost-booking'])
+    let saved: (v: unknown) => void = () => undefined
+    server.put = new Promise((r) => (saved = r))
+    act(() => markAllRead(['casa-vostra'], {}))
+    // A load that starts after the press, and answers before its save does.
+    server.get = Promise.resolve({ brands: { 'casa-vostra': [] } })
+    await act(async () => {
+      await loadSeen()
+    })
+    expect(inbox()).toHaveAccessibleName('Inbox')
+    server.put = null
+    await act(async () => {
+      saved({})
+      await Promise.resolve()
+    })
   })
 })

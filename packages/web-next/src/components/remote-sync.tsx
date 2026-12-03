@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
 import { connectionsAll } from '@/features/connections/connections-all'
+import { reviewsAll } from '@/features/reviews/reviews-all'
 import { calendarPlace } from '@/features/schedule/calendar-view'
 import { watchChanges } from '@/lib/live'
 import {
@@ -144,7 +145,7 @@ export function RemoteSync({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (open || state !== 'ready' || live || !onInbox) return
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') reloadBrand()
+      if (document.visibilityState === 'visible') reloadBrand(path.current)
     }, POLL_MS)
     return () => clearInterval(t)
   }, [open, state, live, onInbox])
@@ -193,13 +194,14 @@ function editing() {
 }
 
 /**
- * Loads the brand on screen again; on the calendar or Connections of all brands, every brand. A
- * failure leaves the screen as it is until the next try.
+ * Loads the brand on screen again; on the calendar, Connections or the Inbox of all brands, every
+ * brand. A failure leaves the screen as it is until the next try.
  */
 function reloadBrand(pathname?: string) {
   const all =
     (pathname === '/' && calendarPlace().all) ||
-    (pathname === '/brand/connections' && connectionsAll())
+    (pathname === '/brand/connections' && connectionsAll()) ||
+    (pathname === '/inbox' && reviewsAll())
   const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
 }

@@ -28,9 +28,15 @@ const EMPTY: Seen = {}
 const NONE: ReadonlySet<string> = new Set()
 let seen: Seen = EMPTY
 let started = false
-/** On the core: when each brand was last marked, so a load that was under way does not undo it. */
+/**
+ * On the core: each brand's saves under way, and when it was last marked, so a load that answers
+ * meanwhile does not undo a Mark all as read.
+ */
 let clock = 0
+/** On the core: false until the person's marks first load, so the badge does not flash full. */
+let ready = !remote
 const markedAt: Record<string, number> = {}
+const saving: Record<string, number> = {}
 /** The most items one Mark all as read saves for a brand, as `inbox.mark_seen` takes them. */
 export const MARK_LIMIT = 1000
 const listeners = new Set<() => void>()
@@ -72,16 +78,21 @@ export async function loadSeen() {
   const since = clock
   const got = await request<{ brands: Record<string, string[]> }>('GET', '/inbox/seen')
   const next: Record<string, ReadonlySet<string>> = { ...fromLists(got.brands) }
-  for (const [b, at] of Object.entries(markedAt)) {
-    const mine = seen[b]
-    if (at > since && mine) next[b] = mine
+  for (const [b, mine] of Object.entries(seen)) {
+    if ((saving[b] ?? 0) > 0 || (markedAt[b] ?? 0) > since) next[b] = mine
   }
+  ready = true
   set(next)
 }
 
 if (remote) {
   onAccount(() => {
-    loadSeen().catch((err: unknown) => console.error('inbox seen', err))
+    loadSeen().catch((err: unknown) => {
+      console.error('inbox seen', err)
+      // No marks to be had: count everything, rather than hide the badge for good.
+      ready = true
+      set({ ...seen })
+    })
   })
 }
 
@@ -114,7 +125,7 @@ export function useUnread(brandIds: string[]): number {
   useInboxState()
   const work = useWork()
   const marks = useSeen()
-  return unread(brandIds, work, marks)
+  return ready ? unread(brandIds, work, marks) : 0
 }
 
 /** "99+" above 99, as the platforms' own badges say it. */
@@ -140,9 +151,11 @@ export function markAllRead(brandIds: string[], work: Work) {
     if (!remote) continue
     const stamp = ++clock
     markedAt[b] = stamp
+    saving[b] = (saving[b] ?? 0) + 1
     void sent(b, () =>
       request('PUT', `/brands/${encodeURIComponent(b)}/inbox/seen`, { items }),
     ).then((refused) => {
+      saving[b] = (saving[b] ?? 1) - 1
       if (refused === null) return
       // The server kept what it had: show that, unless a later mark of the brand is under way.
       if (markedAt[b] === stamp) delete markedAt[b]
@@ -166,7 +179,9 @@ export function markAllRead(brandIds: string[], work: Work) {
 export function resetSeen() {
   started = true
   clock = 0
+  ready = !remote
   for (const b of Object.keys(markedAt)) delete markedAt[b]
+  for (const b of Object.keys(saving)) delete saving[b]
   try {
     window.localStorage.removeItem(KEY)
   } catch {

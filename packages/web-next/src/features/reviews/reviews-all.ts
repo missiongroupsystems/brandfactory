@@ -8,6 +8,9 @@ import * as React from 'react'
 let all = false
 const listeners = new Set<() => void>()
 
+/** The flag, read outside React (the change signal's reload). */
+export const reviewsAll = () => all
+
 export function setReviewsAll(next: boolean) {
   if (all === next) return
   all = next
