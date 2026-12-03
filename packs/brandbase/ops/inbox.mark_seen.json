@@ -15,7 +15,7 @@
         "maxItems": 1000,
         "items": {
           "type": "string",
-          "maxLength": 302,
+          "maxLength": 402,
           "pattern": "^[mr]:\\S+$"
         }
       }

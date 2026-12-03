@@ -186,7 +186,7 @@
       ]
     },
     {
-      "name": "an agent may not mark the Inbox as read; a caller with no account or a deactivated one has no marks; an item must name a message or a review",
+      "name": "an agent may not read or mark the Inbox; a caller with no account or a deactivated one has no marks; an item must name a message or a review",
       "steps": [
         {
           "call": "inbox.mark_seen",
@@ -195,6 +195,14 @@
             "brand": "casa",
             "items": ["m:a"]
           },
+          "expect": {
+            "status": 403,
+            "code": "PERSON_ONLY"
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "as": "bot",
           "expect": {
             "status": 403,
             "code": "PERSON_ONLY"
@@ -259,6 +267,40 @@
           "expect": {
             "status": 404,
             "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a mark holds the longest review id the pack takes (400 characters)",
+      "steps": [
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": [
+              "r:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            ]
+          },
+          "expect": {
+            "result": {
+              "brand": "casa",
+              "items": 1,
+              "added": 1,
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": [
+              "r:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            ]
+          },
+          "expect": {
+            "status": 400
           }
         }
       ]

@@ -180,6 +180,20 @@ describe('the reviews', () => {
     expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/)
     expect(inboxLink()).toHaveAccessibleName('Inbox, 12 unread')
   })
+
+  it('drops a posted review from To reply when the person moved on before Google answered', async () => {
+    page()
+    const pane = () => within(screen.getByRole('article'))
+    fireEvent.click(pane().getByRole('button', { name: 'Draft reply' }))
+    wait(1000)
+    fireEvent.click(pane().getByRole('button', { name: 'Post reply' }))
+    // Another review, while the post is still on its way.
+    fireEvent.click(list().getByRole('button', { name: /Daniel Koh/ }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FLOW)
+    })
+    expect(list().queryByText('Wei Ling Ong')).toBeNull()
+  })
 })
 
 describe('a DM', () => {

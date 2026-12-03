@@ -6,7 +6,7 @@
     "additionalProperties": false,
     "properties": {}
   },
-  "before": ["account.exists", "account.active"],
+  "before": ["account.exists", "account.active", "inbox.seen_by_a_person"],
   "returns": "one",
   "sql": "select jsonb_build_object('brands', coalesce((select jsonb_object_agg(x.brand_id, x.items) from (select s.brand_id, jsonb_agg(s.item order by s.item) as items from brandbase.inbox_seen s where s.user_id = brandbase.caller() group by s.brand_id) x), '{}'::jsonb)) as result"
 }

@@ -13,7 +13,14 @@ import type { Review } from '@/data/reviews'
 import { useConnections } from '@/features/connections/connections-store'
 import { NotAvailable } from '@/features/connections/not-available'
 import { Pane } from '@/features/reviews/list-and-pane'
-import { filtered, ordered, statusOf, type Rating, type Show } from '@/features/reviews/model'
+import {
+  answered,
+  filtered,
+  ordered,
+  statusOf,
+  type Rating,
+  type Show,
+} from '@/features/reviews/model'
 import { Clear, FullScreen as ReviewScreen, Initials, Stars } from '@/features/reviews/parts'
 import { ReviewsBody, useReviewsSource } from '@/features/reviews/reviews-page'
 import { sendReply as postReview } from '@/features/reviews/reviews-store'
@@ -261,31 +268,31 @@ export function Combined({
           all={all}
           confirm={motion?.key === it.key}
           onPost={(text) => {
+            const toReply = show === 'to-reply'
+            const unkeep = () =>
+              setKeep((k) => {
+                const left = new Set(k)
+                left.delete(it.r.id)
+                return left
+              })
             setKeep((k) => new Set(k).add(it.r.id))
             // The box holds its words while Google answers.
             stop()
             seq.current = { key: it.key, act: () => {} }
             setMotion({ key: it.key, phase: 'confirm' })
             void postReview(it.r, text).then((posted) => {
-              if (seq.current?.key !== it.key) return
+              // The person moved on meanwhile: a posted review still leaves To reply.
+              if (seq.current?.key !== it.key) {
+                if (posted && toReply) unkeep()
+                return
+              }
               if (!posted) {
                 seq.current = null
                 setMotion(null)
                 return
               }
               // In To reply, a posted review leaves and the next one opens.
-              const toReply = show === 'to-reply'
-              finish(
-                it.key,
-                () =>
-                  toReply &&
-                  setKeep((k) => {
-                    const left = new Set(k)
-                    left.delete(it.r.id)
-                    return left
-                  }),
-                toReply,
-              )
+              finish(it.key, () => toReply && unkeep(), toReply)
             })
           }}
         />
@@ -355,7 +362,7 @@ export function Combined({
                   it.kind === 'message' ? `m:${it.m.id}` : `r:${it.r.googleId ?? it.r.id}`,
                 ) ?? false
               ) &&
-              !(it.kind === 'review' && statusOf(it.r, work[it.r.id]) === 'posted')
+              !(it.kind === 'review' && answered(it.r, work[it.r.id]))
             }
             onOpen={() => {
               if (seq.current && seq.current.key !== it.key) stop()

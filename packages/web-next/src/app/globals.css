@@ -444,6 +444,9 @@
   .bb-dot-label {
     animation: none !important;
   }
+  /* What leaves goes at once, so it never sits over what replaced it. */
+  .bb-pane-out,
+  .bb-box-out,
   .bb-dot-ring {
     display: none;
   }

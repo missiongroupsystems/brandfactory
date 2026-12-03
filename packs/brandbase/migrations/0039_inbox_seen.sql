@@ -8,7 +8,7 @@
 CREATE TABLE brandbase.inbox_seen (
   user_id text NOT NULL REFERENCES brandbase.users (id) ON DELETE CASCADE,
   brand_id text NOT NULL REFERENCES brandbase.brands (id) ON DELETE CASCADE,
-  item text NOT NULL CHECK (item ~ '^[mr]:\S+$' AND length(item) <= 302),
+  item text NOT NULL CHECK (item ~ '^[mr]:\S+$' AND length(item) <= 402),
   seen_at timestamp with time zone NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, brand_id, item)
 );

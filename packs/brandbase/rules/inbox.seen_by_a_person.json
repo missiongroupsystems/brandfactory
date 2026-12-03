@@ -3,5 +3,5 @@
   "sql": "select :agent::text is null as ok",
   "status": 403,
   "code": "PERSON_ONLY",
-  "message": "only a person marks their Inbox as read, not an agent"
+  "message": "only a person reads or marks their Inbox as read, not an agent"
 }

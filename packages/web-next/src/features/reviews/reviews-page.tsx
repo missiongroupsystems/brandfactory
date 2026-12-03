@@ -50,7 +50,7 @@ export function useReviewsSource(all: boolean, brand: Brand, brands: Brand[]) {
 
 /**
  * What the reviews show before their list: a new Google sign-in to make, a load that failed, no
- * location linked, no reviews yet; else the brands' standing on All brands, then `children`.
+ * location linked, no reviews yet; else `children`.
  */
 export function ReviewsBody({
   all,

@@ -4,7 +4,7 @@ import * as React from 'react'
 
 import type { BrandId } from '@/data/brands'
 
-import { statusOf, type Work } from '@/features/reviews/model'
+import { answered, type Work } from '@/features/reviews/model'
 import { reviewsOf, reviewsState, useWork } from '@/features/reviews/reviews-store'
 import { onAccount, remote, request, sent } from '@/lib/remote'
 
@@ -114,7 +114,7 @@ export function openKeys(brandId: string, work: Work): string[] {
   const { done } = inboxStateOf(brandId)
   const messages = queue(messagesOf(brandId as BrandId), done).open.map((m) => `m:${m.id}`)
   const reviews = reviewsOf(brandId)
-    .filter((r) => statusOf(r, work[r.id]) !== 'posted')
+    .filter((r) => !answered(r, work[r.id]))
     .map((r) => `r:${r.googleId ?? r.id}`)
   return [...messages, ...reviews]
 }
