@@ -1164,45 +1164,62 @@ function DemoSetup({ source }: { source: MoodSource }) {
   )
 }
 
+/** A name's words, in lower case and without accents or marks: "Temper." is ["temper"]. */
+const wordsOf = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    .replace(/ł/g, 'l')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+
+/** True when `words` holds `part` as a run of whole words. */
+const holds = (words: string[], part: string[]) =>
+  part.length > 0 && words.some((_, i) => part.every((w, j) => words[i + j] === w))
+
+/**
+ * The boards named for the brand, by whole words: "Casa Vostra" finds "casa vostra" and
+ * "Casa Vostra – Interiors", "Firebird by Suetomi" finds "Firebird" (the name's first words, of 5
+ * letters or more), "Chin Mee Chin" finds "ChinMeeChin". "Petra" does not find "Carpet rack", and
+ * "Chin Mee Chin" does not find "Chin". An account with one board only: that board.
+ */
+export function namedFor(brand: string, boards: ReadonlyArray<{ id: string; name: string }>) {
+  const want = wordsOf(brand)
+  if (want.join('').length < 3) return boards.length === 1 ? [boards[0]!.id] : []
+  const found = boards.filter((b) => {
+    const have = wordsOf(b.name)
+    if (have.join('') === want.join('')) return true
+    if (holds(have, want)) return true
+    // The brand's first words alone, as a board often drops a tagline ("Firebird" of "Firebird by
+    // Suetomi"); never a short part, which a generic board shares.
+    return (
+      have.length < want.length && have.join('').length >= 5 && have.every((w, i) => want[i] === w)
+    )
+  })
+  if (found.length > 0) return found.map((b) => b.id)
+  return boards.length === 1 ? [boards[0]!.id] : []
+}
+
 /**
  * Pinterest on the core: the brand signs in with its own Pinterest account, then ticks the boards
  * its moodboard reads. Opened again from the "+", it shows the boards read now ticked, to add or
  * change them.
  */
-/** A name with only its letters and digits, in lower case and without accents: "Temper." is "temper". */
-const bare = (name: string) =>
-  name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-
-/**
- * The boards whose names hold the brand's name, or the other way round: "Casa Vostra" finds
- * "casa vostra" and "Casa Vostra – Interiors". A board name of under 3 letters never matches.
- */
-export function namedFor(brand: string, boards: ReadonlyArray<{ id: string; name: string }>) {
-  const want = bare(brand)
-  if (want.length < 3) return []
-  return boards
-    .filter((b) => {
-      const have = bare(b.name)
-      return have.length >= 3 && (have.includes(want) || want.includes(have))
-    })
-    .map((b) => b.id)
-}
-
 function PinterestSetup({ onDone }: { onDone?: () => void }) {
   const { brand } = useBrand()
   // The setup read last opens at once; the read below refreshes it.
   const [setup, setSetup] = React.useState<PinterestSetup | null>(() => openingSetup(brand.id))
   const [error, setError] = React.useState<string | null>(null)
-  const [picked, setPicked] = React.useState<string[]>(
-    () =>
-      openingSetup(brand.id)
-        ?.boards.filter((b) => b.picked)
-        .map((b) => b.id) ?? [],
-  )
+  const [picked, setPicked] = React.useState<string[]>(() => {
+    const opening = openingSetup(brand.id)
+    if (!opening) return []
+    const now = opening.boards.filter((b) => b.picked).map((b) => b.id)
+    return now.length > 0 ? now : namedFor(brand.name, opening.boards).slice(0, MAX_BOARDS)
+  })
   // Once the person ticks a board, the read below keeps their ticks; until then it sets them.
   const touched = React.useRef(false)
   const [busy, setBusy] = React.useState(false)
