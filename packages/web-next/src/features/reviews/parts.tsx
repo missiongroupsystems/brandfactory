@@ -24,7 +24,16 @@ import {
   type ReviewWork,
   type Show,
 } from './model'
-import { askDraft, cancelEdit, editDraft, editReply, regenerate, writeDraft } from './reviews-store'
+import {
+  askDraft,
+  autoDraft,
+  cancelEdit,
+  editDraft,
+  editReply,
+  regenerate,
+  reviewWork,
+  wantsAutoDraft,
+} from './reviews-store'
 
 export const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
 /** How long the AI takes to write a draft (simulated), as the Inbox's `WRITE_MS`. */
@@ -259,9 +268,10 @@ export function PostedReply({
 }
 
 /**
- * The reply to post: the AI's draft in the brand's voice, editable in place, with Regenerate and
- * Post reply. A review with no draft yet offers "Draft reply" where Regenerate sits; the box takes
- * the team's own words too. Once posted, the box becomes the reply as Google shows it.
+ * The reply to post: the AI's draft in the brand's voice, there with no click, editable in place,
+ * with Regenerate and Post reply. On the core a review that opens with no draft asks the server for
+ * one by itself. The box takes the team's own words too. Once posted, the box becomes the reply as
+ * Google shows it.
  */
 /** The reply box's height before it grows with its words. */
 const ROWS = 4
@@ -290,6 +300,25 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
   const ai = remote ? draftsOn() : r.drafts.length > 0
   const sending = w?.sending === true
   const failed = w?.failed ?? (r.job?.status === 'failed' ? failedWords(r.job.reason) : null)
+  // On the core the server writes the first draft by itself, until the team types.
+  const auto = w?.writing === true && w.draft === undefined
+  const want = wantsAutoDraft(r, w, ai)
+  React.useEffect(() => {
+    if (!want) return
+    autoDraft(r).catch((err: unknown) => {
+      // The team's own words are in the box: a draft that did not come is no news to them.
+      if (reviewWork()[r.id]?.draft !== undefined) return
+      report(err instanceof Error && err.message ? sentence(err.message) : 'No draft came.')
+    })
+    // The review it opened with: one ask, whatever renders after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.id, want])
+  // The draft that came by itself rises in, as a Regenerate's does.
+  const wasAuto = React.useRef(auto)
+  React.useEffect(() => {
+    if (wasAuto.current && !auto && text.trim()) setRise(true)
+    wasAuto.current = auto
+  }, [auto, text])
 
   /**
    * The AI writes (simulated). The box stays where it is, read only meanwhile, and takes the
@@ -327,7 +356,7 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
     }, WRITE_MS)
   }
 
-  const status = writing && (
+  const status = (writing || auto) && (
     <span role="status" className="flex items-center gap-2 truncate px-2 text-[12.5px] text-ink-4">
       <span aria-hidden="true" className="flex gap-1">
         {[0, 1, 2].map((i) => (
@@ -352,10 +381,10 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
         id={`reply-${r.id}`}
         value={text}
         readOnly={writing || sending || confirm}
-        aria-busy={writing || sending}
+        aria-busy={writing || auto || sending}
         onChange={(e) => editDraft(r.id, e.target.value)}
         onAnimationEnd={() => setRise(false)}
-        placeholder={ai ? 'Write a reply, or let AI draft one' : 'Write a reply'}
+        placeholder="Write a reply"
         rows={ROWS}
         className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : confirm ? 'text-ink-2' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
         style={{ minHeight: ROWS * 22 + 18 }}
@@ -367,59 +396,40 @@ export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewPr
         </p>
       )}
       <div className="flex items-center gap-1 py-2 pr-2 pl-2">
-        {empty && (ai || !remote) ? (
-          // Nothing to post yet: the one thing to do is let the AI write, in the brand's voice.
-          <>
-            {status}
-            <button
-              type="button"
-              title={from}
-              disabled={writing || !ai}
-              onClick={() => write(() => (remote ? askDraft(r) : writeDraft(r)))}
-              className="bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30"
-            >
-              <SparkIcon size={11} />
-              Draft reply
-            </button>
-          </>
-        ) : (
-          <>
-            {ai && (
-              <button
-                type="button"
-                title={from}
-                disabled={writing || sending || confirm}
-                onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
-                className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
-              >
-                <SparkIcon size={11} />
-                Regenerate
-              </button>
-            )}
-            {status}
-            {w?.editing && !sending && (
-              <button
-                type="button"
-                onClick={() => cancelEdit(r.id)}
-                className="ml-auto h-8 shrink-0 rounded-full px-3 text-[13px] text-ink-3 transition-colors hover:text-ink"
-              >
-                Cancel
-              </button>
-            )}
-            <DoneButton
-              done={confirm && posted}
-              doneLabel="Posted"
-              onClick={() => {
-                setPosting(true)
-                onPost(text)
-              }}
-              disabled={writing || sending || empty || confirm}
-              className={w?.editing && !sending ? '' : 'ml-auto'}
-            >
-              {sending ? 'Posting…' : failed ? 'Retry' : 'Post reply'}
-            </DoneButton>
-          </>
+        {ai && (
+          <button
+            type="button"
+            title={from}
+            disabled={writing || auto || sending || confirm}
+            onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
+            className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
+          >
+            <SparkIcon size={11} />
+            Regenerate
+          </button>
         )}
+        {status}
+        {w?.editing && !sending && (
+          <button
+            type="button"
+            onClick={() => cancelEdit(r.id)}
+            className="ml-auto h-8 shrink-0 rounded-full px-3 text-[13px] text-ink-3 transition-colors hover:text-ink"
+          >
+            Cancel
+          </button>
+        )}
+        <DoneButton
+          done={confirm && posted}
+          doneLabel="Posted"
+          onClick={() => {
+            setPosting(true)
+            onPost(text)
+          }}
+          disabled={writing || sending || empty || confirm}
+          className={w?.editing && !sending ? '' : 'ml-auto'}
+        >
+          {sending ? 'Posting…' : failed ? 'Retry' : 'Post reply'}
+        </DoneButton>
       </div>
     </div>
   )

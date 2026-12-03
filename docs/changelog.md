@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.91.0** — 2026-12-03 — `feat/auto-draft`: every Google review to reply to shows its AI draft with no click; the "Draft reply" button is gone. In the demo a review shows its first draft at once, in the list's status, the open review and the counts. On the core a review that opens with no draft asks the server for one by itself, once in a visit, with "Writing a draft" meanwhile; never over the team's own words, never for a posted review, and the server's daily cap holds. Regenerate stays; with no AI key the box stays a plain "Write a reply". No pack or server change. The web-next tests pass (1208).
 - **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
 - **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
@@ -177,6 +178,24 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.91.0 — 2026-12-03
+
+- **Why.** The owner: "all replies should be auto drafted already as a default, they shouldnt
+  need to click the draft a reply button".
+- **The demo.** A review to reply to with demo drafts shows its first draft at once
+  (`autoDrafted` in `features/reviews/model.ts`: `statusOf` and `draftOf` read it as drafted), so
+  the list, the open review and the counts agree, with no timer and no "Writing" wait. Regenerate
+  gives the next draft; an emptied box needs a reply again.
+- **On the core.** A review that opens with no draft, no failed post and no words from the team
+  asks `POST /brands/:b/reviews/:id/draft` by itself (`autoDraft` in `reviews-store.ts`), once per
+  review in a visit, also under React StrictMode and after a remount. "Writing a draft" shows
+  meanwhile; the box stays open, and a draft that comes after the person typed stays on the review
+  for Regenerate and never goes over their words. A posted review asks nothing. The server's daily
+  cap and its job that drafts due reviews (`review.draft_due`) are as before.
+- **Removed.** The "Draft reply" button and the "or let AI draft one" placeholder: the box says
+  "Write a reply". Regenerate stays; with no AI key there is no Regenerate, as before.
+- **Gate.** web-next typecheck, lint, format:check, and 1208 web-next tests pass.
 
 ## 2.90.0 — 2026-12-03
 

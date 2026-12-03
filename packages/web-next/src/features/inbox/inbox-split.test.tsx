@@ -166,8 +166,6 @@ describe('the reviews', () => {
   it('posts a reply: the green check, a hold, then the next review opens', async () => {
     page()
     const pane = () => within(screen.getByRole('article'))
-    fireEvent.click(pane().getByRole('button', { name: 'Draft reply' }))
-    wait(1000)
     fireEvent.click(pane().getByRole('button', { name: 'Post reply' }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10)
@@ -184,8 +182,6 @@ describe('the reviews', () => {
   it('drops a posted review from To reply when the person moved on before Google answered', async () => {
     page()
     const pane = () => within(screen.getByRole('article'))
-    fireEvent.click(pane().getByRole('button', { name: 'Draft reply' }))
-    wait(1000)
     fireEvent.click(pane().getByRole('button', { name: 'Post reply' }))
     // Another review, while the post is still on its way.
     fireEvent.click(list().getByRole('button', { name: /Daniel Koh/ }))

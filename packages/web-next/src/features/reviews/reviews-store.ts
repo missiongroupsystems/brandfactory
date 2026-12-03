@@ -15,8 +15,8 @@ import { type ReviewWork, type Work } from './model'
  *
  * In the demo the reviews are `data/reviews.ts`, and the AI and Google are simulated. On the core
  * each brand's reviews come from `GET /brands/:b/reviews` (`review.list`: what the server's job
- * read from the brand's Google Business Profile location), Draft reply and Regenerate ask the
- * server for an AI draft, and Post reply waits for Google's answer.
+ * read from the brand's Google Business Profile location), a review with no draft asks the server for
+ * one by itself when it opens, Regenerate asks for another, and Post reply waits for Google's answer.
  */
 let work: Work = {}
 const listeners = new Set<() => void>()
@@ -181,6 +181,12 @@ export function editDraft(id: string, text: string) {
 
 /** On the core: a new AI draft from the server, on the review and in its box. */
 export async function askDraft(r: Review) {
+  const got = await serverDraft(r)
+  update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
+}
+
+/** The server writes a draft of the review, and the review keeps it. */
+async function serverDraft(r: Review) {
   const got = await request<{
     text: string
     n: number
@@ -195,12 +201,41 @@ export async function askDraft(r: Review) {
     drafts: [got.text],
     templates: [got.template ?? null],
   }))
-  update(r.id, (w) => ({ ...w, shown: true, draft: got.text, turn: w.turn + 1 }))
+  return got
 }
 
-/** The AI writes the review's first draft, where it had none. */
-export function writeDraft(r: Review) {
-  update(r.id, (w) => ({ ...w, shown: true, draft: r.drafts[w.turn % r.drafts.length] ?? '' }))
+/** The reviews whose first draft this visit asked for by itself: never twice, also after a remount. */
+const autoAsked = new Set<string>()
+
+/** True when an open review on the core is to get its first draft by itself, with no click. */
+export function wantsAutoDraft(r: Review, w: ReviewWork | undefined, aiOn: boolean): boolean {
+  return (
+    remote &&
+    aiOn &&
+    r.status === 'needs-reply' &&
+    r.drafts.length === 0 &&
+    !r.job &&
+    w?.draft === undefined &&
+    w?.posted === undefined &&
+    !autoAsked.has(r.id)
+  )
+}
+
+/**
+ * On the core: the server writes the first draft of a review that opened with none, once in this
+ * visit. The box stays open to the team meanwhile, and their own words win: a draft that comes
+ * after they typed stays on the review for Regenerate and never goes over them. The server's
+ * daily cap still holds.
+ */
+export async function autoDraft(r: Review) {
+  if (autoAsked.has(r.id)) return
+  autoAsked.add(r.id)
+  update(r.id, (w) => ({ ...w, writing: true }))
+  try {
+    await serverDraft(r)
+  } finally {
+    update(r.id, (w) => ({ ...w, writing: undefined }))
+  }
 }
 
 /**
@@ -211,9 +246,8 @@ export function writeDraft(r: Review) {
 export function regenerate(r: Review) {
   if (r.drafts.length === 0) return
   update(r.id, (w) => {
-    // No AI draft seen yet (none, or only the team's own words): Regenerate writes the first.
-    const fresh = !w.shown && r.status !== 'drafted'
-    const turn = fresh ? w.turn : w.turn + 1
+    // A review to reply to shows its first draft from the start, so Regenerate gives the next.
+    const turn = w.turn + 1
     return { ...w, turn, shown: true, draft: r.drafts[turn % r.drafts.length]! }
   })
 }
@@ -274,6 +308,7 @@ export function cancelEdit(id: string) {
 export function resetReviews() {
   work = {}
   loaded = {}
+  autoAsked.clear()
   loadedAt.clear()
   failedLoads.clear()
   listeners.forEach((l) => l())

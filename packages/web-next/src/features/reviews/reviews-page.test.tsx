@@ -92,18 +92,18 @@ describe('the Inbox’s reviews', () => {
     expect(screen.getByRole('link', { name: 'Inbox, 13 unread' })).toBeInTheDocument()
   })
 
-  it('drafts a reply by the brand’s template, names the template, regenerates it, and posts the edit', async () => {
+  it('shows a draft by the brand’s template with no click, names the template, regenerates it, and posts the edit', async () => {
     page()
     open('Wei Ling Ong')
     const r = within(pane())
-    fireEvent.click(r.getByRole('button', { name: 'Draft reply' }))
-    wait()
+    // The draft is in the box at once: no Draft reply button, and no wait.
+    expect(r.queryByRole('button', { name: 'Draft reply' })).not.toBeInTheDocument()
+    expect(r.queryByText('Writing a draft')).not.toBeInTheDocument()
     const box = () =>
       r.getByRole('textbox', { name: 'Reply to Wei Ling Ong' }) as HTMLTextAreaElement
     expect(box().value).toMatch(/^Thank you for taking the time to share your detailed feedback/)
     expect(box().value).toContain('raffles@casavostra.sg')
-    // The keyboard goes on from the new draft.
-    expect(document.activeElement).toBe(box())
+    expect(r.getByRole('button', { name: 'Post reply' })).toBeEnabled()
     // The template it followed, quietly beside "Draft ready"; no "In … voice" line.
     expect(
       r.getByText('· Exceptionally negative review · Casa Vostra template'),
@@ -132,8 +132,6 @@ describe('the Inbox’s reviews', () => {
     page()
     open('Hafiz Rahman')
     const r = within(pane())
-    fireEvent.click(r.getByRole('button', { name: 'Draft reply' }))
-    wait()
     const box = r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' }) as HTMLTextAreaElement
     expect(box.value).toMatch(/^Thank you for visiting, Hafiz,/)
     expect(r.getByText('· Rating without review · Casa Vostra template')).toBeInTheDocument()
@@ -146,7 +144,7 @@ describe('the Inbox’s reviews', () => {
 
   it('leaves the focus where the person went while the AI writes', () => {
     page()
-    const draft = within(pane()).getByRole('button', { name: 'Draft reply' })
+    const draft = within(pane()).getByRole('button', { name: /Regenerate/ })
     draft.focus()
     fireEvent.click(draft)
     const toggle = screen.getByRole('button', { name: 'Filter' })

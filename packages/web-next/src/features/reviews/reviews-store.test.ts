@@ -11,7 +11,6 @@ import {
   resetReviews,
   reviewsOf,
   reviewWork,
-  writeDraft,
 } from './reviews-store'
 
 beforeEach(() => resetReviews())
@@ -21,8 +20,7 @@ const drafted = REVIEWS_BY_BRAND['casa-vostra'].find((r) => r.status === 'drafte
 const w = (id: string) => reviewWork()[id]
 
 describe('the reviews store', () => {
-  it('writes the first draft of a review that had none, then Regenerate gives the next, round again', () => {
-    writeDraft(needs)
+  it('shows the first draft of a review to reply to with no click, then Regenerate gives the next, round again', () => {
     expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
     expect(statusOf(needs, w(needs.id))).toBe('drafted')
     regenerate(needs)
@@ -31,12 +29,13 @@ describe('the reviews store', () => {
     expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
   })
 
-  it('gives the first AI draft on Regenerate after the team typed its own words', () => {
+  it('gives the next AI draft on Regenerate after the team typed over the first', () => {
     editDraft(needs.id, 'Sorry, Wei Ling.')
-    regenerate(needs)
-    expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
+    expect(draftOf(needs, w(needs.id))).toBe('Sorry, Wei Ling.')
     regenerate(needs)
     expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[1])
+    regenerate(needs)
+    expect(draftOf(needs, w(needs.id))).toBe(needs.drafts[0])
   })
 
   it('gives a loaded draft’s second draft on its first Regenerate', () => {
@@ -52,7 +51,8 @@ describe('the reviews store', () => {
     expect(w(drafted.id)!.posted).toBe('Thank you, Daniel.')
   })
 
-  it('posts nothing empty', () => {
+  it('posts nothing empty, and an emptied box needs a reply again', () => {
+    editDraft(needs.id, '')
     postReply(needs.id, '   ')
     expect(statusOf(needs, w(needs.id))).toBe('needs-reply')
   })
