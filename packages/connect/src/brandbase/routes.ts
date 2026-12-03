@@ -16,6 +16,8 @@ import {
 } from './accounts'
 import { type GoogleApp } from './google'
 import { googleRoutes } from './google-routes'
+import { type GoogleCalendarApp } from './google-calendar'
+import { googleCalendarRoutes } from './google-calendar-routes'
 import { type MakeApp } from './make'
 import { makeRoutes } from './make-routes'
 import { type MetaApp } from './meta'
@@ -54,6 +56,8 @@ export interface Platforms {
   tiktok?: TikTokApp
   /** Google Business Profile: each brand's location, its reviews and the replies. */
   google?: GoogleApp
+  /** Google Calendar: each brand's calendars, read into its calendar (the same Google client). */
+  gcal?: GoogleCalendarApp
   /** AI drafts of the replies to Google reviews (set by the host, which owns the day's cap). */
   drafts?: ReviewDrafter
 }
@@ -297,6 +301,8 @@ export function accountRoutes(
           // Google Business Profile (the Connections key `gbp`), and its reviews' AI drafts.
           gbp: Boolean(platforms.google),
           reviewDrafts: Boolean(platforms.google && platforms.drafts),
+          // Google Calendar, read into each brand's calendar.
+          gcal: Boolean(platforms.gcal),
         }),
       )
 
@@ -332,6 +338,8 @@ export function accountRoutes(
 
       // Google Business Profile: the sign-in, each brand's location, Post reply and Regenerate.
       .route('/', googleRoutes(core, platforms.google, platforms.drafts))
+      // Google Calendar: the sign-in, the calendars each brand reads, Disconnect.
+      .route('/', googleCalendarRoutes(core, platforms.gcal))
 
       // The start of a sign-in for a brand the person reaches (the account read refuses others).
       .post('/brands/:brand/pinterest/connect', async (c) => {

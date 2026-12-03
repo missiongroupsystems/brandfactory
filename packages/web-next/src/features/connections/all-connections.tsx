@@ -8,6 +8,7 @@ import { useBrand } from '@/features/schedule/posts-store'
 import { remote, report } from '@/lib/remote'
 
 import { ConnectSheet, SourceMark } from './connect-sheet'
+import { GcalAll } from './gcal-row'
 import { GoogleAll } from './google-all'
 import { usePinterestAccounts } from './connections-store'
 import { NotAvailable, notAvailable, reasonOf } from './not-available'
@@ -121,6 +122,8 @@ export function AllConnections() {
       </section>
       {/* Google Business Profile, on the core: one sign-in, then each brand's location. */}
       {remote && <GoogleAll />}
+      {/* Google Calendar: one sign-in, then each brand's calendars. */}
+      <GcalAll />
       {asking && (
         <ReplaceDialog
           brands={replaced(rows)}

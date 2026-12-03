@@ -30,11 +30,15 @@ import {
 } from './google'
 import { LocationPicker } from './google-picker'
 import { connectMeta, makeOn, type MakeKey, metaOn, unlinkMake, useMakeAccount } from './make'
+import { GcalRow } from './gcal-row'
 import { MakeSheet } from './make-sheet'
+import { RowMenu } from './row-menu'
 import { NotAvailable, notAvailable, reasonOf, SHOWN_ON_CORE } from './not-available'
 import { connectTikTok, disconnectTikTok, tiktokOn, useTikTokAccount } from './tiktok'
 
 const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
+
+const CALENDAR_GROUP = 'Files and calendar'
 
 /** The sources by the job they do, in the order a week uses them. */
 const GROUPS: Array<{ label: string; keys: SourceKey[] }> = [
@@ -50,7 +54,12 @@ const shownGroups = () =>
   GROUPS.map((g) => ({
     ...g,
     keys: remote ? g.keys.filter((k) => SHOWN_ON_CORE.includes(k)) : g.keys,
-  })).filter((g) => g.keys.length > 0)
+  }))
+    // Google Calendar has its own row (`gcal-row.tsx`) in this group, in the demo and on the core.
+    .map((g) =>
+      g.label === CALENDAR_GROUP && g.keys.length === 0 ? { ...g, label: 'Calendar' } : g,
+    )
+    .filter((g) => g.keys.length > 0 || g.label === 'Calendar')
 
 /**
  * The Connections page (`/brand/connections`): every account and tool the brand in the header
@@ -132,6 +141,7 @@ export function ConnectionsPage() {
                     onPick={() => setPicking('brand')}
                   />
                 ))}
+                {(g.label === CALENDAR_GROUP || g.label === 'Calendar') && <GcalRow />}
               </ul>
             </section>
           ))
@@ -300,83 +310,4 @@ function Making({ source, onClose }: { source: MakeKey; onClose: () => void }) {
   const { brand } = useBrand()
   const current = useMakeAccount(brand.id, source)
   return <MakeSheet source={source} current={current} onClose={onClose} />
-}
-
-/** Reconnect or disconnect: kept behind one quiet button, since nobody does them often. */
-function RowMenu({
-  name,
-  reconnect = 'Reconnect',
-  onReconnect,
-  onDisconnect,
-  onSignIn,
-}: {
-  name: string
-  reconnect?: string
-  onReconnect: () => void
-  onDisconnect: () => void
-  /** A new sign-in, beside the main action (Google: another account). */
-  onSignIn?: () => void
-}) {
-  const [open, setOpen] = React.useState(false)
-  const root = React.useRef<HTMLDivElement>(null)
-
-  React.useEffect(() => {
-    if (!open) return
-    function onPointer(e: PointerEvent) {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  const item = (label: string, act: () => void, danger = false) => (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        setOpen(false)
-        act()
-      }}
-      className={`rounded-[8px] px-2.5 py-[7px] text-left text-[13.5px] transition-colors hover:bg-surface-2 ${danger ? 'text-fail-ink' : 'text-ink'}`}
-    >
-      {label}
-    </button>
-  )
-
-  return (
-    <div ref={root} className="relative -mr-1.5">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`More for ${name}`}
-        onClick={() => setOpen((o) => !o)}
-        className={`flex size-9 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink ${open ? 'bg-surface text-ink' : ''}`}
-      >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
-          <circle cx="2.5" cy="7" r="1.3" />
-          <circle cx="7" cy="7" r="1.3" />
-          <circle cx="11.5" cy="7" r="1.3" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label={`${name} actions`}
-          className="bb-menu absolute top-10 right-0 z-30 flex w-[160px] origin-top-right flex-col rounded-[12px] bg-page p-1.5 shadow-pop"
-        >
-          {item(reconnect, onReconnect)}
-          {onSignIn && item('Use another account', onSignIn)}
-          {item('Disconnect', onDisconnect, true)}
-        </div>
-      )}
-    </div>
-  )
 }
