@@ -8,7 +8,9 @@ import { dayNumber, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates
 import { SOURCE_NAME, SourceMark } from './calendar-look'
 import { dedupe } from './calendar-dedupe'
 import { googleOf, missionOf, openDetail, useDetail, useSources } from './calendar-sources'
+import { useCalendarPlace } from './calendar-view'
 import { Dialog } from './event-form'
+import { useBrand } from './posts-store'
 
 const dayWords = (d: string) =>
   `${WEEKDAY[weekdayOf(d)]} ${dayNumber(d)} ${MONTH_SHORT[monthOf(d).month]}`
@@ -34,6 +36,9 @@ export function EventDetail() {
   const open = useDetail()
   const phone = usePhone()
   const sources = useSources(open?.brandId ?? '')
+  const { brands } = useBrand()
+  // On All brands, the detail names the event's brand too.
+  const all = useCalendarPlace().all && brands.length > 1
   if (!open) return null
   const close = () => openDetail(null)
   const mission = open.kind === 'mission' ? missionOf(sources, open.id) : undefined
@@ -48,9 +53,10 @@ export function EventDetail() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-2 text-[12px] text-ink-4">
-          <SourceMark source={source} size={14} alone />
+          <SourceMark source={source} size={16} />
           {SOURCE_NAME[source]}
           {calendar && ` · ${calendar.name}`}
+          {all && ` · ${brands.find((b) => b.id === open.brandId)?.name ?? ''}`}
         </span>
         <p className="text-[14px] text-ink-2">
           {whenOf(mission ?? google!)}

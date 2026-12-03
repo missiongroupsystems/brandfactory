@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEMO_CALENDAR_SOURCES } from '@/data/calendar-sources'
 import type { Week } from '@/data/demo'
 
-import { chipStyle, setCalendarLook, SourceLegend, sourceOf, sourcesIn } from './calendar-look'
+import { chipStyle, SourceLegend, sourceOf, sourcesIn } from './calendar-look'
 import { openDetail, resetSources, type Sources, withSources } from './calendar-sources'
 import { EventChip } from './event-chip'
 import { EventChips } from './look-parts'
@@ -28,7 +28,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   cleanup()
-  setCalendarLook(null)
   act(() => {
     openDetail(null)
     resetSources()
@@ -149,65 +148,57 @@ describe('the looks', () => {
     expect(sourceOf({ layer: 'shoot' })).toBeNull()
   })
 
-  it('colours the three sources apart in each look, and leaves the holidays as they are', () => {
-    for (const look of ['b1', 'b2', 'b3'] as const) {
-      expect(chipStyle({ layer: 'holiday' }, look)).toEqual({
-        background: 'var(--layer-holiday)',
-        color: 'var(--layer-holiday-ink)',
-      })
-    }
-    // B1 tints each chip with its source's colour; B2 and B3 keep every chip neutral.
-    const tints = [mission, team, google].map((e) => String(chipStyle(e, 'b1').background))
-    expect(tints).toEqual([
-      'color-mix(in srgb, var(--src-mission) 8%, var(--page))',
-      'color-mix(in srgb, var(--src-team) 8%, var(--page))',
-      'color-mix(in srgb, var(--src-google) 8%, var(--page))',
-    ])
-    for (const look of ['b2', 'b3'] as const) {
-      const styles = [mission, team, google].map((e) => JSON.stringify(chipStyle(e, look)))
-      expect(new Set(styles).size).toBe(1)
-    }
+  it('keeps every source chip white with a hairline, and the holidays as they are', () => {
+    expect(chipStyle({ layer: 'holiday' })).toEqual({
+      background: 'var(--layer-holiday)',
+      color: 'var(--layer-holiday-ink)',
+    })
+    const styles = [mission, team, google].map((e) => JSON.stringify(chipStyle(e)))
+    expect(new Set(styles).size).toBe(1)
+    expect(chipStyle(team).boxShadow).toBe('inset 0 0 0 1px var(--line-strong)')
   })
 
-  it('marks Mission with an M and Google with the G, and the team by the look', () => {
-    const marks = (look: 'b1' | 'b2' | 'b3') => {
-      setCalendarLook(look)
-      const { container } = render(
-        <BrandProvider>
-          {[mission, team, google].map((e, i) => (
-            <EventChip key={i} event={{ ...e, text: `e${i}`, col: 1, span: 1 }} className="">
-              {`e${i}`}
-            </EventChip>
-          ))}
-        </BrandProvider>,
-      )
-      const chips = [...container.querySelectorAll('[title]')]
-      const out = chips.map((c) => ({
-        m: c.textContent?.startsWith('M') ?? false,
-        svg: c.querySelector('svg') !== null,
-        marked: c.querySelector('[aria-hidden="true"]') !== null,
-      }))
-      cleanup()
-      return out
-    }
-    // B1: the tint says the team's; B2: a dot; B3: an empty tile.
-    expect(marks('b1')).toEqual([
-      { m: true, svg: false, marked: true },
-      { m: false, svg: false, marked: false },
-      { m: false, svg: true, marked: true },
-    ])
-    for (const look of ['b2', 'b3'] as const) {
-      expect(marks(look).map((x) => x.marked)).toEqual([true, true, true])
-    }
-  })
-
-  it('shows a quiet legend for two sources or more, none for one', () => {
-    setCalendarLook('b2')
-    const { rerender } = render(<SourceLegend sources={['mission', 'google']} />)
-    expect(screen.getByRole('list', { name: 'Event sources' })).toHaveTextContent(
-      'MMission EventsGoogle Calendar',
+  it("marks Mission with an M, the team with its brand's logo, Google with the G, and names the source on hover", () => {
+    act(() => resetSources({ 'casa-vostra': sources() }))
+    const { container } = render(
+      <BrandProvider>
+        {[{ ...mission, eventId: ID }, team, { ...google, googleId: 'cal/x' }].map((e, i) => (
+          <EventChip key={i} event={{ ...e, text: `e${i}`, col: 1, span: 1 }} className="">
+            {`e${i}`}
+          </EventChip>
+        ))}
+      </BrandProvider>,
     )
-    rerender(<SourceLegend sources={['team']} />)
+    const chips = [...container.querySelectorAll('button')]
+    expect(chips.map((c) => c.getAttribute('title'))).toEqual([
+      'e0\nMission Events',
+      'e1\nCasa Vostra',
+      'e2\nGoogle Calendar · Team',
+    ])
+    expect(chips[0]!.textContent).toBe('Me0')
+    // The brand's logo, as in the brand switcher: a round coin with the logo's image.
+    expect(chips[1]!.querySelector('.rounded-full img')).not.toBeNull()
+    expect(chips[2]!.querySelector('svg')).not.toBeNull()
+  })
+
+  it("shows a legend for two sources or more, with the brand's name for its own events", () => {
+    const { rerender } = render(
+      <BrandProvider>
+        <SourceLegend
+          sources={['mission', 'team', 'google']}
+          brandIds={['casa-vostra']}
+          brandName="Casa Vostra"
+        />
+      </BrandProvider>,
+    )
+    expect(screen.getByRole('list', { name: 'Event sources' })).toHaveTextContent(
+      'MMission EventsCasa VostraGoogle Calendar',
+    )
+    rerender(
+      <BrandProvider>
+        <SourceLegend sources={['team']} brandIds={['casa-vostra']} />
+      </BrandProvider>,
+    )
     expect(screen.queryByRole('list')).toBeNull()
     expect(sourcesIn([{ ...google, text: '', col: 1, span: 1 }])).toEqual(['google'])
   })

@@ -114,14 +114,23 @@ describe('the calendar of all brands, with Mission and Google events', () => {
     draw('week')
     const thursday = screen.getByRole('group', { name: 'Thu 8 Oct' })
     const friday = screen.getByRole('group', { name: 'Fri 9 Oct' })
-    expect(within(thursday).getByTitle('Shift · 10:00')).not.toHaveTextContent(/10:00.*Shift/)
-    expect(within(thursday).getByTitle('Offsite')).toHaveTextContent('09:00')
-    expect(within(friday).getByTitle('Offsite')).not.toHaveTextContent('09:00')
+    // The hover names the event, then (on a line of its own) Google Calendar, its calendar and its
+    // brand; Testing Library reads the line break as a space.
+    const named = (name: string) => (t: string) =>
+      t.startsWith(`${name} Google Calendar`) && t.endsWith(' · Casa Vostra')
+    expect(within(thursday).getByTitle(named('Shift · 10:00'))).not.toHaveTextContent(
+      /10:00.*Shift/,
+    )
+    expect(within(thursday).getByTitle(named('Offsite'))).toHaveTextContent('09:00')
+    expect(within(friday).getByTitle(named('Offsite'))).not.toHaveTextContent('09:00')
   })
 
   it('a Mission event leads with its time', () => {
     draw('week')
     const friday = screen.getByRole('group', { name: 'Fri 9 Oct' })
-    expect(within(friday).getByTitle('Wine pairing night · 40')).toHaveTextContent('19:30')
+    const chip = within(friday).getByTitle('Wine pairing night · 40 Mission Events · Casa Vostra')
+    expect(chip).toHaveTextContent('M19:30Wine pairing night · 40')
+    // One line, as the one-brand calendar's chips: the name is cut with an ellipsis, never wrapped.
+    expect(chip.lastElementChild).toHaveClass('truncate')
   })
 })

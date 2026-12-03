@@ -71,22 +71,32 @@ Calendar card (one sign-in, then each brand's calendars as chips). `/connect/goo
 sign-ins and tells them apart by the state. The demo's Connect is a pretend sign-in with the
 demo's calendars.
 
-**The looks** (`schedule/calendar-look.tsx`, `?look=b1|b2|b3`, B1 without one). The owner picked
-B (a quiet chip and a mark) from the first three looks and asked for it more premium, without the
-curved left edge, and colour-coded. A and C are gone. Each source has one colour: Mission rose
-(`--src-mission`), the team's green (`--src-team`), Google blue (`--src-google`). Holidays, city
-events and shoots keep their colours.
+**The look** (`schedule/calendar-look.tsx`). The owner picked B (a quiet chip and a mark) from
+three looks, then B2 from three refinements of it, and asked for it to be clearer to a new person.
+The other looks and the `?look=` flag are gone. Every source's chip is white with a hairline, and a
+mark leads its name: 12 px in the week grid, 14 to 16 px elsewhere.
 
-- **B1, tint**: each chip a flat tint of its source's colour (8%), dark text, Mission's M on a rose
-  tile and Google's G in blue; the team's chip has no mark (the green tint says it).
-- **B2, dot**: a white chip with a hairline; a 6 px dot in the team's green, the M or the G for the
-  others.
-- **B3, tile**: a neutral grey chip led by a 14 px tile (12 px in the week's lanes) in the source's
-  colour, holding a white M, a white G, or nothing for the team.
+- **Mission Events**: a rose tile with a white M. Mission Events has no logo of its own (the
+  archive has only Mission Branding's); a real mark can replace the tile.
+- **The team's own events**: the brand's logo, as in the brand switcher. On All brands each row
+  already leads with its brand's logo, so a team event there has no second mark.
+- **Google Calendar**: Google's G, in blue.
 
-A quiet legend (11 px, the marks and the names) shows when two sources or more are on screen. Away
-from a chip (All brands' rows, the detail), the team's mark is an empty green tile, as a dot reads
-as a post's stage there. The owner picks one; the other two and the flag go.
+Holidays, city events and shoots keep their colours. A legend (12.5 px, the marks and the names)
+shows when two sources or more are on screen: beside the title, above All brands, and once above
+the phone's list; the team's entry names the brand, or shows the brands' logos on All brands. A
+hover on a chip names its source: "Mission Events", "Google Calendar · <calendar>", or the brand.
+
+**All brands, as one brand.** All brands draws an event as the one-brand calendar does: a white
+chip on one line with an ellipsis, led by its mark (the brand's logo for the team's own event; it
+had a thin bar and wrapped to two lines). Its hover adds the brand ("Mission Events · Casa
+Vostra"), and so does its detail. The row of brands above the grid is quiet (no fills) and starts
+on the grid's left edge.
+
+**The week's height.** A week's day is at least 180 px tall (about three rows) and grows with what
+it holds, on one brand and on All brands alike (`WEEK_DAY_MIN` in `week-grid.tsx`). Before, All
+brands kept every week at 420 px even with two events, and an empty week on one brand was 146 px.
+The month already follows its content, and the phone is a list.
 
 **Visual check.** Playwright on the dev server with the static demo, at 1440 × 900 (Chromium), on a
 Pixel 7 (Chromium) and an iPhone 15 (WebKit): each first look's week, the next week (all three sources),
@@ -96,10 +106,11 @@ All brands with its picker. Fixes from the screenshots: a Google calendar in gre
 team's green in look C (Google's G now leads each Google event in C), a Mission event on All brands
 had no time, All brands and the phone had no legend, and no demo week showed all three sources.
 
-The refined looks went through the same check at 1440 × 900 and on an iPhone 15 (the week, a
-detail, the day and All brands), with a crop of three chips at twice the pixels. Fix from the
-screenshots: the team's dot on All brands read as a post's stage dot, so a mark away from a chip
-is a tile.
+The final look went through the same check at 1440 × 900 and on an iPhone 15 (the week, a
+detail, the day, All brands and the phone's legend), with a crop of three chips at twice the
+pixels. Fixes from the screenshots: a green dot for the team read as a post's stage dot (now the
+brand's logo), and on All brands a team event showed its brand's logo twice (now once). Both
+heights were measured in the browser before and after the change.
 
 **Release** (the owner's steps; the core shows nothing new until a brand connects):
 

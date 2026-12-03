@@ -253,7 +253,14 @@ export function SchedulePage() {
           onOpenStories={setStoryDay}
           onStages={(s) => setCalendarPlace({ stages: s })}
           onLayers={setLayers}
-          legend={<SourceLegend sources={legend} className="px-4 pb-3" />}
+          legend={
+            <SourceLegend
+              sources={legend}
+              brandIds={[brand.id]}
+              brandName={brand.name}
+              className="px-4 pb-3"
+            />
+          }
         />
       </div>
       <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-end justify-between gap-x-6 gap-y-4 px-10 pt-6 pb-7 max-md:hidden">
@@ -277,7 +284,14 @@ export function SchedulePage() {
           {!all && <FailedPill posts={failed} />}
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
-          {!all && <SourceLegend sources={legend} className="mr-3" />}
+          {!all && (
+            <SourceLegend
+              sources={legend}
+              brandIds={[brand.id]}
+              brandName={brand.name}
+              className="mr-3"
+            />
+          )}
           <div className="w-[216px]">
             <Segmented<CalendarMode>
               label="View"

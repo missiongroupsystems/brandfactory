@@ -11,10 +11,11 @@ import { useAllShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, mondayOf, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
 import { itemsOf, postTime, STAGES, type StageFilter, type StageKey } from './calendar-items'
-import { type Source, SourceLegend, SourceMark, sourceOf } from './calendar-look'
+import { type Source, SOURCE_NAME, SourceLegend, SourceMark, sourceOf } from './calendar-look'
 import { googleOf, missionOf, openDetail, useAllSources, withSources } from './calendar-sources'
 import { setCalendarPlace, type CalendarMode } from './calendar-view'
 import { monthView } from './month'
+import { WEEK_DAY_MIN } from './week-grid'
 import { useBrand } from './posts-store'
 import { openTeamEvent, useAllTeamEvents, withTeamEvents } from './team-events'
 
@@ -36,6 +37,8 @@ export interface Item {
   stage?: StageKey
   /** An event's source (Mission, the team's, Google), for its mark. */
   source?: Source
+  /** An event's hover text: its name, where it comes from and its brand. */
+  hover?: string
   open?: () => void
 }
 
@@ -167,6 +170,20 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
               ...(mission?.time && mission.day === date && { time: mission.time }),
               title: own ? own.name : (google?.title ?? e.text),
               source: sourceOf(e) ?? undefined,
+              hover: [
+                own ? own.name : (google?.title ?? e.text),
+                google
+                  ? [
+                      SOURCE_NAME.google,
+                      src?.calendars.find((c) => c.id === google.calendar)?.name,
+                      b.name,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : e.eventId
+                    ? `${SOURCE_NAME.mission} · ${b.name}`
+                    : b.name,
+              ].join('\n'),
               ...(teamId && { open: () => openTeamEvent({ brandId: b.id, id: teamId }) }),
               ...(detail && { open: () => openDetail({ brandId: b.id, ...detail }) }),
             })
@@ -258,7 +275,7 @@ export function AllBrands({
     <div className="mx-auto w-full max-w-[1440px] px-10 pb-24">
       <div className="flex flex-wrap items-start justify-between gap-x-6">
         <BrandFilter hidden={hidden} />
-        <SourceLegend sources={legend} className="pt-2" />
+        <SourceLegend sources={legend} brandIds={shown.map((b) => b.id)} className="pt-1.5" />
       </div>
       {view === 'day' ? (
         <DayList day={days[0]} items={items} shared={shared} />
@@ -273,7 +290,7 @@ export function AllBrands({
 function BrandFilter({ hidden }: { hidden: string[] }) {
   const { brands } = useBrand()
   return (
-    <div role="group" aria-label="Brands" className="-ml-1 flex flex-wrap gap-1.5 pb-5">
+    <div role="group" aria-label="Brands" className="flex flex-wrap gap-x-5 gap-y-1 pb-4">
       {brands.map((b) => {
         const on = !hidden.includes(b.id)
         return (
@@ -286,10 +303,10 @@ function BrandFilter({ hidden }: { hidden: string[] }) {
                 hidden: on ? [...hidden, b.id] : hidden.filter((id) => id !== b.id),
               })
             }
-            className={`flex h-8 items-center gap-2 rounded-full pr-3 pl-1 text-[13px] transition-[background-color,color,opacity] ${on ? 'bg-surface text-ink hover:bg-paper' : 'text-ink-4 opacity-60 hover:opacity-100'}`}
+            className={`flex h-7 items-center gap-2 text-[13px] transition-[color,opacity] ${on ? 'text-ink-2 hover:text-ink' : 'text-ink-4 opacity-60 hover:opacity-100'}`}
           >
             <span className={on ? '' : 'grayscale'}>
-              <BrandMark brandId={b.id} size={22} />
+              <BrandMark brandId={b.id} size={18} />
             </span>
             {b.name}
           </button>
@@ -301,8 +318,10 @@ function BrandFilter({ hidden }: { hidden: string[] }) {
 
 /** A post's stage dot, an idea's dashed square, a shoot's or an event's layer bar. */
 function KindMark({ item }: { item: Item }) {
+  // The team's own event is marked by its brand's logo, which already leads every row here.
+  if (item.kind === 'event' && item.source === 'team') return null
   if (item.kind === 'event' && item.source) {
-    return <SourceMark source={item.source} size={12} alone />
+    return <SourceMark source={item.source} size={14} />
   }
   if (item.kind === 'shoot' || item.kind === 'event') {
     return (
@@ -344,6 +363,7 @@ function ItemLine({
   /** The day view's list: a size up, as the one-brand day view reads. */
   large?: boolean
 }) {
+  if (item.kind === 'event' && item.source && !large) return <EventLine item={item} />
   const inner = (
     <>
       <span className={`flex shrink-0 items-center gap-1.5 ${wrap ? 'h-4' : ''}`}>
@@ -379,6 +399,41 @@ function ItemLine({
     </button>
   ) : (
     <span title={item.title} className={cls}>
+      {inner}
+    </span>
+  )
+}
+
+/**
+ * An event on All brands' grid, as the one-brand calendar draws it: a white chip on one line, led
+ * by its mark (the brand's logo for the team's own event, Mission's M, Google's G). The hover
+ * names its source and its brand.
+ */
+function EventLine({ item }: { item: Item }) {
+  const cls =
+    'mb-1 flex h-[22px] w-full min-w-0 items-center gap-1.5 rounded-[5px] bg-page px-1.5 text-left text-[11.5px] leading-none font-medium text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]'
+  const inner = (
+    <>
+      <SourceMark source={item.source ?? null} brandId={item.brandId} size={12} />
+      {item.time && (
+        <span className="shrink-0 font-mono text-[10px] font-normal text-ink-4 tabular-nums">
+          {item.time}
+        </span>
+      )}
+      <span className="min-w-0 truncate">{item.title}</span>
+    </>
+  )
+  return item.open ? (
+    <button
+      type="button"
+      onClick={item.open}
+      title={item.hover}
+      className={`${cls} transition-[filter] hover:brightness-95`}
+    >
+      {inner}
+    </button>
+  ) : (
+    <span title={item.hover} className={cls}>
       {inner}
     </span>
   )
@@ -449,7 +504,7 @@ function Grid({
                     key={day.date}
                     role="group"
                     aria-label={dayWords(day.date)}
-                    className={`flex min-w-0 flex-col gap-1.5 px-1.5 pt-2.5 pb-4 ${i === 0 ? '' : 'border-l border-(--cal-line)'} ${view === 'month' ? 'min-h-[148px]' : 'min-h-[420px]'} ${day.outside ? 'opacity-30' : ''}`}
+                    className={`flex min-w-0 flex-col gap-1.5 px-1.5 pt-2.5 pb-4 ${i === 0 ? '' : 'border-l border-(--cal-line)'} ${view === 'month' ? 'min-h-[148px]' : WEEK_DAY_MIN} ${day.outside ? 'opacity-30' : ''}`}
                   >
                     <button
                       type="button"

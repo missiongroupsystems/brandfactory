@@ -78,6 +78,11 @@ const DragContext = React.createContext<DragValue>({
  * them. The lane overlay reuses the grid so bars meet the cells.
  */
 const GRID = 'grid grid-cols-[repeat(7,minmax(0,1fr))]'
+/**
+ * A week's day is at least this tall, about three rows of events, and grows with what it holds:
+ * the same rule on one brand and on All brands (`all-brands.tsx`).
+ */
+export const WEEK_DAY_MIN = 'min-h-[180px]'
 
 /** Cell top padding (10) + the date row (24) + a gap (8): where the first lane starts. */
 const LANE_TOP = 42
@@ -306,7 +311,7 @@ function DayCell({
     !feeds.some((m) => m.kind === 'post' && m.postId === drag.postId)
   return (
     <div
-      className={`group relative flex min-w-0 flex-col px-2.5 pt-2.5 pb-5 transition-colors ${first ? '' : 'border-l border-(--cal-line)'} ${day.past ? '' : 'hover:bg-(--cal-hover)'}`}
+      className={`group relative flex min-w-0 flex-col px-2.5 pt-2.5 pb-5 transition-colors ${mode === 'week' ? WEEK_DAY_MIN : ''} ${first ? '' : 'border-l border-(--cal-line)'} ${day.past ? '' : 'hover:bg-(--cal-hover)'}`}
       aria-label={`${name} ${dayNumber(day.date)}`}
       role="group"
       data-drop={day.date}

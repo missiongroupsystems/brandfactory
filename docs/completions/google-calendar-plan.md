@@ -24,7 +24,7 @@ migration `0038_google_calendar.sql`. No real Google call: every test uses a fak
    Calendar card on All brands, the calendar picker, `/connect/google` for both sign-ins. A
    sources store (`calendar-sources.ts`) holds each brand's Mission and Google events (the demo's
    on static data); `calendar-dedupe.ts` decides what shows; `withSources` puts the events on the
-   weeks. `EventChip` colours each source by the look (`?look=b1|b2|b3`, refinements of the owner's pick B); a detail opens Mission and
+   weeks. `EventChip` marks each source (Mission's M, the brand's logo, Google's G); a detail opens Mission and
    Google events. A "Google Calendar" layer in the filters.
 6. **Demo data.** A few Google events per brand, one copy of a Mission event, one copy from our
    own feed.
