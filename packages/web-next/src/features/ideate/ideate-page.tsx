@@ -143,18 +143,20 @@ export function IdeatePage({ view: initial }: { view?: View }) {
         <h1 className="font-display tracking-[-0.035em] text-[56px] leading-none max-md:text-[34px]">
           Ideas
         </h1>
-        {all && <BrandFilter value={only} onChange={setOnly} />}
-        <div className="w-[240px] max-md:w-full">
-          <Segmented
-            label="View"
-            pill
-            value={view}
-            onChange={choose}
-            options={[
-              { value: 'board', label: 'Moodboard' },
-              { value: 'ideas', label: 'Current ideas' },
-            ]}
-          />
+        <div className="flex items-center justify-between gap-4 max-md:flex-col max-md:items-stretch">
+          <div className="w-[240px] max-md:w-full">
+            <Segmented
+              label="View"
+              pill
+              value={view}
+              onChange={choose}
+              options={[
+                { value: 'board', label: 'Moodboard' },
+                { value: 'ideas', label: 'Current ideas' },
+              ]}
+            />
+          </div>
+          {all && <BrandFilter value={only} onChange={setOnly} />}
         </div>
       </div>
 

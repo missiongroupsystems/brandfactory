@@ -190,7 +190,9 @@ function FeedTile({ items, today }: { items: PostedItem[] | undefined; today: st
       </span>
       <span className="flex min-w-0 flex-col gap-0.5 px-0.5">
         <span className="truncate text-[15px] font-medium">{brand.name}</span>
-        <span className="truncate text-[12.5px] text-ink-4">{line || 'Nothing posted yet'}</span>
+        <span className="text-[12.5px] leading-snug text-ink-4">
+          {line || 'Nothing posted yet'}
+        </span>
       </span>
     </button>
   )
@@ -358,7 +360,7 @@ function FeedRow({ items, today }: { items: PostedItem[] | undefined; today: str
         <BrandMark brandId={brand.id} size={44} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-[15px] font-medium">{brand.name}</span>
-          <span className="truncate text-[12.5px] text-ink-4">
+          <span className="text-[12.5px] leading-snug text-ink-4">
             {feedLine(brand.id, items, today) || 'Nothing posted yet'}
           </span>
         </span>

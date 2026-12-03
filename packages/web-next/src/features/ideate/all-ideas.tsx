@@ -50,8 +50,6 @@ export function AllIdeas({
   )
   return (
     <section aria-label="Ideas" className="flex flex-col gap-6">
-      {/* The height of one brand's row of actions, so the grid does not jump between the two. */}
-      <div aria-hidden="true" className="h-9" />
       <ul className={GRID}>
         {slots.map((slot) => (
           <li key={`${slot.brandId}:${slot.card.id}`}>
