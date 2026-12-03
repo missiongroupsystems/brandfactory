@@ -1,7 +1,7 @@
 # All brands everywhere — phases 1 to 1
 
 Proposal: `all-brands-everywhere-proposal.md`. Plan: `all-brands-everywhere-plan.md`.
-Branch: `feat/all-brands-everywhere`. Changelog: 2.87.0.
+Branch: `feat/all-brands-everywhere`. Changelog: 2.88.0.
 
 ## Phase 1
 

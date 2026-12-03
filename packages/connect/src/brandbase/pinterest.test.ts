@@ -555,6 +555,7 @@ describe('Pinterest', () => {
       meta: false,
       gbp: false,
       reviewDrafts: false,
+      gcal: false,
     })
   })
 

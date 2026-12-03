@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_LAYERS, WEEKS } from '@/data/demo'
 
 import { AllBrands } from './all-brands'
 import { ALL_STAGES } from './calendar-items'
+import { resetSources, sourcesOf } from './calendar-sources'
 import { useCalendarPlace, type CalendarMode } from './calendar-view'
 import { BrandProvider } from './posts-store'
 
@@ -66,5 +67,70 @@ describe('the calendar of all brands', () => {
     expect(day).toHaveTextContent('Temper')
     expect(day).toHaveTextContent('Casa Vostra')
     expect(day).toHaveTextContent(TEMPER_POST)
+  })
+})
+
+describe('the calendar of all brands, with Mission and Google events', () => {
+  afterEach(() => act(() => resetSources()))
+
+  const google = (extra: Record<string, unknown>) => ({
+    calendar: 'cal',
+    uid: null,
+    status: 'confirmed' as const,
+    link: null,
+    refs: [],
+    endTime: null,
+    ...extra,
+  })
+
+  it('leads each with its start from the event itself, on its first day only', () => {
+    const casa = sourcesOf('casa-vostra')
+    act(() =>
+      resetSources({
+        'casa-vostra': {
+          ...casa,
+          mission: [],
+          google: [
+            google({
+              id: 'a',
+              title: 'Shift · 10:00',
+              allDay: true,
+              day: '2026-10-08',
+              lastDay: '2026-10-08',
+              time: null,
+            }),
+            google({
+              id: 'b',
+              title: 'Offsite',
+              allDay: false,
+              day: '2026-10-08',
+              lastDay: '2026-10-09',
+              time: '09:00',
+            }),
+          ] as never,
+        },
+      }),
+    )
+    draw('week')
+    const thursday = screen.getByRole('group', { name: 'Thu 8 Oct' })
+    const friday = screen.getByRole('group', { name: 'Fri 9 Oct' })
+    // The hover names the event, then (on a line of its own) Google Calendar, its calendar and its
+    // brand; Testing Library reads the line break as a space.
+    const named = (name: string) => (t: string) =>
+      t.startsWith(`${name} Google Calendar`) && t.endsWith(' · Casa Vostra')
+    expect(within(thursday).getByTitle(named('Shift · 10:00'))).not.toHaveTextContent(
+      /10:00.*Shift/,
+    )
+    expect(within(thursday).getByTitle(named('Offsite'))).toHaveTextContent('09:00')
+    expect(within(friday).getByTitle(named('Offsite'))).not.toHaveTextContent('09:00')
+  })
+
+  it('a Mission event leads with its time', () => {
+    draw('week')
+    const friday = screen.getByRole('group', { name: 'Fri 9 Oct' })
+    const chip = within(friday).getByTitle('Wine pairing night · 40 Mission Events · Casa Vostra')
+    expect(chip).toHaveTextContent('M19:30Wine pairing night · 40')
+    // One line, as the one-brand calendar's chips: the name is cut with an ellipsis, never wrapped.
+    expect(chip.lastElementChild).toHaveClass('truncate')
   })
 })

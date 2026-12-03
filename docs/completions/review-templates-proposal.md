@@ -31,7 +31,8 @@ takes its template with only the name and the email filled, and asks no model, s
 Each draft keeps the name of the template it followed, and the Reviews page shows it quietly beside
 "Draft ready" ("Food · Casa Vostra template"), so the person sees why the draft reads as it does.
 
-A brand with no guide (Firebird, Willow) drafts from its Brand Kit voice, as today.
+A brand with no guide drafts from its Brand Kit voice, as today. (Firebird and Willow had none in
+the first export; the second export added both.)
 
 ## Safety
 
