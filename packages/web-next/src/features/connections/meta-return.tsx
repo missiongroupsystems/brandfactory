@@ -6,7 +6,7 @@ import * as React from 'react'
 
 import { CONTACT } from '@/components/legal'
 import type { BrandId } from '@/data/brands'
-import { useBrand } from '@/features/schedule/posts-store'
+import { usePickBrand } from '@/features/all-brands/hooks'
 
 import { finishMeta, type MetaPage, pickPage } from './make'
 
@@ -28,7 +28,7 @@ export function MetaReturn({
   declined: string | null
 }) {
   const router = useRouter()
-  const { setBrandId } = useBrand()
+  const setBrandId = usePickBrand()
   const [error, setError] = React.useState<string | null>(
     code && state && !declined
       ? null

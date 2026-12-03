@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { createPortal } from 'react-dom'
 
 import { Confetti } from '@/components/confetti'
@@ -1710,6 +1711,8 @@ function Accounts({
         linkedChannels(draft).length === 0 && (
           <Link
             href="/brand/connections"
+            // One brand's accounts: a post is one brand's, whatever All brands showed before.
+            onClick={() => setAllBrands(false)}
             className="flex h-9 items-center text-[13px] text-ink-3 underline decoration-ink-5 underline-offset-4 transition-colors hover:text-ink max-md:h-14 max-md:text-[15px]"
           >
             Connect an account
@@ -4467,6 +4470,8 @@ function ConnectLink({ label }: { label: string }) {
   return (
     <Link
       href="/brand/connections"
+      // One brand's accounts: a post is one brand's, whatever All brands showed before.
+      onClick={() => setAllBrands(false)}
       className="group inline-flex items-center gap-1 font-medium text-ink transition-colors hover:text-ink-2"
     >
       {label}

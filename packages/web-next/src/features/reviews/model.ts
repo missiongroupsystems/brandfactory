@@ -35,6 +35,10 @@ export function statusOf(r: Review, w?: ReviewWork): ReviewStatus {
   return r.status
 }
 
+/** The review has a posted reply, even one open again to edit: it is no longer to reply to. */
+export const answered = (r: Review, w?: ReviewWork): boolean =>
+  statusOf(r, w) === 'posted' || w?.editing === true
+
 /** The draft to show in the reply box: the team's, else an AI draft that waits, else nothing. */
 export function draftOf(r: Review, w?: ReviewWork): string {
   if (w?.draft !== undefined) return w.draft
@@ -86,7 +90,7 @@ export function filtered(
   return reviews.filter((r) => {
     if (rating === 'critical' && r.stars > CRITICAL) return false
     // A posted reply open to edit stays where it was.
-    const posted = statusOf(r, work[r.id]) === 'posted' || work[r.id]?.editing === true
+    const posted = answered(r, work[r.id])
     if (show === 'to-reply') return !posted || keep.has(r.id)
     if (show === 'posted') return posted
     return true

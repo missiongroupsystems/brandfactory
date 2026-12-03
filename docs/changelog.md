@@ -7,7 +7,10 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.90.1** — 2026-12-03 — `fix/pasted-link`: a link pasted onto the moodboard (Ideas, Shared) made an empty grey card with "instagram.com" under it and no way to open the post. The paste never read the post: it kept the site's name and no picture, and dropped the link. Now the card keeps the post's own address and opens it, names the account when the address does, and says "No preview from Instagram" (or TikTok) in a short tile; text that is no Instagram or TikTok link stays in the field with a one-line reason (pack 1.36.0, no migration: `pasted.add` takes `link`). A picture needs Meta's oEmbed approval. 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
+- **2.90.0** — 2026-12-03 — `feat/inbox-reviews`: one Inbox for the comments, DMs and Google reviews (pack 1.35.0, migration `0039_inbox_seen.sql`, additive). The nav has one Inbox with one red badge of what the person has not marked as read; `/inbox` opens on the reviews, `/inbox?view=dms` on the messages, and `/reviews` redirects to `/inbox`. The owner's split: a picker (Reviews first), one filter row, quiet rows, the open item beside them, "Inbox" with Mark all as read, an opaque header. A reply confirms ("Posted" or "Sent" with a green check), holds and folds away on one curve; reduced motion is instant. 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
 - **2.89.0** — 2026-12-03 — `feat/creator-panel`: the creator panel shows the creator's brands under the head, added from one "Add brand" menu of the company's brands (with logos) and removed on hover or in the menu (pack 1.34.0, no migration: `influencer.list` and `influencer.read` also answer `keptBrands`). The panel is cards: the head, the brands as logo tiles with "Add" in the card's title row, and "About" (the owner's pick: look C's cards with look B's brand row; `?look=` and the other looks are gone). 2326 tests by count: 1978 pass, 348 skipped without a Postgres server.
+- **2.88.0** — 2026-12-03 — `feat/all-brands-everywhere`: All brands is one choice in the header's switcher that holds on every page until a brand is picked, kept per tab. Ideas, Creators and Bubbles show every brand on it, each item with its brand's logo; "New idea" and a Creators import ask which brand. Feed and Brand kit ask which brand instead of switching in silence: a row per brand (the owner's pick of three looks). Every write from an All brands view goes to its item's own brand. The calendar's, Connections' and Reviews' own flags are gone. No pack or server change. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres server.
+- **2.87.1** — 2026-12-03 — `feat/pinterest-board-match`: the Pinterest board picker ticks the boards named for the brand when none is linked yet by whole words ("Casa Vostra" ticks "casa vostra", "Firebird by Suetomi" ticks "firebird"; case, accents and marks such as "temper." do not count; "Petra" never ticks "Carpet rack", nor "Chin Mee Chin" a board "Chin"), and lists them first. An account with one board ticks it. Else a brand with no board of its name gets no tick: the old guess, the first board with pins, ticked another brand's board. No pack or server change. The ideate tests pass (62); the full gate runs in CI.
 - **2.87.0** — 2026-12-02 — `feat/google-calendar`: Google Calendar into the calendar (pack 1.32.0, migration `0038_google_calendar.sql`, additive). Each brand links a Google account for its calendar by its own sign-in (`calendar.readonly`; one brand, or every brand from All brands) and picks up to ten calendars; a server job reads their events every 15 minutes, one way, with a sync token, a full read on Google's 410 and once a day, and backoff. Each real event shows once: our own feed's copies are skipped, and a Google copy of a Mission event (by its id, or by its title and start) shows as the Mission event with "Also in Google Calendar" in its new detail. Each source's event is a white chip led by its mark (Mission's M, the brand's logo, Google's G), the owner's pick, with a legend and the source on hover; All brands draws events the same way, and a week's height follows what it holds (at least 180 px), on one brand and on All brands. No real Google call. 2389 tests by count: 2039 pass, 350 skipped without a Postgres server.
 - **2.86.0** — 2026-12-02 — `feat/review-templates`: the AI drafts of Google review replies follow each brand's own reply templates, from the client's doc "Brand Autoreply Templates - Google Reviews" (pack 1.31.0, migration `0037_review_guides.sql`, additive, with a seed). A guide per brand on the Brand Kit, versioned as the voice: the tone, ways to adopt and to avoid, a default email and one per outlet, and templates by sentiment. The model picks the closest template and fills only its placeholders from the review; the email is the outlet's, from the guide only; a rating with no words takes its template with the name and the email, with no model call. Each draft names its template beside "Draft ready". The Brand Kit's "Review replies" is an index of the templates beside the one picked (the owner's pick of three looks; A, B and `?look=` are gone). 2347 tests by count: 2000 pass, 347 skipped without a Postgres server.
 - **2.85.0** — 2026-12-01 — `feat/google-reviews`: Google reviews for real (pack 1.30.0, migration `0036_google_reviews.sql`, additive). Each brand links one Google Business Profile location through a Google sign-in (one brand, or every brand from All brands, then a location picker that suggests the closest name); a server job reads each location's reviews every 15 minutes within Google's quota, with backoff; each new review gets an AI draft in the brand's Brand Kit voice through OpenRouter, under a daily and a per-review cap; Post reply sends a person's reply to Google, with a short reason and Retry on a failure, and Edit replaces it. The Reviews page keeps phase 1's layout and shows "Connect Google Business Profile" for a brand with no location. The API facts are checked against Google's documentation. A read-only `reviews` production task. No real Google or OpenRouter call. 2292 tests by count: 1952 pass, 340 skipped without a Postgres server.
@@ -213,6 +216,40 @@ One line each — full write-ups are under the matching `##` heading further dow
   TikTok" fail without the fix; `ideas-store-remote.test.ts` checks that the paste sends the link.
 - **Gate.** 2509 tests by count: 2150 pass, 359 skipped without a Postgres server.
 
+## 2.90.0 — 2026-12-03
+
+- **Why.** The owner wants one place to answer guests: the comments, mentions and DMs, and the
+  Google reviews. Proposal, plan and completion: `docs/completions/inbox-reviews-*.md`.
+- **Pack 1.35.0.** Migration 0039: `inbox_seen` (`user_id`, `brand_id`, `item`, `seen_at`), forced
+  row rules (the caller's own rows, on a brand they reach). Moves `inbox.seen` and
+  `inbox.mark_seen` (a brand's set replaced, at most 1000 items of up to 402 characters); rule
+  `inbox.seen_by_a_person` on both, so no agent reads or marks. `tests/seen.json`. The version
+  follows #63's 1.34.0 (which adds no migration).
+- **One Inbox.** One nav item with the red badge ("99+" above 99) on the header and the phone tab
+  bar; no Reviews item. `/inbox` is the reviews, `/inbox?view=dms` the messages, `/reviews` a
+  redirect. Bubbles' Inbox cards open the messages. The Inbox is now a page of every brand on
+  2.88.0's All brands, with the badge on the same brands on every page; it covers both sides.
+- **The layout (the owner's pick of the split).** A picker with Reviews first and each side's
+  count; one filter row (To reply N, Posted and a star menu; a chip per source for the DMs); rows
+  with the name, the stars, the age and an unread dot; the open review with its AI draft, or the
+  thread. The complaints lead the DMs, each marked. A brand whose account needs a new sign-in
+  shows "Reconnect your accounts". Contrast: every clicked text at 4.5:1 or more.
+- **The reply's motion.** One controller, one curve (`cubic-bezier(0.2, 0, 0, 1)`): confirm 300
+  ms, hold 800 ms, leave 350 ms; a click elsewhere, a filter change, a new view or `pagehide` ends
+  it and the work lands. A DM reply is sent when Send is pressed; a refusal ends the "Sent" and
+  the message stays; a reload meanwhile does not drop the row. Reduced motion is instant.
+- **Read marks.** On the core they load once the account loads (no badge until then, and none in
+  the server render), and again on the live signal and the poll. Mark all as read reads the stored
+  marks and saves what is open merged with them, so one device does not undo another; a failed
+  save reloads them; a save that ends during a load is kept. Past 1000 open items on a brand, one
+  quiet line says the rest stay unread.
+- **Poll.** Without the live signal, the Inbox of all brands asks every 30 s, not every 5 s.
+- **A refused reply** that the server refuses after its row left comes back with its words and
+  the line that it did not send.
+- **Removed.** The old Reviews page and its brand strip, filters and rating block, and the
+  Inbox's old list.
+- **Gate.** typecheck, lint, format:check, the web build, and 2487 tests by count: 2125 pass, 362 skipped without a Postgres server.
+
 ## 2.89.0 — 2026-12-03
 
 - **Why.** The owner: add and remove a creator's brands in the Creators panel, "very clean,
@@ -237,6 +274,48 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Checks.** Playwright on static data at 1440 × 900 and iPhone 15, each of the three looks,
   then the pick at 1440 × 900: at rest, the menu open, after an add, the remove on hover, after a
   remove, a creator with no brands. Gate: typecheck, lint, format:check and the build pass; 2326 tests by count: 1978 pass, 348 skipped without a Postgres server (two connect tests that timed out under machine load pass alone). After the merge with main: web-next 1135 and the pack tests 324 pass (320 skipped), with typecheck, lint and format:check.
+## 2.88.0 — 2026-12-03
+
+- **Why.** The owner: "All brands should be consistent throughout the website. You should be able
+  to see Ideas, Creators, Bubbles, etc. on All brands. For things like Feed, we need to handle it
+  in a premium and clean way instead of just silently switching." All brands was three flags (the
+  calendar's, Connections' since 2.82.1, Reviews' since 2.83.0), offered on three pages; Creators
+  had a second All brands menu of its own.
+- **The rule.** `features/all-brands/all-brands.ts`: one flag, in session storage
+  (`brandbase.all`), so per tab. A reload keeps it; a new tab and a shared link open on one brand;
+  sign-out clears it. The calendar's place follows it, so no calendar file changes. Picking a
+  brand anywhere ends it. Pages are many (Schedule, Ideas, Creators, Bubbles, Reviews,
+  Connections), one (Feed, Brand kit) or item (a post, an idea, a shoot; the Inbox, until the Inbox + Reviews work): on an item the
+  pill names the item's brand and All brands waits for Back. The 2.82.1 fix holds: the links to
+  Connections from one brand's post pick that brand first, and Connections opened from an item
+  page (a post, the Inbox) is that page's brand. The sign-in page ends All brands.
+- **Writes.** `posts-store.tsx`: each brand-bound write takes its brand, and `<BrandScope>` gives
+  a card its own brand's reads and writes. Plan it, a moodboard pick and a Bubbles card write to
+  their item's brand, never to the brand the header held last. A scope for a brand the account
+  does not have takes no write and shows no other brand. `RemoteSync` reloads every brand on an All brands page.
+- **Pages.** Ideas: every brand's ideas in one grid with a brand filter; New idea asks the brand
+  with logos; the moodboard takes picks from one brand at a time. Creators follows the switcher (its
+  own brand menu is gone); Import asks the company when there are several; an account of one brand
+  sees everyone. Bubbles tells the agent "all brands", and a question with moodboard posts names
+  their brand; each card shows its logo.
+- **Feed, Brand kit.** `<OneBrand>` asks which brand with a row per brand. Feed: logo, followers
+  and posts in 30 days, then the five latest posts. Brand kit: logo and line, the colour bar, the
+  first sentence of the voice. The owner picked this look (c) of three; tiles (a), one grid of
+  every brand's posts (b) and the `?look=` flag are gone.
+- **Docs.** `docs/completions/all-brands-everywhere-proposal.md`, `-plan.md` and `-phases-1-to-1.md`.
+- **Gate.** typecheck, lint, format:check and the web-next build pass. 2472 tests by count after the merge of 2.87.0: 2115 pass, 357 skipped without a Postgres
+  server (web-next 1152, core 911, connect 346, bubbles 30, pack-brandbase 33). Each package ran
+  on its own; four slow tests in core and connect timed out under load and passed alone.
+
+## 2.87.1 — 2026-12-03
+
+`feat/pinterest-board-match`. The owner asked for the board picker to preselect boards by name.
+
+- `namedFor(brand, boards)` in `features/ideate/ideate-page.tsx` compares names by whole words, in lower case and without accents or marks. A board matches when its name is the brand's name, holds it as whole words, or is the brand name's first words (5 letters or more: "firebird" for "Firebird by Suetomi"). A part inside a word ("Carpet rack" for "Petra") or a short part ("Chin" for "Chin Mee Chin") never matches. An account with one board ticks it.
+- The ticks show at once from the setup read last, not only after the new read.
+- When the brand reads no board yet, the picker ticks the boards named for it (up to the board limit), and lists them first under "Other boards".
+- A brand with no board of its name gets no tick. The old guess, the first board with pins, ticked another brand's board (Temper opened on "carlitos").
+- Tests: `board-match.test.ts` (new) and a case in `pinterest-boards-remote.test.tsx`. No pack or server change.
 
 ## 2.87.0 — 2026-12-02
 

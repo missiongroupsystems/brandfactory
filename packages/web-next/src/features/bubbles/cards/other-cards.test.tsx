@@ -1,8 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import * as React from 'react'
+import { render as draw, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { BrandProvider } from '@/features/schedule/posts-store'
 
 import type { Card as Model } from './model'
 import { LinkCard } from './other-cards'
+
+/** A card is drawn inside the brand it belongs to, as the chat draws it. */
+const render = (ui: React.ReactElement) => draw(ui, { wrapper: BrandProvider })
 
 vi.hoisted(() => {
   // On the core, a link's token comes only from asking for it, and asking makes the link.

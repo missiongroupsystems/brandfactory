@@ -186,7 +186,7 @@ export function PicksCard({ model, index }: { model: Model; index: number }) {
       'Look at these moodboard posts.',
       keys.flatMap((k) => {
         const post = byId.get(k)
-        return post ? [toAttached(post)] : []
+        return post ? [{ ...toAttached(post), brand: brandId }] : []
       }),
     )
     pick(model.id, 'sent')

@@ -44,7 +44,8 @@ const isAttached = (a: unknown) =>
   typeof a.kind === 'string' &&
   typeof a.id === 'string' &&
   typeof a.label === 'string' &&
-  (a.image === undefined || typeof a.image === 'string')
+  (a.image === undefined || typeof a.image === 'string') &&
+  (a.brand === undefined || typeof a.brand === 'string')
 
 const isCall = (c: unknown) =>
   isRecord(c) && (c.picked === undefined || c.picked === 'saved' || c.picked === 'sent')
@@ -92,11 +93,22 @@ let chat: Chat = typeof window === 'undefined' ? EMPTY : load()
 const listeners = new Set<() => void>()
 /** The turn on its way now, with the handle that ends it. */
 let current: { id: string; controller: AbortController } | null = null
-let brand: string | undefined
+let brand: string | null | undefined
 
-/** The brand on screen; each question goes with it. */
-export function setBrand(id: string): void {
+/** The brand on screen, or null on All brands; each question goes with it. */
+export function setBrand(id: string | null): void {
   brand = id
+}
+
+/**
+ * What a question says is on screen: one brand, or all of them. Moodboard posts attached on All
+ * brands are one brand's (the tray shows one brand at a time): the question is about that brand.
+ */
+function onScreen(attached?: Attached[]) {
+  const of = new Set(attached?.map((a) => a.brand))
+  const [only] = of
+  if (brand === null && of.size === 1 && only) return `brand ${only}`
+  return brand === null ? 'all brands' : brand === undefined ? undefined : `brand ${brand}`
 }
 
 function update(fn: (c: Chat) => Chat) {
@@ -226,7 +238,7 @@ export async function ask(question: string, attached?: Attached[]): Promise<void
       conversation: chat.conversation,
       question,
       history: past,
-      on: brand && `brand ${brand}`,
+      on: onScreen(attached),
       attach: attached?.map(({ kind, id }) => ({ kind, id })),
       signal: mine.controller.signal,
       onEvent: (e) => apply(turn.id, e),

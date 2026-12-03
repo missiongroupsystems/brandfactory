@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
@@ -12,257 +12,107 @@ import { PlatformLogo } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
 import type { Brand } from '@/data/brands'
-import { INBOX_BY_BRAND, type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
+import { type BrandInbox, type InboxEarlier, type InboxMessage } from '@/data/inbox'
 import { useBrandKit } from '@/features/brand/brand-store'
-import { useConnections } from '@/features/connections/connections-store'
-import { NotAvailable } from '@/features/connections/not-available'
+import { filtered } from '@/features/reviews/model'
+import { useAllBrands } from '@/features/all-brands/all-brands'
+import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
-import { demoOf, remote } from '@/lib/remote'
 
-import {
-  canHide,
-  clearNoise,
-  hideComment,
-  messagesOf,
-  peopleOf,
-  sendReply,
-  sendTo,
-  useInbox,
-} from './inbox-store'
-import {
-  ago,
-  conversation,
-  firstName,
-  firstNames,
-  nextAfter,
-  PLATFORM,
-  queue,
-  stamps,
-  whereFrom,
-  type InboxFilter,
-} from './model'
+import { Combined } from './combined'
+import { BoxToPanel, DoneButton, SentPanel } from './motion'
 
-const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
-/** How long a replied row takes to tick, slide and fold away before it leaves the store. */
-const LEAVE_MS = 620
+import { sendTo, useWaiting } from './inbox-store'
+import { inboxUrl, viewOf, type InboxView } from './inbox-view'
+import { conversation, firstName, firstNames, PLATFORM, stamps, whereFrom } from './model'
+
+import { markAllRead, useOverLimit, useUnread } from './seen-store'
+
 /** How long a picked direction takes to write its reply. */
 const WRITE_MS = 750
 
-const FILTERS: ReadonlyArray<{ value: InboxFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'comments', label: 'Comments' },
-  { value: 'dms', label: 'DMs' },
-]
-
 /**
- * The inbox: every comment, mention and DM on the brand's Instagram, TikTok and Facebook that
- * needs a reply, in one list, complaints first. Opening one shows it in context with three
- * directions a reply can take; picking one writes the reply in the brand's voice, and Send clears
- * the message with a tick and a fold, so the next one opens. One action on the screen: reply.
- * A complaint can still go to a named person, from the thread's menu. Noise is folded away at
- * the end. On a phone the list comes first and a message opens full screen.
+ * The Inbox: every comment, mention and DM on the brand's Instagram, TikTok and Facebook that
+ * needs a reply, and every Google review, in one place with one count. Reviews were a page of
+ * their own until the owner asked for one Inbox; `/reviews` now leads to the Inbox's reviews.
+ *
+ * The list is on the left, under a picker between Reviews (the first, and the default) and DMs
+ * (the comments, mentions and DMs); the open item is on the right.
+ *
+ * On All brands (in the switcher) the Inbox shows every brand's messages and reviews.
  */
-/** A brand made on the core: no platform inbox is read yet, so there is nothing here. */
-const NO_MESSAGES: BrandInbox = { people: [], messages: [] }
-
-export function InboxPage() {
-  const { brand } = useBrand()
+export function InboxPage({ view: initial = 'reviews' }: { view?: InboxView } = {}) {
+  const { brand, brands } = useBrand()
+  const [view, setShown] = React.useState<InboxView>(initial)
+  // A link to this page from this page (the nav's Inbox) changes only the address: follow it.
+  const address = useSearchParams()?.toString() ?? ''
+  const [seen, setSeen] = React.useState(address)
+  if (address !== seen) {
+    setSeen(address)
+    setShown(viewOf(new URLSearchParams(address).get('view')))
+  }
+  const setView = (next: InboxView) => {
+    setShown(next)
+    window.history.replaceState(null, '', inboxUrl(next))
+  }
+  // "All brands" in the header's switcher, the one choice every page shares.
+  const all = useAllBrands() && brands.length > 1
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
-      {/* A brand switch starts the page over: its own messages, nothing selected. */}
-      <Inbox key={brand.id} brand={brand} data={demoOf(INBOX_BY_BRAND, brand.id) ?? NO_MESSAGES} />
+      <ToReply scope={all ? brands.map((b) => b.id) : [brand.id]} />
+      {/* A switch of brand starts the page over: its own items, nothing selected. */}
+      <Combined
+        key={all ? 'all' : brand.id}
+        view={view}
+        setView={setView}
+        all={all}
+        brand={brand}
+        brands={brands}
+      />
     </div>
   )
 }
 
-function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
-  const phone = usePhone()
-  const { done, sentTo: routed } = useInbox(brand.id)
-  // On the core the people a complaint can go to are the server's, read under `useInbox`.
-  const people = remote ? peopleOf(brand.id) : demo.people
-  const data = React.useMemo(() => ({ ...demo, people }), [demo, people])
-  const messages = messagesOf(brand.id)
-  const [filter, setFilter] = React.useState<InboxFilter>('all')
-  const [selected, setSelected] = React.useState<string | null>(null)
-  // The first paint is the desktop's (`usePhone`), which opens a message by itself: once the
-  // screen turns out to be a phone, that message closes, so the list comes first. A message the
-  // person opened stays open (a tablet turned, a window made narrow).
-  const [chosen, setChosen] = React.useState<string | null>(null)
-  /** A message the page opens or closes itself (Back, a filter, a reply sent): not chosen. */
-  const pick = (id: string | null) => {
-    setSelected(id)
-    setChosen(null)
-  }
-  const [wasPhone, setWasPhone] = React.useState(phone)
-  if (phone !== wasPhone) {
-    setWasPhone(phone)
-    if (phone && selected !== chosen) setSelected(null)
-  }
-  const [leaving, setLeaving] = React.useState<ReadonlySet<string>>(new Set())
-  const { open, noise } = queue(messages, done, filter)
-  const staying = open.filter((m) => !leaving.has(m.id))
-  // A desktop always shows a message beside the list; a phone shows one only when it is tapped.
-  const current = staying.find((m) => m.id === selected) ?? (phone ? null : (staying[0] ?? null))
-  // The message a desktop opens by itself stays open when a new one arrives above it, so a reply
-  // being written is not lost.
-  if (current && selected !== current.id) setSelected(current.id)
-  const complaints = open.filter((m) => m.tone === 'complaint')
-  const rest = open.filter((m) => m.tone !== 'complaint')
-  const waiting = queue(messages, done).open.filter((m) => !leaving.has(m.id))
-  const caughtUp = staying.length === 0
-  // No account connected: nothing can arrive, so "caught up" would say something untrue.
-  const links = useConnections(brand.id)
-  const unlinked = !(['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'connected')
-  // An account that needs signing in again is linked, but nothing comes through it meanwhile.
-  const lapsed = (['ig', 'tt', 'fb'] as const).some((k) => links[k] === 'attention')
-
-  /** The message leaves the list, then `act` sends its reply or hides it. */
-  function leave(id: string, act: () => void) {
-    setLeaving((s) => new Set(s).add(id))
-    // On a phone the list comes back, so the reply is seen to leave it.
-    pick(phone ? null : nextAfter(staying, id))
-    window.setTimeout(() => {
-      act()
-      setLeaving((s) => {
-        const next = new Set(s)
-        next.delete(id)
-        return next
-      })
-    }, LEAVE_MS)
-  }
-  const send = (id: string, text: string) => leave(id, () => sendReply(brand.id, id, text))
-  /** Hides a comment that came through Meta; none for anything else. */
-  const hide = (m: InboxMessage) =>
-    canHide(brand.id, m) ? () => leave(m.id, () => hideComment(brand.id, m.id)) : undefined
-
-  const row = (m: InboxMessage) => (
-    <Row
-      key={m.id}
-      m={m}
-      current={current?.id === m.id}
-      leaving={leaving.has(m.id)}
-      sentTo={routed[m.id]}
-      onOpen={() => {
-        setSelected(m.id)
-        setChosen(m.id)
-      }}
-    />
-  )
-
-  // Small text tabs at the top of the list: a way to see only the DMs, not a control of its own.
-  const tabs = (
-    <div role="group" aria-label="Show" className="flex gap-4 px-3 pb-3">
-      {FILTERS.map((f) => {
-        const on = f.value === filter
-        return (
-          <button
-            key={f.value}
-            type="button"
-            aria-pressed={on}
-            onClick={() => {
-              setFilter(f.value)
-              pick(null)
-            }}
-            className={`h-7 text-[12.5px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`}
-          >
-            {f.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-
+/** What is left to reply to, said to a screen reader as it changes. */
+function ToReply({ scope }: { scope: string[] }) {
+  const n = useWaiting(scope) + filtered(allReviews(scope), useWork(), 'to-reply', 'all').length
   return (
-    <main className="bb-swap mx-auto flex w-full max-w-[1120px] flex-col px-10 pb-24 max-md:px-4">
-      <div className="flex flex-col gap-3 pt-6 pb-8 max-md:pt-2 max-md:pb-6">
-        <span className={EYEBROW}>{brand.name}</span>
-        <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-          Inbox
-        </h1>
-        <p className="text-[15px] text-ink-3" aria-live="polite">
-          {waiting.length === 0 ? 'Nothing to reply to.' : `${waiting.length} to reply to`}
-        </p>
-      </div>
+    <p className="sr-only" aria-live="polite">
+      {n === 0 ? 'Nothing to reply to' : `${n} to reply to`}
+    </p>
+  )
+}
 
-      {caughtUp ? (
-        <div className="flex flex-col">
-          {/* Only once something is left to see another way: the end of the inbox needs no tabs. */}
-          {(waiting.length > 0 || filter !== 'all') && tabs}
-          <div className="flex flex-col items-center">
-            {unlinked && waiting.length === 0 && remote ? (
-              // On the core no account can connect yet: no link to a connect that cannot work.
-              <div className="flex flex-col items-center gap-3 py-16 text-center">
-                <p className="text-[14px] text-ink-3">No comments or DMs yet.</p>
-                <NotAvailable
-                  reason="Comments and DMs arrive once accounts are connected."
-                  align="center"
-                />
-              </div>
-            ) : unlinked && waiting.length === 0 ? (
-              <p className="py-16 text-center text-[14px] text-ink-3">
-                <Link
-                  href="/brand/connections"
-                  className="text-ink underline decoration-ink-5 underline-offset-4 hover:decoration-ink"
-                >
-                  {lapsed ? 'Reconnect your accounts' : 'Connect your accounts'}
-                </Link>{' '}
-                to see comments and DMs.
-              </p>
-            ) : (
-              <CaughtUp filter={filter} />
-            )}
-            {noise.length > 0 && (
-              <div className="w-full max-w-[420px]">
-                <Noise brandId={brand.id} noise={noise} />
-              </div>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-[360px_minmax(0,1fr)] gap-12 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-8 max-md:grid-cols-1">
-          <div className="flex flex-col">
-            {tabs}
-            {/* Complaints first, marked by a dot: no headings to read. */}
-            {complaints.map(row)}
-            {rest.map(row)}
-            {noise.length > 0 && <Noise brandId={brand.id} noise={noise} />}
-          </div>
-          {/* The open message: beside the list on a desktop, over it on a phone. */}
-          {current &&
-            (phone ? (
-              <FullScreen onBack={() => pick(null)}>
-                <Thread
-                  key={current.id}
-                  m={current}
-                  brand={brand}
-                  data={data}
-                  sentTo={routed[current.id]}
-                  onSend={(text) => send(current.id, text)}
-                  onHide={hide(current)}
-                />
-              </FullScreen>
-            ) : (
-              // As tall as the list beside it, never taller than the screen: the two columns end
-              // together on any size, and a long thread scrolls inside the panel. The column takes
-              // its height from the list only (`contain: size`), so a long thread cannot stretch it.
-              <div className="[contain:size]">
-                <div className="sticky top-[calc(var(--header)+24px)] flex h-full max-h-[max(440px,calc(100svh-280px))] min-h-[440px] flex-col rounded-[20px] border border-line bg-page">
-                  <Thread
-                    key={current.id}
-                    m={current}
-                    brand={brand}
-                    data={data}
-                    sentTo={routed[current.id]}
-                    onSend={(text) => send(current.id, text)}
-                    onHide={hide(current)}
-                  />
-                </div>
-              </div>
-            ))}
-        </div>
-      )}
-    </main>
+/**
+ * Mark all as read: the red badge on Inbox clears for the brands on screen. Nothing is posted,
+ * hidden or cleared; a review stays in To reply until its reply posts. Shown only while
+ * something is unread.
+ */
+export function MarkRead({ scope, className = '' }: { scope: string[]; className?: string }) {
+  const unread = useUnread(scope)
+  const work = useWork()
+  // Past the limit a press leaves the rest unread: say so, or the button seems to do nothing.
+  const over = useOverLimit(scope)
+  const button = (
+    <button
+      type="button"
+      disabled={unread === 0}
+      onClick={() => markAllRead(scope, work)}
+      className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[13px] whitespace-nowrap text-ink-2 transition-colors hover:border-ink hover:text-ink disabled:border-line disabled:text-ink-5 disabled:hover:border-line ${className}`}
+    >
+      <CheckIcon size={11} strokeWidth={2} />
+      Mark all as read
+    </button>
+  )
+  if (!over) return button
+  return (
+    <span className="ml-auto flex items-center gap-3">
+      <span className="text-[12.5px] text-ink-3 max-md:hidden">
+        Marks up to 1,000 a brand; the rest stay unread.
+      </span>
+      {button}
+    </span>
   )
 }
 
@@ -270,7 +120,13 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
  * A phone's open message, over the whole screen and the tab bar. Under the body, as the sheet is:
  * the page's own entrance motion would otherwise hold it inside the page.
  */
-function FullScreen({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
+export function FullScreen({
+  onBack,
+  children,
+}: {
+  onBack: () => void
+  children: React.ReactNode
+}) {
   React.useEffect(() => {
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
@@ -320,66 +176,8 @@ export function Avatar({ m, size = 36 }: { m: InboxMessage; size?: number }) {
   )
 }
 
-/**
- * One message in the list. A replied one ticks, slides off and folds shut, so the list closes up
- * under the user's eye instead of jumping.
- */
-function Row({
-  m,
-  current,
-  leaving,
-  sentTo,
-  onOpen,
-}: {
-  m: InboxMessage
-  current: boolean
-  leaving: boolean
-  sentTo?: string[]
-  onOpen: () => void
-}) {
-  return (
-    <div
-      className="bb-fold"
-      style={{
-        gridTemplateRows: leaving ? '0fr' : '1fr',
-        opacity: leaving ? 0 : 1,
-        transitionDelay: leaving ? '220ms' : undefined,
-      }}
-    >
-      <div>
-        <button
-          type="button"
-          onClick={onOpen}
-          disabled={leaving}
-          aria-current={current ? 'true' : undefined}
-          className={`flex w-full gap-3 rounded-[14px] px-3 py-3 text-left transition-[background-color,transform] duration-[360ms] ease-[cubic-bezier(.2,.8,.2,1)] ${current ? 'bg-surface' : 'hover:bg-surface-2'}`}
-          style={{ transform: leaving ? 'translateX(14px)' : undefined }}
-        >
-          {leaving ? (
-            <span className="bb-pop flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-page">
-              <CheckIcon size={13} strokeWidth={2} />
-            </span>
-          ) : (
-            <Avatar m={m} />
-          )}
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-center gap-2">
-              <span className="truncate text-[14px] font-medium">{m.from.name}</span>
-              {m.tone === 'complaint' && <ComplaintMark sentTo={sentTo} />}
-              <span className="ml-auto shrink-0 text-[12px] text-ink-4 tabular-nums">
-                {ago(m.minutes)}
-              </span>
-            </span>
-            <span className="truncate text-[13px] text-ink-3">{m.text}</span>
-          </span>
-        </button>
-      </div>
-    </div>
-  )
-}
-
 /** A complaint is a small dot by the name; once it has gone to someone, a quiet tick. */
-function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
+export function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
   return sentTo ? (
     <span
       title={`Sent to ${sentTo.join(', ')}`}
@@ -401,7 +199,7 @@ function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
  * What needs no reply (emoji, spam, a tagged friend), folded shut at the end of the list: their
  * faces, faded and stacked, and one word. Open it to check, and clear it from inside.
  */
-function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[] }) {
+export function Noise({ noise, onClear }: { noise: InboxMessage[]; onClear: () => void }) {
   const [open, setOpen] = React.useState(false)
   return (
     <div className="mt-6 border-t border-(--cal-line) pt-3">
@@ -410,7 +208,7 @@ function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[]
         aria-expanded={open}
         aria-label={`Muted, ${noise.length} need no reply`}
         onClick={() => setOpen((o) => !o)}
-        className="group flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13px] text-ink-4 transition-colors hover:text-ink"
+        className="group flex h-9 w-full items-center gap-2.5 px-3 text-left text-[13px] text-ink-3 transition-colors hover:text-ink"
       >
         <span
           aria-hidden="true"
@@ -440,12 +238,7 @@ function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[]
         </ul>
         <button
           type="button"
-          onClick={() =>
-            clearNoise(
-              brandId,
-              noise.map((m) => m.id),
-            )
-          }
+          onClick={onClear}
           className="mt-1 flex h-9 items-center px-3 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink"
         >
           Clear
@@ -455,45 +248,25 @@ function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[]
   )
 }
 
-function CaughtUp({ filter }: { filter: InboxFilter }) {
-  const what = filter === 'dms' ? 'DMs' : filter === 'comments' ? 'comments' : 'messages'
-  return (
-    <div className="flex flex-col items-center gap-4 py-16 text-center">
-      <span className="bb-ring flex size-16 items-center justify-center rounded-full bg-surface">
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-          <path
-            className="bb-draw"
-            d="M6 13.5L11 18.5L20 8"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <h2 className="font-display text-[28px] leading-none tracking-[-0.03em]">All caught up</h2>
-      <p className="max-w-[320px] text-[14px] text-ink-3">
-        {filter === 'all'
-          ? 'Every comment, tag and DM has its reply.'
-          : `No ${what} waiting for a reply.`}
-      </p>
-    </div>
-  )
-}
-
 // ── The open message ─────────────────────────────────────────────────────────────────────────
 
-function Thread({
+export function Thread({
   m,
   brand,
   data,
   sentTo: routedTo,
   onSend,
   onHide,
+  named = false,
+  sent = false,
 }: {
+  /** The reply has gone: the button says so, a moment before the next message opens. */
+  sent?: boolean
   m: InboxMessage
   brand: Brand
   data: BrandInbox
+  /** All brands: the head names the brand the message is for. */
+  named?: boolean
   sentTo?: string[]
   onSend: (text: string) => void
   /** Hides a comment on the platform, for one that came through Meta. */
@@ -546,7 +319,10 @@ function Thread({
         <Avatar m={m} size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-medium">{m.from.name}</span>
-          <span className="truncate text-[12.5px] text-ink-4">{whereFrom(m)}</span>
+          <span className="truncate text-[12.5px] text-ink-4">
+            {whereFrom(m)}
+            {named && ` · ${brand.name}`}
+          </span>
         </div>
         {/* The post it is about, as a thumbnail at the edge, the way Instagram shows it. */}
         {m.post && <PostPeek m={m} post={m.post} />}
@@ -554,6 +330,7 @@ function Thread({
           <button
             type="button"
             onClick={onHide}
+            disabled={sent}
             className="bb-press h-8 shrink-0 rounded-full bg-surface px-3 text-[13px] text-ink-2 hover:bg-tile hover:text-ink"
           >
             Hide
@@ -594,8 +371,7 @@ function Thread({
         <div className="mx-auto flex max-w-[552px] flex-col gap-2.5">
           {m.failedReply !== undefined && (
             <p role="status" className="text-[13px] text-fail-ink">
-              Your reply did not send. Send it again, or answer in the{' '}
-              {m.platform === 'fb' ? 'Facebook' : 'Instagram'} app.
+              Your reply did not send. Send it again, or answer in the {PLATFORM[m.platform]} app.
             </p>
           )}
           {/* Three ways to reply, as a dialogue gives them. The pick writes the reply below. */}
@@ -609,6 +385,7 @@ function Thread({
                   aria-pressed={on}
                   title={`Written in ${brand.name}’s voice: ${voice}`}
                   onClick={() => pick(i)}
+                  disabled={sent}
                   className={`bb-press h-8 rounded-full px-3 text-[13px] transition-colors ${on ? 'bg-page text-ink shadow-[inset_0_0_0_1.5px_var(--ink)]' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
                 >
                   {r.direction}
@@ -616,46 +393,53 @@ function Thread({
               )
             })}
           </div>
-          <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
-            <label htmlFor={`reply-${m.id}`} className="sr-only">
-              Reply to {m.from.name}
-            </label>
-            {writing ? (
-              <span
-                role="status"
-                aria-label="Writing"
-                className="flex min-h-[64px] items-center gap-1 px-4 pt-3.5 pb-1"
-              >
-                {[0, 1, 2].map((i) => (
+          <BoxToPanel
+            gone={sent}
+            box={
+              <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
+                <label htmlFor={`reply-${m.id}`} className="sr-only">
+                  Reply to {m.from.name}
+                </label>
+                {writing ? (
                   <span
-                    key={i}
-                    className="bb-pulse size-1.5 rounded-full bg-ink-4"
-                    style={{ animationDelay: `${i * 160}ms` }}
+                    role="status"
+                    aria-label="Writing"
+                    className="flex min-h-[64px] items-center gap-1 px-4 pt-3.5 pb-1"
+                  >
+                    {[0, 1, 2].map((i) => (
+                      <span
+                        key={i}
+                        className="bb-pulse size-1.5 rounded-full bg-ink-4"
+                        style={{ animationDelay: `${i * 160}ms` }}
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <textarea
+                    key={picked ?? 'own'}
+                    id={`reply-${m.id}`}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    readOnly={sent}
+                    placeholder={m.replies.length > 0 ? 'Or write your own' : 'Write a reply'}
+                    rows={2}
+                    className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors duration-300 placeholder:text-ink-5 max-md:max-h-[162px] ${sent ? 'text-ink-2' : 'text-ink'} ${picked === null ? '' : 'bb-rise'}`}
                   />
-                ))}
-              </span>
-            ) : (
-              <textarea
-                key={picked ?? 'own'}
-                id={`reply-${m.id}`}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                placeholder={m.replies.length > 0 ? 'Or write your own' : 'Write a reply'}
-                rows={2}
-                className={`field-sizing-content max-h-[214px] min-h-[64px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none placeholder:text-ink-5 max-md:max-h-[162px] ${picked === null ? '' : 'bb-rise'}`}
-              />
-            )}
-            <div className="flex justify-end py-2 pr-2">
-              <button
-                type="button"
-                onClick={() => onSend(text)}
-                disabled={writing || !text.trim()}
-                className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-40"
-              >
-                Send
-              </button>
-            </div>
-          </div>
+                )}
+                <div className="flex justify-end py-2 pr-2">
+                  <DoneButton
+                    done={sent}
+                    doneLabel="Sent"
+                    onClick={() => onSend(text)}
+                    disabled={writing || !text.trim()}
+                  >
+                    Send
+                  </DoneButton>
+                </div>
+              </div>
+            }
+            panel={sent && <SentPanel where={`Sent on ${PLATFORM[m.platform]}`} text={text} draw />}
+          />
         </div>
       </div>
     </article>
@@ -754,7 +538,7 @@ function SendTo({
         aria-expanded={menu}
         aria-label="More"
         onClick={() => setMenu((o) => !o)}
-        className={`flex size-9 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink ${menu ? 'bg-surface text-ink' : ''}`}
+        className={`flex size-9 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-surface hover:text-ink ${menu ? 'bg-surface text-ink' : ''}`}
       >
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor">
           <circle cx="2.5" cy="7" r="1.3" />

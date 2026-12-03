@@ -3,8 +3,10 @@
 import { usePathname, useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { connectionsAll } from '@/features/connections/connections-all'
-import { calendarPlace } from '@/features/schedule/calendar-view'
+import { allBrands } from '@/features/all-brands/all-brands'
+import { useAllBrandsRoutes } from '@/features/all-brands/routes'
+import { pageKind } from '@/features/all-brands/pages'
+import { loadSeen } from '@/features/inbox/seen-store'
 import { watchChanges } from '@/lib/live'
 import {
   accountEmpty,
@@ -42,6 +44,7 @@ type State = 'loading' | 'password' | 'ready' | 'waiting'
 export function RemoteSync({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
+  useAllBrandsRoutes()
   // The sign-in page, the terms and the privacy policy open with no sign-in, as do share links.
   const open = !remote || pathname.startsWith('/share') || PUBLIC_PATHS.includes(pathname)
   const [state, setState] = React.useState<State>('loading')
@@ -139,12 +142,15 @@ export function RemoteSync({ children }: { children: React.ReactNode }) {
   }, [open, state])
 
   // Without the signal (a proxy that cuts streams, the server restarting), the Inbox asks again
-  // every five seconds while it is in view.
+  // every five seconds while it is in view; on All brands, a load of every brand, every 30.
   const onInbox = pathname.startsWith('/inbox')
   React.useEffect(() => {
     if (open || state !== 'ready' || live || !onInbox) return
+    let ticks = 0
     const t = setInterval(() => {
-      if (document.visibilityState === 'visible') reloadBrand()
+      ticks++
+      if (everyBrand(path.current) && ticks % (POLL_ALL_MS / POLL_MS) !== 0) return
+      if (document.visibilityState === 'visible') reloadBrand(path.current)
     }, POLL_MS)
     return () => clearInterval(t)
   }, [open, state, live, onInbox])
@@ -185,6 +191,8 @@ const noChange = () => () => {}
 const CHANGE_WAIT_MS = 1000
 /** The Inbox's own check while the change signal is down. */
 const POLL_MS = 5000
+/** The same check on the Inbox of all brands, which loads every brand. */
+const POLL_ALL_MS = 30_000
 
 /** True while the focus is in a field a person types in. */
 function editing() {
@@ -193,13 +201,17 @@ function editing() {
 }
 
 /**
- * Loads the brand on screen again; on the calendar or Connections of all brands, every brand. A
- * failure leaves the screen as it is until the next try.
+ * Loads the brand on screen again; on All brands, every brand, on any page that shows them (a
+ * post's or an idea's own page shows its own brand). A failure leaves the screen as it is until
+ * the next try.
  */
 function reloadBrand(pathname?: string) {
-  const all =
-    (pathname === '/' && calendarPlace().all) ||
-    (pathname === '/brand/connections' && connectionsAll())
-  const brands = all ? loadedBrands() : [currentBrand()].filter(Boolean)
+  const brands = everyBrand(pathname) ? loadedBrands() : [currentBrand()].filter(Boolean)
   for (const brand of brands) void loadBrand(brand).catch(() => undefined)
+  // The person's read marks, as another device of theirs may have changed them.
+  void loadSeen().catch(() => undefined)
 }
+
+/** True on All brands, on a page that shows every brand at once. */
+const everyBrand = (pathname?: string) =>
+  allBrands() && pathname !== undefined && pageKind(pathname) !== 'item'

@@ -268,6 +268,13 @@ const ROUTES: Route[] = [
     /^\/brands\/([^/]+)\/shoots\/([^/]+)\/invites$/,
     ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id }, approveFirst: true }),
   ],
+  // The person's own read marks in the Inbox, and Mark all as read for one brand (pack 1.35.0).
+  ['GET', /^\/inbox\/seen$/, () => ({ op: 'inbox.seen', input: {} })],
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/inbox\/seen$/,
+    ([b], body) => ({ op: 'inbox.mark_seen', input: { ...body, brand: b } }),
+  ],
   [
     'POST',
     /^\/brands\/([^/]+)\/inbox\/clear-noise$/,

@@ -45,7 +45,7 @@ import { loadBoards, pickBoards, pinterestIdOf } from './pinterest'
  */
 export type MoodSource = 'pinterest' | 'dm' | 'tt'
 
-interface BrandIdeasState {
+export interface BrandIdeasState {
   /** Every card, the suggested ones included; those show only once `suggesting` is true. */
   ideas: IdeaCard[]
   suggesting: boolean
@@ -365,6 +365,24 @@ export function useIdeas(brandId: BrandId): BrandIdeasState & { target: number }
     if (remote) readLiveBoard(brandId)
   }, [brandId, s])
   return { ...s, target: demoOf(IDEAS_BY_BRAND, brandId)?.target ?? 0 }
+}
+
+/** Every brand's ideas and sources at once: the ideas page on All brands. */
+export function useAllIdeas(): Partial<Record<BrandId, BrandIdeasState>> {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  )
+}
+
+/** One brand's ideas outside React, from what `useAllIdeas` answered; none for a brand not loaded. */
+export const ideasIn = (all: Partial<Record<BrandId, BrandIdeasState>>, brandId: BrandId) =>
+  all[brandId] ?? EMPTY
+
+/** Reads the live Pinterest board of each brand that has one and has not read it yet. */
+export function readBoardsOf(brandIds: BrandId[]) {
+  if (remote) brandIds.forEach(readLiveBoard)
 }
 
 /** Which brands' moodboards read Pinterest now: the demo's Pinterest on All brands. */

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import * as React from 'react'
 
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { isVideo } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
 import type { Post } from '@/data/demo'
@@ -122,6 +123,8 @@ export function TikTokInbox({ post }: { post: Post }) {
       ) : !account ? (
         <Link
           href="/brand/connections"
+          // One brand's accounts: a post is one brand's, whatever All brands showed before.
+          onClick={() => setAllBrands(false)}
           className="bb-press flex h-8 shrink-0 items-center rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors hover:bg-paper max-md:h-11 max-md:w-full max-md:justify-center"
         >
           Connect TikTok

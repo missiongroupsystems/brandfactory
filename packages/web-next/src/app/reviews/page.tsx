@@ -1,9 +1,8 @@
-import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 
-import { ReviewsPage } from '@/features/reviews/reviews-page'
+import { inboxUrl } from '@/features/inbox/inbox-view'
 
-export const metadata: Metadata = { title: 'Reviews · brand base' }
-
+/** Reviews became a view of the Inbox, its first: an old link lands on the Inbox's reviews. */
 export default function Page() {
-  return <ReviewsPage />
+  redirect(inboxUrl('reviews'))
 }
