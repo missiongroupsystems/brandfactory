@@ -16,14 +16,14 @@ reply to on its own.
 
 ## What changes
 
-- **One Inbox.** The header and the phone tab bar have one Inbox item and no Reviews. `/reviews`
-  redirects to `/inbox?view=reviews` (with its `look`), so a bookmark or a shared link still lands
-  on the reviews.
+- **One Inbox.** The header and the phone tab bar have one Inbox item and no Reviews. `/inbox`
+  opens on the reviews, and `/reviews` redirects to `/inbox`, so a bookmark or a shared link still
+  lands on the reviews. `/inbox?view=dms` opens the comments, mentions and DMs.
 - **One red badge.** The Inbox item carries a small red badge: the messages and the reviews to
   reply to that the person has not marked as read. Hidden at 0, "99+" above 99. It follows the
   brand switcher: the brand's, or every brand's on the Inbox's All brands.
-- **Mark all as read.** A quiet text button in the Inbox, shown only while something is unread,
-  clears the badge for what is on screen (one brand, or every brand on All brands). It posts,
+- **Mark all as read.** An outlined button with a check on the title's line, disabled while
+  nothing is unread, clears the badge for what is on screen (one brand, or every brand on All brands). It posts,
   hides and clears nothing: a review stays in To reply until its reply posts. A message or a
   review that arrives after it counts again.
 - **Read marks per person.** In the demo they are kept in the browser. On the core they are the
@@ -34,29 +34,47 @@ reply to on its own.
   Nothing read-related existed before: `inbox.meta_read` is an internal read of one message for a
   Meta reply, not a read state.
 - **Every function kept.** Messages: the three reply directions, Send, Hide, Send to a person,
-  the Muted fold, the Comments and DMs filters, the phone's full screen. Reviews: the AI draft,
-  Regenerate, Post reply and Edit, To reply / Posted / All, the 1–3 star filter, the rating
-  summary, the brand strip on All brands, the phone's full screen. All brands now covers the
-  messages too: every brand's messages in one list, each marked with its brand.
+  the Muted fold, a filter by source, the phone's full screen. Reviews: the AI draft, Regenerate,
+  Post reply and Edit, To reply and Posted, the 1–3 star filter, the phone's full screen. All
+  brands covers the messages too: every brand's items in one list, each marked with its brand's
+  logo.
 
-## Three looks, for the owner to pick one
+## The layout (the owner's pick)
 
-Behind `?look=a|b|c` (A when none is named; a look named once is kept for the session).
+Three looks were on trial behind `?look=`; the owner picked a fourth, the split, and then cleaned
+it up. It is the only layout; the looks and the flag are gone.
 
-- **A, a switch.** A quiet segmented control under the title, "Messages 8 · Reviews 5". Each view
-  keeps its own layout, as the two pages had it. Mark all as read sits at the end of that row.
-- **B, one stream, newest first.** Messages and reviews in one list, newest first. Each row has
-  the same shape: the face with its source's mark (Instagram, TikTok, Facebook, Google), the name,
-  a review's stars, the age, one line of the words. Chips filter by source, each with a logo and a
-  count. The pane fits the item: the thread and reply box for a message, the review and its AI
-  draft for a review. The Google chip brings the rating summary, To reply / Posted / All and the
-  star filter.
-- **C, one queue, most urgent first.** The same list and pane, but complaints and reviews of two
-  stars or fewer lead, then the rest newest first; text tabs filter by kind (All, Comments, DMs,
-  Reviews), as the old Inbox's tabs did.
+- **The left column.** A grey segmented picker, Reviews first and the default ("Reviews 5 | DMs
+  8"); each side counts what it has to reply to, and the DMs count agrees with the All chip under
+  it. Under the picker, one filter row: for the reviews, "To reply N", "Posted" and a small filter
+  button whose menu holds "All stars" and "1–3 stars" (no rating line); for the DMs, a chip per
+  source (All, Instagram, TikTok, Facebook) with its count. Then the list.
+- **A row.** The name in ink, a review's stars, the brand's logo on All brands only, the age and a
+  small unread dot. A DM's face carries its source's mark; a review's face has none. No draft
+  mark, no posted tick, no brand summary over the list on All brands.
+- **The right column.** The open item: the thread and its reply box, or the review and its AI
+  draft. The draft box keeps Regenerate; the line naming the brand's voice is gone.
+- **The head.** "Inbox" alone, with Mark all as read on its line. The header is opaque, so the
+  page does not show through it as it scrolls.
+- **Contrast.** Every text a person clicks reads at 4.5:1 or more; one dark button only (Post
+  reply or Send); a picked chip and the star filter are outlined.
 
-Once the owner picks, the other two looks and the flag are deleted, and this proposal and its
-plan move to `docs/completions/` with a completion document.
+## The reply's motion
+
+One sequence, for Post reply and Send, on one curve (`cubic-bezier(0.2, 0, 0, 1)`), run by one
+controller with one timer; a click on another item ends it at once and the reply still lands.
+
+1. **Confirm (300 ms).** The button keeps its width while its words lift out and a check with
+   "Posted" or "Sent" rises in, ink easing to green. The reply box fades out over the posted
+   panel ("Posted on Google · Just now", "Sent on Instagram · Just now"), and the height eases
+   from the one to the other. The panel's green circle pops (0.6 to 1.08, then 1), its white
+   check draws from left to right, one soft ring goes out, and the words rise in after the check.
+2. **Hold (800 ms).** The person sees it went.
+3. **Leave (350 ms).** The row folds, fades and slides 8 px while the card cross-fades to the next
+   item (the old clears first, the next rises 6 px in), with the card's height eased. With
+   nothing left, "All caught up".
+
+With reduced motion nothing moves: the panel and its check show, then the next item at once.
 
 ## Out of scope
 

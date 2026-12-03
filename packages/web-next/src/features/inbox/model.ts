@@ -37,13 +37,6 @@ export function queue(
   return { open, noise: waiting.filter(isNoise) }
 }
 
-/** The message after the one that leaves, so clearing the inbox never stops to pick. */
-export function nextAfter(open: InboxMessage[], id: string): string | null {
-  const i = open.findIndex((m) => m.id === id)
-  if (i < 0) return open[0]?.id ?? null
-  return open[i + 1]?.id ?? open[i - 1]?.id ?? null
-}
-
 /** The whole thread, oldest first, ending with the message the reply answers. */
 export function conversation(m: InboxMessage): InboxEarlier[] {
   return [...(m.earlier ?? []), { from: 'them', text: m.text, minutes: m.minutes }]

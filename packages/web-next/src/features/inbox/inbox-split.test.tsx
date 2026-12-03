@@ -139,9 +139,7 @@ describe('the picker', () => {
     fireEvent.click(chips.getByRole('button', { name: /TikTok/ }))
     expect(chips.getByRole('button', { name: /TikTok/ })).toHaveAttribute('aria-pressed', 'true')
     expect(rows().length).toBeGreaterThan(0)
-    expect(rows().every((r) => within(r).queryByRole('img', { name: /stars/ }) === null)).toBe(
-      true,
-    )
+    expect(rows().every((r) => within(r).queryByRole('img', { name: /stars/ }) === null)).toBe(true)
   })
 })
 

@@ -444,13 +444,11 @@ export function Combined({
           {onReviews ? (
             <ReviewsBody
               all={all}
-              brands={brands}
               own={src.own}
               loading={src.loading}
               failed={src.failed}
               unlinked={src.unlinked}
               empty={reviews.length === 0}
-              strip={false}
             >
               {body}
             </ReviewsBody>
