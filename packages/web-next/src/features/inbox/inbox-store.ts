@@ -5,7 +5,7 @@ import * as React from 'react'
 import type { BrandId } from '@/data/brands'
 import { INBOX_BY_BRAND, type InboxMessage, type InboxPerson } from '@/data/inbox'
 
-import { onState, push, remote, request } from '@/lib/remote'
+import { onState, push, remote, request, sent } from '@/lib/remote'
 
 import { queue } from './model'
 
@@ -80,6 +80,15 @@ interface Row {
  */
 const real: Partial<Record<BrandId, InboxMessage[]>> = {}
 
+/**
+ * The replies whose "Sent" still shows (`brand:id`): a reload in that time keeps the message open,
+ * so the row leaves with its motion and not before.
+ */
+const replying = new Set<string>()
+
+/** The words of a reply the server refused (`brand:id`), kept to send again, as Meta's are. */
+const unsent: Record<string, string> = {}
+
 const fromMeta = (r: Row): InboxMessage => ({
   id: r.id,
   platform: r.platform,
@@ -104,7 +113,9 @@ if (remote) {
     real[brandId as BrandId] = rows.filter((r) => r.external).map(fromMeta)
     update(brandId as BrandId, () => ({
       held: new Set(rows.map((m) => m.id)),
-      done: new Set(rows.filter((m) => m.doneAt).map((m) => m.id)),
+      done: new Set(
+        rows.filter((m) => m.doneAt && !replying.has(`${brandId}:${m.id}`)).map((m) => m.id),
+      ),
       sentTo: Object.fromEntries(
         rows
           .filter((m) => m.sentTo.length > 0)
@@ -131,13 +142,34 @@ export function useInbox(brandId: BrandId): BrandInboxState {
 export function messagesOf(brandId: BrandId): InboxMessage[] {
   const messages = INBOX_BY_BRAND[brandId]?.messages ?? []
   const held = state[brandId]?.held
-  return remote ? [...messages.filter((m) => held?.has(m.id)), ...(real[brandId] ?? [])] : messages
+  const all = remote
+    ? [...messages.filter((m) => held?.has(m.id)), ...(real[brandId] ?? [])]
+    : messages
+  return all.map((m) => {
+    const words = unsent[`${brandId}:${m.id}`]
+    return words === undefined ? m : { ...m, failedReply: words }
+  })
 }
 
-/** How many real messages still need a reply: the nav's count. Noise does not count. */
-export function useWaiting(brandId: BrandId): number {
-  const { done } = useInbox(brandId)
-  return queue(messagesOf(brandId), done).open.length
+/** Every brand's inbox state: a reader of several brands draws again when any of them changes. */
+export function useInboxState(): State {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  )
+}
+
+/** One brand's inbox state outside React, read under `useInboxState`. */
+export const inboxStateOf = (brandId: string): BrandInboxState => state[brandId as BrandId] ?? EMPTY
+
+/** How many real messages of the brands still need a reply. Noise does not count. */
+export function useWaiting(brandIds: string[]): number {
+  useInboxState()
+  return brandIds.reduce(
+    (n, b) => n + queue(messagesOf(b as BrandId), inboxStateOf(b).done).open.length,
+    0,
+  )
 }
 
 /** The reply went out (simulated), or the noise was cleared: the messages leave the inbox. */
@@ -148,13 +180,41 @@ export function markDone(brandId: BrandId, ids: string[]) {
 const isMeta = (brandId: BrandId, id: string) => (real[brandId] ?? []).some((m) => m.id === id)
 
 /**
- * A reply was sent: it is kept with who sent it, and the message leaves the inbox. One that came
- * through Meta goes to Instagram or Facebook; if Meta refuses, the brand reloads and it is back.
+ * Sends a reply now, while its "Sent" shows, so a tab closed meanwhile does not lose it. The
+ * message leaves the inbox when the returned function runs, at the end of the reply's motion;
+ * a reply the server refused by then stays, as the reload shows it.
  */
-export function sendReply(brandId: BrandId, id: string, text: string) {
-  markDone(brandId, [id])
+export function replyNow(
+  brandId: BrandId,
+  id: string,
+  text: string,
+  onRefused?: () => void,
+): () => void {
+  let refused = false
+  const key = `${brandId}:${id}`
+  replying.add(key)
+  delete unsent[key]
   const path = isMeta(brandId, id) ? 'meta-reply' : 'reply'
-  push(brandId, () => request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }))
+  void sent(brandId, () =>
+    request('POST', `/brands/${brandId}/inbox/${id}/${path}`, { text }),
+  ).then((words) => {
+    refused = words !== null
+    if (refused) {
+      replying.delete(key)
+      unsent[key] = text
+      // Refused after the row left: the message comes back, its words ready to send again.
+      update(brandId, (s) => {
+        const done = new Set(s.done)
+        done.delete(id)
+        return { ...s, done }
+      })
+      onRefused?.()
+    }
+  })
+  return () => {
+    replying.delete(key)
+    if (!refused) markDone(brandId, [id])
+  }
 }
 
 /** True for a comment that came through Meta: it can be hidden on the platform. */
@@ -184,5 +244,7 @@ export function sendTo(brandId: BrandId, id: string, names: string[]) {
 export function resetInbox() {
   state = initial()
   for (const id of Object.keys(real)) delete real[id as BrandId]
+  replying.clear()
+  for (const k of Object.keys(unsent)) delete unsent[k]
   listeners.forEach((l) => l())
 }

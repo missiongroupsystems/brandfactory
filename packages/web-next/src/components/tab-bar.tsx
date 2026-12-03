@@ -4,8 +4,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 import { BUBBLES_URL } from '@/features/bubbles/client'
-import { useWaiting } from '@/features/inbox/inbox-store'
-import { useBrand } from '@/features/schedule/posts-store'
+import { useInboxScope } from '@/features/inbox/inbox-scope'
+import { badge, useUnread } from '@/features/inbox/seen-store'
 
 import { PUBLIC_PATHS } from './legal'
 
@@ -15,7 +15,6 @@ const TABS = [
   { href: '/creators', label: 'Creators', icon: <PeopleGlyph /> },
   { href: '/feed', label: 'Feed', icon: <GridGlyph /> },
   { href: '/inbox', label: 'Inbox', icon: <InboxGlyph /> },
-  { href: '/reviews', label: 'Reviews', icon: <StarGlyph /> },
   { href: '/bubbles', label: 'Bubbles', icon: <BubblesGlyph /> },
 ] as const
 // Bubbles has a tab only where it is connected.
@@ -28,8 +27,8 @@ const SHOWN = TABS.filter((t) => t.href !== '/bubbles' || BUBBLES_URL)
  */
 export function TabBar() {
   const pathname = usePathname()
-  const { brand } = useBrand()
-  const waiting = useWaiting(brand.id)
+  // The messages and reviews not read yet, for the brands the Inbox shows.
+  const unread = useUnread(useInboxScope())
   // A shared link is for someone outside the team: no app navigation at all.
   if (
     pathname.startsWith('/post/') ||
@@ -47,13 +46,17 @@ export function TabBar() {
     >
       <span className="relative">
         {t.icon}
-        {t.href === '/inbox' && waiting > 0 && (
-          <span className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 text-[10px] leading-none font-semibold text-page tabular-nums">
-            {waiting}
+        {t.href === '/inbox' && unread > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute -top-1 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-fail px-1 text-[10px] leading-none font-semibold text-page tabular-nums shadow-[0_0_0_1.5px_var(--page)]"
+          >
+            {badge(unread)}
           </span>
         )}
       </span>
       {t.label}
+      {t.href === '/inbox' && unread > 0 && <span className="sr-only">, {unread} unread</span>}
     </Link>
   )
   return (
@@ -64,7 +67,7 @@ export function TabBar() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 flex items-start border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {/* Seven tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
+        {/* Up to six tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
         <div className="flex h-[60px] w-full items-start px-1.5">{SHOWN.map(tab)}</div>
       </nav>
     </>
@@ -165,19 +168,6 @@ function InboxGlyph() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function StarGlyph() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-      <path
-        d="M11 3.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z"
-        stroke="currentColor"
-        strokeWidth="1.6"
         strokeLinejoin="round"
       />
     </svg>

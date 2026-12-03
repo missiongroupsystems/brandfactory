@@ -107,8 +107,8 @@ describe('All brands, one choice for every page', () => {
 
   it('opens Connections on the brand of the item page the person came from', () => {
     setAllBrands(true)
-    // The Inbox (an item page until the Inbox + Reviews work) links to Connections for its brand.
-    const app = at('/inbox')
+    // A post (an item page) links to Connections for its brand.
+    const app = at('/post/p1')
     go(app, '/brand/connections')
     expect(allBrands()).toBe(false)
     expect(pill()).toHaveAccessibleName(/^Brand: /)
@@ -117,7 +117,7 @@ describe('All brands, one choice for every page', () => {
   it('keeps All brands when Back returns from an item page to Connections', () => {
     setAllBrands(true)
     const app = at('/brand/connections')
-    go(app, '/inbox')
+    go(app, '/post/p1')
     // The browser's Back: a history move, not a link to Connections.
     window.dispatchEvent(new PopStateEvent('popstate'))
     go(app, '/brand/connections')

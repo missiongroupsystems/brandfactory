@@ -76,6 +76,48 @@ describe('the moodboard', () => {
     expect(screen.getByRole('tab', { name: /Shared/ })).toBeInTheDocument()
   })
 
+  it('keeps a pasted link as a card that opens the post, and says it has no preview', () => {
+    // Production showed an empty grey box, "instagram.com" and no way to open the post.
+    openMoodboard()
+    fireEvent.click(screen.getByRole('button', { name: 'Instagram DMs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    fireEvent.click(screen.getByRole('tab', { name: /Shared/ }))
+    const field = screen.getByRole('textbox', { name: 'Paste an Instagram or TikTok link' })
+    // The card keeps the post's address without the share trackers.
+    const post = 'https://www.instagram.com/firebird.sg/p/DQx1abcDEF2/'
+    const video = 'https://www.tiktok.com/@suetomi/video/7400000000000000000'
+    for (const [url, href, open, account] of [
+      [`${post}?igsh=x`, post, 'Open on Instagram', '@firebird.sg'],
+      [`${video}?is_from_webapp=1`, video, 'Open on TikTok', '@suetomi'],
+    ] as const) {
+      fireEvent.change(field, { target: { value: url } })
+      fireEvent.submit(field)
+      const card = screen.getAllByRole('link', { name: new RegExp(`^${open}`) })[0]!
+      expect(card).toHaveAttribute('href', href)
+      expect(card).toHaveTextContent('No preview')
+      expect(screen.getAllByText(account).length).toBeGreaterThan(0)
+    }
+    expect(screen.queryByText('instagram.com')).toBeNull()
+  })
+
+  it('refuses a link that is not to Instagram or TikTok, and keeps it in the field', () => {
+    openMoodboard()
+    fireEvent.click(screen.getByRole('button', { name: 'Instagram DMs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    fireEvent.click(screen.getByRole('tab', { name: /Shared/ }))
+    const field = screen.getByRole('textbox', { name: 'Paste an Instagram or TikTok link' })
+    fireEvent.change(field, { target: { value: 'hello there' } })
+    fireEvent.submit(field)
+    expect(screen.getByText('Paste a link to an Instagram or TikTok post.')).toBeInTheDocument()
+    expect(field).toHaveValue('hello there')
+  })
+
   it('offers the sources not yet on the board behind one chip, not one chip each', () => {
     openMoodboard()
     fireEvent.click(screen.getByRole('button', { name: 'Pinterest' }))

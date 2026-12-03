@@ -66,6 +66,7 @@ import {
 } from './ideas-store'
 import { AllBoard, AllIdeas } from './all-ideas'
 import { IDEAS_HREF } from './idea-page'
+import { readPostLink } from './post-link'
 import { FanArt } from './fan-art'
 import {
   knownSetup,
@@ -1712,13 +1713,32 @@ function toColumns(pins: Reference[], count: number) {
     const shortest = heights.indexOf(Math.min(...heights))
     columns[shortest]!.push({ ref, i })
     // The photo's height over its width, plus about a quarter for the caption under it.
-    heights[shortest]! += (ref.ratio ?? 1.25) + 0.25
+    heights[shortest]! += tileRatio(ref) + 0.25
   })
   return columns
 }
 
-/** True for a post's address on Instagram, not our own copy. */
-const onInstagram = (link: string) => /^https:\/\/(www\.)?instagram\.com\//.test(link)
+/** A tile's height over its width: a pasted link with no picture keeps a short tile. */
+const tileRatio = (ref: Reference) => (ref.image || ref.video ? (ref.ratio ?? 1.25) : 0.6)
+
+/** "Open on Instagram" for a post's address on Instagram (or TikTok), "Open" for our own copy. */
+function openLabel(link: string) {
+  if (/^https:\/\/([a-z0-9-]+\.)?instagram\.com\//.test(link)) return 'Open on Instagram'
+  if (/^https:\/\/([a-z0-9-]+\.)?tiktok\.com\//.test(link)) return 'Open on TikTok'
+  return 'Open'
+}
+
+/**
+ * A pasted link's tile: Instagram and TikTok give us no picture without Meta's approval (and a
+ * TikTok call we have not made), so the tile says so. A link with its address still opens the post.
+ */
+function NoPreview({ platform }: { platform: Reference['platform'] }) {
+  return (
+    <span className="absolute inset-0 flex items-center justify-center px-4 text-center text-[12px] text-ink-4">
+      No preview from {PLATFORM_NAME[platform]}
+    </span>
+  )
+}
 
 /** Pins at their own shape in columns, the way Pinterest lays out a board. A tap picks one. */
 export function Masonry({
@@ -1799,13 +1819,13 @@ export function Masonry({
                   // A capture opens the post on Instagram (or our copy); its pick mark picks it.
                   <div
                     className={`group/pin relative block w-full overflow-hidden rounded-[16px] bg-tile text-left transition-shadow duration-200 ${on ? 'shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]' : ''}`}
-                    style={{ aspectRatio: `1 / ${ref.ratio ?? 1.25}` }}
+                    style={{ aspectRatio: `1 / ${tileRatio(ref)}` }}
                   >
                     <a
                       href={ref.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`${onInstagram(ref.link) ? 'Open on Instagram' : 'Open'}: ${ref.borrow}`}
+                      aria-label={`${openLabel(ref.link)}: ${ref.borrow}`}
                       className="absolute inset-0 block"
                     >
                       {ref.video && (
@@ -1838,11 +1858,12 @@ export function Masonry({
                           className={`object-cover transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] ${on ? 'scale-[1.03]' : 'group-hover/pin:scale-[1.03]'}`}
                         />
                       )}
+                      {!ref.image && !ref.video && <NoPreview platform={ref.platform} />}
                       <span
                         aria-hidden="true"
                         className="absolute bottom-2.5 left-2.5 flex h-7 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[12px] font-medium text-white opacity-0 backdrop-blur-md transition-opacity duration-200 group-hover/pin:opacity-100"
                       >
-                        {onInstagram(ref.link) ? 'Open on Instagram' : 'Open'}
+                        {openLabel(ref.link)}
                         <svg
                           viewBox="0 0 10 10"
                           className="size-2.5"
@@ -1881,7 +1902,7 @@ export function Masonry({
                     onClick={() => onToggle(ref.id)}
                     aria-label={`${ref.account}: ${ref.borrow}${on ? ` (picked ${order + 1})` : ''}`}
                     className={`group/pin relative block w-full overflow-hidden rounded-[16px] bg-tile text-left transition-shadow duration-200 ${on ? 'shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]' : ''}`}
-                    style={{ aspectRatio: `1 / ${ref.ratio ?? 1.25}` }}
+                    style={{ aspectRatio: `1 / ${tileRatio(ref)}` }}
                   >
                     {ref.video && (
                       <>
@@ -1913,6 +1934,7 @@ export function Masonry({
                         className={`object-cover transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] ${on ? 'scale-[1.03]' : 'group-hover/pin:scale-[1.03]'}`}
                       />
                     )}
+                    {!ref.image && !ref.video && <NoPreview platform={ref.platform} />}
                     {/* The pick mark: a number once picked, an empty ring on hover or while picking. */}
                     <span
                       aria-hidden="true"
@@ -1959,24 +1981,23 @@ export function Masonry({
 function PasteLink({ onPaste }: { onPaste: (r: Reference) => void }) {
   const { brand } = useBrand()
   const [link, setLink] = React.useState('')
+  const [wrong, setWrong] = React.useState(false)
 
   function paste() {
     const raw = link.trim()
     if (!raw) return
-    let host = raw
-    try {
-      host = new URL(raw.includes('://') ? raw : `https://${raw}`).hostname.replace(/^www\./, '')
-    } catch {
-      /* keep the text as typed */
-    }
+    const post = readPostLink(raw)
+    // Not a post: the text stays in the field to fix.
+    if (!post) return setWrong(true)
     onPaste({
       id: `pasted-${newId()}`,
-      platform: host.includes('tiktok') ? 'tt' : 'ig',
-      account: host,
+      platform: post.platform,
+      account: post.account,
       image: '',
+      link: post.link,
       borrow: 'Say what to borrow.',
       seed: {
-        format: 'reel',
+        format: post.format,
         pillar: 'Craft',
         hook: 'New idea from a reference.',
         angle: 'What to borrow, in your words.',
@@ -1998,12 +2019,22 @@ function PasteLink({ onPaste }: { onPaste: (r: Reference) => void }) {
     >
       <input
         value={link}
-        onChange={(e) => setLink(e.target.value)}
+        onChange={(e) => {
+          setLink(e.target.value)
+          setWrong(false)
+        }}
         maxLength={500}
         placeholder="Paste an Instagram or TikTok link"
         aria-label="Paste an Instagram or TikTok link"
+        aria-invalid={wrong}
+        aria-describedby={wrong ? 'paste-link-wrong' : undefined}
         className="h-10 w-full rounded-full bg-surface px-4 text-[13px] outline-none placeholder:text-ink-5 focus:bg-paper"
       />
+      {wrong && (
+        <p id="paste-link-wrong" className="mt-1.5 px-4 text-[12px] text-ink-3">
+          Paste a link to an Instagram or TikTok post.
+        </p>
+      )}
     </form>
   )
 }

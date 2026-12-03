@@ -5,6 +5,7 @@ import type { BrandId } from '@/data/brands'
 import { INBOX_BY_BRAND, type InboxMessage } from '@/data/inbox'
 import { Avatar } from '@/features/inbox/inbox-page'
 import { useInbox } from '@/features/inbox/inbox-store'
+import { inboxUrl } from '@/features/inbox/inbox-view'
 import { useCommentById } from '@/features/share/comments-store'
 import { demoOf } from '@/lib/remote'
 
@@ -47,7 +48,7 @@ export function ReplyCard({ model, index }: { model: Model; index: number }) {
   return (
     <Card
       verb={model.verb}
-      href="/inbox"
+      href={inboxUrl('messages')}
       index={index}
       label={`Reply to ${m?.from.name ?? 'a message'}`}
     >
@@ -66,7 +67,12 @@ export function SentToCard({ model, index }: { model: Model; index: number }) {
   // The store speaks names; the move spoke ids, which may be names in the static demo.
   const names = sentTo[model.id] ?? asked.map((p) => people.find((x) => x.name === p)?.name ?? p)
   return (
-    <Card verb={model.verb} href="/inbox" index={index} label={`Sent to ${names.join(', ')}`}>
+    <Card
+      verb={model.verb}
+      href={inboxUrl('messages')}
+      index={index}
+      label={`Sent to ${names.join(', ')}`}
+    >
       {m ? <Message m={m} /> : <span className={META}>A message</span>}
       <span className="flex items-center gap-2">
         <Stack>
@@ -85,7 +91,7 @@ export function ClearedCard({ model, index }: { model: Model; index: number }) {
   const count = typeof model.snapshot === 'number' ? model.snapshot : null
   const words = count ? `${count} message${count === 1 ? '' : 's'} cleared` : 'Noise cleared'
   return (
-    <Card verb={model.verb} href="/inbox" index={index} label={words}>
+    <Card verb={model.verb} href={inboxUrl('messages')} index={index} label={words}>
       <span className="flex items-center gap-2.5">
         <span className="bb-pop flex size-7 items-center justify-center rounded-full bg-ink text-page">
           <CheckIcon size={11} strokeWidth={2.2} />

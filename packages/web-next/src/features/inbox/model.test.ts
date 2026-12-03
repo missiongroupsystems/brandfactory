@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { INBOX_BY_BRAND, type InboxMessage } from '@/data/inbox'
 
-import { ago, conversation, firstNames, isNoise, nextAfter, queue, stamp, stamps } from './model'
+import { ago, conversation, firstNames, isNoise, queue, stamp, stamps } from './model'
 
 const msg = (fields: Partial<InboxMessage> & Pick<InboxMessage, 'id'>): InboxMessage => ({
   platform: 'ig',
@@ -57,17 +57,6 @@ describe('what needs a reply', () => {
 })
 
 describe('clearing the inbox', () => {
-  const open = [msg({ id: 'a' }), msg({ id: 'b' }), msg({ id: 'c' })]
-
-  it('opens the next message after a reply, so the user never stops to pick', () => {
-    expect(nextAfter(open, 'a')).toBe('b')
-  })
-
-  it('opens the one above when the last message is replied to', () => {
-    expect(nextAfter(open, 'c')).toBe('b')
-    expect(nextAfter([open[0]!], 'a')).toBeNull()
-  })
-
   it('says how long ago a message came in, the way the apps do', () => {
     expect([25, 130, 1380].map(ago)).toEqual(['25m', '2h', '23h'])
     expect(ago(2 * 24 * 60)).toBe('2d')

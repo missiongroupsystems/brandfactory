@@ -21,5 +21,6 @@
   "review_drafts": "Each AI draft of a reply to a review, in the brand's Brand Kit voice, numbered from 1, with what it cost. A person edits a draft on the page before posting; the stored draft stays as written.",
   "review_replies": "A person's Post reply to a review: sending while it goes to Google, then sent, or failed with a short reason. Nothing posts without a person's press.",
   "review_syncs": "How the reading of a brand's location stands: the last good read, Google's own count and mean rating, and after a failure its code and when the next try may run.",
-  "review_spend": "What each model call for an AI draft of a review reply cost, by brand, kept or not: the daily caps on AI drafts count from it."
+  "review_spend": "What each model call for an AI draft of a review reply cost, by brand, kept or not: the daily caps on AI drafts count from it.",
+  "inbox_seen": "Each person's read marks in the Inbox, per brand: the open messages and the reviews to reply to that the person marked as read (Mark all as read). The red badge on Inbox counts what is open and not marked. Only the person reads or changes their own."
 }

@@ -10,6 +10,7 @@ import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
 import { useGuide } from '@/features/brand/replies/guide-store'
 import { draftsOn } from '@/features/connections/google'
+import { BoxToPanel, CheckDot, DoneButton } from '@/features/inbox/motion'
 import { remote, report } from '@/lib/remote'
 
 import {
@@ -37,6 +38,8 @@ export interface ReviewProps {
   /** All brands: the review carries its brand's coin and name. */
   all: boolean
   onPost: (text: string) => void
+  /** Just posted: the box holds its words and shows "Posted" a moment, before it moves on. */
+  confirm?: boolean
 }
 
 // ── Stars ────────────────────────────────────────────────────────────────────────────────────
@@ -171,6 +174,8 @@ export function StatusMark({
         {words('Posted')}
       </span>
     )
+  // A draft shows in the open review; a list row carries no mark for it.
+  if (s === 'drafted' && compact) return null
   if (s === 'drafted') {
     const template = brand && !compact ? templateOf(r, w) : null
     const from = template && `${template} · ${brand!.name} template`
@@ -204,10 +209,13 @@ export function PostedReply({
   w,
   brand,
   focus = false,
+  draw = false,
 }: {
   r: Review
   w?: ReviewWork
   brand: Brand
+  /** Just posted: the green circle scales in and its check draws. */
+  draw?: boolean
   /** Just posted from this box: the reply takes the focus Post reply had, so a keyboard keeps its place. */
   focus?: boolean
 }) {
@@ -223,16 +231,14 @@ export function PostedReply({
       ref={root}
       tabIndex={focus ? -1 : undefined}
       role={fresh ? 'status' : undefined}
-      className={`flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 outline-none ${fresh ? 'bb-rise' : ''}`}
+      className="flex flex-col gap-2 rounded-[16px] bg-surface-2 px-4 py-3.5 outline-none"
     >
       <span className="flex items-center gap-2 text-[12.5px]">
-        <span
-          className={`flex size-[18px] items-center justify-center rounded-full bg-live text-page ${fresh ? 'bb-pop' : ''}`}
-        >
-          <CheckIcon size={9} strokeWidth={2.4} />
+        <CheckDot draw={draw} />
+        <span className={`flex items-center gap-2 ${draw ? 'bb-dot-label' : ''}`}>
+          <span className="font-medium text-ink">Posted on Google</span>
+          <span className="text-ink-4">· {googleAgo(repliedMinutes(r, w))}</span>
         </span>
-        <span className="font-medium text-ink">Posted on Google</span>
-        <span className="text-ink-4">· {googleAgo(repliedMinutes(r, w))}</span>
         {remote && (
           <button
             type="button"
@@ -260,7 +266,7 @@ export function PostedReply({
 /** The reply box's height before it grows with its words. */
 const ROWS = 4
 
-export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
+export function ReplyBox({ r, w, brand, onPost, confirm = false }: Omit<ReviewProps, 'all'>) {
   const { summary: voice } = useBrandKit(brand.id).voice
   // The next draft: a brand with templates gets it from them; one with none, in its voice. The
   // demo's own drafts say which they are.
@@ -277,8 +283,8 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
   // Post reply was pressed here: the posted reply takes the focus.
   const [posting, setPosting] = React.useState(false)
   React.useEffect(() => () => void job.current++, [])
-  if (statusOf(r, w) === 'posted') return <PostedReply r={r} w={w} brand={brand} focus={posting} />
-  const text = draftOf(r, w)
+  const posted = statusOf(r, w) === 'posted'
+  const text = posted ? (replyOf(r, w) ?? draftOf(r, w)) : draftOf(r, w)
   const empty = !text.trim()
   // On the core, AI drafts need the server's OpenRouter key; without one the team writes its own.
   const ai = remote ? draftsOn() : r.drafts.length > 0
@@ -332,11 +338,11 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
           />
         ))}
       </span>
-      {guided ? `Writing from ${brand.name}’s templates` : `Writing in ${brand.name}’s voice`}
+      Writing a draft
     </span>
   )
 
-  return (
+  const composer = (!posted || confirm) && (
     <div className="flex flex-col rounded-[18px] border border-line bg-page transition-colors focus-within:border-line-strong">
       <label htmlFor={`reply-${r.id}`} className="sr-only">
         Reply to {r.author}
@@ -345,13 +351,13 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
         ref={box}
         id={`reply-${r.id}`}
         value={text}
-        readOnly={writing || sending}
+        readOnly={writing || sending || confirm}
         aria-busy={writing || sending}
         onChange={(e) => editDraft(r.id, e.target.value)}
         onAnimationEnd={() => setRise(false)}
         placeholder={ai ? 'Write a reply, or let AI draft one' : 'Write a reply'}
         rows={ROWS}
-        className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
+        className={`field-sizing-content max-h-[240px] resize-none bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-[1.5] outline-none transition-colors placeholder:text-ink-5 ${writing ? 'text-ink-5' : confirm ? 'text-ink-2' : 'text-ink'} ${rise ? 'bb-rise' : ''}`}
         style={{ minHeight: ROWS * 22 + 18 }}
       />
       {/* Why the last Post reply did not post: a whole line, above Retry. */}
@@ -382,7 +388,7 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
               <button
                 type="button"
                 title={from}
-                disabled={writing || sending}
+                disabled={writing || sending || confirm}
                 onClick={() => write(() => (remote ? askDraft(r) : regenerate(r)))}
                 className="bb-press flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40"
               >
@@ -400,21 +406,29 @@ export function ReplyBox({ r, w, brand, onPost }: Omit<ReviewProps, 'all'>) {
                 Cancel
               </button>
             )}
-            <button
-              type="button"
+            <DoneButton
+              done={confirm && posted}
+              doneLabel="Posted"
               onClick={() => {
                 setPosting(true)
                 onPost(text)
               }}
-              disabled={writing || sending || empty}
-              className={`bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[13px] font-medium text-page disabled:opacity-30 ${w?.editing && !sending ? '' : 'ml-auto'}`}
+              disabled={writing || sending || empty || confirm}
+              className={w?.editing && !sending ? '' : 'ml-auto'}
             >
               {sending ? 'Posting…' : failed ? 'Retry' : 'Post reply'}
-            </button>
+            </DoneButton>
           </>
         )}
       </div>
     </div>
+  )
+  return (
+    <BoxToPanel
+      gone={posted && confirm}
+      box={composer}
+      panel={posted && <PostedReply r={r} w={w} brand={brand} focus={posting} draw={confirm} />}
+    />
   )
 }
 
@@ -450,81 +464,6 @@ export function Star({ size = 10 }: { size?: number }) {
 }
 
 // ── The page's head and filters ──────────────────────────────────────────────────────────────
-
-/** The rating Google shows for the brand (or every brand): the mean, its stars, the count. */
-export function RatingBlock({ avg, total }: { avg: string | null; total: number }) {
-  if (avg === null) return null
-  return (
-    <div className="flex items-center gap-3">
-      <span className="font-display text-[40px] leading-none tracking-[-0.04em] tabular-nums max-md:text-[30px]">
-        {avg}
-      </span>
-      <span className="flex flex-col gap-1">
-        <Stars n={Math.round(Number(avg))} size={13} label={`${avg} out of 5 stars`} />
-        <span className="text-[12.5px] text-ink-4">
-          {total} {total === 1 ? 'review' : 'reviews'} on Google
-        </span>
-      </span>
-    </div>
-  )
-}
-
-/** Text tabs, as the Inbox's: what to show, and the critical ratings on their own. */
-export function Filters({
-  show,
-  setShow,
-  rating,
-  setRating,
-  toReply,
-  posted,
-  total,
-}: {
-  show: Show
-  setShow: (s: Show) => void
-  rating: Rating
-  setRating: (r: Rating) => void
-  toReply: number
-  posted: number
-  total: number
-}) {
-  const tab = (on: boolean) =>
-    `flex h-8 items-center gap-1.5 text-[13px] transition-colors ${on ? 'font-medium text-ink' : 'text-ink-4 hover:text-ink'}`
-  const shows: Array<{ value: Show; label: string; n: number }> = [
-    { value: 'to-reply', label: 'To reply', n: toReply },
-    { value: 'posted', label: 'Posted', n: posted },
-    { value: 'all', label: 'All', n: total },
-  ]
-  return (
-    <div className="flex items-center gap-5">
-      <div role="group" aria-label="Show" className="flex gap-5">
-        {shows.map((s) => (
-          <button
-            key={s.value}
-            type="button"
-            aria-pressed={show === s.value}
-            onClick={() => setShow(s.value)}
-            className={tab(show === s.value)}
-          >
-            {s.label}
-            <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{s.n}</span>
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        aria-label="1–3 stars only"
-        aria-pressed={rating === 'critical'}
-        onClick={() => setRating(rating === 'critical' ? 'all' : 'critical')}
-        className={`bb-press ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${rating === 'critical' ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:bg-tile hover:text-ink'}`}
-      >
-        1–3
-        <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
-          <path d={STAR} fill="currentColor" />
-        </svg>
-      </button>
-    </div>
-  )
-}
 
 /** Nothing left in this view. */
 export function Clear({ show, rating }: { show: Show; rating: Rating }) {
@@ -563,9 +502,12 @@ export function Clear({ show, rating }: { show: Show; rating: Rating }) {
  * Under the body, so the page's entrance motion does not hold it inside the page.
  */
 export function FullScreen({
+  back: label = 'Reviews',
   onBack,
   children,
 }: {
+  /** What Back leads to. */
+  back?: string
   onBack: () => void
   children: React.ReactNode
 }) {
@@ -614,7 +556,7 @@ export function FullScreen({
         <span className="rotate-90">
           <ChevronIcon size={12} />
         </span>
-        Reviews
+        {label}
       </button>
       {children}
     </div>,

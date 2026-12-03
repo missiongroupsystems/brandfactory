@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
-import { ReviewsPage } from './reviews-page'
+import { InboxPage } from '@/features/inbox/inbox-page'
 import { allReviews, loadReviews, resetReviews } from './reviews-store'
 
 // On the core, through the real `request()` and the web app's route table: only the network
@@ -21,7 +21,8 @@ vi.mock('@/lib/remote', async (original) => ({
   onAccount: () => () => undefined,
 }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/reviews',
+  usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams('view=reviews'),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
 window.matchMedia = ((query: string) =>
@@ -80,7 +81,7 @@ afterEach(() => {
 const page = () =>
   render(
     <BrandProvider>
-      <ReviewsPage />
+      <InboxPage view="reviews" />
     </BrandProvider>,
   )
 
