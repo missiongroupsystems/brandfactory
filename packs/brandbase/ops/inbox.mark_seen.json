@@ -1,0 +1,27 @@
+{
+  "name": "inbox.mark_seen",
+  "description": "Mark all as read, for one brand: the caller's read marks on the brand become exactly the items given (what is open in the Inbox now), so a mark for an item that has left drops away and a new item counts again. It posts, hides and clears nothing. A person only, never an agent.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "items"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "items": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+          "type": "string",
+          "maxLength": 302,
+          "pattern": "^[mr]:\\S+$"
+        }
+      }
+    }
+  },
+  "before": ["account.exists", "account.active", "inbox.seen_by_a_person", "brand.reachable"],
+  "returns": "one",
+  "sql": "with given as (select distinct x as item from jsonb_array_elements_text(:items::jsonb) x), gone as (delete from brandbase.inbox_seen s where s.user_id = brandbase.caller() and s.brand_id = :brand and s.item not in (select g.item from given g) returning 1), added as (insert into brandbase.inbox_seen (user_id, brand_id, item, seen_at) select brandbase.caller(), :brand, g.item, :now::timestamptz from given g on conflict do nothing returning 1) select jsonb_build_object('brand', :brand, 'items', (select count(*) from given)::int, 'added', (select count(*) from added)::int, 'dropped', (select count(*) from gone)::int) as result"
+}

@@ -8,6 +8,7 @@ import { InboxPage } from './inbox-page'
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
@@ -210,7 +211,9 @@ describe('the inbox', () => {
       vi.advanceTimersByTime(1000)
     })
     expect(screen.queryByRole('button', { name: /Rachel Tan/ })).toBeNull()
-    expect(screen.getByRole('link', { name: /Inbox/ }).textContent).toBe('Inbox7')
+    // Seven messages left, and Casa Vostra's five reviews to reply to, in the one badge.
+    expect(screen.getByRole('tab', { name: /Messages/ })).toHaveTextContent('Messages7')
+    expect(screen.getByRole('link', { name: 'Inbox, 12 unread' })).toBeTruthy()
   })
 
   it('ends at all caught up once every message has a reply', () => {

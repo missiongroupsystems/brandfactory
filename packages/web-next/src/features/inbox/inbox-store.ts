@@ -134,10 +134,25 @@ export function messagesOf(brandId: BrandId): InboxMessage[] {
   return remote ? [...messages.filter((m) => held?.has(m.id)), ...(real[brandId] ?? [])] : messages
 }
 
-/** How many real messages still need a reply: the nav's count. Noise does not count. */
-export function useWaiting(brandId: BrandId): number {
-  const { done } = useInbox(brandId)
-  return queue(messagesOf(brandId), done).open.length
+/** Every brand's inbox state: a reader of several brands draws again when any of them changes. */
+export function useInboxState(): State {
+  return React.useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  )
+}
+
+/** One brand's inbox state outside React, read under `useInboxState`. */
+export const inboxStateOf = (brandId: string): BrandInboxState => state[brandId as BrandId] ?? EMPTY
+
+/** How many real messages of the brands still need a reply. Noise does not count. */
+export function useWaiting(brandIds: string[]): number {
+  useInboxState()
+  return brandIds.reduce(
+    (n, b) => n + queue(messagesOf(b as BrandId), inboxStateOf(b).done).open.length,
+    0,
+  )
 }
 
 /** The reply went out (simulated), or the noise was cleared: the messages leave the inbox. */

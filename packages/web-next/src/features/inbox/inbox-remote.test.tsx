@@ -25,6 +25,7 @@ vi.mock('@/lib/remote', async (original) => ({
 }))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }))
 if (!window.matchMedia) {
@@ -64,7 +65,7 @@ describe('the inbox on the core', () => {
     page()
     load(['cv-soggy-pizza'])
     expect(screen.getByRole('button', { name: /Rachel Tan/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Inbox/ }).textContent).toBe('Inbox1')
+    expect(screen.getByRole('link', { name: 'Inbox, 1 unread' })).toBeTruthy()
   })
 
   it('says the accounts are not set up yet, not "All caught up", and links to no connect', () => {

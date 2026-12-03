@@ -1,0 +1,267 @@
+{
+  "name": "seen",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "agents": {
+    "bot": "member"
+  },
+  "cases": [
+    {
+      "name": "Mark all as read keeps the person's own marks per brand; another person keeps their own",
+      "steps": [
+        {
+          "call": "inbox.seen",
+          "expect": {
+            "result": {
+              "brands": {}
+            }
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": ["m:cv-soggy-pizza", "r:AbC-123_x", "m:cv-soggy-pizza"]
+          },
+          "expect": {
+            "result": {
+              "brand": "casa",
+              "items": 2,
+              "added": 2,
+              "dropped": 0
+            }
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "osteria",
+            "items": ["m:os-1"]
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "expect": {
+            "result": {
+              "brands": {
+                "casa": ["m:cv-soggy-pizza", "r:AbC-123_x"],
+                "osteria": ["m:os-1"]
+              }
+            }
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "as": "owner",
+          "expect": {
+            "result": {
+              "brands": {}
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.inbox_seen where user_id = 'member' and seen_at = '2026-10-06T04:00:00Z'",
+          "expect": {
+            "rows": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a new mark replaces the brand's set: an item that left drops away, a kept one keeps its time, and an empty list clears the brand",
+      "steps": [
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": ["m:a", "m:b"]
+          }
+        },
+        {
+          "sql": "update brandbase.inbox_seen set seen_at = '2026-10-01T00:00:00Z' where item = 'm:b'"
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": ["m:b", "r:c"]
+          },
+          "expect": {
+            "result": {
+              "items": 2,
+              "added": 1,
+              "dropped": 1
+            }
+          }
+        },
+        {
+          "sql": "select item, seen_at::text as at from brandbase.inbox_seen where user_id = 'member' order by item",
+          "expect": {
+            "rows": [
+              {
+                "item": "m:b",
+                "at": "2026-10-01 00:00:00+00"
+              },
+              {
+                "item": "r:c",
+                "at": "2026-10-06 04:00:00+00"
+              }
+            ]
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": []
+          },
+          "expect": {
+            "result": {
+              "items": 0,
+              "dropped": 2
+            }
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "expect": {
+            "result": {
+              "brands": {}
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a person reads no one else's marks and none on a brand they do not reach",
+      "steps": [
+        {
+          "sql": "insert into brandbase.inbox_seen (user_id, brand_id, item) values ('both', 'temper', 'm:t1'), ('both', 'casa', 'm:c1'), ('owner', 'casa', 'm:c2')"
+        },
+        {
+          "call": "inbox.seen",
+          "as": "both",
+          "expect": {
+            "result": {
+              "brands": {
+                "casa": ["m:c1"],
+                "temper": ["m:t1"]
+              }
+            }
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "expect": {
+            "result": {
+              "brands": {}
+            }
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "temper",
+            "items": ["m:t1"]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.inbox_seen",
+          "expect": {
+            "rows": [
+              {
+                "n": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an agent may not mark the Inbox as read; a caller with no account or a deactivated one has no marks; an item must name a message or a review",
+      "steps": [
+        {
+          "call": "inbox.mark_seen",
+          "as": "bot",
+          "input": {
+            "brand": "casa",
+            "items": ["m:a"]
+          },
+          "expect": {
+            "status": 403,
+            "code": "PERSON_ONLY"
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "as": "stranger",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "as": "stranger",
+          "input": {
+            "brand": "casa",
+            "items": ["m:a"]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "inbox.seen",
+          "as": "gone",
+          "expect": {
+            "status": 403,
+            "code": "ACCOUNT_DEACTIVATED"
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "as": "gone",
+          "input": {
+            "brand": "casa",
+            "items": ["m:a"]
+          },
+          "expect": {
+            "status": 403,
+            "code": "ACCOUNT_DEACTIVATED"
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "casa",
+            "items": ["x:a"]
+          },
+          "expect": {
+            "status": 400
+          }
+        },
+        {
+          "call": "inbox.mark_seen",
+          "input": {
+            "brand": "nowhere",
+            "items": []
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    }
+  ]
+}

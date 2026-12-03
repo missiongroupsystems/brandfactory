@@ -17,25 +17,26 @@ import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 /**
  * The header pill: shows the current brand and opens a menu to switch to another. On the
  * calendar of a wide screen it also offers every brand at once, "All brands", and on Connections
- * (one Pinterest account for every brand) and Reviews (every brand's Google reviews) on any screen.
+ * (one Pinterest account for every brand) and Inbox (every brand's messages and Google reviews) on
+ * any screen.
  */
 export function BrandSwitcher() {
   const { brand, brands, setBrandId, companies, addBrand } = useBrand()
   const pathname = usePathname()
   const onCalendar = pathname === '/'
   const onConnections = pathname === '/brand/connections'
-  const onReviews = pathname === '/reviews'
-  // A phone's calendar shows one brand: the row is hidden there, not on Connections or Reviews.
-  const offerAll = (onCalendar || onConnections || onReviews) && brands.length > 1
+  const onInbox = pathname === '/inbox'
+  // A phone's calendar shows one brand: the row is hidden there, not on Connections or Inbox.
+  const offerAll = (onCalendar || onConnections || onInbox) && brands.length > 1
   // Each page keeps its own All brands: the calendar's does not carry over to Connections.
   const calendarAll = useCalendarPlace().all
   const connectionsAll = useConnectionsAll()
   const reviewsAll = useReviewsAll()
-  const all = (onConnections ? connectionsAll : onReviews ? reviewsAll : calendarAll) && offerAll
+  const all = (onConnections ? connectionsAll : onInbox ? reviewsAll : calendarAll) && offerAll
   const setAll = (on: boolean) =>
     onConnections
       ? setConnectionsAll(on)
-      : onReviews
+      : onInbox
         ? setReviewsAll(on)
         : setCalendarPlace({ all: on })
   // "All brands" takes the first place in the menu; the brands follow it.

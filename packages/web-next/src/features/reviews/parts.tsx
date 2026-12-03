@@ -552,9 +552,12 @@ export function Clear({ show, rating }: { show: Show; rating: Rating }) {
  * Under the body, so the page's entrance motion does not hold it inside the page.
  */
 export function FullScreen({
+  back: label = 'Reviews',
   onBack,
   children,
 }: {
+  /** What Back leads to. */
+  back?: string
   onBack: () => void
   children: React.ReactNode
 }) {
@@ -603,7 +606,7 @@ export function FullScreen({
         <span className="rotate-90">
           <ChevronIcon size={12} />
         </span>
-        Reviews
+        {label}
       </button>
       {children}
     </div>,

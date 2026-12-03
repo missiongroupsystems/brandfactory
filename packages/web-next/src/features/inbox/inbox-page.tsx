@@ -2,6 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
@@ -16,8 +17,14 @@ import { INBOX_BY_BRAND, type BrandInbox, type InboxEarlier, type InboxMessage }
 import { useBrandKit } from '@/features/brand/brand-store'
 import { useConnections } from '@/features/connections/connections-store'
 import { NotAvailable } from '@/features/connections/not-available'
+import { counts } from '@/features/reviews/model'
+import { setReviewsAll, useReviewsAll } from '@/features/reviews/reviews-all'
+import { Reviews } from '@/features/reviews/reviews-page'
+import { allReviews, useWork } from '@/features/reviews/reviews-store'
 import { useBrand } from '@/features/schedule/posts-store'
 import { demoOf, remote } from '@/lib/remote'
+
+import { Combined } from './combined'
 
 import {
   canHide,
@@ -28,7 +35,17 @@ import {
   sendReply,
   sendTo,
   useInbox,
+  useWaiting,
 } from './inbox-store'
+import {
+  inboxUrl,
+  lookOf,
+  rememberLook,
+  useLook,
+  viewOf,
+  type InboxView,
+  type Look,
+} from './inbox-view'
 import {
   ago,
   conversation,
@@ -42,9 +59,11 @@ import {
   type InboxFilter,
 } from './model'
 
-const EYEBROW = 'font-mono text-[10.5px] tracking-[0.08em] text-ink-4 uppercase'
+import { PageHead } from './page-head'
+import { markAllRead, useUnread } from './seen-store'
+
 /** How long a replied row takes to tick, slide and fold away before it leaves the store. */
-const LEAVE_MS = 620
+export const LEAVE_MS = 620
 /** How long a picked direction takes to write its reply. */
 const WRITE_MS = 750
 
@@ -54,29 +73,198 @@ const FILTERS: ReadonlyArray<{ value: InboxFilter; label: string }> = [
   { value: 'dms', label: 'DMs' },
 ]
 
-/**
- * The inbox: every comment, mention and DM on the brand's Instagram, TikTok and Facebook that
- * needs a reply, in one list, complaints first. Opening one shows it in context with three
- * directions a reply can take; picking one writes the reply in the brand's voice, and Send clears
- * the message with a tick and a fold, so the next one opens. One action on the screen: reply.
- * A complaint can still go to a named person, from the thread's menu. Noise is folded away at
- * the end. On a phone the list comes first and a message opens full screen.
- */
 /** A brand made on the core: no platform inbox is read yet, so there is nothing here. */
-const NO_MESSAGES: BrandInbox = { people: [], messages: [] }
+export const NO_MESSAGES: BrandInbox = { people: [], messages: [] }
 
-export function InboxPage() {
-  const { brand } = useBrand()
+/**
+ * The Inbox: every comment, mention and DM on the brand's Instagram, TikTok and Facebook that
+ * needs a reply, and every Google review, in one place with one count. Reviews were a page of
+ * their own until the owner asked for one Inbox; `/reviews` now leads to `?view=reviews`.
+ *
+ * Three looks are on trial behind `?look=` until the owner picks one: A, a quiet switch between
+ * the messages and the reviews, each in its own layout; B, one list of both, newest first, with
+ * a filter per source; C, one list of both, most urgent first, with a filter per kind.
+ *
+ * On All brands (in the switcher) the Inbox shows every brand's messages and reviews.
+ */
+export function InboxPage({
+  view: initial = 'messages',
+  look: named,
+}: { view?: InboxView; look?: Look } = {}) {
+  const { brand, brands } = useBrand()
+  const look = useLook(named)
+  React.useEffect(() => {
+    if (named) rememberLook(named)
+  }, [named])
+  const [view, setShown] = React.useState<InboxView>(initial)
+  // A link to this page from this page (the nav's Inbox) changes only the address: follow it.
+  const address = useSearchParams()?.toString() ?? ''
+  const [seen, setSeen] = React.useState(address)
+  if (address !== seen) {
+    setSeen(address)
+    setShown(viewOf(new URLSearchParams(address).get('view')))
+  }
+  const setView = (next: InboxView) => {
+    setShown(next)
+    const kept = lookOf(new URLSearchParams(window.location.search).get('look'))
+    window.history.replaceState(null, '', inboxUrl(next, kept))
+  }
+  const all = useReviewsAll() && brands.length > 1
+  // Leaving the Inbox clears All brands; the URL has changed once the timer runs.
+  React.useEffect(
+    () => () => {
+      window.setTimeout(() => {
+        if (window.location.pathname !== '/inbox') setReviewsAll(false)
+      })
+    },
+    [],
+  )
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
-      {/* A brand switch starts the page over: its own messages, nothing selected. */}
-      <Inbox key={brand.id} brand={brand} data={demoOf(INBOX_BY_BRAND, brand.id) ?? NO_MESSAGES} />
+      {look === 'a' ? (
+        <LookA view={view} setView={setView} all={all} brand={brand} brands={brands} />
+      ) : (
+        // A switch of brand or look starts the page over: its own items, nothing selected.
+        <Combined
+          key={`${look}-${all ? 'all' : brand.id}`}
+          order={look === 'b' ? 'newest' : 'urgent'}
+          filters={look === 'b' ? 'source' : 'kind'}
+          view={view}
+          setView={setView}
+          all={all}
+          brand={brand}
+          brands={brands}
+        />
+      )}
     </div>
   )
 }
 
-function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
+/**
+ * Look A: a quiet switch at the top, Messages and Reviews, each with what it has to reply to.
+ * Each view keeps its own layout. On All brands the messages are every brand's, in one list.
+ */
+function LookA({
+  view,
+  setView,
+  all,
+  brand,
+  brands,
+}: {
+  view: InboxView
+  setView: (v: InboxView) => void
+  all: boolean
+  brand: Brand
+  brands: Brand[]
+}) {
+  const scope = all ? brands.map((b) => b.id) : [brand.id]
+  const messages = useWaiting(scope)
+  const reviews = counts(allReviews(scope), useWork()).toReply
+  const bar = (
+    <div className="flex items-center gap-4">
+      <Segments view={view} setView={setView} messages={messages} reviews={reviews} />
+      <MarkRead scope={scope} />
+    </div>
+  )
+  const key = all ? 'all' : brand.id
+  if (view === 'reviews')
+    return <Reviews key={key} all={all} brand={brand} brands={brands} below={bar} />
+  if (all)
+    return (
+      <Combined
+        key={key}
+        only="messages"
+        order="urgent"
+        filters="kind"
+        view={view}
+        setView={setView}
+        all
+        brand={brand}
+        brands={brands}
+        below={bar}
+      />
+    )
+  // A brand switch starts the page over: its own messages, nothing selected.
+  return (
+    <Inbox
+      key={key}
+      brand={brand}
+      data={demoOf(INBOX_BY_BRAND, brand.id) ?? NO_MESSAGES}
+      below={bar}
+    />
+  )
+}
+
+/** Messages · Reviews: two quiet segments, each with its count of what waits for a reply. */
+function Segments({
+  view,
+  setView,
+  messages,
+  reviews,
+}: {
+  view: InboxView
+  setView: (v: InboxView) => void
+  messages: number
+  reviews: number
+}) {
+  const items: Array<{ value: InboxView; label: string; n: number }> = [
+    { value: 'messages', label: 'Messages', n: messages },
+    { value: 'reviews', label: 'Reviews', n: reviews },
+  ]
+  return (
+    <div role="tablist" aria-label="Inbox" className="flex rounded-full bg-surface p-[3px]">
+      {items.map((it) => {
+        const on = view === it.value
+        return (
+          <button
+            key={it.value}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => setView(it.value)}
+            className={`flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition-[background-color,color,box-shadow] ${on ? 'bg-page font-medium text-ink shadow-soft' : 'text-ink-3 hover:text-ink'}`}
+          >
+            {it.label}
+            {it.n > 0 && (
+              <span className="text-[11.5px] font-normal text-ink-4 tabular-nums">{it.n}</span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * Mark all as read: the red badge on Inbox clears for the brands on screen. Nothing is posted,
+ * hidden or cleared; a review stays in To reply until its reply posts. Shown only while
+ * something is unread.
+ */
+export function MarkRead({ scope, className = '' }: { scope: string[]; className?: string }) {
+  const unread = useUnread(scope)
+  const work = useWork()
+  if (unread === 0) return null
+  return (
+    <button
+      type="button"
+      onClick={() => markAllRead(scope, work)}
+      className={`ml-auto flex h-8 shrink-0 items-center rounded-full px-2 text-[13px] whitespace-nowrap text-ink-4 transition-colors hover:text-ink ${className}`}
+    >
+      Mark all as read
+    </button>
+  )
+}
+
+function Inbox({
+  brand,
+  data: demo,
+  below,
+}: {
+  brand: Brand
+  data: BrandInbox
+  below?: React.ReactNode
+}) {
   const phone = usePhone()
   const { done, sentTo: routed } = useInbox(brand.id)
   // On the core the people a complaint can go to are the server's, read under `useInbox`.
@@ -174,16 +362,8 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
   )
 
   return (
-    <main className="bb-swap mx-auto flex w-full max-w-[1120px] flex-col px-10 pb-24 max-md:px-4">
-      <div className="flex flex-col gap-3 pt-6 pb-8 max-md:pt-2 max-md:pb-6">
-        <span className={EYEBROW}>{brand.name}</span>
-        <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-          Inbox
-        </h1>
-        <p className="text-[15px] text-ink-3" aria-live="polite">
-          {waiting.length === 0 ? 'Nothing to reply to.' : `${waiting.length} to reply to`}
-        </p>
-      </div>
+    <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
+      <PageHead eyebrow={brand.name} below={below} />
 
       {caughtUp ? (
         <div className="flex flex-col">
@@ -214,19 +394,37 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
             )}
             {noise.length > 0 && (
               <div className="w-full max-w-[420px]">
-                <Noise brandId={brand.id} noise={noise} />
+                <Noise
+                  noise={noise}
+                  onClear={() =>
+                    clearNoise(
+                      brand.id,
+                      noise.map((m) => m.id),
+                    )
+                  }
+                />
               </div>
             )}
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-[360px_minmax(0,1fr)] gap-12 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-8 max-md:grid-cols-1">
+        <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-6 max-md:grid-cols-1">
           <div className="flex flex-col">
             {tabs}
             {/* Complaints first, marked by a dot: no headings to read. */}
             {complaints.map(row)}
             {rest.map(row)}
-            {noise.length > 0 && <Noise brandId={brand.id} noise={noise} />}
+            {noise.length > 0 && (
+              <Noise
+                noise={noise}
+                onClear={() =>
+                  clearNoise(
+                    brand.id,
+                    noise.map((m) => m.id),
+                  )
+                }
+              />
+            )}
           </div>
           {/* The open message: beside the list on a desktop, over it on a phone. */}
           {current &&
@@ -270,7 +468,13 @@ function Inbox({ brand, data: demo }: { brand: Brand; data: BrandInbox }) {
  * A phone's open message, over the whole screen and the tab bar. Under the body, as the sheet is:
  * the page's own entrance motion would otherwise hold it inside the page.
  */
-function FullScreen({ onBack, children }: { onBack: () => void; children: React.ReactNode }) {
+export function FullScreen({
+  onBack,
+  children,
+}: {
+  onBack: () => void
+  children: React.ReactNode
+}) {
   React.useEffect(() => {
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
@@ -324,7 +528,7 @@ export function Avatar({ m, size = 36 }: { m: InboxMessage; size?: number }) {
  * One message in the list. A replied one ticks, slides off and folds shut, so the list closes up
  * under the user's eye instead of jumping.
  */
-function Row({
+export function Row({
   m,
   current,
   leaving,
@@ -379,7 +583,7 @@ function Row({
 }
 
 /** A complaint is a small dot by the name; once it has gone to someone, a quiet tick. */
-function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
+export function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
   return sentTo ? (
     <span
       title={`Sent to ${sentTo.join(', ')}`}
@@ -401,7 +605,7 @@ function ComplaintMark({ sentTo }: { sentTo?: string[] }) {
  * What needs no reply (emoji, spam, a tagged friend), folded shut at the end of the list: their
  * faces, faded and stacked, and one word. Open it to check, and clear it from inside.
  */
-function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[] }) {
+export function Noise({ noise, onClear }: { noise: InboxMessage[]; onClear: () => void }) {
   const [open, setOpen] = React.useState(false)
   return (
     <div className="mt-6 border-t border-(--cal-line) pt-3">
@@ -440,12 +644,7 @@ function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[]
         </ul>
         <button
           type="button"
-          onClick={() =>
-            clearNoise(
-              brandId,
-              noise.map((m) => m.id),
-            )
-          }
+          onClick={onClear}
           className="mt-1 flex h-9 items-center px-3 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink"
         >
           Clear
@@ -455,7 +654,7 @@ function Noise({ brandId, noise }: { brandId: Brand['id']; noise: InboxMessage[]
   )
 }
 
-function CaughtUp({ filter }: { filter: InboxFilter }) {
+export function CaughtUp({ filter }: { filter: InboxFilter }) {
   const what = filter === 'dms' ? 'DMs' : filter === 'comments' ? 'comments' : 'messages'
   return (
     <div className="flex flex-col items-center gap-4 py-16 text-center">
@@ -483,17 +682,20 @@ function CaughtUp({ filter }: { filter: InboxFilter }) {
 
 // ── The open message ─────────────────────────────────────────────────────────────────────────
 
-function Thread({
+export function Thread({
   m,
   brand,
   data,
   sentTo: routedTo,
   onSend,
   onHide,
+  named = false,
 }: {
   m: InboxMessage
   brand: Brand
   data: BrandInbox
+  /** All brands: the head names the brand the message is for. */
+  named?: boolean
   sentTo?: string[]
   onSend: (text: string) => void
   /** Hides a comment on the platform, for one that came through Meta. */
@@ -546,7 +748,10 @@ function Thread({
         <Avatar m={m} size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-medium">{m.from.name}</span>
-          <span className="truncate text-[12.5px] text-ink-4">{whereFrom(m)}</span>
+          <span className="truncate text-[12.5px] text-ink-4">
+            {whereFrom(m)}
+            {named && ` · ${brand.name}`}
+          </span>
         </div>
         {/* The post it is about, as a thumbnail at the edge, the way Instagram shows it. */}
         {m.post && <PostPeek m={m} post={m.post} />}

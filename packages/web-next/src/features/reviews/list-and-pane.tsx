@@ -87,7 +87,8 @@ export function ListAndPane(p: ListProps) {
   )
 }
 
-function Pane(q: ReviewProps) {
+/** The open review: its head, its words and the reply box under them. */
+export function Pane(q: ReviewProps) {
   return (
     <article
       key={q.r.id}

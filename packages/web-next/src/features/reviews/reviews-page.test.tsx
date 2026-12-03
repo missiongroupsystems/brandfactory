@@ -6,11 +6,12 @@ import { calendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider } from '@/features/schedule/posts-store'
 
 import { setReviewsAll } from './reviews-all'
-import { ReviewsPage } from './reviews-page'
+import { InboxPage } from '@/features/inbox/inbox-page'
 import { resetReviews } from './reviews-store'
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/reviews',
+  usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams('view=reviews'),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
@@ -37,7 +38,7 @@ afterEach(() => {
 const page = () =>
   render(
     <BrandProvider>
-      <ReviewsPage />
+      <InboxPage view="reviews" look="a" />
     </BrandProvider>,
   )
 
@@ -58,11 +59,14 @@ function allBrands() {
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'All brands' }))
 }
 
-describe('the Reviews page', () => {
+/** Every brand's messages (22) and reviews (15) to reply to: the badge on All brands. */
+const ALL_UNREAD = 37
+
+describe('the Inbox’s reviews', () => {
   it('lists the brand’s reviews that need a reply, worst first, and opens the first beside them', () => {
     page()
-    expect(screen.getByRole('heading', { level: 1, name: 'Reviews' })).toBeInTheDocument()
-    expect(screen.getByText('5 to reply to')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Reviews/ })).toHaveTextContent('Reviews5')
     // Worst first: the two-star review that needs a reply, then the newest of the rest.
     const names = list()
       .getAllByText(/^(Wei Ling Ong|Daniel Koh|Hafiz Rahman|Priya Nair|James Whitfield)$/)
@@ -71,8 +75,8 @@ describe('the Reviews page', () => {
     expect(pane()).toHaveAccessibleName('Wei Ling Ong, Casa Vostra')
     // Another brand's review is not on Casa Vostra's page.
     expect(screen.queryByText('Benjamin Ng')).not.toBeInTheDocument()
-    // The nav counts the same.
-    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews5')
+    // The nav's one badge counts them with the brand's eight messages.
+    expect(screen.getByRole('link', { name: 'Inbox, 13 unread' })).toBeInTheDocument()
   })
 
   it('drafts a reply in the brand’s voice, regenerates it, and posts the edit', () => {
@@ -94,7 +98,7 @@ describe('the Reviews page', () => {
     fireEvent.click(r.getByRole('button', { name: 'Post reply' }))
     expect(r.getByText('Posted on Google')).toBeInTheDocument()
     expect(r.getByText('Wei Ling, sorry. Come back on us.')).toBeInTheDocument()
-    expect(screen.getByText('4 to reply to')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Reviews/ })).toHaveTextContent('Reviews4')
     // The posted reply takes the focus Post reply had.
     expect(document.activeElement).toBe(r.getByText('Posted on Google').closest('[tabindex]'))
   })
@@ -129,7 +133,7 @@ describe('the Reviews page', () => {
     page()
     allBrands()
     expect(screen.getByRole('button', { name: 'All brands. Switch brand' })).toBeInTheDocument()
-    expect(screen.getByText('15 to reply to')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Reviews/ })).toHaveTextContent('Reviews15')
     const strip = within(screen.getByRole('list', { name: 'Brands' }))
     for (const name of ['Casa Vostra', 'Temper', 'Carlitos'])
       expect(strip.getByText(name)).toBeInTheDocument()
@@ -138,7 +142,9 @@ describe('the Reviews page', () => {
     expect(within(pane()).getByText('Carlitos')).toBeInTheDocument()
     expect(list().getAllByRole('button')[0]).toHaveTextContent(/^Carlitos/)
     // The nav says what the page says; the calendar's and Connections' All brands stay off.
-    expect(screen.getByRole('link', { name: /Reviews/ })).toHaveTextContent('Reviews15')
+    expect(screen.getByRole('link', { name: /^Inbox, \d+ unread$/ })).toHaveAccessibleName(
+      `Inbox, ${ALL_UNREAD} unread`,
+    )
     expect(calendarPlace().all).toBe(false)
     expect(connectionsAll()).toBe(false)
   })
@@ -195,7 +201,7 @@ describe('the status tabs', () => {
     fireEvent.click(screen.getByRole('button', { name: /1–3/ }))
     // Casa Vostra's critical reviews to reply to: Wei Ling (2 stars) and James (3 stars).
     expect(screen.getByRole('button', { name: /^To reply/ })).toHaveTextContent('To reply2')
-    expect(screen.getByText('5 to reply to')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Reviews/ })).toHaveTextContent('Reviews5')
     fireEvent.click(screen.getByRole('button', { name: /Switch brand/ }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Temper' }))
     fireEvent.click(screen.getByRole('button', { name: /1–3/ }))

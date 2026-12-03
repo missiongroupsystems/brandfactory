@@ -27,6 +27,7 @@ vi.mock('@/lib/remote', async (original) => ({
 }))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn() }),
 }))
 if (!window.matchMedia) {

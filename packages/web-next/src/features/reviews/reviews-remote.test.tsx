@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
 
-import { ReviewsPage } from './reviews-page'
+import { InboxPage } from '@/features/inbox/inbox-page'
 import { reviewsOf } from './reviews-store'
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/reviews',
+  usePathname: () => '/inbox',
+  useSearchParams: () => new URLSearchParams('view=reviews'),
   useRouter: () => ({ push: vi.fn() }),
 }))
 
@@ -31,10 +32,11 @@ describe('Reviews on the core', () => {
     expect(reviewsOf('casa-vostra')).toEqual([])
     render(
       <BrandProvider>
-        <ReviewsPage />
+        <InboxPage view="reviews" look="a" />
       </BrandProvider>,
     )
-    expect(screen.getByText('No reviews yet.')).toBeInTheDocument()
+    // Nothing to reply to: the switch's Reviews carries no number.
+    expect(screen.getByRole('tab', { name: 'Reviews' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByText('Wei Ling Ong')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Post reply' })).not.toBeInTheDocument()
   })
