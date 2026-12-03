@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as React from 'react'
 
-import { useBrand } from '@/features/schedule/posts-store'
+import { setAllBrands } from '@/features/all-brands/all-brands'
+import { usePickBrand } from '@/features/all-brands/hooks'
 import { loadBrand } from '@/lib/remote'
 
-import { setConnectionsAll } from './connections-all'
 import { finishGoogle, googleFlow, openPickerNext } from './google'
 
 /** Google's own reason, in one short line. `access_denied` is the person's own No. */
@@ -32,7 +32,7 @@ export function GoogleReturn({
   declined: string | null
 }) {
   const router = useRouter()
-  const { setBrandId } = useBrand()
+  const setBrandId = usePickBrand()
   const [error, setError] = React.useState<string | null>(
     code && state && !declined
       ? null
@@ -53,7 +53,7 @@ export function GoogleReturn({
       .then(
         (done) => {
           if (done.brandIds) {
-            setConnectionsAll(true)
+            setAllBrands(true)
             openPickerNext('all')
           } else if (done.brandId) {
             setBrandId(done.brandId)
@@ -75,7 +75,7 @@ export function GoogleReturn({
           <p className="max-w-[420px] text-[14px] text-ink-2">{error}</p>
           <Link
             href="/brand/connections"
-            onClick={() => googleFlow() === 'all' && setConnectionsAll(true)}
+            onClick={() => setAllBrands(googleFlow() === 'all')}
             className="text-[13px] font-medium underline"
           >
             Back to Connections

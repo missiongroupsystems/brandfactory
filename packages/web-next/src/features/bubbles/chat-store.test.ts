@@ -6,7 +6,7 @@ import type * as Client from './client'
 import { loadBrand } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
-import { ask, keep, pick, resetChat, retry, send, stop, useChat } from './chat-store'
+import { ask, keep, pick, resetChat, retry, send, setBrand, stop, useChat } from './chat-store'
 
 vi.hoisted(() => {
   // A yes is recorded on the core, so the store needs one to send to.
@@ -57,6 +57,17 @@ const text = (t: string): BubblesEvent => ({ name: 'text', data: { text: t } })
 const DONE: BubblesEvent = { name: 'done', data: {} }
 
 describe('the chat store', () => {
+  it('says what is on screen: one brand, or every brand on All brands', async () => {
+    vi.mocked(sendTurn).mockImplementation(async ({ onEvent }) => onEvent(DONE))
+    setBrand('temper')
+    await act(() => ask('one'))
+    setBrand(null)
+    await act(() => ask('two'))
+    const on = vi.mocked(sendTurn).mock.calls.map((c) => c[0].on)
+    expect(on).toEqual(['brand temper', 'all brands'])
+    setBrand('casa-vostra')
+  })
+
   it('sends only the newest 50 history items, as Bubbles refuses more', async () => {
     const { result } = renderHook(() => useChat())
     vi.mocked(sendTurn).mockImplementation(async ({ onEvent }) => {

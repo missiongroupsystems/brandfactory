@@ -1,14 +1,18 @@
-import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { act, fireEvent, render as draw, renderHook, screen, within } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { referenceById } from '@/data/ideas'
 import { resetIdeas, showIdeas, useIdeasById } from '@/features/ideate/ideas-store'
+import { BrandProvider } from '@/features/schedule/posts-store'
 
 afterEach(() => resetIdeas())
 
 import { mergeInspiration, MoodboardPicksCard } from './moodboard-card'
 import { MoodboardTile } from './moodboard-tile'
+
+/** A card is drawn inside the brand it belongs to, as the chat draws it. */
+const render = (ui: React.ReactElement) => draw(ui, { wrapper: BrandProvider })
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/bubbles',

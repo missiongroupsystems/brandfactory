@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 
-import type { BrandId } from '@/data/brands'
+import { contentFor, type BrandId } from '@/data/brands'
 import { feedsOf, type Post, type Week } from '@/data/demo'
 import { channelsOf, postTime } from '@/features/schedule/calendar-items'
 import { archive } from '@/features/schedule/month'
@@ -95,6 +95,34 @@ export function demoItems(
   })
   const seen = new Set(month.map((i) => i.post.id))
   return [...month, ...earlier.filter((i) => !seen.has(i.post.id)), ...stories]
+}
+
+/**
+ * Several brands' posted items at once, for the Feed on All brands: a brand's list is undefined
+ * on the core until its state has come in.
+ */
+export function usePostedOf(
+  brandIds: string[],
+  today: string,
+): Record<string, PostedItem[] | undefined> {
+  const { weeksOf, byId } = useBrand()
+  const core = React.useSyncExternalStore(
+    subscribe,
+    () => byBrand,
+    () => byBrand,
+  )
+  const key = brandIds.join()
+  return React.useMemo(
+    () =>
+      Object.fromEntries(
+        (key ? key.split(',') : []).map((id) => {
+          if (remote) return [id, core[id]]
+          const { captions, library } = contentFor(id as BrandId)
+          return [id, demoItems(id as BrandId, weeksOf(id), byId, captions, library, today)]
+        }),
+      ),
+    [key, core, weeksOf, byId, today],
+  )
 }
 
 /** The current brand's posted items; undefined on the core until its state has come in. */

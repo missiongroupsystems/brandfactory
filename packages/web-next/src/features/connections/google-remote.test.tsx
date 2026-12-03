@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
-import { connectionsAll, setConnectionsAll } from './connections-all'
+import { allBrands, setAllBrands } from '@/features/all-brands/all-brands'
 import { ConnectionsPage } from './connections-page'
 import { resetGoogle, takePickerNext } from './google'
 import { GoogleReturn } from './google-return'
@@ -59,7 +59,7 @@ afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
   act(() => resetGoogle())
-  setConnectionsAll(false)
+  setAllBrands(false)
 })
 
 const page = () =>
@@ -177,7 +177,7 @@ describe('Google Business Profile on Connections', () => {
     answers['POST https://core.test/google/connect-all'] = {
       body: { url: 'https://accounts.google.com/o/oauth2/v2/auth?all', skipped: [] },
     }
-    setConnectionsAll(true)
+    setAllBrands(true)
     page()
     const card = screen.getByRole('region', { name: 'Google Business Profile' })
     fireEvent.click(
@@ -209,7 +209,7 @@ describe('Google Business Profile on Connections', () => {
       body: { code: 'c1', state: 's1' },
     })
     expect(takePickerNext()).toBe('brand')
-    expect(connectionsAll()).toBe(false)
+    expect(allBrands()).toBe(false)
   })
 
   it('the return page from All brands opens All brands', async () => {
@@ -223,7 +223,7 @@ describe('Google Business Profile on Connections', () => {
     )
     await waitFor(() => expect(replace).toHaveBeenCalled())
     expect(takePickerNext()).toBe('all')
-    expect(connectionsAll()).toBe(true)
+    expect(allBrands()).toBe(true)
   })
 
   it('the return page says a declined sign-in in words, and sends nothing', () => {

@@ -31,9 +31,11 @@ import {
   type Moment,
   type Reference,
 } from '@/data/ideas'
+import { useClaimBrand, useShowAll } from '@/features/all-brands/hooks'
+import { BrandFilter, BrandTag } from '@/features/all-brands/parts'
 import { BrandLogo } from '@/features/brand/brand-logo'
 import { dayOf } from '@/features/schedule/move-post'
-import { useBrand } from '@/features/schedule/posts-store'
+import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 import { planShoot } from '@/features/shoot/shoots-store'
 import {
   MOOD_SOURCES_ON_CORE,
@@ -53,12 +55,15 @@ import {
   pinsLoading,
   removeBoard,
   saveBoards,
+  ideasIn,
   pasteLink,
   skipSuggestion,
   suggest,
+  useAllIdeas,
   useIdeas,
   type MoodSource,
 } from './ideas-store'
+import { AllBoard, AllIdeas } from './all-ideas'
 import { IDEAS_HREF } from './idea-page'
 import { FanArt } from './fan-art'
 import {
@@ -85,8 +90,17 @@ type View = 'ideas' | 'board'
  * stands. Each idea has its own page (`/ideate/<id>`); `?view=ideas` brings Back to the overview.
  */
 export function IdeatePage({ view: initial }: { view?: View }) {
-  const { brand } = useBrand()
-  const slots = useSlots()
+  const { brand, setBrandId } = useBrand()
+  // On All brands: every brand's ideas and moodboard at once, or one brand's from the row of
+  // brands, which also makes it the brand on screen for the pages its items open.
+  const all = useShowAll()
+  const [only, setOnlyNow] = React.useState<string | null>(ideasOnly)
+  const setOnly = (id: string | null) => {
+    ideasOnly = id
+    setOnlyNow(id)
+    if (id) setBrandId(id as BrandId)
+  }
+  const one = all ? only : brand.id
   // The moodboard first: ideas start from what the team saved.
   const [picked, setView] = React.useState<View | null>(null)
   const view = picked ?? initial ?? 'board'
@@ -101,8 +115,15 @@ export function IdeatePage({ view: initial }: { view?: View }) {
   const router = useRouter()
 
   /** A new idea from the moodboard opens on its own page, where its brief gets written. */
-  function planned(id: string) {
+  function planned(id: string, of: string = one ?? brand.id) {
+    if (of !== brand.id) setBrandId(of as BrandId)
     router.push(ideaHref(id))
+  }
+
+  /** "New idea" on All brands, once the brand is picked: that brand's moodboard. */
+  function startFor(id: string) {
+    setOnly(id)
+    choose('board')
   }
 
   /** The view goes in the URL too, so the browser's Back from an idea lands on the same view. */
@@ -122,6 +143,7 @@ export function IdeatePage({ view: initial }: { view?: View }) {
         <h1 className="font-display tracking-[-0.035em] text-[56px] leading-none max-md:text-[34px]">
           Ideas
         </h1>
+        {all && <BrandFilter value={only} onChange={setOnly} />}
         <div className="w-[240px] max-md:w-full">
           <Segmented
             label="View"
@@ -137,13 +159,24 @@ export function IdeatePage({ view: initial }: { view?: View }) {
       </div>
 
       <main
-        key={`${brand.id}-${view}`}
+        key={`${one ?? 'all'}-${view}`}
         className="bb-swap mx-auto w-full max-w-[1440px] px-10 pb-16 max-md:px-4"
       >
-        {view === 'ideas' ? (
-          <Ideas slots={slots} onToast={setToast} onNew={() => choose('board')} />
+        {one === null ? (
+          view === 'ideas' ? (
+            <AllIdeas onToast={setToast} onNew={startFor} />
+          ) : (
+            <AllBoard onPlanned={planned} />
+          )
         ) : (
-          <Board onPlanned={planned} />
+          // Every read and write below is this brand's, whatever brand the header names.
+          <BrandScope brandId={one}>
+            {view === 'ideas' ? (
+              <OwnIdeas onToast={setToast} onNew={() => choose('board')} />
+            ) : (
+              <Board onPlanned={(id) => planned(id, one)} />
+            )}
+          </BrandScope>
         )}
       </main>
 
@@ -169,7 +202,45 @@ export function IdeatePage({ view: initial }: { view?: View }) {
 }
 
 /** An idea's own page. */
-const ideaHref = (id: string) => `/ideate/${id}`
+export const ideaHref = (id: string) => `/ideate/${id}`
+
+/** The brand the ideas page narrows All brands to, kept while the person opens an idea and comes back. */
+let ideasOnly: string | null = null
+
+/** One brand's ideas, with its slots: the brand of the `BrandScope` around it. */
+function OwnIdeas({ onToast, onNew }: { onToast: (t: string) => void; onNew: () => void }) {
+  const slots = useSlots()
+  return <Ideas slots={slots} onToast={onToast} onNew={onNew} />
+}
+
+/**
+ * "Plan it": the idea takes the calendar's next free day of its own brand; a story has no tile,
+ * so its page opens, as does an idea with no free day.
+ */
+export function usePlanIdea(onToast: (t: string) => void): (card: IdeaCard) => void {
+  const { addIdeaToCalendar } = useBrand()
+  const claim = useClaimBrand()
+  const router = useRouter()
+  return (card) => {
+    const open = () => {
+      claim()
+      router.push(ideaHref(card.id))
+    }
+    if (card.format === 'story') return open()
+    const why =
+      card.source.kind === 'insight'
+        ? card.source.line
+        : card.source.kind === 'moment'
+          ? card.source.title
+          : 'Team idea'
+    const where = addIdeaToCalendar(
+      { ideaId: card.id, format: card.format, hook: card.hook, why },
+      card.date,
+    )
+    if (!where) return open()
+    onToast(`On the calendar · ${where}`)
+  }
+}
 
 // ── Current ideas ────────────────────────────────────────────────────────────────────────────
 
@@ -195,6 +266,8 @@ function Ideas({
   const { brand, weeks, byId, addIdeaToCalendar } = useBrand()
   const { ideas, suggesting, target } = useIdeas(brand.id)
   const router = useRouter()
+  const claim = useClaimBrand()
+  const plan = usePlanIdea(onToast)
   // Picking ideas to shoot together: null while the cards open their pages.
   const [picking, setPicking] = React.useState<string[] | null>(null)
   const togglePick = (id: string) =>
@@ -202,7 +275,9 @@ function Ideas({
   /** The picked ideas become one shoot, whose call sheet opens to set the day and the crew. */
   function shootPicked() {
     if (!picking?.length) return
-    router.push(`/shoot/${planShoot(brand.id, weeks, picking)}`)
+    const id = planShoot(brand.id, weeks, picking)
+    claim()
+    router.push(`/shoot/${id}`)
   }
 
   // A moment already used is one of the ideas now, so it leaves the list. Its idea is found by
@@ -215,23 +290,6 @@ function Ideas({
   // The month's target is feed posts; stories ride alongside and do not fill a slot.
   const own = ideas.filter((i) => i.status !== 'suggested' && i.format !== 'story').length
   const open = Math.max(target - own, 0)
-
-  /** The idea takes the calendar's next free day; a story has no tile, so its page opens. */
-  function plan(card: IdeaCard) {
-    if (card.format === 'story') return router.push(ideaHref(card.id))
-    const why =
-      card.source.kind === 'insight'
-        ? card.source.line
-        : card.source.kind === 'moment'
-          ? card.source.title
-          : 'Team idea'
-    const where = addIdeaToCalendar(
-      { ideaId: card.id, format: card.format, hook: card.hook, why },
-      card.date,
-    )
-    if (!where) return router.push(ideaHref(card.id))
-    onToast(`On the calendar · ${where}`)
-  }
 
   function takeMoment(m: Moment) {
     const date = landingDay(weeks, m.date)
@@ -341,19 +399,24 @@ function Ideas({
 }
 
 /** One idea in the overview: its collage, its hook and where it stands. The card opens its page. */
-function IdeaView({
+export function IdeaView({
   slot,
   onPlan,
   picked,
   onPick,
+  showBrand = false,
 }: {
   slot: Slot
   onPlan: () => void
   /** Whether it is picked for a shoot; null when nothing is being picked. */
   picked: boolean | null
   onPick: () => void
+  /** On All brands: the brand's logo and name over the hook. */
+  showBrand?: boolean
 }) {
   const { brand } = useBrand()
+  // The card's brand opens with it (`useClaimBrand`).
+  const claim = useClaimBrand()
   const { card, status, label, placed } = slot
   const suggested = status === 'suggested'
   const href = ideaHref(card.id)
@@ -385,11 +448,13 @@ function IdeaView({
       )}
       <Link
         href={href}
+        onClick={claim}
         aria-label={`Open the idea: ${card.hook}`}
         className="group/card flex w-full flex-col gap-3 text-left"
       >
         <Collage photos={photos} format={card.format} suggested={suggested} />
         <span className="flex flex-col gap-1.5 px-0.5">
+          {showBrand && <BrandTag brandId={brand.id} />}
           <span className={HOOK}>{card.hook}</span>
           {source && (
             <span
@@ -420,7 +485,7 @@ function IdeaView({
       {/* The card opens the idea; under it, only what the card itself cannot do. */}
       {suggested ? (
         <span className="flex items-center gap-4 px-0.5">
-          <Link href={href} className={`${ACT} text-ink hover:opacity-70`}>
+          <Link href={href} onClick={claim} className={`${ACT} text-ink hover:opacity-70`}>
             Review
           </Link>
           <button
@@ -781,52 +846,10 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
 
   if (!sources.pinterest && !sources.dm && !sources.tt) return <ConnectSources />
 
-  // The brand's boards on Pinterest, everything sent by DM or pasted as a link, then the brand's
-  // TikTok saves. Pins come only from the boards.
-  const folders: Array<{
-    id: string
-    label: string
-    source: MoodSource
-    pins: Reference[]
-    url?: string
-  }> = [
-    ...(sources.pinterest
-      ? boards.map((b) => ({
-          id: b.id,
-          label: b.name,
-          source: 'pinterest' as const,
-          pins: b.pins,
-          url: b.url,
-        }))
-      : []),
-    ...(sources.dm
-      ? [
-          {
-            id: 'dm',
-            label: 'Shared',
-            source: 'dm' as const,
-            pins: [...pasted, ...references.filter((r) => r.platform === 'ig')].filter(
-              (r) => r.platform !== 'pinterest',
-            ),
-          },
-        ]
-      : []),
-    ...(sources.tt
-      ? [
-          {
-            id: 'tt',
-            label: 'TikTok saves',
-            source: 'tt' as const,
-            pins: references.filter((r) => r.platform === 'tt'),
-          },
-        ]
-      : []),
-  ]
-  // One board: the folders dealt in turn, so every source shows near the top.
-  const longest = Math.max(0, ...folders.map((f) => f.pins.length))
-  const all = Array.from({ length: longest }, (_, i) => folders.flatMap((f) => f.pins[i] ?? []))
-    .flat()
-    .filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i)
+  const folders = foldersOf(boards, references, pasted, sources)
+  const all = dealt(folders.map((f) => f.pins)).filter(
+    (p, i, a) => a.findIndex((q) => q.id === p.id) === i,
+  )
   const current = folders.find((f) => f.id === filter)
   const shown = current ? current.pins : all
   const missing = (Object.keys(SOURCE_NAME) as MoodSource[]).filter((k) => !sources[k])
@@ -993,6 +1016,57 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
       )}
     </div>
   )
+}
+
+/**
+ * A brand's moodboard as folders: its boards on Pinterest, everything sent by DM or pasted as a
+ * link, then its TikTok saves. Pins come only from the boards.
+ */
+export function foldersOf(
+  boards: ReturnType<typeof boardsOf>,
+  references: Reference[],
+  pasted: Reference[],
+  sources: Record<MoodSource, boolean>,
+): Array<{ id: string; label: string; source: MoodSource; pins: Reference[]; url?: string }> {
+  return [
+    ...(sources.pinterest
+      ? boards.map((b) => ({
+          id: b.id,
+          label: b.name,
+          source: 'pinterest' as const,
+          pins: b.pins,
+          url: b.url,
+        }))
+      : []),
+    ...(sources.dm
+      ? [
+          {
+            id: 'dm',
+            label: 'Shared',
+            source: 'dm' as const,
+            pins: [...pasted, ...references.filter((r) => r.platform === 'ig')].filter(
+              (r) => r.platform !== 'pinterest',
+            ),
+          },
+        ]
+      : []),
+    ...(sources.tt
+      ? [
+          {
+            id: 'tt',
+            label: 'TikTok saves',
+            source: 'tt' as const,
+            pins: references.filter((r) => r.platform === 'tt'),
+          },
+        ]
+      : []),
+  ]
+}
+
+/** Lists dealt in turn, one from each, so every list shows near the top. */
+export function dealt<T>(lists: T[][]): T[] {
+  const longest = Math.max(0, ...lists.map((l) => l.length))
+  return Array.from({ length: longest }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat()
 }
 
 const noSubscribe = () => () => undefined
@@ -1574,17 +1648,26 @@ function toColumns(pins: Reference[], count: number) {
 const onInstagram = (link: string) => /^https:\/\/(www\.)?instagram\.com\//.test(link)
 
 /** Pins at their own shape in columns, the way Pinterest lays out a board. A tap picks one. */
-function Masonry({
+export function Masonry({
   pins,
   selected,
   onToggle,
+  brandOf,
+  blocked,
 }: {
   pins: Reference[]
   selected: string[]
   onToggle: (id: string) => void
+  /**
+   * On All brands, a pin's brand and its own id (`pins` carry `brand:id` there, so the same pin
+   * on two brands is two pins): its logo shows under it.
+   */
+  brandOf?: (pinId: string) => { brandId: string; id: string } | undefined
+  /** Pins that cannot join the selection now (another brand's, on All brands): faded. */
+  blocked?: (pinId: string) => boolean
 }) {
-  const { brand, weeks, byId } = useBrand()
-  const { ideas } = useIdeas(brand.id)
+  const { brand, weeksOf, byId } = useBrand()
+  const everyone = useAllIdeas()
   const box = React.useRef<HTMLDivElement>(null)
   const [count, setCount] = React.useState(5)
 
@@ -1602,7 +1685,13 @@ function Masonry({
 
   /** "In plan · 23 Oct" for a post an idea already grew from, or "In plan" while it has no day. */
   function usedOn(ref: Reference): string | null {
-    const card = ideas.find((i) => i.inspiration.includes(ref.id) && i.status !== 'suggested')
+    const own = brandOf?.(ref.id)
+    const b = (own?.brandId ?? brand.id) as BrandId
+    const id = own?.id ?? ref.id
+    const weeks = weeksOf(b)
+    const card = ideasIn(everyone, b).ideas.find(
+      (i) => i.inspiration.includes(id) && i.status !== 'suggested',
+    )
     if (!card) return null
     const n = card.postId
       ? dayOf(weeks, card.postId)
@@ -1619,10 +1708,12 @@ function Masonry({
             const order = selected.indexOf(ref.id)
             const on = order >= 0
             const used = usedOn(ref)
+            const own = brandOf?.(ref.id)
+            const off = !on && (blocked?.(ref.id) ?? false)
             return (
               <div
                 key={ref.id}
-                className="bb-deal bb-pin flex flex-col gap-2"
+                className={`bb-deal bb-pin flex flex-col gap-2 transition-opacity duration-200 ${off ? 'opacity-35' : ''}`}
                 style={
                   {
                     animationDelay: `${Math.min(i, 12) * 45}ms`,
@@ -1694,6 +1785,7 @@ function Masonry({
                       type="button"
                       role="checkbox"
                       aria-checked={on}
+                      aria-disabled={off || undefined}
                       onClick={() => onToggle(ref.id)}
                       aria-label={`Pick ${ref.borrow}${on ? ` (picked ${order + 1})` : ''}`}
                       className="absolute top-0 left-0 size-12"
@@ -1712,6 +1804,7 @@ function Masonry({
                     type="button"
                     role="checkbox"
                     aria-checked={on}
+                    aria-disabled={off || undefined}
                     onClick={() => onToggle(ref.id)}
                     aria-label={`${ref.account}: ${ref.borrow}${on ? ` (picked ${order + 1})` : ''}`}
                     className={`group/pin relative block w-full overflow-hidden rounded-[16px] bg-tile text-left transition-shadow duration-200 ${on ? 'shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]' : ''}`}
@@ -1778,6 +1871,7 @@ function Masonry({
                       </span>
                     </span>
                     {used && <span className="shrink-0 text-[11.5px] text-ink-4">{used}</span>}
+                    {own && <BrandTag brandId={own.brandId} named={false} />}
                   </span>
                 </span>
               </div>

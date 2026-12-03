@@ -8,7 +8,7 @@ import { setCalendarPlace } from '@/features/schedule/calendar-view'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
 
 import { CONNECT_DELAY, CONNECTED_HOLD, LEAVE } from './connect-sheet'
-import { setConnectionsAll } from './connections-all'
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { ConnectionsPage } from './connections-page'
 import { connect, resetConnections } from './connections-store'
 import {
@@ -70,14 +70,14 @@ describe('Connections on All brands, in the demo', () => {
   beforeEach(() => {
     resetConnections()
     resetIdeas()
-    setConnectionsAll(true)
+    setAllBrands(true)
     vi.useFakeTimers()
   })
   afterEach(() => {
     // Unmount under fake timers: the page's leave timer must not run in the next test.
     cleanup()
     vi.runOnlyPendingTimers()
-    setConnectionsAll(false)
+    setAllBrands(false)
     vi.useRealTimers()
   })
 

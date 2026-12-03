@@ -4,8 +4,12 @@ import Image from 'next/image'
 import Link from 'next/link'
 import * as React from 'react'
 
+import { BrandMark } from '@/components/brand-mark'
 import { isVideo, Media } from '@/components/media'
+import { usePickBrand, useShowAll } from '@/features/all-brands/hooks'
+import { pageKind } from '@/features/all-brands/pages'
 import { useReducedMotion } from '@/features/publish/preview-media'
+import { useBrand } from '@/features/schedule/posts-store'
 
 /**
  * What every card shares: the frame with its verb, the row the cards sit in, a thumbnail that
@@ -59,19 +63,30 @@ export function Card({
   children: React.ReactNode
 }) {
   const frame = `flex w-full flex-col gap-2.5 rounded-[16px] border border-line bg-page p-3 text-left ${href && !removed ? 'bb-press transition-colors hover:bg-surface-2' : ''}`
+  // The card's own brand (`BrandScope`): on All brands its logo leads the verb.
+  const { brand, setBrandId } = useBrand()
+  const all = useShowAll()
+  const pickBrand = usePickBrand()
   const body = (
     <>
-      <span className={EYEBROW}>{verb}</span>
+      <span className="flex items-center gap-1.5">
+        {all && <BrandMark brandId={brand.id} size={14} label={brand.name} />}
+        <span className={EYEBROW}>{verb}</span>
+      </span>
       {children}
     </>
   )
+  // A post, an idea or a shoot opens on its own brand, and All brands waits for Back; a brand's
+  // page (its kit, its inbox, its connections) is that brand's, so the card picks it.
+  const open = () =>
+    href && pageKind(href.split('?')[0]!) === 'item' ? setBrandId(brand.id) : pickBrand(brand.id)
   return (
     <li
       className={`bb-rise flex shrink-0 snap-start ${wide ? 'w-full' : 'w-[calc(50%-6px)] max-md:w-[calc(100vw-64px)]'} ${removed ? 'opacity-50' : ''}`}
       style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}
     >
       {href && !removed ? (
-        <Link href={href} aria-label={label} className={frame}>
+        <Link href={href} aria-label={label} onClick={open} className={frame}>
           {body}
         </Link>
       ) : (

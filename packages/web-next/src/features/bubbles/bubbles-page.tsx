@@ -7,6 +7,7 @@ import { PhotosIcon } from '@/components/icons'
 import { Media } from '@/components/media'
 import type { BrandId } from '@/data/brands'
 import { referenceById } from '@/data/ideas'
+import { useAllBrands } from '@/features/all-brands/all-brands'
 import { useIdeas } from '@/features/ideate/ideas-store'
 import { useBrand } from '@/features/schedule/posts-store'
 
@@ -67,8 +68,12 @@ function NotConnected() {
 
 function Chat() {
   const { turns } = useChat()
-  const brandId = useBrand().brand.id
-  React.useEffect(() => setBrand(brandId), [brandId])
+  const { brand, brands } = useBrand()
+  const all = useAllBrands() && brands.length > 1
+  // On All brands a question is about every brand; the moodboard tray shows one brand at a time.
+  const [trayBrand, setTrayBrand] = React.useState<BrandId>(brand.id)
+  const brandId = all ? trayBrand : brand.id
+  React.useEffect(() => setBrand(all ? null : brand.id), [all, brand.id])
   const live = turns.some(running)
   const last = turns[turns.length - 1]
 
@@ -89,8 +94,9 @@ function Chat() {
             Hi, I&rsquo;m Bubbles.
           </h1>
           <Composer
-            key={brandId}
+            key={all ? 'all' : brandId}
             brandId={brandId}
+            onBrand={all ? setTrayBrand : undefined}
             live={false}
             onSend={(q, attached) => void ask(q, attached)}
             onStop={stop}
@@ -136,8 +142,9 @@ function Chat() {
       <div className="sticky bottom-0 mt-auto bg-page pt-4 pb-6 max-md:bottom-[calc(64px+env(safe-area-inset-bottom))] max-md:pb-3">
         <div className={COLUMN}>
           <Composer
-            key={brandId}
+            key={all ? 'all' : brandId}
             brandId={brandId}
+            onBrand={all ? setTrayBrand : undefined}
             live={live}
             onSend={(q, attached) => void ask(q, attached)}
             onStop={stop}
@@ -337,11 +344,14 @@ const LOOK = 'Look at these moodboard posts.'
  */
 function Composer({
   brandId,
+  onBrand,
   live,
   onSend,
   onStop,
 }: {
   brandId: BrandId
+  /** On All brands: the tray's brand row picks whose moodboard it shows. */
+  onBrand?: (id: BrandId) => void
   live: boolean
   onSend: (question: string, attached: Attached[]) => void
   onStop: () => void
@@ -390,7 +400,21 @@ function Composer({
   }
   return (
     <div ref={root} className="relative w-full">
-      {open && <MoodboardTray brandId={brandId} ticked={ids} onChange={setIds} />}
+      {open && (
+        <MoodboardTray
+          brandId={brandId}
+          ticked={ids}
+          onChange={setIds}
+          // Another brand's moodboard: the ticks were the last brand's, so they go.
+          onBrand={
+            onBrand &&
+            ((id) => {
+              setIds([])
+              onBrand(id)
+            })
+          }
+        />
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -424,8 +448,10 @@ function Composer({
             ))}
           </ul>
         )}
-        <div className={`flex items-end gap-1.5 py-2 pr-2 ${posts.length ? 'pl-2' : 'pl-4'}`}>
-          {posts.length > 0 && (
+        <div
+          className={`flex items-end gap-1.5 py-2 pr-2 ${posts.length || onBrand ? 'pl-2' : 'pl-4'}`}
+        >
+          {(posts.length > 0 || onBrand) && (
             <button
               ref={opener}
               type="button"

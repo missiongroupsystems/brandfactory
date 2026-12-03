@@ -10,6 +10,9 @@ import { PlatformLogo } from '@/components/platform-logos'
 import { ProfilePicture } from '@/components/profile-picture'
 import type { RosterAccount, RosterPerson, RosterStatus } from '@/data/roster'
 import { useSavedIg } from '@/features/publish/collaborators-store'
+import { setAllBrands } from '@/features/all-brands/all-brands'
+import { useShowAll } from '@/features/all-brands/hooks'
+import { BrandPicker } from '@/features/all-brands/parts'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
@@ -63,8 +66,9 @@ import {
 /**
  * Creators: the company's influencer roster, every brand's people in one list. At a glance each
  * person's picture, name, main handle and platforms, their reach (the followers of their largest
- * account) and the brands they work with; a search and quiet filters (brand, niche, followers,
- * status) and a sort (name, followers, engagement rate); a person opens in a side panel with
+ * account) and the brands they work with; a search and quiet filters (niche, followers, status)
+ * and a sort (name, followers, engagement rate). The brand is the header's switcher: one brand's
+ * creators, or every brand's on All brands; a person opens in a side panel with
  * their tags and categories, their accounts and stats, their engagements and invitations by year,
  * the sheet's fields, their contact details and the team's notes. An import brings the team's
  * KOL sheet in (import-sheet.tsx).
@@ -76,7 +80,7 @@ import {
  * An account marked "Not a creator", or one of the company's own, is left out; the status filter's
  * last choice lists them, to take the mark away.
  *
- * From 1280 px the search, the five menus and "Import sheet" sit in one row; below that the search
+ * From 1280 px the search, the four menus and "Import sheet" sit in one row; below that the search
  * has its own line, the menus a row that scrolls sideways when narrow, and the import is by the title.
  */
 
@@ -103,8 +107,10 @@ export function RosterPage() {
   const people = useRoster()
   const loaded = useRosterLoaded()
   const { brands, brand: current } = useBrand()
+  // The brand is the switcher's: one brand's creators, or every brand's on All brands.
+  const all = useShowAll()
+  const brand = all ? 'all' : current.id
   const [query, setQuery] = React.useState('')
-  const [brand, setBrand] = React.useState<string>('all')
   const [niche, setNiche] = React.useState('all')
   const [size, setSize] = React.useState<SizeFilter>('all')
   // Active creators first: the team looks for who to work with now.
@@ -159,9 +165,11 @@ export function RosterPage() {
     : handle
       ? { kind: 'handle', h: handle }
       : null
-  const filtered =
-    query.trim() !== '' || brand !== 'all' || status !== 'all' || niche !== 'all' || size !== 'all'
-  const count = people.filter((p) => !p.hidden).length + handles.filter((h) => !h.hidden).length
+  const filtered = query.trim() !== '' || status !== 'all' || niche !== 'all' || size !== 'all'
+  const ofBrand = (ids: string[]) => brand === 'all' || ids.includes(brand)
+  const count =
+    people.filter((p) => !p.hidden && ofBrand(p.brands)).length +
+    handles.filter((h) => !h.hidden && ofBrand(h.brands)).length
 
   /** Marks the entry's accounts "Not a creator" (or takes the mark away), with an Undo. */
   const mark = (e: Entry, on: boolean) => {
@@ -178,10 +186,6 @@ export function RosterPage() {
 
   const { categories, tags } = nichesOf(people.filter((p) => !p.hidden))
   const options = {
-    brand: [
-      { value: 'all', label: 'All brands' },
-      ...brands.map((b) => ({ value: b.id, label: b.name })),
-    ],
     niche: [
       { value: 'all', label: 'Any niche' },
       ...categories.map((c) => ({ value: `cat:${c}`, label: CATEGORY_NAME[c] })),
@@ -202,7 +206,27 @@ export function RosterPage() {
       { value: 'engagement', label: 'By engagement' },
     ],
   }
-  const company = remote ? orgOf(current.id) : 'demo'
+  // The sheet goes to one company: on All brands with brands of several companies, the person
+  // picks a brand first, and the sheet goes to its company.
+  const companies = [...new Set(brands.map((b) => orgOf(b.id)).filter(Boolean))]
+  const [importFor, setImportFor] = React.useState<string | null>(null)
+  const [askingImport, setAskingImport] = React.useState(false)
+  const company = !remote
+    ? 'demo'
+    : importFor
+      ? orgOf(importFor)
+      : all
+        ? companies.length === 1
+          ? companies[0]!
+          : ''
+        : orgOf(current.id)
+  const canImport = !remote || (all ? companies.length > 0 : Boolean(orgOf(current.id)))
+  const startImport = () => {
+    // A panel opened after the import reads the person again.
+    if (open) closePerson()
+    if (remote && all && companies.length > 1) setAskingImport(true)
+    else setImporting(true)
+  }
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -217,15 +241,11 @@ export function RosterPage() {
               </span>
             </h1>
             {/* Below 1280 px the import sits by the title; above, at the end of the row. */}
-            {company && (
+            {canImport && (
               <span className="xl:hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    // A panel opened after the import reads the person again.
-                    if (open) closePerson()
-                    setImporting(true)
-                  }}
+                  onClick={startImport}
                   className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
                 >
                   Import sheet
@@ -259,7 +279,6 @@ export function RosterPage() {
             </label>
             {/* A row too narrow for the menus scrolls sideways; on a phone, past the screen's edge. */}
             <div className="flex shrink-0 items-center gap-2 max-xl:overflow-x-auto max-xl:[scrollbar-width:none] max-xl:[&::-webkit-scrollbar]:hidden max-md:-mx-4 max-md:px-4">
-              <Select label="Brand" value={brand} onChange={setBrand} options={options.brand} />
               <Select label="Niche" value={niche} onChange={setNiche} options={options.niche} />
               <Select
                 label="Followers"
@@ -280,15 +299,11 @@ export function RosterPage() {
                 options={options.sort}
               />
             </div>
-            {company && (
+            {canImport && (
               <span className="flex shrink-0 max-xl:hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    // A panel opened after the import reads the person again.
-                    if (open) closePerson()
-                    setImporting(true)
-                  }}
+                  onClick={startImport}
                   className="h-9 shrink-0 rounded-full px-4 text-[13.5px] whitespace-nowrap text-ink-2 shadow-[inset_0_0_0_1px_var(--line)] transition-colors hover:bg-surface-2 hover:text-ink"
                 >
                   Import sheet
@@ -306,10 +321,22 @@ export function RosterPage() {
               ? 'No accounts are hidden.'
               : filtered
                 ? 'No one matches.'
-                : 'No creators yet.'}
+                : all
+                  ? 'No creators yet.'
+                  : `No creators work with ${current.name} yet.`}
           </p>
         ) : (
           <Rows entries={shown} query={query} sort={sort} onOpen={openPerson} />
+        )}
+        {/* One brand shows its own creators; the rest of the roster is one press away. */}
+        {loaded && !all && brands.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setAllBrands(true)}
+            className="mt-8 self-center rounded-full px-4 py-2 text-[13.5px] text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            See every brand’s creators
+          </button>
         )}
       </main>
       {entry && (
@@ -320,7 +347,27 @@ export function RosterPage() {
           onMark={(on) => mark(entry, on)}
         />
       )}
-      {importing && <ImportSheet org={company} onClose={() => setImporting(false)} />}
+      {importing && (
+        <ImportSheet
+          org={company}
+          onClose={() => {
+            setImporting(false)
+            setImportFor(null)
+          }}
+        />
+      )}
+      {askingImport && (
+        <BrandPicker
+          title="Import for"
+          lead="The sheet goes to the brand's company."
+          onPick={(id) => {
+            setAskingImport(false)
+            setImportFor(id)
+            setImporting(true)
+          }}
+          onClose={() => setAskingImport(false)}
+        />
+      )}
       {undo && (
         <div
           role="status"
@@ -743,6 +790,7 @@ function MarkButton({ hidden, onMark }: { hidden: boolean; onMark: (on: boolean)
 
 function PersonBody({ person, onMark }: { person: RosterPerson; onMark: (on: boolean) => void }) {
   const { brands, brand: current } = useBrand()
+  const all = useShowAll()
   const orgOf = useOrgOf()
   // Only the person's own company's brands can be linked.
   const theirs = brands.filter((b) => !remote || orgOf(b.id) === person.orgId)
@@ -800,7 +848,8 @@ function PersonBody({ person, onMark }: { person: RosterPerson; onMark: (on: boo
     <Engagements
       person={person}
       brands={theirs}
-      defaultBrand={theirs.some((b) => b.id === current.id) ? current.id : null}
+      // On All brands no brand is on screen: the person picks the engagement's brand.
+      defaultBrand={!all && theirs.some((b) => b.id === current.id) ? current.id : null}
     />
   )
   const notes = (

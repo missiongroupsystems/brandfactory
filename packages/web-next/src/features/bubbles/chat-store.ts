@@ -92,12 +92,16 @@ let chat: Chat = typeof window === 'undefined' ? EMPTY : load()
 const listeners = new Set<() => void>()
 /** The turn on its way now, with the handle that ends it. */
 let current: { id: string; controller: AbortController } | null = null
-let brand: string | undefined
+let brand: string | null | undefined
 
-/** The brand on screen; each question goes with it. */
-export function setBrand(id: string): void {
+/** The brand on screen, or null on All brands; each question goes with it. */
+export function setBrand(id: string | null): void {
   brand = id
 }
+
+/** What a question says is on screen: one brand, or all of them. */
+const onScreen = () =>
+  brand === null ? 'all brands' : brand === undefined ? undefined : `brand ${brand}`
 
 function update(fn: (c: Chat) => Chat) {
   chat = fn(chat)
@@ -226,7 +230,7 @@ export async function ask(question: string, attached?: Attached[]): Promise<void
       conversation: chat.conversation,
       question,
       history: past,
-      on: brand && `brand ${brand}`,
+      on: onScreen(),
       attach: attached?.map(({ kind, id }) => ({ kind, id })),
       signal: mine.controller.signal,
       onEvent: (e) => apply(turn.id, e),
