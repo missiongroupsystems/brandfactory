@@ -12,7 +12,8 @@ import { coreCall, guestCall, isAccountRoute, PACK } from './core-routes'
 import { setToday } from './dates'
 
 /** The core (`packages/core`): the routes in `core-routes.ts` run there as the pack's moves. */
-export const CORE_URL = (process.env.NEXT_PUBLIC_CORE_URL ?? '').replace(/\/$/, '')
+// Staging for marketing: always the static demo, never the core.
+export const CORE_URL = ''
 export const remote = CORE_URL !== ''
 
 /**
