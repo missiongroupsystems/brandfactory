@@ -62,7 +62,20 @@ export function HeightTween({
       box.style.overflow = ''
     }
   })
-  React.useEffect(() => () => run.current?.cancel(), [])
+  // A change that is no render of this box (a nested box easing its own height) moves the
+  // content too: the height to ease from follows it.
+  React.useEffect(() => {
+    const content = inner.current
+    if (!content || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      last.current = content.getBoundingClientRect().height
+    })
+    watch.observe(content)
+    return () => {
+      watch.disconnect()
+      run.current?.cancel()
+    }
+  }, [])
   return (
     <div ref={outer} className={className}>
       <div ref={inner}>{children}</div>
