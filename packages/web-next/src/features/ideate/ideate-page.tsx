@@ -1169,6 +1169,29 @@ function DemoSetup({ source }: { source: MoodSource }) {
  * its moodboard reads. Opened again from the "+", it shows the boards read now ticked, to add or
  * change them.
  */
+/** A name with only its letters and digits, in lower case and without accents: "Temper." is "temper". */
+const bare = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+
+/**
+ * The boards whose names hold the brand's name, or the other way round: "Casa Vostra" finds
+ * "casa vostra" and "Casa Vostra – Interiors". A board name of under 3 letters never matches.
+ */
+export function namedFor(brand: string, boards: ReadonlyArray<{ id: string; name: string }>) {
+  const want = bare(brand)
+  if (want.length < 3) return []
+  return boards
+    .filter((b) => {
+      const have = bare(b.name)
+      return have.length >= 3 && (have.includes(want) || want.includes(have))
+    })
+    .map((b) => b.id)
+}
+
 function PinterestSetup({ onDone }: { onDone?: () => void }) {
   const { brand } = useBrand()
   // The setup read last opens at once; the read below refreshes it.
@@ -1199,10 +1222,9 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
           setPicked((p) => p.filter((id) => s.boards.some((b) => b.id === id)))
           return
         }
-        // The boards it reads now; else the likely one, the first with pins, so one click links it.
+        // The boards it reads now; else the boards named for the brand, so one click links them.
         const now = s.boards.filter((b) => b.picked).map((b) => b.id)
-        const likely = s.boards.find((b) => b.pinCount > 0) ?? s.boards[0]
-        setPicked(now.length > 0 ? now : likely ? [likely.id] : [])
+        setPicked(now.length > 0 ? now : namedFor(brand.name, s.boards).slice(0, MAX_BOARDS))
       },
       (err: unknown) => {
         if (!live) return
@@ -1217,6 +1239,8 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
     return () => {
       live = false
     }
+    // The brand's name only picks the boards to tick at first; the id is what reads them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [brand.id, reads])
 
   async function run(act: () => Promise<unknown>) {
@@ -1366,11 +1390,19 @@ function PinterestSetup({ onDone }: { onDone?: () => void }) {
   const changed = chosen.join() !== reading.join()
   const full = chosen.length >= MAX_BOARDS
   // The boards read when the picker opened come first, so a row never jumps when it is ticked.
+  const named = new Set(namedFor(brand.name, setup.boards))
   const match = (b: PinterestSetup['boards'][number]) =>
     b.name.toLowerCase().includes(query.trim().toLowerCase())
   const groups = [
     { label: 'On the moodboard', boards: setup.boards.filter((b) => b.picked && match(b)) },
-    { label: 'Other boards', boards: setup.boards.filter((b) => !b.picked && match(b)) },
+    {
+      label: 'Other boards',
+      // The boards named for the brand lead, so the ones ticked for it sit at the top.
+      boards: [
+        ...setup.boards.filter((b) => !b.picked && match(b) && named.has(b.id)),
+        ...setup.boards.filter((b) => !b.picked && match(b) && !named.has(b.id)),
+      ],
+    },
   ].filter((g) => g.boards.length > 0)
 
   const row = (b: PinterestSetup['boards'][number]) => {
