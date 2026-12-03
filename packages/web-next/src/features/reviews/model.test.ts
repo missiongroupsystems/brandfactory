@@ -69,7 +69,16 @@ describe('statusOf, draftOf and replyOf', () => {
     const r = review({ status: 'drafted' })
     expect(statusOf(r)).toBe('drafted')
     expect(draftOf(r)).toBe('one')
-    expect(draftOf(review({}))).toBe('')
+    expect(draftOf(review({ drafts: [] }))).toBe('')
+    expect(statusOf(review({ drafts: [] }))).toBe('needs-reply')
+  })
+
+  it('show a review to reply to with its first draft already in the box, with no click', () => {
+    const r = review({ status: 'needs-reply' })
+    expect(draftOf(r)).toBe('one')
+    expect(statusOf(r)).toBe('drafted')
+    // A posted review gets no draft.
+    expect(draftOf(review({ status: 'posted' }))).toBe('')
   })
 
   it('follow the team: a written draft, an emptied box, a post', () => {
@@ -122,7 +131,11 @@ describe('ordered and filtered', () => {
 
 describe('counts and average', () => {
   it('count each state, the work included', () => {
-    const rs = [review({ id: 'a' }), review({ id: 'b', status: 'drafted' }), review({ id: 'c' })]
+    const rs = [
+      review({ id: 'a', drafts: [] }),
+      review({ id: 'b', status: 'drafted' }),
+      review({ id: 'c' }),
+    ]
     expect(counts(rs, { c: { turn: 0, posted: 'x' } })).toEqual({
       total: 3,
       needs: 1,

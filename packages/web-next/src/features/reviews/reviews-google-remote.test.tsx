@@ -1,11 +1,20 @@
+import * as React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
+import { onProblem } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { InboxPage } from '@/features/inbox/inbox-page'
-import { allReviews, loadReviews, resetReviews } from './reviews-store'
+import {
+  allReviews,
+  autoDraft,
+  editDraft,
+  loadReviews,
+  resetReviews,
+  reviewsOf,
+} from './reviews-store'
 
 // On the core, through the real `request()` and the web app's route table: only the network
 // (`fetch`) is a stand-in, so a route `core-routes.ts` does not send to the server fails here.
@@ -33,7 +42,7 @@ window.matchMedia = ((query: string) =>
     removeEventListener() {},
   }) as unknown as MediaQueryList) as typeof window.matchMedia
 
-type Answer = { status?: number; body: unknown }
+type Answer = { status?: number; body: unknown; wait?: Promise<void> }
 let answers: Record<string, Answer | Answer[]> = {}
 const sent: Array<{ method: string; url: string; body: unknown }> = []
 
@@ -44,6 +53,7 @@ const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   const got = answers[key]
   const answer = Array.isArray(got) ? got.shift() : got
   if (!answer) throw new Error(`unexpected request ${key}`)
+  if (answer.wait) await answer.wait
   return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200 })
 })
 
@@ -84,6 +94,16 @@ const page = () =>
       <InboxPage view="reviews" />
     </BrandProvider>,
   )
+
+const DRAFT = (id: string) => `POST https://core.test/brands/casa-vostra/reviews/${id}/draft`
+/** The draft requests the page sent for one review. */
+const drafts = (id: string) => sent.filter((x) => `${x.method} ${x.url}` === DRAFT(id)).length
+/** A server answer that waits until the test lets it go. */
+function later() {
+  let go!: () => void
+  const wait = new Promise<void>((resolve) => (go = resolve))
+  return { wait, go }
+}
 
 describe('Reviews on the core', () => {
   it('reads the brand’s reviews as the core’s move, and leads a brand with no location to Connections', async () => {
@@ -197,19 +217,221 @@ describe('Reviews on the core', () => {
     expect(within(pane).getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
-  it('Draft reply asks the server for a draft in the brand’s voice', async () => {
+  it('asks the server for a draft by itself when a review with none opens, once, also under StrictMode', async () => {
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+      }),
+    ])
+    const slow = later()
+    answers[DRAFT('r1')] = { body: { text: 'Wei Ling, grazie.', n: 1 }, wait: slow.wait }
+    answers[DRAFT('r2')] = { body: { text: 'Daniel, grazie.', n: 1 } }
+    render(
+      <React.StrictMode>
+        <BrandProvider>
+          <InboxPage view="reviews" />
+        </BrandProvider>
+      </React.StrictMode>,
+    )
+    const pane = await screen.findByRole('article')
+    // No button to press: the status says the draft is on its way.
+    expect(within(pane).queryByRole('button', { name: 'Draft reply' })).not.toBeInTheDocument()
+    expect(await within(pane).findByText('Writing a draft')).toBeInTheDocument()
+    await act(async () => slow.go())
+    await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Wei Ling, grazie.'))
+    expect(within(pane).queryByText('Writing a draft')).not.toBeInTheDocument()
+    expect(drafts('r1')).toBe(1)
+    // Another review, then back: each asked once in this visit.
+    fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
+    await waitFor(() =>
+      expect(within(screen.getByRole('article')).getByRole('textbox')).toHaveValue(
+        'Daniel, grazie.',
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Wei Ling Ong/ }))
+    expect(within(screen.getByRole('article')).getByRole('textbox')).toHaveValue(
+      'Wei Ling, grazie.',
+    )
+    expect([drafts('r1'), drafts('r2')]).toEqual([1, 1])
+  })
+
+  it('never puts a draft that came by itself over what the person started to type', async () => {
     answers[LIST] = list([review('r1')])
-    answers['POST https://core.test/brands/casa-vostra/reviews/r1/draft'] = {
-      body: { text: 'Wei Ling, grazie.', n: 1 },
-    }
+    const slow = later()
+    answers[DRAFT('r1')] = { body: { text: 'Wei Ling, grazie.', n: 1 }, wait: slow.wait }
     page()
     const pane = await screen.findByRole('article')
-    fireEvent.click(within(pane).getByRole('button', { name: 'Draft reply' }))
-    await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Wei Ling, grazie.'))
-    expect(sent.at(-1)).toMatchObject({
-      method: 'POST',
-      url: 'https://core.test/brands/casa-vostra/reviews/r1/draft',
+    await within(pane).findByText('Writing a draft')
+    // The box stays open meanwhile; typing stops the wait.
+    fireEvent.change(within(pane).getByRole('textbox'), { target: { value: 'Sorry, Wei.' } })
+    expect(within(pane).queryByText('Writing a draft')).not.toBeInTheDocument()
+    await act(async () => slow.go())
+    await waitFor(() =>
+      expect(within(pane).getByRole('button', { name: /Regenerate/ })).toBeEnabled(),
+    )
+    expect(within(pane).getByRole('textbox')).toHaveValue('Sorry, Wei.')
+    expect(drafts('r1')).toBe(1)
+  })
+
+  it('asks for no draft when the team typed first, nor for a posted review', async () => {
+    editDraft('casa-vostra:r1', 'Our own words.')
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        reply: { text: 'Thanks.', at: new Date().toISOString(), state: 'APPROVED' },
+      }),
+    ])
+    page()
+    const pane = await screen.findByRole('article')
+    expect(within(pane).getByRole('textbox')).toHaveValue('Our own words.')
+    fireEvent.click(screen.getByRole('button', { name: /^Posted/ }))
+    fireEvent.click(
+      await within(screen.getByRole('list', { name: 'Inbox' })).findByRole('button', {
+        name: /Daniel Koh/,
+      }),
+    )
+    expect(
+      await within(screen.getByRole('article')).findByText('Posted on Google'),
+    ).toBeInTheDocument()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
     })
+    expect([drafts('r1'), drafts('r2')]).toEqual([0, 0])
+  })
+
+  it('asks for no draft for a review whose reply failed, is on its way, or went', async () => {
+    const job = (status: string, author: string, hours: number) =>
+      review(status, {
+        author,
+        createdAt: new Date(Date.now() - hours * 60 * 60_000).toISOString(),
+        job: { status, reason: status === 'failed' ? 'GOOGLE_LIMITED' : null, text: 'Thanks!' },
+      })
+    answers[LIST] = list([
+      job('failed', 'Wei Ling Ong', 1),
+      job('sending', 'Daniel Koh', 2),
+      job('sent', 'Priya Nair', 3),
+    ])
+    page()
+    await screen.findByRole('article')
+    const rows = within(screen.getByRole('list', { name: 'Inbox' }))
+    for (const name of [/Daniel Koh/, /Priya Nair/, /Wei Ling Ong/]) {
+      fireEvent.click(rows.getByRole('button', { name }))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+    }
+    expect(sent.filter((x) => x.url.endsWith('/draft'))).toEqual([])
+  })
+
+  it('says a refusal for every review once, then asks for no more drafts by itself', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+      }),
+    ])
+    answers[DRAFT('r1')] = {
+      status: 503,
+      body: {
+        code: 'DRAFTS_BUDGET',
+        message: 'today’s AI drafts are used up. Write the reply, or try tomorrow',
+      },
+    }
+    page()
+    await screen.findByRole('article')
+    await waitFor(() => expect(said).toHaveLength(1))
+    expect(said[0]).toBe('Today’s AI drafts are used up. Write the reply, or try tomorrow.')
+    // The next review asks nothing, and says nothing again.
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Inbox' })).getByRole('button', {
+        name: /Daniel Koh/,
+      }),
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect([drafts('r1'), drafts('r2')]).toEqual([1, 0])
+    expect(said).toHaveLength(1)
+    off()
+  })
+
+  it('says nothing of a refused draft once the team typed, and Regenerate waits for the ask', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+        draft: { text: 'Daniel, grazie.', n: 1 },
+      }),
+    ])
+    const refused = { status: 502, body: { code: 'DRAFTS_EMPTY', message: 'the AI gave no reply' } }
+    const slow = later()
+    answers[DRAFT('r1')] = { ...refused, wait: slow.wait }
+    page()
+    const pane = await screen.findByRole('article')
+    await within(pane).findByText('Writing a draft')
+    fireEvent.change(within(pane).getByRole('textbox'), { target: { value: 'Sorry, Wei.' } })
+    // Regenerate waits for the ask on its way, also after the team typed.
+    expect(within(pane).getByRole('button', { name: /Regenerate/ })).toBeDisabled()
+    await act(async () => slow.go())
+    await waitFor(() =>
+      expect(within(pane).getByRole('button', { name: /Regenerate/ })).toBeEnabled(),
+    )
+    expect(said).toEqual([])
+    off()
+  })
+
+  it('says nothing of a refused draft for a review the person left', async () => {
+    const said: string[] = []
+    const off = onProblem((m) => said.push(m))
+    answers[LIST] = list([
+      review('r1'),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+        draft: { text: 'Daniel, grazie.', n: 1 },
+      }),
+    ])
+    const slow = later()
+    answers[DRAFT('r1')] = {
+      status: 502,
+      body: { code: 'DRAFTS_EMPTY', message: 'the AI gave no reply' },
+      wait: slow.wait,
+    }
+    page()
+    await within(await screen.findByRole('article')).findByText('Writing a draft')
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Inbox' })).getByRole('button', {
+        name: /Daniel Koh/,
+      }),
+    )
+    await act(async () => slow.go())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(said).toEqual([])
+    off()
+  })
+
+  it('asks for the draft the server has, and keeps it when a list that answers late has none', async () => {
+    answers[LIST] = [list([review('r1')]), list([review('r1')])]
+    answers[DRAFT('r1')] = { body: { text: 'Wei Ling, grazie.', n: 1 } }
+    await loadReviews('casa-vostra')
+    await autoDraft(reviewsOf('casa-vostra')[0]!)
+    expect(sent.at(-1)).toMatchObject({
+      url: 'https://core.test/brands/casa-vostra/reviews/r1/draft',
+      body: { first: true },
+    })
+    await loadReviews('casa-vostra')
+    expect(reviewsOf('casa-vostra')[0]!.drafts).toEqual(['Wei Ling, grazie.'])
   })
 
   it('offers no AI draft when the server has none set up, and the team writes its own', async () => {
@@ -220,6 +442,7 @@ describe('Reviews on the core', () => {
     expect(within(pane).queryByRole('button', { name: 'Draft reply' })).not.toBeInTheDocument()
     expect(within(pane).getByRole('textbox')).toHaveAttribute('placeholder', 'Write a reply')
     expect(within(pane).getByRole('button', { name: 'Post reply' })).toBeDisabled()
+    expect(drafts('r1')).toBe(0)
     act(() => {
       fireEvent.change(within(pane).getByRole('textbox'), { target: { value: 'Thank you.' } })
     })

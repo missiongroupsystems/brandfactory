@@ -156,6 +156,29 @@ describe('Regenerate', () => {
     ])
   })
 
+  it('a first-draft ask returns the stored draft and pays for no new one; with none it writes one', async () => {
+    const t = await withReview()
+    const first = await t.call('POST', '/brands/casa/reviews/r1/draft', { first: true })
+    expect(first).toMatchObject({
+      status: 200,
+      data: { text: 'Grazie, Wei Ling! See you soon.', n: 1 },
+    })
+    expect(t.or!.fetch).toHaveBeenCalledTimes(1)
+    // The list was stale: the review has its draft now, so the second ask gives it back.
+    const again = await t.call('POST', '/brands/casa/reviews/r1/draft', { first: true })
+    expect(again).toMatchObject({
+      status: 200,
+      data: { text: 'Grazie, Wei Ling! See you soon.', n: 1 },
+    })
+    expect(t.or!.fetch).toHaveBeenCalledTimes(1)
+    // Regenerate still writes a new one.
+    expect(await t.call('POST', '/brands/casa/reviews/r1/draft')).toMatchObject({
+      status: 200,
+      data: { n: 2 },
+    })
+    expect(t.or!.fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('stops at the cap per review', async () => {
     const t = await withReview()
     for (let i = 0; i < 3; i++)

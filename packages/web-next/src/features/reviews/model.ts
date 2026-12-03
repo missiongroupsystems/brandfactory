@@ -12,6 +12,8 @@ export interface ReviewWork {
   posted?: string
   /** The posted reply is open in the box again: Post reply replaces it. */
   editing?: boolean
+  /** On the core: the server writes the review's first draft by itself. */
+  writing?: boolean
   /** On the core: the reply is on its way to Google. */
   sending?: boolean
   /** On the core: why the last Post reply did not post, in one short line. */
@@ -32,8 +34,15 @@ export const CRITICAL = 3
 export function statusOf(r: Review, w?: ReviewWork): ReviewStatus {
   if ((r.status === 'posted' || w?.posted !== undefined) && !w?.editing) return 'posted'
   if (w?.draft !== undefined) return w.draft.trim() ? 'drafted' : 'needs-reply'
-  return r.status
+  return autoDrafted(r) ? 'drafted' : r.status
 }
+
+/**
+ * The review waits for a reply and an AI draft of it is at hand: the draft is in its box from the
+ * start, with no click. In the demo every review to reply to has its drafts; on the core a review
+ * has one once the server wrote it.
+ */
+export const autoDrafted = (r: Review): boolean => r.status !== 'posted' && r.drafts.length > 0
 
 /** The review has a posted reply, even one open again to edit: it is no longer to reply to. */
 export const answered = (r: Review, w?: ReviewWork): boolean =>
@@ -44,7 +53,7 @@ export function draftOf(r: Review, w?: ReviewWork): string {
   if (w?.draft !== undefined) return w.draft
   // A Post reply that failed before this visit keeps the words it sent.
   if (r.job?.status === 'failed') return r.job.text
-  return r.status === 'drafted' ? (r.drafts[0] ?? '') : ''
+  return autoDrafted(r) ? r.drafts[0]! : ''
 }
 
 /**
