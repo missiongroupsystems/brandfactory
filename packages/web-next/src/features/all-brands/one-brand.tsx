@@ -142,9 +142,7 @@ function FeedRow({ items, today }: { items: PostedItem[] | undefined; today: str
         {/* Each part stays whole: a line too long breaks between them, never inside one. */}
         <span className="text-[12.5px] leading-snug text-ink-4">
           {numbers.length === 0
-            ? items === undefined
-              ? '' // Still loading: say nothing rather than something false.
-              : 'Nothing posted yet'
+            ? '' // Nothing yet, or still loading: the strip says it.
             : numbers.map((n, i) => (
                 <React.Fragment key={n}>
                   {i > 0 && ' '}
@@ -156,19 +154,21 @@ function FeedRow({ items, today }: { items: PostedItem[] | undefined; today: str
               ))}
         </span>
       </Who>
-      <span className="grid min-w-0 grid-cols-5 gap-2 max-md:gap-1">
-        {covers.map((item) => (
-          <span
-            key={item.post.id}
-            className="relative block aspect-[4/5] overflow-hidden rounded-[8px] bg-tile transition-transform duration-300 group-hover:-translate-y-0.5"
-          >
-            <Media src={item.post.images[0]!} sizes="(max-width: 768px) 20vw, 160px" />
-          </span>
-        ))}
-        {Array.from({ length: STRIP - covers.length }, (_, i) => (
-          <span key={`empty-${i}`} className="block aspect-[4/5] rounded-[8px] bg-surface-2" />
-        ))}
-      </span>
+      {covers.length === 0 ? (
+        // No blank tiles: one plain line, once the posts have loaded.
+        <span className="text-[14px] text-ink-4">{items === undefined ? '' : 'No posts yet'}</span>
+      ) : (
+        <span className="grid min-w-0 grid-cols-5 gap-2 max-md:gap-1">
+          {covers.map((item) => (
+            <span
+              key={item.post.id}
+              className="relative block aspect-[4/5] overflow-hidden rounded-[8px] bg-tile transition-transform duration-300 group-hover:-translate-y-0.5"
+            >
+              <Media src={item.post.images[0]!} sizes="(max-width: 768px) 20vw, 160px" />
+            </span>
+          ))}
+        </span>
+      )}
     </button>
   )
 }
