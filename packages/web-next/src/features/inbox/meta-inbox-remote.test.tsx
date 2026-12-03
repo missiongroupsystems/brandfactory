@@ -75,7 +75,7 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
   it('shows them, sends a reply to Meta, and hides a comment there', async () => {
     render(
       <BrandProvider>
-        <InboxPage />
+        <InboxPage view="messages" />
       </BrandProvider>,
     )
     load()
@@ -84,8 +84,10 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
     const box = await screen.findByPlaceholderText('Write a reply')
     fireEvent.change(box, { target: { value: 'Yes, from 6pm.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() =>
-      expect(requests).toContain('POST /brands/casa-vostra/inbox/meta-comment/meta-reply'),
+    // The reply goes once its "Sent" has shown and the row has left.
+    await waitFor(
+      () => expect(requests).toContain('POST /brands/casa-vostra/inbox/meta-comment/meta-reply'),
+      { timeout: 3000 },
     )
     fireEvent.click(screen.getByRole('button', { name: /A table at 8/ }))
     // A DM cannot be hidden: only comments can.
@@ -95,7 +97,7 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
   it('hides a comment on the platform', async () => {
     render(
       <BrandProvider>
-        <InboxPage />
+        <InboxPage view="messages" />
       </BrandProvider>,
     )
     load()
@@ -109,7 +111,7 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
   it('says a reply Meta refused did not send, with its words ready to send again', async () => {
     render(
       <BrandProvider>
-        <InboxPage />
+        <InboxPage view="messages" />
       </BrandProvider>,
     )
     act(() =>
@@ -143,7 +145,7 @@ describe('comments and DMs from Instagram and Facebook on the core', () => {
   it('keeps the open message and its reply when a new one arrives above it', async () => {
     render(
       <BrandProvider>
-        <InboxPage />
+        <InboxPage view="messages" />
       </BrandProvider>,
     )
     load()

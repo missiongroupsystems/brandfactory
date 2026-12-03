@@ -60,7 +60,7 @@ const load = (ids: string[]) =>
 const page = () =>
   render(
     <BrandProvider>
-      <InboxPage />
+      <InboxPage view="messages" />
     </BrandProvider>,
   )
 

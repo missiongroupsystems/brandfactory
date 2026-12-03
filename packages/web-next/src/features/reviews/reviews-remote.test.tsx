@@ -32,7 +32,7 @@ describe('Reviews on the core', () => {
     expect(reviewsOf('casa-vostra')).toEqual([])
     render(
       <BrandProvider>
-        <InboxPage view="reviews" look="a" />
+        <InboxPage view="reviews" />
       </BrandProvider>,
     )
     // Nothing to reply to: the switch's Reviews carries no number.

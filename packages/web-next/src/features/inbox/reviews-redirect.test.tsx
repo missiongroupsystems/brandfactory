@@ -9,14 +9,9 @@ const redirect = vi.fn()
 vi.mock('next/navigation', () => ({ redirect: (url: string) => redirect(url) }))
 
 describe('/reviews', () => {
-  it('redirects to the Inbox’s reviews, with the look it named', async () => {
-    await Page({ searchParams: Promise.resolve({}) })
-    expect(redirect).toHaveBeenLastCalledWith('/inbox?view=reviews')
-    await Page({ searchParams: Promise.resolve({ look: 'b' }) })
-    expect(redirect).toHaveBeenLastCalledWith('/inbox?view=reviews&look=b')
-    // A look it does not know is dropped.
-    await Page({ searchParams: Promise.resolve({ look: 'z' }) })
-    expect(redirect).toHaveBeenLastCalledWith('/inbox?view=reviews')
+  it('redirects to the Inbox, which opens on its reviews', () => {
+    Page()
+    expect(redirect).toHaveBeenLastCalledWith('/inbox')
   })
 })
 

@@ -81,7 +81,7 @@ afterEach(() => {
 const page = () =>
   render(
     <BrandProvider>
-      <InboxPage view="reviews" look="a" />
+      <InboxPage view="reviews" />
     </BrandProvider>,
   )
 

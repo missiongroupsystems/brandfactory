@@ -31,7 +31,7 @@ afterEach(() => vi.useRealTimers())
 const page = () =>
   render(
     <BrandProvider>
-      <InboxPage />
+      <InboxPage view="messages" />
     </BrandProvider>,
   )
 
@@ -206,13 +206,17 @@ describe('the inbox', () => {
     page()
     fireEvent.change(reply(), { target: { value: 'Sorry, Rachel. DM us?' } })
     fireEvent.click(send())
-    expect(screen.getByRole('article', { name: /Aisha Rahman/ })).toBeTruthy()
+    // The reply shows as sent a moment; then the next message opens.
+    expect(screen.getByRole('article', { name: /Rachel Tan/ })).toBeTruthy()
+    expect(screen.getByRole('status')).toHaveTextContent(/Sent on Instagram/)
     act(() => {
-      vi.advanceTimersByTime(1000)
+      vi.advanceTimersByTime(1500)
     })
+    // The next in the list opens.
+    expect(screen.getByRole('article', { name: /Jonathan Koh/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Rachel Tan/ })).toBeNull()
     // Seven messages left, and Casa Vostra's five reviews to reply to, in the one badge.
-    expect(screen.getByRole('tab', { name: /Messages/ })).toHaveTextContent('Messages7')
+    expect(screen.getByRole('tab', { name: /DMs/ })).toHaveTextContent('DMs7')
     expect(screen.getByRole('link', { name: 'Inbox, 12 unread' })).toBeTruthy()
   })
 
@@ -222,17 +226,14 @@ describe('the inbox', () => {
       pick(0)
       fireEvent.click(send())
       act(() => {
-        vi.advanceTimersByTime(1000)
+        vi.advanceTimersByTime(1500)
       })
     }
     expect(screen.getByRole('heading', { name: 'All caught up' })).toBeTruthy()
   })
 
-  it('shows only the DMs from a small tab, and clears the noise from inside its fold', () => {
+  it('clears the noise from inside its fold', () => {
     page()
-    fireEvent.click(screen.getByRole('button', { name: 'DMs' }))
-    expect(screen.queryByRole('button', { name: /Rachel Tan/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /Aisha Rahman/ })).toBeTruthy()
     // Clear is not a corner button: it waits inside the fold, after what it would clear.
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Muted, 5 need no reply/ }))
