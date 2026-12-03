@@ -218,6 +218,14 @@ describe('look B', () => {
   })
 })
 
+describe('the split', () => {
+  it('counts the same messages on the picker and on the All chip', () => {
+    page('d')
+    expect(screen.getByRole('tab', { name: /DMs/ })).toHaveTextContent('DMs8')
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveTextContent('All8')
+  })
+})
+
 describe('look C', () => {
   it('puts the most urgent first: complaints and reviews of two stars or fewer, then the newest', () => {
     page('c')

@@ -187,7 +187,8 @@ export function Combined({
   const onReviews = filter === 'reviews'
 
   // What each filter has to reply to, for its count.
-  const open = [...messages, ...reviewsOpen]
+  // On the split the DMs' chips count the messages only, as the picker does.
+  const open = filters === 'split' ? messages : [...messages, ...reviewsOpen]
   const n = (f: Filter) => open.filter((it) => fits(it, f)).length
 
   let list: Item[]
