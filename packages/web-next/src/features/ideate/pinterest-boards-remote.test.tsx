@@ -233,6 +233,33 @@ describe('the moodboard’s Pinterest boards on the core', () => {
     )
   })
 
+  it('ticks the boards named for the brand when none is linked yet, and lists them first', async () => {
+    answers['/brands/casa-vostra/pinterest/pins'] = { boards: [] }
+    answers['/brands/casa-vostra/pinterest'] = {
+      account: { username: 'brand.pins' },
+      boards: [
+        { id: '1', name: 'carlitos', pinCount: 9, cover: null, url: TACOS.url, picked: false },
+        { id: '2', name: 'Mountain', pinCount: 30, cover: null, url: TACOS.url, picked: false },
+        { id: '3', name: 'casa vostra', pinCount: 31, cover: null, url: TACOS.url, picked: false },
+      ],
+    }
+    openMoodboard()
+    fireEvent.click(await screen.findByRole('button', { name: 'Pinterest boards' }))
+    const boards = await screen.findByRole('group', { name: 'Boards' })
+    await waitFor(() =>
+      expect(within(boards).getByRole('checkbox', { name: /casa vostra/ })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    // The busiest board is not a guess for the brand: only the name ticks a board.
+    expect(within(boards).getByRole('checkbox', { name: /Mountain/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(within(boards).getAllByRole('checkbox')[0]).toHaveTextContent(/casa vostra/)
+  })
+
   it('searches an account with many boards by name', async () => {
     const names = ['Tacos', 'Salsa', 'Margaritas', 'Patio', 'Staff', 'Desserts', 'Brunch']
     answers['/brands/casa-vostra/pinterest/pins'] = { boards: [SALSA] }
