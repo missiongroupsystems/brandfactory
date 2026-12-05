@@ -16,6 +16,9 @@ name: Production
 #   reviews  read only: as the release person, each brand's Google reviews as the pack keeps them
 #            (brand, linked or not, the review count, the last read and its error code; never a
 #            review's words or a name), then the server's Google reviews log lines (counts)
+#   export-users  read only: the id, email and name of each active person, for the staging core's
+#            seed (staging.yml, task seed). The file goes into the artifact production-users, kept
+#            one day; the log shows a count only (packs/brandbase/demo/export-users.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -33,7 +36,18 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [check, release, deploy, meta, pinterest, reviews, agent-loadout, roster-pictures]
+        options:
+          [
+            check,
+            release,
+            deploy,
+            meta,
+            pinterest,
+            reviews,
+            agent-loadout,
+            roster-pictures,
+            export-users,
+          ]
       version:
         description: The pack version to release (release only), e.g. 1.16.0
         required: false
@@ -73,7 +87,7 @@ jobs:
         with:
           ref: main
 
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
 
       - uses: actions/setup-node@v4
         with:
@@ -90,7 +104,8 @@ jobs:
           MIGRATOR_PW: ${{ secrets.CORE_MIGRATOR_PASSWORD }}
         run: |
           url() {
-            node -e 'const [u, p, r, ca] = process.argv.slice(1); process.stdout.write(`postgres://${u}.${r}:${encodeURIComponent(p)}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=${ca}`)' "$1" "$2" "$REF" "$GITHUB_WORKSPACE/packages/core/supabase-ca.crt"
+            # The password goes in the environment, not on the command line.
+            URL_PW="$2" node -e 'const [u, r, ca] = process.argv.slice(1); process.stdout.write(`postgres://${u}.${r}:${encodeURIComponent(process.env.URL_PW)}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=${ca}`)' "$1" "$REF" "$GITHUB_WORKSPACE/packages/core/supabase-ca.crt"
           }
           login=$(url core_login "$LOGIN_PW")
           migrator=$(url core_migrator "$MIGRATOR_PW")
@@ -192,6 +207,38 @@ jobs:
             throw new Error("the run did not end in 25 minutes")
           })().catch((e) => { console.error(e.message); process.exit(1) })'
 
+      # Read only. Each person's own row is read as a call reads it, in a transaction that is rolled
+      # back; nothing is printed but a count. The repository is public, so anyone may download a
+      # run's artifacts: the file is sealed (packs/brandbase/demo/users-crypt.sh, AES-256 under a
+      # key derived from STAGING_DB_PASSWORD, with an HMAC-SHA256 tag beside it) before the upload,
+      # and the plain file is deleted first. Only the sealed file and its tag are uploaded.
+      - name: Export users
+        if: inputs.task == 'export-users'
+        env:
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/users.txt"' EXIT
+          [ -n "$STAGING_DB_PASSWORD" ] || { echo "set the secret STAGING_DB_PASSWORD: the export is sealed with it"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sealed"
+          EXPORT_FILE="$RUNNER_TEMP/users.txt" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-users.ts
+          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/users.txt" "$RUNNER_TEMP/sealed/users.enc"
+          rm -f "$RUNNER_TEMP/users.txt"
+          [ "$(head -c 8 "$RUNNER_TEMP/sealed/users.enc")" = "Salted__" ] || { echo "the export is not sealed"; exit 1; }
+          [ -s "$RUNNER_TEMP/sealed/users.enc.tag" ] || { echo "the export has no tag"; exit 1; }
+          echo "the export is sealed"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.task == 'export-users'
+        with:
+          name: production-users
+          path: |
+            ${{ runner.temp }}/sealed/users.enc
+            ${{ runner.temp }}/sealed/users.enc.tag
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Agent loadout
         if: inputs.task == 'agent-loadout'
         working-directory: packages/core
@@ -203,7 +250,7 @@ jobs:
           # shellcheck disable=SC2086
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
         if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an

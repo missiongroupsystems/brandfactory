@@ -1,0 +1,316 @@
+name: Staging
+
+# The staging core: the Fly app `brandfactory-staging` (sin) on its own Supabase project
+# ("BrandBase Staging", ap-southeast-1), used as its Postgres only. Sign-in is production's
+# Passport project. Plan: docs/executing/staging-core-plan.md. In this order, once:
+#
+#   setup    the core's migrations, the server's and the migrator's logins (core setup-login,
+#            setup-migrator), the server's check, and the app's DATABASE_URL, FILES_SECRET and
+#            AGENT_SECRET staged on the app (the last two only when missing)
+#   release  the pack: publish, test, migrate, promote `version` in staging (default: the
+#            checked-out manifest's), then people's loadouts follow it
+#   seed     the demo's data (once), then staging's own: a Google account and the demo's reviews
+#            per brand, the people who sign in (from the production `export-users` run named in
+#            `users_run`, else the SEED_MEMBERS secret) and the AI drafts' ledger person
+#   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
+#
+# The owner sets four values, all in web dashboards; the workflow makes everything else:
+#   secret    STAGING_DB_PASSWORD     the staging project's database password (Supabase, Database
+#                                     settings, "Generate a password")
+#   variable  STAGING_SUPABASE_REF    the staging project's ref (its URL: https://<ref>.supabase.co)
+#   secret    FLY_STAGING_API_TOKEN   a deploy token for brandfactory-staging (Fly dashboard, the
+#                                     app's Tokens)
+#   Fly       REVIEWS_OPENROUTER_API_KEY, on the app (Fly dashboard, the app's Secrets)
+# STAGING_DB_PASSWORD also seals the production-users artifact (Production, export-users) and
+# opens it in `seed`: the repository is public, so the artifact is never plain text.
+# Optional: variable STAGING_POOLER_HOST (else the step tries aws-0 and aws-1 of ap-southeast-1
+# and keeps the one that knows the project), secret SEED_MEMBERS (uuid:email[:name] per line,
+# when no users_run is given). Reused from production: RELEASE_PASSWORD, RELEASE_EMAIL,
+# SUPABASE_ANON_KEY.
+#
+# Derived: core_migrator's and core_server's passwords are HMAC-SHA256 of a fixed label under
+# STAGING_DB_PASSWORD, so every run gives the same ones; a new database password gives new ones,
+# and `setup` must then run again. Every derived value is masked before it is used.
+# The runner reaches each login on Supabase's session pooler (IPv4) as production's workflow does;
+# the app reaches core_server on the direct host over IPv6. Both with `sslmode=verify-full` and
+# Supabase's root (packages/core/supabase-ca.crt; /etc/supabase-ca.crt on the app).
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        required: true
+        type: choice
+        options: [setup, release, seed, deploy]
+      version:
+        description: The pack version to release (release only); empty for the manifest's
+        required: false
+        type: string
+      users_run:
+        description: The run id of a Production export-users run (seed only)
+        required: false
+        type: string
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The seed downloads the production-users artifact of another run.
+  actions: read
+
+jobs:
+  staging:
+    name: ${{ inputs.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP: brandfactory-staging
+      REF: ${{ vars.STAGING_SUPABASE_REF }}
+      # Production's Supabase project, which staging must never reach (its sign-in excepted).
+      PRODUCTION_REF: qcxikcauwonrbftqiitp
+      AUTH_PROVIDER: supabase
+      CORE_ENVIRONMENT: staging
+      SUPABASE_URL: https://qcxikcauwonrbftqiitp.supabase.co
+      SUPABASE_JWKS_URL: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1/.well-known/jwks.json
+      SUPABASE_JWT_ISSUER: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+    steps:
+      # Staging never touches production's project: its ref in any staging setting stops the job.
+      - name: Not production
+        env:
+          POOLER_HOST: ${{ vars.STAGING_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          # In lower case: a host name or ref in capitals is the same project.
+          for v in "$REF" "$POOLER_HOST" "$APP"; do
+            case "${v,,}" in *"${PRODUCTION_REF,,}"*) echo "a staging setting names production's project"; exit 1 ;; esac
+          done
+          if [ -n "$POOLER_HOST" ] && ! [[ "$POOLER_HOST" =~ ^aws-[0-9]+-ap-southeast-1\.pooler\.supabase\.com$ ]]; then
+            echo "STAGING_POOLER_HOST is aws-<n>-ap-southeast-1.pooler.supabase.com only"; exit 1
+          fi
+          [ "$APP" = brandfactory-staging ] || { echo "APP is brandfactory-staging only"; exit 1; }
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The logins' passwords and URLs, each masked before anything uses it.
+      - name: Database logins
+        if: inputs.task != 'deploy'
+        # For `pg`, which the probe below needs.
+        working-directory: packages/core
+        env:
+          DB_PW: ${{ secrets.STAGING_DB_PASSWORD }}
+          POOLER_HOST: ${{ vars.STAGING_POOLER_HOST }}
+        run: |
+          set -euo pipefail
+          [ -n "$DB_PW" ] || { echo "set the secret STAGING_DB_PASSWORD"; exit 1; }
+          [[ "$REF" =~ ^[a-z0-9]{20}$ ]] || { echo "set the variable STAGING_SUPABASE_REF (20 letters and digits)"; exit 1; }
+          echo "::add-mask::$DB_PW"
+          # In node, from the environment: the password is never on a command line.
+          derive() {
+            node -e '
+              const { createHmac } = require("node:crypto")
+              process.stdout.write(createHmac("sha256", process.env.DB_PW).update("brandbase-staging/" + process.argv[1]).digest("hex"))' "$1"
+          }
+          migrator_pw=$(derive core_migrator)
+          echo "::add-mask::$migrator_pw"
+          server_pw=$(derive core_server)
+          echo "::add-mask::$server_pw"
+          [ "${#migrator_pw}" = 64 ] && [ "${#server_pw}" = 64 ] || { echo "the passwords did not derive"; exit 1; }
+          ca="$GITHUB_WORKSPACE/packages/core/supabase-ca.crt"
+          # A login on host:5432 with Supabase's root at `cert`. The password goes in the
+          # environment, not on the command line.
+          url() {
+            URL_PW="$2" node -e '
+              const [user, host, cert] = process.argv.slice(1)
+              const pw = process.env.URL_PW
+              const u = new URL("postgres://x@localhost/postgres")
+              u.username = user
+              // Encoded whole: the setter leaves a "%" as it is, which node-postgres cannot decode.
+              u.password = encodeURIComponent(pw)
+              u.host = host + ":5432"
+              // As written, not encoded: node-postgres reads sslrootcert as a plain path.
+              process.stdout.write(`${u}?sslmode=verify-full&sslrootcert=${cert}`)' "$1" "$3" "$4"
+          }
+          # The pooler that knows the project: aws-0 and aws-1 both serve ap-southeast-1, and a
+          # project is on one of them ("Tenant or user not found" on the other).
+          if [ -z "$POOLER_HOST" ]; then
+            for h in aws-1-ap-southeast-1.pooler.supabase.com aws-0-ap-southeast-1.pooler.supabase.com; do
+              try=$(url "postgres.$REF" "$DB_PW" "$h" "$ca")
+              echo "::add-mask::$try"
+              if TRY_URL="$try" node -e '
+                const { Client } = require("pg")
+                const c = new Client({ connectionString: process.env.TRY_URL, connectionTimeoutMillis: 10000 })
+                c.connect().then(() => c.query("select 1")).then(() => c.end())
+                  .catch((e) => { console.error("  " + e.message); process.exit(1) })' 2>"$RUNNER_TEMP/pooler.err"; then
+                POOLER_HOST=$h
+                break
+              fi
+              echo "$h: no"; cat "$RUNNER_TEMP/pooler.err"
+            done
+            [ -n "$POOLER_HOST" ] || { echo "no pooler knows the project: check STAGING_SUPABASE_REF and STAGING_DB_PASSWORD, or set STAGING_POOLER_HOST"; exit 1; }
+          fi
+          echo "pooler: $POOLER_HOST"
+          login=$(url "postgres.$REF" "$DB_PW" "$POOLER_HOST" "$ca")
+          echo "::add-mask::$login"
+          migrator=$(url "core_migrator.$REF" "$migrator_pw" "$POOLER_HOST" "$ca")
+          echo "::add-mask::$migrator"
+          server=$(url "core_server.$REF" "$server_pw" "$POOLER_HOST" "$ca")
+          echo "::add-mask::$server"
+          app=$(url core_server "$server_pw" "db.$REF.supabase.co" /etc/supabase-ca.crt)
+          echo "::add-mask::$app"
+          for v in "$login" "$migrator" "$server" "$app"; do
+            case "${v,,}" in *"${PRODUCTION_REF,,}"*) echo "a staging URL names production's project"; exit 1 ;; esac
+          done
+          {
+            echo "DATABASE_URL=$login"
+            echo "MIGRATOR_DATABASE_URL=$migrator"
+            echo "SERVER_POOLER_URL=$server"
+            echo "SERVER_APP_URL=$app"
+            echo "MIGRATOR_PW=$migrator_pw"
+            echo "SERVER_PW=$server_pw"
+          } >> "$GITHUB_ENV"
+
+      # Pinned: the action at its tag 1.6, and flyctl's version.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
+        if: inputs.task == 'setup' || inputs.task == 'deploy'
+        with:
+          version: 0.5.27
+
+      - name: Setup
+        if: inputs.task == 'setup'
+        working-directory: packages/core
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          core() { pnpm -s exec tsx src/cli.ts "$@"; }
+          core migrate
+          CORE_LOGIN_PASSWORD="$SERVER_PW" core setup-login core_server
+          CORE_LOGIN_PASSWORD="$MIGRATOR_PW" core setup-migrator core_migrator
+          DATABASE_URL="$SERVER_POOLER_URL" core check-login
+          # The app checks the database's certificate against Supabase's root: refuse anything else.
+          case "$SERVER_APP_URL" in
+            *"?sslmode=verify-full&sslrootcert=/etc/supabase-ca.crt") ;;
+            *) echo "the server's URL does not check the database's certificate"; exit 1 ;;
+          esac
+          # Staged: the next deploy starts the server on it. Through stdin, so no value is in a
+          # command line.
+          printf 'DATABASE_URL=%s\n' "$SERVER_APP_URL" | flyctl secrets import --stage -a "$APP"
+          echo "DATABASE_URL staged on $APP"
+
+      # The app's own random secrets, made once: a secret the app holds is never replaced.
+      - name: App secrets
+        if: inputs.task == 'setup' || inputs.task == 'deploy'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          names=$(flyctl secrets list -a "$APP" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const x of JSON.parse(s))console.log(x.Name ?? x.name)})')
+          for name in FILES_SECRET AGENT_SECRET; do
+            if grep -qx "$name" <<<"$names"; then echo "$name: set already"; continue; fi
+            value=$(openssl rand -base64 32)
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" | flyctl secrets import --stage -a "$APP"
+            echo "$name: staged"
+          done
+          grep -qx REVIEWS_OPENROUTER_API_KEY <<<"$names" ||
+            echo "REVIEWS_OPENROUTER_API_KEY is not set on $APP: the server runs with no AI drafts"
+
+      - name: Release
+        if: inputs.task == 'release'
+        working-directory: packages/core
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          manifest=$(node -p "require('../../packs/brandbase/manifest.json').version")
+          VERSION=${VERSION:-$manifest}
+          [ "$VERSION" = "$manifest" ] || { echo "this branch has brandbase $manifest, not $VERSION"; exit 1; }
+          core() { pnpm -s exec tsx src/cli.ts "$@"; }
+          core migrate
+          # The release person signs in with Passport, and is a principal here so a promote is theirs.
+          who=$(core login "$RELEASE_EMAIL" | sed -n 's/^signed in as //p')
+          unset CORE_PASSWORD
+          [ -n "$who" ] || { echo "the sign-in named no one"; exit 1; }
+          core principal "$who" >/dev/null
+          published=$(node -e '
+            const { Client } = require("pg")
+            const c = new Client({ connectionString: process.env.DATABASE_URL })
+            c.connect()
+              .then(() => c.query("select 1 from packs.pack_versions where pack = $1 and version = $2", ["brandbase", process.argv[1]]))
+              .then((r) => { process.stdout.write(String(r.rowCount)); return c.end() })
+              .catch((e) => { console.error(e.message); process.exit(1) })' "$VERSION")
+          if [ "$published" = 0 ]; then core publish ../../packs/brandbase; else echo "brandbase $VERSION is published already"; fi
+          core test brandbase "$VERSION"
+          core migrate brandbase "$VERSION"
+          # The first release has no live version to compare people's loadouts with.
+          live=$(node -e '
+            const { Client } = require("pg")
+            const c = new Client({ connectionString: process.env.DATABASE_URL })
+            c.connect()
+              .then(() => c.query("select version from packs.live_version($1, $2)", ["staging", "brandbase"]))
+              .then((r) => { process.stdout.write(r.rows[0]?.version ?? ""); return c.end() })
+              .catch((e) => { console.error(e.message); process.exit(1) })')
+          if [ -n "$live" ]; then
+            echo "brandbase $live is live in staging"
+            pnpm -s exec tsx scripts/loadouts.ts before brandbase > "$RUNNER_TEMP/before.json"
+            core promote brandbase "$VERSION" --env staging
+            pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
+          else
+            echo "nothing is live in staging yet"
+            core promote brandbase "$VERSION" --env staging
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: inputs.task == 'seed' && inputs.users_run != ''
+        with:
+          name: production-users
+          path: ${{ runner.temp }}/users
+          run-id: ${{ inputs.users_run }}
+          github-token: ${{ github.token }}
+
+      - name: Seed
+        if: inputs.task == 'seed'
+        working-directory: packs/brandbase
+        env:
+          SEED_MEMBERS: ${{ secrets.SEED_MEMBERS }}
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          USERS_RUN: ${{ inputs.users_run }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/users.txt"' EXIT
+          SEED_ONCE=on pnpm -s exec tsx demo/seed.ts
+          sealed="$RUNNER_TEMP/users/users.enc"
+          if [ -n "$USERS_RUN" ]; then
+            [ -f "$sealed" ] && [ -f "$sealed.tag" ] || { echo "the run has no sealed production-users file and tag"; exit 1; }
+            bash demo/users-crypt.sh decrypt "$sealed" "$RUNNER_TEMP/users.txt"
+            SEED_MEMBERS_FILE="$RUNNER_TEMP/users.txt" pnpm -s exec tsx demo/staging.ts
+            rm -f "$RUNNER_TEMP/users.txt" "$sealed" "$sealed.tag"
+          else
+            [ -n "$SEED_MEMBERS" ] || echo "no users_run and no SEED_MEMBERS: no one is added"
+            pnpm -s exec tsx demo/staging.ts
+          fi
+
+      - name: Deploy
+        if: inputs.task == 'deploy'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          flyctl deploy --remote-only --ha=false -c fly.staging.toml -a "$APP"
+          for i in $(seq 1 20); do curl -fsS "https://$APP.fly.dev/health" && echo && exit 0; sleep 6; done
+          echo "the server did not answer /health"; exit 1

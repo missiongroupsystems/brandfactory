@@ -41,6 +41,9 @@ export const WORDS = {
   failed: 'Google did not answer. Try again in a few minutes',
 } as const
 
+/** What Post reply says on the staging core (`REVIEWS_DEMO=on`). */
+export const STAGING_NO_POST = 'Staging does not post to Google.'
+
 /** The account's location, as `account.google_location` keeps it in the account's details. */
 export const locationOf = (a: Account | null) => {
   const l = a?.details.location as { account?: unknown; id?: unknown; title?: unknown } | undefined
@@ -149,6 +152,8 @@ export function googleRoutes(
   core: CoreDeps,
   google: GoogleApp | undefined,
   drafter: ReviewDrafter | undefined,
+  /** `REVIEWS_DEMO=on` (staging): the reviews are seed rows, and Post reply never goes out. */
+  demo = false,
 ) {
   const now = () => core.now().getTime()
   const who = (c: Context): Who => ({ authorization: c.req.header('authorization') })
@@ -397,6 +402,8 @@ export function googleRoutes(
 
       // A person's Post reply: claimed, sent to Google, and recorded. An edit replaces the reply.
       .post('/brands/:brand/reviews/:id/reply', async (c) => {
+        // Staging's seeded reviews are no one's on Google: nothing is claimed or sent.
+        if (demo) throw new Refused(409, 'STAGING', STAGING_NO_POST)
         const g = appOf()
         const brand = c.req.param('brand')
         const id = c.req.param('id')

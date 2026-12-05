@@ -4,13 +4,14 @@ import { calendarFeedRoutes } from './calendar-feed'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
-import { reviewsFromEnv, reviewsJob, startReviews } from './google-reviews'
+import { reviewsJob, startReviews } from './google-reviews'
 import { calendarFromEnv, calendarJob, startCalendar } from './google-calendar-sync'
 import { socialConnector } from './make'
 import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
-import { draftsFromEnv, reviewDrafter, type Spent } from './review-drafts'
+import { reviewDrafter, type Spent } from './review-drafts'
+import { reviewsSetup } from './reviews-setup'
 import { accountRoutes } from './routes'
 import { call } from '@brandfactory/core/src/run'
 import { PACK } from './accounts'
@@ -33,10 +34,10 @@ const platforms = platformsFromEnv()
 const tags = tagsFromEnv()
 // The creators' monthly Instagram stats: off with CREATOR_STATS=off or no principal (creator-stats.ts).
 const stats = platforms.meta ? statsFromEnv() : undefined
-// Google reviews: the job's principal (off without one), and the AI drafts (off without
-// REVIEWS_OPENROUTER_API_KEY, capped at REVIEWS_DAILY_USD a day).
-const reviews = platforms.google ? reviewsFromEnv() : undefined
-const drafts = platforms.google ? draftsFromEnv() : undefined
+// Google reviews: the job's principal, the AI drafts and whether the job runs; with
+// REVIEWS_DEMO=on (staging), the drafts without Google and no job (reviews-setup.ts).
+const { demo, reviews, drafts, job: reviewsJobOn } = reviewsSetup(platforms)
+platforms.reviewsDemo = demo
 // Google Calendar: the job's principal (off without one, or with GOOGLE_CALENDAR=off).
 const calendar = platforms.gcal ? calendarFromEnv() : undefined
 
@@ -83,7 +84,7 @@ await serveCore((core) => {
         ),
     })
   }
-  if (platforms.google && reviews) {
+  if (reviewsJobOn && platforms.google && reviews) {
     startReviews(reviewsJob(core, platforms.google, reviews, platforms.drafts))
   }
   if (platforms.gcal && calendar) startCalendar(calendarJob(core, platforms.gcal, calendar))

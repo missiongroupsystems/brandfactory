@@ -15,6 +15,30 @@ const GROUPS = {
 } as const
 
 /**
+ * `REVIEWS_DEMO=on`: the staging core's Google reviews with no Google client. The reviews are seed
+ * rows (`packs/brandbase/demo/staging.ts`), the AI drafts are real, nothing reads from or posts to
+ * Google, and the reviews job does not run. Off unless `on`. Allowed only with
+ * `CORE_ENVIRONMENT=staging` (an allow list: any other environment, or none, stops the server) and
+ * never beside a Google client, so it can never stand in for the real thing.
+ */
+export function reviewsDemoFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.REVIEWS_DEMO
+  if (!value || value === 'off') return false
+  const problems: string[] = []
+  if (value !== 'on') problems.push(`REVIEWS_DEMO: on or off, not ${value}`)
+  if (env.CORE_ENVIRONMENT !== 'staging') {
+    problems.push(
+      `REVIEWS_DEMO: only with CORE_ENVIRONMENT=staging, not ${env.CORE_ENVIRONMENT ?? 'unset'}`,
+    )
+  }
+  if (env.GOOGLE_CLIENT_ID) problems.push('REVIEWS_DEMO: refused with GOOGLE_CLIENT_ID set')
+  if (problems.length > 0) {
+    throw new Error(`invalid environment:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
+  }
+  return true
+}
+
+/**
  * The platform apps the environment sets up, checked once at startup: a platform with only some
  * of its variables, or without a 32-byte `TOKEN_ENCRYPTION_KEY`, stops the server and names them.
  */

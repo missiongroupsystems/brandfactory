@@ -8,9 +8,11 @@
  *
  * Every demo brand belongs to one company, `demo`. `SEED_ADMIN` makes one account (an email; the
  * id is the email under the dev sign-in) and makes it that company's owner, so it reaches every
- * demo brand. It writes as the login role, past the row rules, as a migration does.
+ * demo brand. It writes as the login role, past the row rules, as a migration does. With
+ * `SEED_ONCE=on` a database that already holds a brand is left as it is, with no error.
  */
 import pg from 'pg'
+import { refuseProduction } from './staging-seed'
 import type * as KitData from '../../../packages/web-next/src/data/brand-kit'
 import type * as BrandsData from '../../../packages/web-next/src/data/brands'
 import type * as ConnectionsData from '../../../packages/web-next/src/data/connections'
@@ -102,6 +104,8 @@ function cardRow(brandId: string, card: IdeaCard, day: string | null, why: strin
 
 async function seed(db: pg.Client) {
   const [any] = (await db.query('select 1 from brandbase.brands limit 1')).rows
+  // SEED_ONCE=on (the staging workflow, which runs again): a seeded database is left as it is.
+  if (any && process.env.SEED_ONCE === 'on') return false
   if (any) throw new Error('the database already holds brands; seed only an empty one')
   const insert = (table: string, rows: object | object[]) => into(db, table, rows)
   const ownerOf = new Map<string, string>()
@@ -403,16 +407,22 @@ async function seed(db: pg.Client) {
       })
     }
   }
+  return true
 }
 
 async function main() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('set DATABASE_URL to the database the pack migrated')
+  refuseProduction(url, process.env.CORE_ENVIRONMENT ?? 'local')
   const db = new pg.Client({ connectionString: url })
   await db.connect()
   try {
     await db.query('begin')
-    await seed(db)
+    if (!(await seed(db))) {
+      await db.query('rollback')
+      console.info('already seeded: nothing changed (SEED_ONCE=on)')
+      return
+    }
     const admin = process.env.SEED_ADMIN
     if (admin) {
       await into(db, 'users', { id: admin, email: admin })
