@@ -207,20 +207,30 @@ jobs:
           })().catch((e) => { console.error(e.message); process.exit(1) })'
 
       # Read only. Each person's own row is read as a call reads it, in a transaction that is rolled
-      # back; nothing is printed but a count. Anyone who can read this repository's workflow runs
-      # can download the artifact for one day: delete it (the run's Artifacts) once staging is seeded.
+      # back; nothing is printed but a count. The repository is public, so anyone may download a
+      # run's artifacts: the file is sealed (packs/brandbase/demo/users-crypt.sh, AES-256 under a
+      # key derived from STAGING_DB_PASSWORD) before the upload, and the plain file is deleted
+      # first. Only the sealed file is uploaded, and only if it is sealed.
       - name: Export users
         if: inputs.task == 'export-users'
+        env:
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
+          [ -n "$STAGING_DB_PASSWORD" ] || { echo "set the secret STAGING_DB_PASSWORD: the export is sealed with it"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sealed"
           EXPORT_FILE="$RUNNER_TEMP/users.txt" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-users.ts
+          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/users.txt" "$RUNNER_TEMP/sealed/users.enc"
+          rm -f "$RUNNER_TEMP/users.txt"
+          [ "$(head -c 8 "$RUNNER_TEMP/sealed/users.enc")" = "Salted__" ] || { echo "the export is not sealed"; exit 1; }
+          echo "the export is sealed"
 
       - uses: actions/upload-artifact@v4
         if: inputs.task == 'export-users'
         with:
           name: production-users
-          path: ${{ runner.temp }}/users.txt
+          path: ${{ runner.temp }}/sealed/users.enc
           retention-days: 1
           if-no-files-found: error
 

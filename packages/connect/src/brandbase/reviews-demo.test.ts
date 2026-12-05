@@ -3,27 +3,59 @@ import { platformsFromEnv, reviewsDemoFromEnv } from './env'
 import { CONFIG, fakeOpenRouter } from './google-fakes'
 import { STAGING_NO_POST } from './google-routes'
 import { reviewDrafter } from './review-drafts'
+import { reviewsSetup } from './reviews-setup'
 import { NOW, serve } from './test-core'
 
+const STAGING = { REVIEWS_DEMO: 'on', CORE_ENVIRONMENT: 'staging' }
+
 describe('REVIEWS_DEMO', () => {
-  it('is off unless on, and on only away from production and without a Google client', () => {
+  it('is off unless on, and on with CORE_ENVIRONMENT=staging', () => {
     expect(reviewsDemoFromEnv({})).toBe(false)
     expect(reviewsDemoFromEnv({ REVIEWS_DEMO: 'off' })).toBe(false)
-    expect(reviewsDemoFromEnv({ REVIEWS_DEMO: 'on', CORE_ENVIRONMENT: 'staging' })).toBe(true)
-    expect(() => reviewsDemoFromEnv({ REVIEWS_DEMO: 'yes' })).toThrow(/REVIEWS_DEMO: on or off/)
+    expect(reviewsDemoFromEnv(STAGING)).toBe(true)
+    expect(() => reviewsDemoFromEnv({ ...STAGING, REVIEWS_DEMO: 'yes' })).toThrow(
+      /REVIEWS_DEMO: on or off/,
+    )
   })
 
-  it('stops the server in production or beside a Google client', () => {
-    expect(() =>
-      reviewsDemoFromEnv({ REVIEWS_DEMO: 'on', CORE_ENVIRONMENT: 'production' }),
-    ).toThrow(/refused with CORE_ENVIRONMENT=production/)
-    expect(() => reviewsDemoFromEnv({ REVIEWS_DEMO: 'on', GOOGLE_CLIENT_ID: 'id' })).toThrow(
+  it('stops the server in any environment but staging, or beside a Google client', () => {
+    for (const env of ['production', 'local', 'Staging', undefined]) {
+      expect(() => reviewsDemoFromEnv({ REVIEWS_DEMO: 'on', CORE_ENVIRONMENT: env })).toThrow(
+        /only with CORE_ENVIRONMENT=staging/,
+      )
+    }
+    expect(() => reviewsDemoFromEnv({ ...STAGING, GOOGLE_CLIENT_ID: 'id' })).toThrow(
       /refused with GOOGLE_CLIENT_ID set/,
     )
   })
 
   it('sets up no Google client', () => {
-    expect(platformsFromEnv({ REVIEWS_DEMO: 'on' }).google).toBeUndefined()
+    expect(platformsFromEnv(STAGING).google).toBeUndefined()
+  })
+})
+
+describe('the host’s reviews wiring', () => {
+  const env = { REVIEWS_AS: 'agent', REVIEWS_OPENROUTER_API_KEY: 'k' }
+
+  it('on the demo: the principal and the drafts, and no reviews job', () => {
+    const got = reviewsSetup({}, { ...env, ...STAGING })
+    expect(got).toMatchObject({ demo: true, reviews: { as: 'agent' }, job: false })
+    expect(got.drafts).toMatchObject({ apiKey: 'k', model: 'deepseek/deepseek-v4.1-flash' })
+  })
+
+  it('without the demo and without Google: nothing, as before', () => {
+    expect(reviewsSetup({}, { ...env, CORE_ENVIRONMENT: 'staging' })).toEqual({
+      demo: false,
+      reviews: undefined,
+      drafts: undefined,
+      job: false,
+    })
+  })
+
+  it('stops the server when the demo is asked for outside staging', () => {
+    expect(() =>
+      reviewsSetup({}, { ...env, REVIEWS_DEMO: 'on', CORE_ENVIRONMENT: 'production' }),
+    ).toThrow(/only with CORE_ENVIRONMENT=staging/)
   })
 })
 

@@ -7,16 +7,15 @@
 #
 #   fly deploy -c fly.staging.toml --remote-only
 #
-# Secrets, set with `fly secrets set -a brandfactory-staging` (never in this file):
+# Secrets on the app (never in this file). The owner sets one in the Fly dashboard:
+#   REVIEWS_OPENROUTER_API_KEY  an OpenRouter key of staging's own, with a credit limit (say $2):
+#                          the AI drafts of the seeded Google reviews. Never production's key.
+# The Staging workflow's `setup` task stages the rest:
 #   DATABASE_URL           the server's login `core_server` on the staging project's direct host
 #                          over IPv6, as production's: postgres://core_server:…@db.<ref>.supabase.co:5432/postgres
 #                          ?sslmode=verify-full&sslrootcert=/etc/supabase-ca.crt (the [[files]]
-#                          entry below). The Staging workflow's `setup` task stages it from the
-#                          GitHub secret STAGING_SERVER_DATABASE_URL.
-#   FILES_SECRET           openssl rand -base64 32
-#   AGENT_SECRET           openssl rand -base64 32
-#   REVIEWS_OPENROUTER_API_KEY  an OpenRouter key of staging's own, with a credit limit (say $2):
-#                          the AI drafts of the seeded Google reviews. Never production's key.
+#                          entry below), its password derived from STAGING_DB_PASSWORD
+#   FILES_SECRET, AGENT_SECRET  random (openssl rand -base64 32), made only when missing
 #
 # Files: FILES_PROVIDER=supabase with a placeholder service key, so an upload fails and nothing
 # else does. Staging keeps no files and holds no key to production's Storage.

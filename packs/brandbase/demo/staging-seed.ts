@@ -28,32 +28,54 @@ export interface Member {
 
 export type Role = 'owner' | 'admin' | 'member'
 
+/** Production's Supabase project. Staging never seeds a database whose address names it. */
+export const PRODUCTION_REF = 'qcxikcauwonrbftqiitp'
+
+/** Stops the staging seed on production's database (by its project ref) or environment. */
+export function refuseProduction(url: string, environment: string) {
+  if (url.includes(PRODUCTION_REF))
+    throw new Error("the staging seed refuses production's database")
+  if (environment === 'production') throw new Error('the staging seed refuses production')
+}
+
+/**
+ * The seed writes past the row rules, as a migration does: its login must be a superuser or hold
+ * BYPASSRLS, or each insert would meet the walls one by one. Checked before anything is written.
+ */
+export async function passesRowRules(db: Conn) {
+  const [me] = await db.query<{ ok: boolean }>(
+    'select (rolsuper or rolbypassrls) as ok from pg_roles where rolname = current_user',
+  )
+  return me?.ok === true
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EMAIL = /^[^\s@:,]+@[^\s@:,]+\.[^\s@:,]+$/
 
 /**
  * `SEED_MEMBERS`: entries `uuid:email[:name]`, one per line or comma-separated. The uuid is the
- * person's Supabase user id. A bad entry stops the seed and names its position only, never the
- * entry.
+ * person's Supabase user id. A bad entry is skipped and counted, never printed.
  */
-export function parseMembers(text: string): Member[] {
+export function parseMembers(text: string): { members: Member[]; skipped: number } {
   const entries = text
     .split(/[\n,]/)
     .map((e) => e.trim())
     .filter(Boolean)
-  const out: Member[] = []
+  const members: Member[] = []
   const seen = new Set<string>()
-  entries.forEach((entry, i) => {
+  let skipped = 0
+  for (const entry of entries) {
     const [id = '', email = '', ...rest] = entry.split(':')
     if (!UUID.test(id) || !EMAIL.test(email)) {
-      throw new Error(`SEED_MEMBERS: entry ${i + 1} is not uuid:email[:name]`)
+      skipped++
+      continue
     }
     const key = id.toLowerCase()
-    if (seen.has(key)) return
+    if (seen.has(key)) continue
     seen.add(key)
-    out.push({ id: key, email, name: rest.join(':').trim() })
-  })
-  return out
+    members.push({ id: key, email, name: rest.join(':').trim() })
+  }
+  return { members, skipped }
 }
 
 /** The made-up Google location of the demo brand at `position`: digits, as Google's ids are. */
@@ -125,9 +147,15 @@ export async function seedReviews(db: Conn, reviewsByBrand: Record<string, Revie
 /**
  * A person who may sign in: a principal with every move of the live version, an account and a
  * place in the demo company. An existing account keeps its email and name; an existing member
- * keeps their role.
+ * keeps their role. Another account that holds the email (emails are unique) stops this person,
+ * who is added nowhere: `false`.
  */
 export async function seedPerson(db: Conn, person: Member, ops: string[], role: Role) {
+  const taken = await db.query('select 1 from brandbase.users where email = $1 and id <> $2', [
+    person.email,
+    person.id,
+  ])
+  if (taken.length > 0) return false
   await addPrincipal(db, person.id)
   await setLoadout(db, person.id, 'brandbase', ops)
   await db.query(
@@ -139,6 +167,22 @@ export async function seedPerson(db: Conn, person: Member, ops: string[], role: 
      on conflict do nothing`,
     [person.id, DEMO_ORG, role],
   )
+  return true
+}
+
+/**
+ * The demo company's members who are not in `keep` lose their place and every move: someone
+ * production no longer lists cannot sign in to staging. Their account and principal stay, so what
+ * they wrote keeps its author.
+ */
+export async function pruneMembers(db: Conn, keep: string[]) {
+  const gone = await db.query<{ user_id: string }>(
+    `delete from brandbase.org_members where org_id = $1 and not (user_id = any($2::text[]))
+     returning user_id`,
+    [DEMO_ORG, keep],
+  )
+  for (const { user_id } of gone) await setLoadout(db, user_id, 'brandbase', [])
+  return gone.length
 }
 
 export interface StagingOptions {
@@ -160,7 +204,12 @@ export async function seedStaging(db: Conn, o: StagingOptions) {
   if (!org) throw new Error(`no company ${DEMO_ORG}: run seed.ts first`)
   const accounts = await seedAccounts(db, Object.keys(o.reviewsByBrand))
   const reviews = await seedReviews(db, o.reviewsByBrand, o.now)
-  for (const m of o.members) await seedPerson(db, m, ops, o.role)
+  let members = 0
+  let conflicts = 0
+  for (const m of o.members) {
+    if (await seedPerson(db, m, ops, o.role)) members++
+    else conflicts++
+  }
   // The drafts' ledger reads every demo brand's Google account as this person: a member of the
   // company, who signs in nowhere (no Supabase account has this id).
   await seedPerson(
@@ -169,7 +218,11 @@ export async function seedStaging(db: Conn, o: StagingOptions) {
     ops,
     'member',
   )
-  return { accounts, reviews, members: o.members.length }
+  // The list is the whole set of people: anyone else leaves. An empty list (no export, no
+  // SEED_MEMBERS) removes no one.
+  const removed =
+    o.members.length > 0 ? await pruneMembers(db, [...o.members.map((m) => m.id), o.reviewsAs]) : 0
+  return { accounts, reviews, members, conflicts, removed }
 }
 
 const ROLLBACK = 'export-users: roll back'
@@ -188,13 +241,17 @@ export async function productionPeople(db: Db) {
   // The seed's format: no comma or line break may split an entry, and an email holds no colon.
   const clean = (s: string) => s.replace(/[\s,]+/g, ' ').trim()
   const lines: string[] = []
+  // The roles each read ran as: pack_runtime only, or the row rules did not hold.
+  const roles = new Set<string>()
   for (const { id } of people) {
-    let row: { id: string; email: string; name: string } | undefined
+    let row: { id: string; email: string; name: string; role: string } | undefined
     await db
       .transaction(async (tx) => {
         await tx.exec(`${principalClaimsSql(id, 'brandbase')};\nset local role pack_runtime`)
-        ;[row] = await tx.query<{ id: string; email: string; name: string }>(
-          `select id, email, name from brandbase.users
+        const [me] = await tx.query<{ role: string }>('select current_user as role')
+        roles.add(me!.role)
+        ;[row] = await tx.query<{ id: string; email: string; name: string; role: string }>(
+          `select id, email, name, current_user as role from brandbase.users
            where id = brandbase.caller() and deactivated_at is null`,
         )
         throw new Error(ROLLBACK)
@@ -206,5 +263,8 @@ export async function productionPeople(db: Db) {
       lines.push(`${row.id}:${clean(row.email)}:${clean(row.name)}`)
     }
   }
-  return { lines, principals: people.length }
+  if ([...roles].some((r) => r !== 'pack_runtime')) {
+    throw new Error('export-users: a read ran past the row rules')
+  }
+  return { lines, principals: people.length, roles: [...roles] }
 }
