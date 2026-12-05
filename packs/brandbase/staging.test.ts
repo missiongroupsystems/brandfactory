@@ -49,6 +49,12 @@ describe('the staging seed’s guards', () => {
     expect(() => refuseProduction('postgres://x@db.otherref/postgres', 'production')).toThrow(
       /refuses production/,
     )
+    expect(() =>
+      refuseProduction('postgres://x@db.QCXIKCAUWONRBFTQIITP.supabase.co/postgres', 'staging'),
+    ).toThrow(/refuses production's database/)
+    expect(() => refuseProduction('postgres://x@db.otherref/postgres', 'Production')).toThrow(
+      /refuses production/,
+    )
     expect(() => refuseProduction('postgres://x@db.otherref/postgres', 'staging')).not.toThrow()
   })
 
@@ -207,6 +213,41 @@ describe('the sealed export (users-crypt.sh)', () => {
     ).toThrow()
     expect(existsSync(path.join(dir, 'x.txt'))).toBe(false)
     expect(() => run('decrypt', path.join(dir, 'users.txt'), path.join(dir, 'y.txt'))).toThrow()
+  })
+
+  it('checks the HMAC tag before it decrypts: a changed byte, a wrong password or no tag stop it', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'users-'))
+    const sealedPath = path.join(dir, 'users.enc')
+    writeFileSync(path.join(dir, 'users.txt'), plain)
+    run('encrypt', path.join(dir, 'users.txt'), sealedPath)
+    expect(readFileSync(`${sealedPath}.tag`, 'utf8')).toMatch(/^[0-9a-f]{64}$/)
+    const stderrOf = (fn: () => unknown) => {
+      try {
+        fn()
+      } catch (e) {
+        return String((e as { stderr?: Buffer }).stderr)
+      }
+      throw new Error('it did not fail')
+    }
+    // A wrong password fails at the tag, before openssl reads anything.
+    expect(stderrOf(() => run('decrypt', sealedPath, path.join(dir, 'a.txt'), 'another'))).toMatch(
+      /tag does not match/,
+    )
+    // One changed byte past the header.
+    const bytes = readFileSync(sealedPath)
+    bytes[bytes.length - 1] ^= 1
+    writeFileSync(path.join(dir, 'changed.enc'), bytes)
+    writeFileSync(path.join(dir, 'changed.enc.tag'), readFileSync(`${sealedPath}.tag`))
+    expect(
+      stderrOf(() => run('decrypt', path.join(dir, 'changed.enc'), path.join(dir, 'b.txt'))),
+    ).toMatch(/tag does not match/)
+    // No tag beside the file.
+    writeFileSync(path.join(dir, 'bare.enc'), readFileSync(sealedPath))
+    expect(
+      stderrOf(() => run('decrypt', path.join(dir, 'bare.enc'), path.join(dir, 'c.txt'))),
+    ).toMatch(/no tag/)
+    for (const out of ['a.txt', 'b.txt', 'c.txt'])
+      expect(existsSync(path.join(dir, out))).toBe(false)
   })
 })
 

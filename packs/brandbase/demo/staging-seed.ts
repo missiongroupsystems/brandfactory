@@ -31,11 +31,14 @@ export type Role = 'owner' | 'admin' | 'member'
 /** Production's Supabase project. Staging never seeds a database whose address names it. */
 export const PRODUCTION_REF = 'qcxikcauwonrbftqiitp'
 
-/** Stops the staging seed on production's database (by its project ref) or environment. */
+/**
+ * Stops a seed (the staging seed, and the demo seed under it) on production's database, by its
+ * project ref in any case, or on the production environment.
+ */
 export function refuseProduction(url: string, environment: string) {
-  if (url.includes(PRODUCTION_REF))
-    throw new Error("the staging seed refuses production's database")
-  if (environment === 'production') throw new Error('the staging seed refuses production')
+  if (url.toLowerCase().includes(PRODUCTION_REF))
+    throw new Error("the seed refuses production's database")
+  if (environment.toLowerCase() === 'production') throw new Error('the seed refuses production')
 }
 
 /**

@@ -45,6 +45,10 @@ async function main() {
   const { members, skipped } = parseMembers(
     file ? readFileSync(file, 'utf8') : (process.env.SEED_MEMBERS ?? ''),
   )
+  // An export that reads as no one would prune every member: stop instead.
+  if (file && skipped > 0 && members.length === 0) {
+    throw new Error(`SEED_MEMBERS_FILE: none of its ${skipped} entries is uuid:email[:name]`)
+  }
   const db = openPostgres(url, 1)
   try {
     if (!(await passesRowRules(db))) {

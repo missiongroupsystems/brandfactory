@@ -84,14 +84,18 @@ jobs:
           POOLER_HOST: ${{ vars.STAGING_POOLER_HOST }}
         run: |
           set -euo pipefail
+          # In lower case: a host name or ref in capitals is the same project.
           for v in "$REF" "$POOLER_HOST" "$APP"; do
-            case "$v" in *"$PRODUCTION_REF"*) echo "a staging setting names production's project"; exit 1 ;; esac
+            case "${v,,}" in *"${PRODUCTION_REF,,}"*) echo "a staging setting names production's project"; exit 1 ;; esac
           done
+          if [ -n "$POOLER_HOST" ] && ! [[ "$POOLER_HOST" =~ ^aws-[0-9]+-ap-southeast-1\.pooler\.supabase\.com$ ]]; then
+            echo "STAGING_POOLER_HOST is aws-<n>-ap-southeast-1.pooler.supabase.com only"; exit 1
+          fi
           [ "$APP" = brandfactory-staging ] || { echo "APP is brandfactory-staging only"; exit 1; }
 
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v3
+      - uses: pnpm/action-setup@a3252b78c470c02df07e9d59298aecedc3ccdd6d # v3.0.0
 
       - uses: actions/setup-node@v4
         with:
@@ -113,8 +117,11 @@ jobs:
           [ -n "$DB_PW" ] || { echo "set the secret STAGING_DB_PASSWORD"; exit 1; }
           [[ "$REF" =~ ^[a-z0-9]{20}$ ]] || { echo "set the variable STAGING_SUPABASE_REF (20 letters and digits)"; exit 1; }
           echo "::add-mask::$DB_PW"
+          # In node, from the environment: the password is never on a command line.
           derive() {
-            printf 'brandbase-staging/%s' "$1" | openssl dgst -sha256 -hmac "$DB_PW" -r | cut -d' ' -f1
+            node -e '
+              const { createHmac } = require("node:crypto")
+              process.stdout.write(createHmac("sha256", process.env.DB_PW).update("brandbase-staging/" + process.argv[1]).digest("hex"))' "$1"
           }
           migrator_pw=$(derive core_migrator)
           echo "::add-mask::$migrator_pw"
@@ -122,17 +129,19 @@ jobs:
           echo "::add-mask::$server_pw"
           [ "${#migrator_pw}" = 64 ] && [ "${#server_pw}" = 64 ] || { echo "the passwords did not derive"; exit 1; }
           ca="$GITHUB_WORKSPACE/packages/core/supabase-ca.crt"
-          # A login on host:5432 with Supabase's root at `cert`.
+          # A login on host:5432 with Supabase's root at `cert`. The password goes in the
+          # environment, not on the command line.
           url() {
-            node -e '
-              const [user, pw, host, cert] = process.argv.slice(1)
+            URL_PW="$2" node -e '
+              const [user, host, cert] = process.argv.slice(1)
+              const pw = process.env.URL_PW
               const u = new URL("postgres://x@localhost/postgres")
               u.username = user
               // Encoded whole: the setter leaves a "%" as it is, which node-postgres cannot decode.
               u.password = encodeURIComponent(pw)
               u.host = host + ":5432"
               // As written, not encoded: node-postgres reads sslrootcert as a plain path.
-              process.stdout.write(`${u}?sslmode=verify-full&sslrootcert=${cert}`)' "$1" "$2" "$3" "$4"
+              process.stdout.write(`${u}?sslmode=verify-full&sslrootcert=${cert}`)' "$1" "$3" "$4"
           }
           # The pooler that knows the project: aws-0 and aws-1 both serve ap-southeast-1, and a
           # project is on one of them ("Tenant or user not found" on the other).
@@ -162,7 +171,7 @@ jobs:
           app=$(url core_server "$server_pw" "db.$REF.supabase.co" /etc/supabase-ca.crt)
           echo "::add-mask::$app"
           for v in "$login" "$migrator" "$server" "$app"; do
-            case "$v" in *"$PRODUCTION_REF"*) echo "a staging URL names production's project"; exit 1 ;; esac
+            case "${v,,}" in *"${PRODUCTION_REF,,}"*) echo "a staging URL names production's project"; exit 1 ;; esac
           done
           {
             echo "DATABASE_URL=$login"
@@ -284,13 +293,14 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
+          trap 'rm -f "$RUNNER_TEMP/users.txt"' EXIT
           SEED_ONCE=on pnpm -s exec tsx demo/seed.ts
           sealed="$RUNNER_TEMP/users/users.enc"
           if [ -n "$USERS_RUN" ]; then
-            [ -f "$sealed" ] || { echo "the run has no sealed production-users file"; exit 1; }
+            [ -f "$sealed" ] && [ -f "$sealed.tag" ] || { echo "the run has no sealed production-users file and tag"; exit 1; }
             bash demo/users-crypt.sh decrypt "$sealed" "$RUNNER_TEMP/users.txt"
             SEED_MEMBERS_FILE="$RUNNER_TEMP/users.txt" pnpm -s exec tsx demo/staging.ts
-            rm -f "$RUNNER_TEMP/users.txt" "$sealed"
+            rm -f "$RUNNER_TEMP/users.txt" "$sealed" "$sealed.tag"
           else
             [ -n "$SEED_MEMBERS" ] || echo "no users_run and no SEED_MEMBERS: no one is added"
             pnpm -s exec tsx demo/staging.ts

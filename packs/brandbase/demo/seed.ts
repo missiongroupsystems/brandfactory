@@ -12,6 +12,7 @@
  * `SEED_ONCE=on` a database that already holds a brand is left as it is, with no error.
  */
 import pg from 'pg'
+import { refuseProduction } from './staging-seed'
 import type * as KitData from '../../../packages/web-next/src/data/brand-kit'
 import type * as BrandsData from '../../../packages/web-next/src/data/brands'
 import type * as ConnectionsData from '../../../packages/web-next/src/data/connections'
@@ -412,6 +413,7 @@ async function seed(db: pg.Client) {
 async function main() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('set DATABASE_URL to the database the pack migrated')
+  refuseProduction(url, process.env.CORE_ENVIRONMENT ?? 'local')
   const db = new pg.Client({ connectionString: url })
   await db.connect()
   try {

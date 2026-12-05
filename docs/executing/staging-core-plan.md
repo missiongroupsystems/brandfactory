@@ -61,10 +61,13 @@ name. It never calls Google, and Post reply says "Staging does not post to Googl
    back. It writes `uuid:email:name` lines to a file and prints a count only. **The repository is
    public**, so anyone may download a run's artifacts: the file is sealed before the upload
    (`demo/users-crypt.sh`: `openssl enc -aes-256-cbc -pbkdf2` under a key that is HMAC-SHA256 of
-   the label `brandbase-staging/export-users` keyed by `STAGING_DB_PASSWORD`, masked), the plain
-   file is deleted, and only a file that starts with openssl's `Salted__` is uploaded as the
-   artifact `production-users`, kept one day. The staging `seed` task downloads it by run id and
-   opens it with the same secret. The staging `seed` task downloads it by run id. **Not verified
+   the label `brandbase-staging/export-users` keyed by `STAGING_DB_PASSWORD`, derived in node from
+   the environment and masked), with an HMAC-SHA256 tag of the sealed bytes under a second
+   labelled key beside it. The plain file is deleted, and only a file that starts with openssl's
+   `Salted__`, with its tag, is uploaded as the artifact `production-users`, kept one day. The
+   staging `seed` task downloads it by run id, checks the tag, then opens it with the same
+   secret; an export in which no line reads as a person stops the seed before it prunes anyone.
+   The `export-users` task runs only after this branch is merged to `main`. **Not verified
    on production:** it needs the CLI's login (`core_login`) to be a member of `pack_runtime`. If
    the task fails with a permission error, use the manual fallback: the secret `SEED_MEMBERS`
    with `uuid:email[:name]` entries, one per line, and no `users_run`.
