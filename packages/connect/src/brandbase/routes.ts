@@ -60,6 +60,11 @@ export interface Platforms {
   gcal?: GoogleCalendarApp
   /** AI drafts of the replies to Google reviews (set by the host, which owns the day's cap). */
   drafts?: ReviewDrafter
+  /**
+   * `REVIEWS_DEMO=on` (staging only, `env.ts`): seeded reviews with real AI drafts, no Google
+   * client, and Post reply refused.
+   */
+  reviewsDemo?: boolean
 }
 
 const reconnect = () =>
@@ -300,7 +305,7 @@ export function accountRoutes(
           meta: Boolean(platforms.meta),
           // Google Business Profile (the Connections key `gbp`), and its reviews' AI drafts.
           gbp: Boolean(platforms.google),
-          reviewDrafts: Boolean(platforms.google && platforms.drafts),
+          reviewDrafts: Boolean((platforms.google || platforms.reviewsDemo) && platforms.drafts),
           // Google Calendar, read into each brand's calendar.
           gcal: Boolean(platforms.gcal),
         }),
@@ -337,7 +342,7 @@ export function accountRoutes(
       .route('/', tiktokRoutes(core, platforms.tiktok))
 
       // Google Business Profile: the sign-in, each brand's location, Post reply and Regenerate.
-      .route('/', googleRoutes(core, platforms.google, platforms.drafts))
+      .route('/', googleRoutes(core, platforms.google, platforms.drafts, platforms.reviewsDemo))
       // Google Calendar: the sign-in, the calendars each brand reads, Disconnect.
       .route('/', googleCalendarRoutes(core, platforms.gcal))
 

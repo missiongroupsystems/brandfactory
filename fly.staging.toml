@@ -1,0 +1,73 @@
+# The staging core: the same server as fly.toml, on its own Fly app `brandfactory-staging` (region
+# sin) and its own Supabase project "BrandBase Staging" (ap-southeast-1), used as its Postgres
+# only. People sign in with their production Supabase accounts (the same Passport project, whose
+# JWKS and issuer are below); everything else is staging's own. No production
+# secret goes here or on the app. Plan: docs/executing/staging-core-plan.md. The Staging workflow
+# (.github/workflows/staging.yml) migrates, releases, seeds and deploys it.
+#
+#   fly deploy -c fly.staging.toml --remote-only
+#
+# Secrets, set with `fly secrets set -a brandfactory-staging` (never in this file):
+#   DATABASE_URL           the server's login `core_server` on the staging project's direct host
+#                          over IPv6, as production's: postgres://core_server:…@db.<ref>.supabase.co:5432/postgres
+#                          ?sslmode=verify-full&sslrootcert=/etc/supabase-ca.crt (the [[files]]
+#                          entry below). The Staging workflow's `setup` task stages it from the
+#                          GitHub secret STAGING_SERVER_DATABASE_URL.
+#   FILES_SECRET           openssl rand -base64 32
+#   AGENT_SECRET           openssl rand -base64 32
+#   REVIEWS_OPENROUTER_API_KEY  an OpenRouter key of staging's own, with a credit limit (say $2):
+#                          the AI drafts of the seeded Google reviews. Never production's key.
+#
+# Files: FILES_PROVIDER=supabase with a placeholder service key, so an upload fails and nothing
+# else does. Staging keeps no files and holds no key to production's Storage.
+
+app            = "brandfactory-staging"
+primary_region = "sin"
+kill_signal    = "SIGTERM"
+kill_timeout   = 300
+
+[build]
+  dockerfile = "packages/core/Dockerfile"
+
+[http_service]
+  internal_port        = 3001
+  force_https          = true
+  auto_stop_machines   = "stop"
+  auto_start_machines  = true
+  # One machine: the guest rate limit, the events stream and the scheduler live in the process.
+  min_machines_running = 0
+
+[[http_service.checks]]
+  method       = "GET"
+  path         = "/health"
+  interval     = "15s"
+  grace_period = "10s"
+
+[env]
+  CORE_ENVIRONMENT     = "staging"
+  AUTH_PROVIDER        = "supabase"
+  # Passport's project, as production: these are public addresses, not secrets.
+  SUPABASE_URL         = "https://qcxikcauwonrbftqiitp.supabase.co"
+  SUPABASE_JWKS_URL    = "https://qcxikcauwonrbftqiitp.supabase.co/auth/v1/.well-known/jwks.json"
+  SUPABASE_JWT_ISSUER  = "https://qcxikcauwonrbftqiitp.supabase.co/auth/v1"
+  FILES_PROVIDER       = "supabase"
+  FILES_BUCKET         = "staging-none"
+  SUPABASE_SERVICE_KEY = "staging-placeholder-no-uploads"
+  PUBLIC_URL           = "https://brandfactory-staging.fly.dev"
+  CORS_ALLOWED_ORIGINS = "https://brandbase-staging.vercel.app"
+  # The seeded Google reviews, with real AI drafts and no Google client (packages/connect
+  # env.ts). The server refuses it with CORE_ENVIRONMENT=production or GOOGLE_CLIENT_ID set.
+  REVIEWS_DEMO         = "on"
+  # The drafts' spend ledger runs as this person (packs/brandbase/demo/staging.ts makes it).
+  REVIEWS_AS           = "staging-reviews"
+  REVIEWS_DAILY_USD    = "1"
+
+# Supabase's root certificate, as in fly.toml: it signs the staging project's hosts too.
+[[files]]
+  guest_path = "/etc/supabase-ca.crt"
+  local_path = "packages/core/supabase-ca.crt"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus     = 1
+  memory   = "512mb"

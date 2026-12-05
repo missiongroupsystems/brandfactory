@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.93.0** — 2026-12-05 — `feat/staging-core`: a staging core for https://brandbase-staging.vercel.app: the Fly app `brandfactory-staging` (sin) on its own Supabase project, with sign-in by production's Passport accounts. `REVIEWS_DEMO=on` (connect) builds the AI drafter with no Google client, says `reviewDrafts` on `/platforms`, runs no reviews job, and makes Post reply say "Staging does not post to Google."; the server refuses it in production or beside `GOOGLE_CLIENT_ID`. A staging seed (`demo/staging.ts`) adds a Google account and location per demo brand, the demo's 22 reviews, the people who sign in and the drafts' ledger person, idempotent. A read-only `export-users` production task and a Staging workflow (setup, release, seed, deploy). No pack change. 2582 tests by count: 2218 pass, 364 skipped without a Postgres server.
 - **2.92.1** — 2026-12-03 — `fix/feed-no-posts`: on Feed with All brands, a brand with no posts shows "No posts yet" in place of five blank tiles, and a brand with fewer than five posts shows no blank tiles. No pack or server change. The all-brands tests pass (24).
 - **2.92.0** — 2026-12-03 — `feat/brand-nav-replies`: the brand page gets a sticky section nav on the left (Voice, Review replies, Colours, Logos, Files) whose ink bar slides to the section in view, and real section headings in sentence case with Edit and Upload as clear buttons; the small grey mono caps labels are gone. Review replies: a search over the templates' names and words (Escape clears it), sentiment groups that fold with a count, rows with a name and a line of the words, a set height (at most 560 px) in which the list and the open template scroll on their own, the open template at 16 px, and the page's own dropdowns in place of native selects. A new template opens a form with Name, Sentiment, the words with one-press placeholder chips from the brand's own templates, a live preview and plain error messages, and is picked after its save (the owner's pick of two looks: look A's groups; look B and `?look=` are gone). No pack or server change. 1179 web-next tests pass (148 files; only web-next ran, as no other package changed); the next build did not run here (the sandbox cannot reach Google Fonts).
 - **2.91.0** — 2026-12-03 — `feat/auto-draft`: every Google review to reply to shows its AI draft with no click; the "Draft reply" button is gone. In the demo a review shows its first draft at once, in the list's status, the open review and the counts. On the core a review that opens with no draft asks the server for one by itself, once in a visit, with "Writing a draft" meanwhile; never over the team's own words, never for a review with a reply or a reply job, and the server's daily cap holds. The ask is a first-draft ask (`{ first: true }` on the draft route): the server gives back a draft the job already wrote, so a stale list pays for no second one. A refusal for every review (the day's cap, the brand's half, no AI) is said once and stops the asks for the visit. Regenerate stays; with no AI key the box stays a plain "Write a reply". No pack change. Typecheck, lint and format:check pass; the web-next reviews and Inbox tests and connect's review tests pass. The full test run was stopped at the owner's request, and the web build cannot download Google Fonts here.
@@ -181,6 +182,38 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.93.0 — 2026-12-05
+
+- **Why.** The owner wants a staging core behind https://brandbase-staging.vercel.app: sign in
+  with the production accounts, save Brand page edits, and get real OpenRouter drafts
+  (`deepseek/deepseek-v4.1-flash`) for demo Google reviews in the Inbox.
+- **Server.** `packages/connect/src/brandbase/env.ts`: `reviewsDemoFromEnv` (`REVIEWS_DEMO=on`;
+  refused with `CORE_ENVIRONMENT=production` or `GOOGLE_CLIENT_ID`). `host.ts` builds the reviews
+  config and the drafter with Google or the demo; the reviews job still needs Google.
+  `routes.ts`: `reviewDrafts` is true on the demo with an OpenRouter key; `gbp` stays false.
+  `google-routes.ts`: Post reply answers 409 `STAGING`, "Staging does not post to Google.", and
+  claims nothing.
+- **Seed.** `packs/brandbase/demo/staging-seed.ts` and `staging.ts`: a fake `google` account per
+  demo brand with its own location, the demo's reviews (`web-next/src/data/reviews.ts`) on it (a
+  posted review keeps its reply; no drafts), the people of `SEED_MEMBERS_FILE` or `SEED_MEMBERS`
+  (`uuid:email[:name]`: principal, every move, user, member of `demo`), and the drafts' ledger
+  person `staging-reviews` (`REVIEWS_AS`). Each step adds only what is missing. `seed.ts` takes
+  `SEED_ONCE=on`, which leaves a seeded database as it is.
+- **People.** `demo/export-users.ts` and the Production workflow's `export-users` task: each
+  active person's own row, read as a call reads it in a rolled-back transaction, to the artifact
+  `production-users` kept one day; the log shows a count only. Not run on production yet.
+- **Deploy.** `fly.staging.toml` and `.github/workflows/staging.yml` (setup, release, seed,
+  deploy), on Supabase's session pooler with its root, as production. Plan and secret names:
+  `docs/executing/staging-core-plan.md`.
+- **Checked.** On a local Postgres 16: setup, release (1.36.0 live in staging), the seeds twice
+  (3 accounts and 22 reviews, then none), the server with `REVIEWS_DEMO=on` and a stand-in
+  OpenRouter: `/platforms`, `account.me` for a seeded member, a guided draft for two brands with
+  the ledger written, and the refused reply.
+- **Gate.** Typecheck, lint and format:check pass. 2582 tests by count: 2218 pass, 364 skipped without a
+  Postgres server. In the full run one `/platforms` case (three cores in one test) passed the
+  30 s limit under load; it is now three cases, which pass. The web build did not run here (the
+  sandbox cannot reach Google Fonts).
 
 ## 2.92.1 — 2026-12-03
 

@@ -1,0 +1,217 @@
+name: Staging
+
+# The staging core: the Fly app `brandfactory-staging` (sin) on its own Supabase project
+# ("BrandBase Staging", ap-southeast-1), used as its Postgres only. Sign-in is production's
+# Passport project. Plan: docs/executing/staging-core-plan.md. In this order, once:
+#
+#   setup    the core's migrations, the server's and the migrator's logins (core setup-login,
+#            setup-migrator), the server's check, and its DATABASE_URL staged on the app
+#   release  the pack: publish, test, migrate, promote `version` in staging (default: the
+#            checked-out manifest's), then people's loadouts follow it
+#   seed     the demo's data (once), then staging's own: a Google account and the demo's reviews
+#            per brand, the people who sign in (from the production `export-users` run named in
+#            `users_run`, else the SEED_MEMBERS secret) and the AI drafts' ledger person
+#   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
+#
+# The runner reaches the database as production's workflow does: Supabase's session pooler (IPv4),
+# with Supabase's own root (`sslmode=verify-full`, packages/core/supabase-ca.crt; the workflow
+# sets both on each URL). Nothing here holds a production secret, except the release person's
+# sign-in (the same Passport account as production's release).
+#
+# Secrets (Settings, Secrets and variables, Actions), each a full postgres:// URL on the staging
+# project's session pooler, aws-0-ap-southeast-1.pooler.supabase.com:5432, user <role>.<ref>:
+#   STAGING_DATABASE_URL           the login that installs the core and runs the CLI (as
+#                                  production's DATABASE_URL): `postgres`, which on Supabase
+#                                  passes the row rules, as the seed needs
+#   STAGING_MIGRATOR_DATABASE_URL  core_migrator, with the password setup-migrator gives it
+#   STAGING_SERVER_DATABASE_URL    core_server as the app reaches it: the direct host
+#                                  db.<ref>.supabase.co:5432, user core_server,
+#                                  ?sslmode=verify-full&sslrootcert=/etc/supabase-ca.crt. `setup`
+#                                  gives the login that password and stages the URL on the app
+#   FLY_STAGING_API_TOKEN          fly tokens create deploy -a brandfactory-staging
+#   RELEASE_PASSWORD               as production's (the release person's Passport sign-in)
+#   SEED_MEMBERS                   optional: uuid:email[:name] entries, when no users_run is given
+# Variables: RELEASE_EMAIL, SUPABASE_ANON_KEY (as production's).
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run
+        required: true
+        type: choice
+        options: [setup, release, seed, deploy]
+      version:
+        description: The pack version to release (release only); empty for the manifest's
+        required: false
+        type: string
+      users_run:
+        description: The run id of a Production export-users run (seed only)
+        required: false
+        type: string
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # The seed downloads the production-users artifact of another run.
+  actions: read
+
+jobs:
+  staging:
+    name: ${{ inputs.task }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP: brandfactory-staging
+      AUTH_PROVIDER: supabase
+      CORE_ENVIRONMENT: staging
+      SUPABASE_URL: https://qcxikcauwonrbftqiitp.supabase.co
+      SUPABASE_JWKS_URL: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1/.well-known/jwks.json
+      SUPABASE_JWT_ISSUER: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The logins' URLs with Supabase's root on this runner. The server's own URL (direct host,
+      # IPv6) is for the app; here its login is reached on the pooler, as `core_server.<ref>`.
+      - name: Database logins
+        if: inputs.task != 'deploy'
+        env:
+          LOGIN_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          MIGRATOR_URL: ${{ secrets.STAGING_MIGRATOR_DATABASE_URL }}
+          SERVER_URL: ${{ secrets.STAGING_SERVER_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "$LOGIN_URL" ] && [ -n "$MIGRATOR_URL" ] && [ -n "$SERVER_URL" ] || {
+            echo "set STAGING_DATABASE_URL, STAGING_MIGRATOR_DATABASE_URL and STAGING_SERVER_DATABASE_URL"; exit 1; }
+          ca="$GITHUB_WORKSPACE/packages/core/supabase-ca.crt"
+          # verify-full with the root, on a URL; with a role, that role's login on the same pooler.
+          url() {
+            node -e '
+              const [base, ca, role, from] = process.argv.slice(1)
+              const u = new URL(base)
+              if (role) {
+                const ref = decodeURIComponent(u.username).split(".")[1]
+                if (!ref) throw new Error("STAGING_DATABASE_URL: the pooler user is <role>.<ref>")
+                const f = new URL(from)
+                u.username = `${role}.${ref}`
+                u.password = decodeURIComponent(f.password)
+              }
+              u.searchParams.set("sslmode", "verify-full")
+              u.searchParams.set("sslrootcert", ca)
+              process.stdout.write(u.toString())' "$1" "$ca" "${2:-}" "${3:-}"
+          }
+          login=$(url "$LOGIN_URL")
+          migrator=$(url "$MIGRATOR_URL")
+          server=$(url "$LOGIN_URL" core_server "$SERVER_URL")
+          for v in "$login" "$migrator" "$server"; do echo "::add-mask::$v"; done
+          {
+            echo "DATABASE_URL=$login"
+            echo "MIGRATOR_DATABASE_URL=$migrator"
+            echo "SERVER_POOLER_URL=$server"
+          } >> "$GITHUB_ENV"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: inputs.task == 'setup' || inputs.task == 'deploy'
+
+      - name: Setup
+        if: inputs.task == 'setup'
+        working-directory: packages/core
+        env:
+          MIGRATOR_URL: ${{ secrets.STAGING_MIGRATOR_DATABASE_URL }}
+          SERVER_URL: ${{ secrets.STAGING_SERVER_DATABASE_URL }}
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          core() { pnpm -s exec tsx src/cli.ts "$@"; }
+          password() { node -e 'process.stdout.write(decodeURIComponent(new URL(process.argv[1]).password))' "$1"; }
+          core migrate
+          CORE_LOGIN_PASSWORD="$(password "$SERVER_URL")" core setup-login core_server
+          CORE_LOGIN_PASSWORD="$(password "$MIGRATOR_URL")" core setup-migrator core_migrator
+          DATABASE_URL="$SERVER_POOLER_URL" core check-login
+          # Staged: the next deploy starts the server on it.
+          printf 'DATABASE_URL=%s\n' "$SERVER_URL" | flyctl secrets import --stage -a "$APP"
+          echo "DATABASE_URL staged on $APP"
+
+      - name: Release
+        if: inputs.task == 'release'
+        working-directory: packages/core
+        env:
+          VERSION: ${{ inputs.version }}
+          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          manifest=$(node -p "require('../../packs/brandbase/manifest.json').version")
+          VERSION=${VERSION:-$manifest}
+          [ "$VERSION" = "$manifest" ] || { echo "this branch has brandbase $manifest, not $VERSION"; exit 1; }
+          core() { pnpm -s exec tsx src/cli.ts "$@"; }
+          core migrate
+          # The release person signs in with Passport, and is a principal here so a promote is theirs.
+          who=$(core login "$RELEASE_EMAIL" | sed -n 's/^signed in as //p')
+          unset CORE_PASSWORD
+          [ -n "$who" ] || { echo "the sign-in named no one"; exit 1; }
+          core principal "$who" >/dev/null
+          published=$(node -e '
+            const { Client } = require("pg")
+            const c = new Client({ connectionString: process.env.DATABASE_URL })
+            c.connect()
+              .then(() => c.query("select 1 from packs.pack_versions where pack = $1 and version = $2", ["brandbase", process.argv[1]]))
+              .then((r) => { process.stdout.write(String(r.rowCount)); return c.end() })
+              .catch((e) => { console.error(e.message); process.exit(1) })' "$VERSION")
+          if [ "$published" = 0 ]; then core publish ../../packs/brandbase; else echo "brandbase $VERSION is published already"; fi
+          core test brandbase "$VERSION"
+          core migrate brandbase "$VERSION"
+          # The first release has no live version to compare with.
+          if pnpm -s exec tsx scripts/loadouts.ts before brandbase > "$RUNNER_TEMP/before.json"; then
+            core promote brandbase "$VERSION" --env staging
+            pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
+          else
+            core promote brandbase "$VERSION" --env staging
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: inputs.task == 'seed' && inputs.users_run != ''
+        with:
+          name: production-users
+          path: ${{ runner.temp }}/users
+          run-id: ${{ inputs.users_run }}
+          github-token: ${{ github.token }}
+
+      - name: Seed
+        if: inputs.task == 'seed'
+        working-directory: packs/brandbase
+        env:
+          SEED_MEMBERS: ${{ secrets.SEED_MEMBERS }}
+        run: |
+          set -euo pipefail
+          SEED_ONCE=on pnpm -s exec tsx demo/seed.ts
+          file="$RUNNER_TEMP/users/users.txt"
+          if [ -f "$file" ]; then
+            SEED_MEMBERS_FILE="$file" pnpm -s exec tsx demo/staging.ts
+            rm -f "$file"
+          else
+            [ -n "$SEED_MEMBERS" ] || echo "no users_run and no SEED_MEMBERS: no one is added"
+            pnpm -s exec tsx demo/staging.ts
+          fi
+
+      - name: Deploy
+        if: inputs.task == 'deploy'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          flyctl deploy --remote-only -c fly.staging.toml -a "$APP"
+          for i in $(seq 1 20); do curl -fsS "https://$APP.fly.dev/health" && echo && exit 0; sleep 6; done
+          echo "the server did not answer /health"; exit 1

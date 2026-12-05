@@ -8,7 +8,8 @@
  *
  * Every demo brand belongs to one company, `demo`. `SEED_ADMIN` makes one account (an email; the
  * id is the email under the dev sign-in) and makes it that company's owner, so it reaches every
- * demo brand. It writes as the login role, past the row rules, as a migration does.
+ * demo brand. It writes as the login role, past the row rules, as a migration does. With
+ * `SEED_ONCE=on` a database that already holds a brand is left as it is, with no error.
  */
 import pg from 'pg'
 import type * as KitData from '../../../packages/web-next/src/data/brand-kit'
@@ -102,6 +103,8 @@ function cardRow(brandId: string, card: IdeaCard, day: string | null, why: strin
 
 async function seed(db: pg.Client) {
   const [any] = (await db.query('select 1 from brandbase.brands limit 1')).rows
+  // SEED_ONCE=on (the staging workflow, which runs again): a seeded database is left as it is.
+  if (any && process.env.SEED_ONCE === 'on') return false
   if (any) throw new Error('the database already holds brands; seed only an empty one')
   const insert = (table: string, rows: object | object[]) => into(db, table, rows)
   const ownerOf = new Map<string, string>()
@@ -403,6 +406,7 @@ async function seed(db: pg.Client) {
       })
     }
   }
+  return true
 }
 
 async function main() {
@@ -412,7 +416,11 @@ async function main() {
   await db.connect()
   try {
     await db.query('begin')
-    await seed(db)
+    if (!(await seed(db))) {
+      await db.query('rollback')
+      console.info('already seeded: nothing changed (SEED_ONCE=on)')
+      return
+    }
     const admin = process.env.SEED_ADMIN
     if (admin) {
       await into(db, 'users', { id: admin, email: admin })

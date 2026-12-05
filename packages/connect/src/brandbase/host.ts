@@ -3,7 +3,7 @@ import { serveCore } from '@brandfactory/core/src/server'
 import { calendarFeedRoutes } from './calendar-feed'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
-import { platformsFromEnv } from './env'
+import { platformsFromEnv, reviewsDemoFromEnv } from './env'
 import { reviewsFromEnv, reviewsJob, startReviews } from './google-reviews'
 import { calendarFromEnv, calendarJob, startCalendar } from './google-calendar-sync'
 import { socialConnector } from './make'
@@ -29,14 +29,18 @@ import { PACK } from './accounts'
  * (`google-calendar-sync.ts`).
  */
 const platforms = platformsFromEnv()
+// Staging's reviews with no Google client: seeded rows and real AI drafts (env.ts).
+platforms.reviewsDemo = reviewsDemoFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
 const tags = tagsFromEnv()
 // The creators' monthly Instagram stats: off with CREATOR_STATS=off or no principal (creator-stats.ts).
 const stats = platforms.meta ? statsFromEnv() : undefined
 // Google reviews: the job's principal (off without one), and the AI drafts (off without
-// REVIEWS_OPENROUTER_API_KEY, capped at REVIEWS_DAILY_USD a day).
-const reviews = platforms.google ? reviewsFromEnv() : undefined
-const drafts = platforms.google ? draftsFromEnv() : undefined
+// REVIEWS_OPENROUTER_API_KEY, capped at REVIEWS_DAILY_USD a day). With REVIEWS_DEMO=on the drafts
+// run without Google, and the principal keeps their spend ledger; the job below still needs Google.
+const reviewsOn = Boolean(platforms.google || platforms.reviewsDemo)
+const reviews = reviewsOn ? reviewsFromEnv() : undefined
+const drafts = reviewsOn ? draftsFromEnv() : undefined
 // Google Calendar: the job's principal (off without one, or with GOOGLE_CALENDAR=off).
 const calendar = platforms.gcal ? calendarFromEnv() : undefined
 

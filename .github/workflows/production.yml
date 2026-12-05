@@ -16,6 +16,9 @@ name: Production
 #   reviews  read only: as the release person, each brand's Google reviews as the pack keeps them
 #            (brand, linked or not, the review count, the last read and its error code; never a
 #            review's words or a name), then the server's Google reviews log lines (counts)
+#   export-users  read only: the id, email and name of each active person, for the staging core's
+#            seed (staging.yml, task seed). The file goes into the artifact production-users, kept
+#            one day; the log shows a count only (packs/brandbase/demo/export-users.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -33,7 +36,18 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [check, release, deploy, meta, pinterest, reviews, agent-loadout, roster-pictures]
+        options:
+          [
+            check,
+            release,
+            deploy,
+            meta,
+            pinterest,
+            reviews,
+            agent-loadout,
+            roster-pictures,
+            export-users,
+          ]
       version:
         description: The pack version to release (release only), e.g. 1.16.0
         required: false
@@ -191,6 +205,24 @@ jobs:
             }
             throw new Error("the run did not end in 25 minutes")
           })().catch((e) => { console.error(e.message); process.exit(1) })'
+
+      # Read only. Each person's own row is read as a call reads it, in a transaction that is rolled
+      # back; nothing is printed but a count. Anyone who can read this repository's workflow runs
+      # can download the artifact for one day: delete it (the run's Artifacts) once staging is seeded.
+      - name: Export users
+        if: inputs.task == 'export-users'
+        run: |
+          set -euo pipefail
+          umask 077
+          EXPORT_FILE="$RUNNER_TEMP/users.txt" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-users.ts
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.task == 'export-users'
+        with:
+          name: production-users
+          path: ${{ runner.temp }}/users.txt
+          retention-days: 1
+          if-no-files-found: error
 
       - name: Agent loadout
         if: inputs.task == 'agent-loadout'
