@@ -241,18 +241,21 @@ jobs:
         run: |
           set -euo pipefail
           names=$(flyctl secrets list -a "$APP" --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const x of JSON.parse(s))console.log(x.Name ?? x.name)})')
+          if [ -z "$names" ] || grep -qx undefined <<<"$names"; then
+            echo "The app's secret names could not be read"; exit 1
+          fi
+          # A Fly secret wins over fly.staging.toml's [env]: none of its keys may be a secret.
+          for name in $(sed -n '/^\[env\]/,/^\[/s/^ *\([A-Z_][A-Z0-9_]*\) *=.*/\1/p' fly.staging.toml); do
+            if grep -qx "$name" <<<"$names"; then
+              echo "$name is a secret on $APP: remove it, fly.staging.toml sets it"; exit 1
+            fi
+          done
           for name in FILES_SECRET AGENT_SECRET; do
             if grep -qx "$name" <<<"$names"; then echo "$name: set already"; continue; fi
             value=$(openssl rand -base64 32)
             echo "::add-mask::$value"
             printf '%s=%s\n' "$name" "$value" | flyctl secrets import --stage -a "$APP"
             echo "$name: staged"
-          done
-          # A Fly secret wins over fly.staging.toml's [env]: none may point the files elsewhere.
-          for name in SUPABASE_URL SUPABASE_SERVICE_KEY; do
-            if grep -qx "$name" <<<"$names"; then
-              echo "$name is a secret on $APP: remove it, fly.staging.toml sets it"; exit 1
-            fi
           done
           grep -qx REVIEWS_OPENROUTER_API_KEY <<<"$names" ||
             echo "REVIEWS_OPENROUTER_API_KEY is not set on $APP: the server runs with no AI drafts"
