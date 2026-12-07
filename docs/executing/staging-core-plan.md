@@ -172,8 +172,8 @@ Values go to Fly through `flyctl secrets import --stage` on stdin rather than `f
 --stage NAME=value`: the same staged result, with no value in a command line.
 
 Plain settings in `fly.staging.toml` `[env]`: `CORE_ENVIRONMENT=staging`,
-`AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_JWKS_URL`, `SUPABASE_JWT_ISSUER` (production's
-public addresses), `FILES_PROVIDER=supabase`, `FILES_BUCKET`, `SUPABASE_SERVICE_KEY` (a
+`AUTH_PROVIDER=supabase`, `SUPABASE_URL` (the branch's own), `SUPABASE_JWKS_URL`,
+`SUPABASE_JWT_ISSUER` (production's public addresses), `FILES_PROVIDER=supabase`, `FILES_BUCKET`, `SUPABASE_SERVICE_KEY` (a
 placeholder), `PUBLIC_URL`, `CORS_ALLOWED_ORIGINS` (comma-separated:
 `https://staging.brandbase.missionsystems.ai,https://brandbase-staging.vercel.app`),
 `REVIEWS_DEMO=on`, `REVIEWS_AS=staging-reviews`, `REVIEWS_DAILY_USD=1`. `SUPABASE_URL` is the

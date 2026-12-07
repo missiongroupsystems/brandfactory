@@ -248,6 +248,12 @@ jobs:
             printf '%s=%s\n' "$name" "$value" | flyctl secrets import --stage -a "$APP"
             echo "$name: staged"
           done
+          # A Fly secret wins over fly.staging.toml's [env]: none may point the files elsewhere.
+          for name in SUPABASE_URL SUPABASE_SERVICE_KEY; do
+            if grep -qx "$name" <<<"$names"; then
+              echo "$name is a secret on $APP: remove it, fly.staging.toml sets it"; exit 1
+            fi
+          done
           grep -qx REVIEWS_OPENROUTER_API_KEY <<<"$names" ||
             echo "REVIEWS_OPENROUTER_API_KEY is not set on $APP: the server runs with no AI drafts"
 

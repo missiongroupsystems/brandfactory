@@ -262,6 +262,12 @@ describe("staging, whose accounts are production's", () => {
     vi.stubEnv('NEXT_PUBLIC_STAGING', '')
     expect(needsPassword()).toBe(true)
   })
+
+  it('stays staging on the staging core with no flag', () => {
+    vi.stubEnv('NEXT_PUBLIC_STAGING', '')
+    vi.stubEnv('NEXT_PUBLIC_CORE_URL', 'https://brandfactory-staging.fly.dev')
+    expect(needsPassword()).toBe(false)
+  })
 })
 
 describe("the signed-in person's name", () => {

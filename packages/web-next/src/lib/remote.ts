@@ -93,10 +93,13 @@ function sessionName(): string {
 }
 
 /**
- * True on the staging web (`NEXT_PUBLIC_STAGING=1`). Staging signs in with production's Supabase
+ * True on the staging web (`NEXT_PUBLIC_STAGING=1`, or a core whose address names the staging
+ * app, so a missing flag cannot turn this off). Staging signs in with production's Supabase
  * accounts, so it never changes one: no first-sign-in password, no name or password edits.
  */
-export const staging = () => process.env.NEXT_PUBLIC_STAGING === '1'
+export const staging = () =>
+  process.env.NEXT_PUBLIC_STAGING === '1' ||
+  /brandfactory-staging/.test(process.env.NEXT_PUBLIC_CORE_URL ?? '')
 
 /** Where a person on staging changes their name or password: production's own web. */
 export const PRODUCTION_WEB = 'https://branding.missionsystems.ai'
