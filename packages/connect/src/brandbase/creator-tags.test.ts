@@ -1,6 +1,6 @@
 import { createCore } from '@brandfactory/core/src/app'
 import { call } from '@brandfactory/core/src/run'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   creatorTags,
   DEFAULT_MODEL,
@@ -210,11 +210,12 @@ describe('the creator tags job', () => {
     expect(first.body).toMatchObject({
       model: 'deepseek/deepseek-v4.1-flash',
       response_format: { type: 'json_object' },
-      provider: { only: ['together'], require_parameters: true, data_collection: 'deny' },
+      provider: { only: ['together'], data_collection: 'deny' },
       usage: { include: true },
     })
     // One DeepSeek model and no fallback to another model.
     expect(first.body).not.toHaveProperty('models')
+    expect(first.body.provider).not.toHaveProperty('require_parameters')
     expect(first.body).not.toHaveProperty('route')
     const [system, user] = first.body.messages as { role: string; content: string }[]
     expect(system).toEqual({ role: 'system', content: SYSTEM })
@@ -293,6 +294,16 @@ describe('the creator tags job', () => {
     t.state.otherwise = { content: '{"tags": ["pasta"]}' }
     expect(await t.job.once()).toMatchObject({ tagged: 2 })
     expect(t.job.spentToday).toBeCloseTo(0.01)
+  })
+
+  it('stops the run when OpenRouter has no host for the model (404), and records nothing', async () => {
+    const t = await setUp()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    t.state.answers = [{ status: 404 }]
+    expect(await t.job.once()).toMatchObject({ tagged: 0, refused: 0, stopped: 'upstream' })
+    expect(warn).toHaveBeenCalledWith('creator tags: OpenRouter answered 404, no endpoint')
+    expect(await t.tagsOfAna()).toMatchObject({ tried: false })
+    warn.mockRestore()
   })
 
   it('lets a person whose input OpenRouter refuses wait six hours, and tags the rest', async () => {

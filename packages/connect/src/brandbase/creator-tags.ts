@@ -302,7 +302,6 @@ export function creatorTags(
           provider: {
             only: config.providers,
             allow_fallbacks: true,
-            require_parameters: true,
             data_collection: 'deny',
           },
         }),
@@ -318,7 +317,10 @@ export function creatorTags(
       void res.body?.cancel().catch(() => undefined)
       // Our key or credit refused, or a limit: the run stops and tries again. A server error
       // stops the run too, and may be this person's input. Any other refusal is of the input.
-      if (STOP.has(res.status)) return 'upstream'
+      // 404: no host of the model takes the request now (OpenRouter's "no endpoints"), for any
+      // person: the run stops, as for our key, and says so in the log.
+      if (res.status === 404) console.warn('creator tags: OpenRouter answered 404, no endpoint')
+      if (STOP.has(res.status) || res.status === 404) return 'upstream'
       return res.status >= 500 ? 'down' : 'refused'
     }
     const body = (await res.json().catch(() => null)) as {

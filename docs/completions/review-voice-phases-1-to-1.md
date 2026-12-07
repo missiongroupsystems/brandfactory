@@ -17,10 +17,19 @@ Plan: `review-voice-plan.md`. Version 2.94.0. No pack change, no migration.
   example lines change no wording; they set the tone of what the model fills in. The rules on
   placeholders, emails, invented facts and offers stay above the voice. The voice's words win
   over the guide's adopt and avoid pairs. Only the voice holds rules; the review never does.
-- **Offers.** `flawOf` refuses a reply with an offer word (free, %, discount, on us, voucher,
-  complimentary) that the template it followed does not hold, and the model is asked once more.
-- **Unchanged.** The free template for a rating with no words (no model call, no voice) and the
-  voice's own path for a brand with no guide.
+- **Offers** (English only). `offerIn` finds a phrase shaped as an offer: "10% off", "% off" or
+  "% discount", "free" before a meal, dessert, drink, dish, coffee, round, night, visit, stay,
+  starter, main, glass or bottle, "free of charge", "is/are/'s/be on us", "on the house", a gift
+  card, voucher or refund, and "complimentary" before a meal, dessert, drink, dish or round.
+  "Gluten free", "count on us", "100% agree" and "complimentary words" pass. `flawOf` refuses an
+  offer the template it followed does not already make, and the voice's own path (no guide)
+  refuses any offer; each asks the model once more, within the caps. An offer in another language
+  is not found: the prompt's rule is all that holds it.
+- **The voice's own path** (no guide). The voice also goes at the end of the system message
+  (`voicedSystem`), apart from the review; `SYSTEM` says that only the voice holds rules.
+- **OpenRouter's 404** (no host for the model now) is `down` ("try again", for any review) in the
+  drafts and `upstream` (the run stops) in the tag job, with a log line of the code only.
+- **Unchanged.** The free template for a rating with no words (no model call, no voice).
 
 ### Checks
 
@@ -34,7 +43,7 @@ Plan: `review-voice-plan.md`. Version 2.94.0. No pack change, no migration.
 - **Production's cap.** `fly.toml` sets `REVIEWS_DAILY_USD = "10"`: the owner's $10 a UTC day,
   the OpenRouter key's own limit. Staging stays at $1.
 - **Only DeepSeek models.** `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must start with
-  `deepseek/<id>` in lower case with no variant (`:free`), or the server does not start. The
-  review drafts' and the tag job's requests send `require_parameters: true`. Bubbles' gateway sends OpenRouter its own DeepSeek
-  model whatever the runtime asks for, and no request names a `models` list or `route`, so a
+  `deepseek/<id>` in lower case with no variant (`:free`), or the server does not start; Bubbles
+  stops at boot. Bubbles' gateway sends OpenRouter its own DeepSeek model whatever the runtime
+  asks for, and no request names a `models` list or `route`, so a
   fallback goes only to another host of the same model.

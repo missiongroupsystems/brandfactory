@@ -25,10 +25,12 @@ changed no draft, while an edit to a template showed up in the next draft word f
    what the model fills in. No rule of the voice overrides the rules on placeholders, emails,
    invented facts and offers, so a missing outlet email still drops the sentence that asks for it.
    The voice's words win over the guide's adopt and avoid pairs. Only the voice holds rules.
-3. **The checks.** A sign-off holds no placeholder and no email, so it passes. `flawOf` also
-   refuses an offer word (free, %, discount, on us, voucher, complimentary) that the template it
-   followed does not hold. An email in the voice is not added to the emails a reply may write; the guide's emails
-   stay the only ones.
+3. **The checks.** A sign-off holds no placeholder and no email, so it passes. `offerIn` finds a
+   phrase shaped as an offer ("10% off", "a free dessert", "it's on us", "on the house", a
+   voucher), English only; `flawOf` refuses one the template it followed does not already make,
+   and the voice's own path (no guide, `voicedSystem`) refuses any. An email in the voice is not
+   added to the emails a reply may write; the guide's emails stay the only ones. OpenRouter's 404
+   (no host for the model) is `down`, with a log line.
 4. **The free template.** A rating with no words that a no-words template covers is still filled
    with no model call and without the voice: it costs nothing and stays the brand's own words.
 5. **The pack.** No change: `review.voice` and `review.draft_due` already send the voice
