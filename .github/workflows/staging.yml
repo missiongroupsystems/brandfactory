@@ -199,6 +199,10 @@ jobs:
           core migrate
           CORE_LOGIN_PASSWORD="$SERVER_PW" core setup-login core_server
           CORE_LOGIN_PASSWORD="$MIGRATOR_PW" core setup-migrator core_migrator
+          # A Supabase branch starts with pg_net on, and the server's check refuses a login that
+          # may call it (a way out of the database). Production has it off; so does staging.
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c 'drop extension if exists pg_net' \
+            || { echo "pg_net could not be dropped: turn it off under Database, Extensions"; exit 1; }
           DATABASE_URL="$SERVER_POOLER_URL" core check-login
           # The app checks the database's certificate against Supabase's root: refuse anything else.
           case "$SERVER_APP_URL" in
