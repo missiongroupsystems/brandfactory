@@ -27,7 +27,9 @@ name: Production
 #   secrets    CORE_LOGIN_PASSWORD, CORE_MIGRATOR_PASSWORD (Keychain service brandbase-supabase-db),
 #              RELEASE_PASSWORD (the sign-in of the person a promote acts for), FLY_API_TOKEN
 #              (`fly tokens create deploy -a brandfactory`)
-#   variables  RELEASE_EMAIL (that person's email), SUPABASE_ANON_KEY (the project's public key)
+#   variables  RELEASE_EMAIL (that person's email; better as a secret of the same name, which is
+#              read first), SUPABASE_ANON_KEY (the project's public key)
+# The email is masked in the first step: GitHub does not mask a variable, and the logs are public.
 
 on:
   workflow_dispatch:
@@ -83,6 +85,15 @@ jobs:
       SUPABASE_JWT_ISSUER: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
+      # The release person's email is masked before any step can print it: GitHub masks a secret,
+      # not a repository variable, and this repository's logs are public. This step's own header
+      # still lists a variable's value, so keep the email as the secret RELEASE_EMAIL (read first).
+      - name: Mask the release email
+        env:
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+        run: |
+          [ -z "$RELEASE_EMAIL" ] || echo "::add-mask::$RELEASE_EMAIL"
+
       - uses: actions/checkout@v4
         with:
           ref: main
@@ -120,9 +131,10 @@ jobs:
         if: inputs.task == 'check'
         working-directory: packages/core
         env:
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -euo pipefail
           curl -fsS https://brandfactory.fly.dev/health && echo
           node -e '
@@ -161,9 +173,10 @@ jobs:
         working-directory: packages/core
         env:
           VERSION: ${{ inputs.version }}
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -euo pipefail
           manifest=$(node -p "require('../../packs/brandbase/manifest.json').version")
           [ "$VERSION" = "$manifest" ] || { echo "main has brandbase $manifest, not $VERSION"; exit 1; }
@@ -185,9 +198,10 @@ jobs:
         working-directory: packages/core
         env:
           LIMIT: ${{ inputs.limit }}
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -euo pipefail
           [[ "$LIMIT" =~ ^[0-9]{1,3}$ ]] || { echo "limit is a number from 1 to 150"; exit 1; }
           pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null
@@ -272,10 +286,11 @@ jobs:
         if: inputs.task == 'pinterest'
         working-directory: packages/core
         env:
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -uo pipefail
           pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
           unset CORE_PASSWORD
@@ -304,10 +319,11 @@ jobs:
         if: inputs.task == 'reviews'
         working-directory: packages/core
         env:
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -uo pipefail
           pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
           unset CORE_PASSWORD
