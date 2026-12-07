@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Gateway, type GatewayOptions } from './gateway'
+import { deepseekOnly, Gateway, type GatewayOptions } from './gateway'
 
 const servers: { close(): unknown }[] = []
 afterEach(async () => {
@@ -103,6 +103,54 @@ describe('the model gateway', () => {
       stream_options: { include_usage: true },
       provider: { only: ['together', 'novita'], data_collection: 'deny' },
     })
+  })
+
+  it('sends OpenRouter only its DeepSeek model, whatever model or fallbacks the runtime asks for', async () => {
+    const up = await upstream()
+    const g = await gateway({ upstream: up.url })
+    const { token } = g.pass()
+    expect(
+      (
+        await ask(g, token, {
+          ...ok,
+          model: 'anthropic/claude-opus-4',
+          models: ['anthropic/claude-opus-4', 'openai/gpt-5'],
+          route: 'fallback',
+          provider: { only: ['anthropic'], allow_fallbacks: true },
+        })
+      ).status,
+    ).toBe(200)
+    const sent = up.seen[0]!.body
+    expect(sent.model).toBe('deepseek/deepseek-v4.1-flash')
+    expect(sent).not.toHaveProperty('models')
+    expect(sent).not.toHaveProperty('route')
+    expect(sent.provider).toMatchObject({ only: ['together', 'novita'] })
+  })
+
+  it('refuses to start on a model that is not DeepSeek’s', () => {
+    expect(deepseekOnly('BUBBLES_MODEL', 'deepseek/deepseek-v4.1-flash')).toBe(
+      'deepseek/deepseek-v4.1-flash',
+    )
+    for (const m of [
+      'anthropic/claude-opus-4',
+      'openai/gpt-5',
+      'openrouter/auto',
+      'deepseek/',
+      '',
+    ]) {
+      expect(() => deepseekOnly('BUBBLES_MODEL', m)).toThrow(/BUBBLES_MODEL: a DeepSeek model/)
+      expect(
+        () =>
+          new Gateway({
+            upstream: 'http://127.0.0.1:9',
+            apiKey: 'k',
+            model: m,
+            providers: [],
+            toolPrefix: 'mcp__toy__',
+            dailyUsd: 1,
+          }),
+      ).toThrow(/DeepSeek model/)
+    }
   })
 
   it('ends a turn at its request budget, and the next turn counts afresh', async () => {

@@ -235,7 +235,7 @@ describe('the sealed export (users-crypt.sh)', () => {
     )
     // One changed byte past the header.
     const bytes = readFileSync(sealedPath)
-    bytes[bytes.length - 1] ^= 1
+    bytes[bytes.length - 1]! ^= 1
     writeFileSync(path.join(dir, 'changed.enc'), bytes)
     writeFileSync(path.join(dir, 'changed.enc.tag'), readFileSync(`${sealedPath}.tag`))
     expect(

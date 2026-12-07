@@ -40,7 +40,7 @@ async function setup(
   const gateway = new Gateway({
     upstream: 'http://127.0.0.1:9',
     apiKey: 'k',
-    model: 'm',
+    model: 'deepseek/deepseek-v4.1-flash',
     providers: [],
     toolPrefix: 'mcp__brandbase__',
     dailyUsd: opts.dailyUsd ?? 5,

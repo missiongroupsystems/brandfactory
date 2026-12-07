@@ -2,6 +2,7 @@ import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { PACK } from './accounts'
 import { type Discovery, discovery, readersOf } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
+import { isDeepSeek } from './review-drafts'
 
 /**
  * Creator tags (docs/completions/creator-tags-phases-1-to-1.md): a few short topic tags for each
@@ -80,6 +81,10 @@ export function tagsFromEnv(env: NodeJS.ProcessEnv = process.env): TagsConfig | 
   if (!Number.isFinite(dailyUsd) || dailyUsd <= 0) {
     throw new Error('invalid environment:\n  - TAGS_DAILY_USD: a dollar amount')
   }
+  const model = env.TAGS_MODEL || DEFAULT_MODEL
+  if (!isDeepSeek(model)) {
+    throw new Error('invalid environment:\n  - TAGS_MODEL: a DeepSeek model, "deepseek/…"')
+  }
   const as = env.TAGS_AS || env.META_WEBHOOK_AS
   if (!as) {
     console.warn('creator tags: off, TAGS_AS (or META_WEBHOOK_AS) is not set')
@@ -88,7 +93,7 @@ export function tagsFromEnv(env: NodeJS.ProcessEnv = process.env): TagsConfig | 
   return {
     apiKey,
     as,
-    model: env.TAGS_MODEL || DEFAULT_MODEL,
+    model,
     providers: env.TAGS_PROVIDERS
       ? env.TAGS_PROVIDERS.split(',')
           .map((p) => p.trim())

@@ -72,6 +72,8 @@ kill_timeout   = 300
   AUTH_PROVIDER    = "supabase"
   FILES_PROVIDER   = "supabase"
   CORE_ENVIRONMENT = "production"
+  # The owner set $10 a UTC day for AI review drafts, the OpenRouter key's own limit.
+  REVIEWS_DAILY_USD = "10"
 
 # Supabase's root certificate (the dashboard's Database settings, "Download certificate"), which
 # signs its Postgres hosts: DATABASE_URL checks the server against it. "Supabase Root 2021 CA",

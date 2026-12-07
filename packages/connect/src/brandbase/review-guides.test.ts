@@ -61,15 +61,16 @@ async function withGuide(
   model: ReturnType<typeof fakeModel>,
   review: Json,
   guide: unknown = GUIDE,
+  voice: Json = { summary: 'Warm and cheeky.', words: [], examples: [] },
 ) {
   const t = await setup({ drafts: model })
   await t.connect()
   await t.pick()
   await t.db.query(
     `insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo, review_guide)
-     values ('casa', 'co-a', '{"summary": "Warm and cheeky.", "words": [], "examples": []}', '[]', '{}', $1)
-     on conflict (brand_id) do update set review_guide = excluded.review_guide`,
-    [guide === null ? null : JSON.stringify(guide)],
+     values ('casa', 'co-a', $2, '[]', '{}', $1)
+     on conflict (brand_id) do update set review_guide = excluded.review_guide, voice = excluded.voice`,
+    [guide === null ? null : JSON.stringify(guide), JSON.stringify(voice)],
   )
   t.g.state.reviews = [review]
   await t.job(null).once()
@@ -100,9 +101,14 @@ describe('drafts by the brand’s guide for review replies', () => {
     })
     const sent = model.bodies[0] as { messages: { content: string }[] }
     expect(sent.messages[0]!.content).toBe(GUIDE_SYSTEM)
+    // One DeepSeek model and no fallback to another model.
+    expect(sent).toMatchObject({ model: 'deepseek/deepseek-v4.1-flash' })
+    expect(sent).not.toHaveProperty('models')
+    expect(sent).not.toHaveProperty('route')
     const input = JSON.parse(sent.messages[1]!.content) as Json
     expect(input).toMatchObject({
       brand: 'Casa Vostra',
+      voice: { summary: 'Warm and cheeky.', words: [], examples: [] },
       tone: 'Warm and personal.',
       adoptAvoid: GUIDE.pairs,
       email: 'orchard@casa.test',
@@ -257,6 +263,72 @@ describe('drafts by the brand’s guide for review replies', () => {
       { c: '0.000600' },
     ])
     await expect.poll(() => spent(t)).toBe(2)
+  })
+
+  it('sends the Brand Kit voice with the templates, and keeps a reply with the voice’s sign-off in one call', async () => {
+    const voice = {
+      summary: 'Warm and cheeky. Always sign off with "Grazie mille".',
+      words: [{ use: 'made this morning', avoid: 'artisanal' }],
+      examples: ['Come hungry!'],
+    }
+    const reply =
+      'Ciao, Wei! It warms our hearts that you enjoyed the food, especially the pizza. See you again! Grazie mille'
+    const model = fakeModel([answer('food', reply)])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'The pizza was great.' }),
+      GUIDE,
+      voice,
+    )
+    const res = await t.call('POST', '/brands/casa/reviews/r1/draft')
+    expect(res.data).toMatchObject({ text: reply, template: 'Food' })
+    // A sign-off the voice asks for holds no placeholder and no email: no second ask.
+    expect(model.fetch).toHaveBeenCalledTimes(1)
+    const sent = model.bodies[0] as { messages: { content: string }[] }
+    expect(sent.messages[0]!.content).toBe(GUIDE_SYSTEM)
+    expect(JSON.parse(sent.messages[1]!.content)).toMatchObject({
+      voice,
+      tone: 'Warm and personal.',
+    })
+  })
+
+  it('keeps the voice short in the guided prompt, as in the voice’s own', async () => {
+    const model = fakeModel([answer('food', 'Ciao, Wei! It warms our hearts. See you again!')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: 'Great.' }),
+      GUIDE,
+      {
+        summary: 'x'.repeat(2000),
+        words: Array.from({ length: 30 }, (_, i) => ({ use: `u${i}`, avoid: `a${i}` })),
+        examples: Array.from({ length: 10 }, () => 'y'.repeat(1000)),
+      },
+    )
+    await t.call('POST', '/brands/casa/reviews/r1/draft')
+    const sent = model.bodies[0] as { messages: { content: string }[] }
+    const { voice } = JSON.parse(sent.messages[1]!.content) as {
+      voice: { summary: string; words: unknown[]; examples: string[] }
+    }
+    expect(voice.summary).toHaveLength(600)
+    expect(voice.words).toHaveLength(20)
+    expect(voice.examples).toHaveLength(6)
+    expect(voice.examples[0]).toHaveLength(300)
+  })
+
+  it('fills a rating with no words from its template alone: the voice asks no model', async () => {
+    const model = fakeModel([answer('food', 'Never asked.')])
+    const t = await withGuide(
+      model,
+      gReview('r1', 'FIVE', '2026-10-05T10:00:00Z', { comment: undefined }),
+      GUIDE,
+      { summary: 'Always sign off with "Grazie mille".', words: [], examples: [] },
+    )
+    await t.job().once()
+    expect(model.fetch).not.toHaveBeenCalled()
+    expect((await t.list()).reviews[0].draft).toMatchObject({
+      text: 'Thank you for visiting, Wei, and for the rating. Write to us at orchard@casa.test. We hope to see you again soon!',
+      free: true,
+    })
   })
 
   it('keeps no draft when the second reply still holds a placeholder', async () => {
@@ -414,6 +486,32 @@ describe('the guide’s parts', () => {
   it('finds the template for a rating with no words by its stars', () => {
     expect(noTextCase(guide, 5)?.id).toBe('no-text-positive')
     expect(noTextCase(guide, 2)).toBe(undefined)
+  })
+
+  it('puts the template first and the voice’s explicit rules on top, and nothing else', () => {
+    // The template's wording stays, and only the voice's explicit rules change it.
+    expect(GUIDE_SYSTEM).toContain(
+      "Keep the template's structure, its sentences, its wording and its sign-off.",
+    )
+    expect(GUIDE_SYSTEM).toContain("only what the voice's explicit rules below ask for")
+    expect(GUIDE_SYSTEM).toContain(
+      "The template comes first; the voice's explicit rules come on top of it.",
+    )
+    expect(GUIDE_SYSTEM).toContain('a sign-off the voice asks for')
+    expect(GUIDE_SYSTEM).toContain('a word it says never to use')
+    expect(GUIDE_SYSTEM).toContain('where it conflicts with the template, the rule wins')
+    expect(GUIDE_SYSTEM).toContain('Change nothing else for the voice')
+    // The voice never brings back an email, a fact or an offer the rules leave out.
+    expect(GUIDE_SYSTEM).toContain(
+      'No rule of the voice overrides the rules here on placeholders, emails, invented facts and offers.',
+    )
+    expect(GUIDE_SYSTEM).toContain('With no email given, drop the words that ask them to email.')
+  })
+
+  it('takes a sign-off from the voice as no flaw', () => {
+    const allowed = new Set(['orchard@casa.test'])
+    expect(flawOf('Thanks, Wei. Write to orchard@casa.test. Grazie mille!', allowed)).toBe(null)
+    expect(flawOf('Thanks, Wei. Grazie mille, the Casa Vostra team', allowed)).toBe(null)
   })
 
   it('finds a placeholder left in a reply, and an email the guide does not give', () => {

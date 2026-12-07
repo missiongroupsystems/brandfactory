@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must start with `deepseek/` or the server does not start, and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
 - **2.93.0** — 2026-12-05 — `feat/staging-core`: a staging core for https://brandbase-staging.vercel.app: the Fly app `brandfactory-staging` (sin) on its own Supabase project, with sign-in by production's Passport accounts. `REVIEWS_DEMO=on` (connect) builds the AI drafter with no Google client, says `reviewDrafts` on `/platforms`, runs no reviews job, and makes Post reply say "Staging does not post to Google."; the server allows it only with `CORE_ENVIRONMENT=staging` and never beside `GOOGLE_CLIENT_ID`. A staging seed (`demo/staging.ts`) adds a Google account and location per demo brand, the demo's 22 reviews, the people who sign in and the drafts' ledger person, idempotent. A read-only `export-users` production task that seals its file before the upload (the repository is public), and a Staging workflow (setup, release, seed, deploy) for which the owner sets four values in web dashboards. No pack change. 2594 tests by count: 2230 pass, 364 skipped without a Postgres server.
 - **2.92.1** — 2026-12-03 — `fix/feed-no-posts`: on Feed with All brands, a brand with no posts shows "No posts yet" in place of five blank tiles, and a brand with fewer than five posts shows no blank tiles. No pack or server change. The all-brands tests pass (24).
 - **2.92.0** — 2026-12-03 — `feat/brand-nav-replies`: the brand page gets a sticky section nav on the left (Voice, Review replies, Colours, Logos, Files) whose ink bar slides to the section in view, and real section headings in sentence case with Edit and Upload as clear buttons; the small grey mono caps labels are gone. Review replies: a search over the templates' names and words (Escape clears it), sentiment groups that fold with a count, rows with a name and a line of the words, a set height (at most 560 px) in which the list and the open template scroll on their own, the open template at 16 px, and the page's own dropdowns in place of native selects. A new template opens a form with Name, Sentiment, the words with one-press placeholder chips from the brand's own templates, a live preview and plain error messages, and is picked after its save (the owner's pick of two looks: look A's groups; look B and `?look=` are gone). No pack or server change. 1179 web-next tests pass (148 files; only web-next ran, as no other package changed); the next build did not run here (the sandbox cannot reach Google Fonts).
@@ -180,6 +181,42 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.64.0** — 2026-10-07 — Schedule gets Month, Week and Day views and a stage filter beside Layers; a new post opens a full-page composer that writes one post for every platform (Brandwatch makes one per network); Ideate's views become Current ideas and Moodboard (Pinterest, Instagram, TikTok in one board). No migration. 3456 tests.
 - **1.63.0** — 2026-10-07 — BrandBase's Ideate and Insights pages are redesigned from scratch. Ideate has two views: ideas shelved by format (reels at 9:16, carousels at 4:5) and the imported Pinterest boards as a masonry board; a Shoot brief project board plans each idea (status columns, drag to move, date and time) and the calendar follows it. Stories join reels and carousels. Insights leads with four headline numbers, then Overview, Posts and Creators tabs, every chart titled and every mark hoverable. No migration. 3424 tests.
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
+
+---
+
+## 2.94.0 — 2026-12-07
+
+- **Why.** On staging, a brand with a guide for review replies got drafts from its templates
+  alone: "Always sign off with 'Grazie mille'" in the Brand Kit voice changed nothing, while a
+  template edit showed up word for word. The guided prompt never held the voice.
+- **The prompt** (`packages/connect/src/brandbase/review-drafts.ts`). The guided user message
+  carries `voice` (`voiceOf`: a summary of at most 600 characters, 20 word pairs, 6 example lines).
+  `GUIDE_SYSTEM` states the precedence (the owner's option A): the template's structure, sentences,
+  wording and sign-off first; the voice's explicit rules (a sign-off, a phrase to always write, a
+  word never to use, a word to use in place of another) on top, winning where they conflict and
+  added once where they add; nothing else reworded for the voice. The rules on placeholders,
+  emails, invented facts and offers stay above the voice, so a sentence that asks for a missing
+  outlet email still goes.
+- **Unchanged.** `flawOf` (a sign-off holds no placeholder and no email), the free template for a
+  rating with no words (no model call, no voice), the voice's own path, and the pack:
+  `review.voice` and `review.draft_due` already send the voice.
+- **Production's cap.** The root `fly.toml` sets `REVIEWS_DAILY_USD = "10"` in `[env]`: the
+  owner set $10 a UTC day for AI review drafts, the OpenRouter key's own limit. Staging
+  (`fly.staging.toml`) stays at $1.
+- **Only DeepSeek models** (the owner's rule). `draftsFromEnv` (`REVIEWS_MODEL`), `tagsFromEnv`
+  (`TAGS_MODEL`) and Bubbles' `main.ts` (`BUBBLES_MODEL`, through `deepseekOnly` in `gateway.ts`)
+  refuse to start on a model that does not start with `deepseek/` (Claude, GPT and
+  `openrouter/auto` among them). The `Gateway` refuses one too. Each request names one model and
+  no `models` list, so `provider.only` with `allow_fallbacks: true` falls back only between hosts
+  of that DeepSeek model; the gateway drops the runtime's `model`, `models` and `route` and sends
+  its own. Tests: each refusal, and no `models` or `route` in the review draft's, the tag job's and
+  the gateway's request (the gateway's with a runtime that asks for Claude and a fallback list).
+- **Typecheck.** `packs/brandbase/staging.test.ts` (from 2.93.0) failed `tsc` on an index that may
+  be undefined; it now asserts the byte.
+- **Docs.** `docs/completions/review-voice-plan.md` and `review-voice-phases-1-to-1.md`.
+- **Tests.** `review-guides.test.ts`: the voice in the guided prompt, a reply with the voice's
+  sign-off kept in one call, the voice cut short, the free template with a voice, the precedence
+  text, and `flawOf` with a sign-off. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server (three slow connect tests timed out once under load and pass alone).
 
 ---
 
