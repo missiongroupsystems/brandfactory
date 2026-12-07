@@ -235,6 +235,35 @@ describe('setPassword', () => {
   })
 })
 
+describe("staging, whose accounts are production's", () => {
+  beforeEach(async () => {
+    // An account still on the password an admin gave it.
+    vi.mocked(fetch).mockResolvedValueOnce(token()).mockResolvedValueOnce(me())
+    await signIn('nat@missiongroup.com', 'pw')
+    vi.mocked(fetch).mockClear()
+    vi.stubEnv('NEXT_PUBLIC_STAGING', '1')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('does not ask for a password on the first sign-in', () => {
+    expect(needsPassword()).toBe(false)
+  })
+
+  it('refuses to set a password or save a name, and sends nothing to Supabase', async () => {
+    await expect(setPassword('eight-ch')).rejects.toMatchObject({ code: 'STAGING' })
+    await expect(saveName('Nat Ng')).rejects.toMatchObject({
+      code: 'STAGING',
+      message: 'Change it on https://branding.missionsystems.ai.',
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('asks again as before once the flag is off', () => {
+    vi.stubEnv('NEXT_PUBLIC_STAGING', '')
+    expect(needsPassword()).toBe(true)
+  })
+})
+
 describe("the signed-in person's name", () => {
   // Signs in with a token whose claims carry this Supabase name, then loads a core whose users
   // table names the person "Natalie Ng".

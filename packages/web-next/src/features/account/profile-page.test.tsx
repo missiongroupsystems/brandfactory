@@ -175,4 +175,24 @@ describe('the profile page', () => {
     fireEvent.keyDown(window, { key: 'Tab' })
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
   })
+
+  it('on staging shows the name and email to read, and says where to change them', () => {
+    vi.stubEnv('NEXT_PUBLIC_STAGING', '1')
+    try {
+      render(<ProfilePage />)
+      expect(screen.getByText('Natalie Ng')).toBeInTheDocument()
+      expect(screen.getByText('nat@missiongroup.com')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.queryByLabelText('New password')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull()
+      expect(screen.getByRole('link', { name: 'branding.missionsystems.ai' })).toHaveAttribute(
+        'href',
+        'https://branding.missionsystems.ai',
+      )
+      expect(remote.saveName).not.toHaveBeenCalled()
+      expect(remote.setPassword).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

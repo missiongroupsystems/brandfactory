@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { loadEnv } from '../../packages/core/src/env'
 import { readPack } from '../../packages/core/src/pack'
 import { freshDb, goLive, person } from '../../packages/core/src/testing'
 import { REVIEWS_BY_BRAND } from '../../packages/web-next/src/data/reviews'
@@ -235,7 +236,7 @@ describe('the sealed export (users-crypt.sh)', () => {
     )
     // One changed byte past the header.
     const bytes = readFileSync(sealedPath)
-    bytes[bytes.length - 1] ^= 1
+    bytes.writeUInt8(bytes.readUInt8(bytes.length - 1) ^ 1, bytes.length - 1)
     writeFileSync(path.join(dir, 'changed.enc'), bytes)
     writeFileSync(path.join(dir, 'changed.enc.tag'), readFileSync(`${sealedPath}.tag`))
     expect(
@@ -273,5 +274,37 @@ describe('export-users', () => {
       ],
     })
     expect(await db.query('select * from claims.calls')).toEqual(calls)
+  })
+})
+
+describe('fly.staging.toml', () => {
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+  // The [env] table's `NAME = "value"` lines, as Fly hands them to the server.
+  const toml = readFileSync(path.join(repo, 'fly.staging.toml'), 'utf8')
+  const start = toml.indexOf('\n[env]')
+  const block = toml.slice(start, toml.indexOf('\n[', start + 1))
+  const env = Object.fromEntries(
+    [...block.matchAll(/^\s*([A-Z_]+)\s*=\s*"([^"]*)"\s*$/gm)].map((m) => [m[1]!, m[2]!]),
+  )
+
+  it('lets both staging web addresses call the core, as the server reads the list', () => {
+    const read = loadEnv({
+      ...env,
+      DATABASE_URL: 'postgres://core_server@db.example.supabase.co:5432/postgres',
+      FILES_SECRET: 'x'.repeat(32),
+      AGENT_SECRET: 'y'.repeat(32),
+    })
+    expect(read.corsOrigins).toEqual([
+      'https://staging.brandbase.missionsystems.ai',
+      'https://brandbase-staging.vercel.app',
+    ])
+  })
+
+  it("sends files to the staging branch's Storage, never production's", () => {
+    expect(env.FILES_PROVIDER).toBe('supabase')
+    expect(env.SUPABASE_URL).toBe('https://xndgmqtyektqvnaxfpky.supabase.co')
+    expect(env.SUPABASE_URL!.toLowerCase()).not.toContain('qcxikcauwonrbftqiitp')
+    // Sign-in alone stays on production's project.
+    expect(env.SUPABASE_JWKS_URL).toContain('qcxikcauwonrbftqiitp')
   })
 })

@@ -4,7 +4,15 @@ import * as React from 'react'
 
 import { initials } from '@/components/account-menu'
 import { AppHeader } from '@/components/app-header'
-import { onUser, removeAvatar, saveName, setPassword, uploadAvatar } from '@/lib/remote'
+import {
+  onUser,
+  PRODUCTION_WEB,
+  removeAvatar,
+  saveName,
+  setPassword,
+  staging,
+  uploadAvatar,
+} from '@/lib/remote'
 
 import { AvatarCrop } from './avatar-crop'
 import { problem, refusal } from './password'
@@ -23,7 +31,8 @@ const SHOWN_MS = 1300
  * The signed-in person's own profile (`/profile`, on the core): their photo (cropped square,
  * kept on the core), their name, saved on their Supabase account, their email to read, and a new
  * password. The core's users table keeps the
- * name an admin gave; the header shows this one first.
+ * name an admin gave; the header shows this one first. On staging, whose accounts are
+ * production's, the name and email are to read, and one line says where to change them.
  */
 export function ProfilePage() {
   const [email, setEmail] = React.useState('')
@@ -197,103 +206,125 @@ export function ProfilePage() {
           )}
         </section>
 
-        <form onSubmit={submitName} noValidate className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>First name</span>
-            <input
-              value={first}
-              onChange={editName(setFirst)}
-              autoComplete="given-name"
-              className={FIELD}
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>Last name</span>
-            <input
-              value={last}
-              onChange={editName(setLast)}
-              autoComplete="family-name"
-              className={FIELD}
-            />
-          </label>
-          <div className="flex flex-col gap-1.5">
-            <span className={LABEL}>Email</span>
-            <span className="text-[15px] text-ink-3">{email}</span>
-          </div>
-          {nameError && (
-            <p role="alert" className="text-[13px] text-red-600">
-              {nameError}
+        {staging() ? (
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <span className={LABEL}>Name</span>
+              <span className="text-[15px]">{[first, last].join(' ').trim()}</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className={LABEL}>Email</span>
+              <span className="text-[15px] text-ink-3">{email}</span>
+            </div>
+            <p className="text-[13px] text-ink-4">
+              Change your name or password on{' '}
+              <a href={PRODUCTION_WEB} className="underline">
+                {PRODUCTION_WEB.replace('https://', '')}
+              </a>
+              .
             </p>
-          )}
-          {/* Save shows once the name changes; after it, a quiet word until the next change. */}
-          {!saved ? (
-            <button type="submit" disabled={savingName} className={BUTTON}>
-              {savingName ? 'Saving…' : 'Save'}
-            </button>
-          ) : (
-            justSaved && (
-              <p role="status" className="text-[13px] text-ink-4">
-                Saved
-              </p>
-            )
-          )}
-        </form>
+          </section>
+        ) : (
+          <>
+            <form onSubmit={submitName} noValidate className="flex flex-col gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className={LABEL}>First name</span>
+                <input
+                  value={first}
+                  onChange={editName(setFirst)}
+                  autoComplete="given-name"
+                  className={FIELD}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className={LABEL}>Last name</span>
+                <input
+                  value={last}
+                  onChange={editName(setLast)}
+                  autoComplete="family-name"
+                  className={FIELD}
+                />
+              </label>
+              <div className="flex flex-col gap-1.5">
+                <span className={LABEL}>Email</span>
+                <span className="text-[15px] text-ink-3">{email}</span>
+              </div>
+              {nameError && (
+                <p role="alert" className="text-[13px] text-red-600">
+                  {nameError}
+                </p>
+              )}
+              {/* Save shows once the name changes; after it, a quiet word until the next change. */}
+              {!saved ? (
+                <button type="submit" disabled={savingName} className={BUTTON}>
+                  {savingName ? 'Saving…' : 'Save'}
+                </button>
+              ) : (
+                justSaved && (
+                  <p role="status" className="text-[13px] text-ink-4">
+                    Saved
+                  </p>
+                )
+              )}
+            </form>
 
-        <form onSubmit={submitPassword} noValidate className="flex flex-col gap-3">
-          <h2 className="mb-1 text-[15px] font-semibold">Change password</h2>
-          <label className="sr-only" htmlFor="password">
-            New password
-          </label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="New password"
-            value={password}
-            onChange={editWord(setWord)}
-            className={FIELD}
-          />
-          <label className="sr-only" htmlFor="again">
-            New password again
-          </label>
-          <input
-            id="again"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Again"
-            value={again}
-            onChange={editWord(setAgain)}
-            className={FIELD}
-          />
-          {error && (
-            <p role="alert" className="text-[13px] text-red-600">
-              {error}
-            </p>
-          )}
-          {done ? (
-            <span className="mt-1 flex h-11 items-center justify-center">
-              <span className="bb-ring flex size-9 items-center justify-center rounded-full bg-ink text-page">
-                <svg width="16" height="16" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-                  <path
-                    className="bb-draw"
-                    d="M6 13.5L11 18.5L20 8"
-                    stroke="currentColor"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span role="status" className="sr-only">
-                Password changed
-              </span>
-            </span>
-          ) : (
-            <button type="submit" disabled={busy} className={BUTTON}>
-              {busy ? 'Saving…' : 'Change password'}
-            </button>
-          )}
-        </form>
+            <form onSubmit={submitPassword} noValidate className="flex flex-col gap-3">
+              <h2 className="mb-1 text-[15px] font-semibold">Change password</h2>
+              <label className="sr-only" htmlFor="password">
+                New password
+              </label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="New password"
+                value={password}
+                onChange={editWord(setWord)}
+                className={FIELD}
+              />
+              <label className="sr-only" htmlFor="again">
+                New password again
+              </label>
+              <input
+                id="again"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Again"
+                value={again}
+                onChange={editWord(setAgain)}
+                className={FIELD}
+              />
+              {error && (
+                <p role="alert" className="text-[13px] text-red-600">
+                  {error}
+                </p>
+              )}
+              {done ? (
+                <span className="mt-1 flex h-11 items-center justify-center">
+                  <span className="bb-ring flex size-9 items-center justify-center rounded-full bg-ink text-page">
+                    <svg width="16" height="16" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+                      <path
+                        className="bb-draw"
+                        d="M6 13.5L11 18.5L20 8"
+                        stroke="currentColor"
+                        strokeWidth="2.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <span role="status" className="sr-only">
+                    Password changed
+                  </span>
+                </span>
+              ) : (
+                <button type="submit" disabled={busy} className={BUTTON}>
+                  {busy ? 'Saving…' : 'Change password'}
+                </button>
+              )}
+            </form>
+          </>
+        )}
       </main>
     </div>
   )

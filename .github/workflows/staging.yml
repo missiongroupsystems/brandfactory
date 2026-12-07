@@ -1,8 +1,10 @@
 name: Staging
 
-# The staging core: the Fly app `brandfactory-staging` (sin) on its own Supabase project
-# ("BrandBase Staging", ap-southeast-1), used as its Postgres only. Sign-in is production's
-# Passport project. Plan: docs/executing/staging-core-plan.md. In this order, once:
+# The staging core: the Fly app `brandfactory-staging` (sin) on a Supabase branch of the
+# production project (ref xndgmqtyektqvnaxfpky), not a project of its own, used as its Postgres
+# only. Sign-in is production's project. WARNING: never merge the staging branch into production in
+# Supabase: a merge applies staging's changes to production's database.
+# Plan: docs/executing/staging-core-plan.md. In this order, once:
 #
 #   setup    the core's migrations, the server's and the migrator's logins (core setup-login,
 #            setup-migrator), the server's check, and the app's DATABASE_URL, FILES_SECRET and
@@ -15,18 +17,19 @@ name: Staging
 #   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
 #
 # The owner sets four values, all in web dashboards; the workflow makes everything else:
-#   secret    STAGING_DB_PASSWORD     the staging project's database password (Supabase, Database
+#   secret    STAGING_DB_PASSWORD     the staging branch's database password (Supabase, Database
 #                                     settings, "Generate a password")
-#   variable  STAGING_SUPABASE_REF    the staging project's ref (its URL: https://<ref>.supabase.co)
+#   variable  STAGING_SUPABASE_REF    the staging branch's ref (its URL: https://<ref>.supabase.co)
 #   secret    FLY_STAGING_API_TOKEN   a deploy token for brandfactory-staging (Fly dashboard, the
 #                                     app's Tokens)
 #   Fly       REVIEWS_OPENROUTER_API_KEY, on the app (Fly dashboard, the app's Secrets)
 # STAGING_DB_PASSWORD also seals the production-users artifact (Production, export-users) and
 # opens it in `seed`: the repository is public, so the artifact is never plain text.
 # Optional: variable STAGING_POOLER_HOST (else the step tries aws-0 and aws-1 of ap-southeast-1
-# and keeps the one that knows the project), secret SEED_MEMBERS (uuid:email[:name] per line,
-# when no users_run is given). Reused from production: RELEASE_PASSWORD, RELEASE_EMAIL,
-# SUPABASE_ANON_KEY.
+# and keeps the one that knows the branch), secret SEED_MEMBERS (uuid:email[:name] per line,
+# when no users_run is given). Reused from production: RELEASE_PASSWORD, RELEASE_EMAIL (the
+# secret when set, else the variable; masked first either way: the logs are public),
+# SUPABASE_ANON_KEY. Run it from main only (the first step stops any other ref).
 #
 # Derived: core_migrator's and core_server's passwords are HMAC-SHA256 of a fixed label under
 # STAGING_DB_PASSWORD, so every run gives the same ones; a new database password gives new ones,
@@ -78,6 +81,22 @@ jobs:
       SUPABASE_JWT_ISSUER: https://qcxikcauwonrbftqiitp.supabase.co/auth/v1
       SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
     steps:
+      # From main only: a run dispatched from another branch runs that branch's copy of this
+      # workflow, which may have the production guard below removed. (Such a copy could remove this
+      # step too; a GitHub environment limited to main is the rule that no branch can change.)
+      - name: Main only
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "run this workflow from main, not $GITHUB_REF"; exit 1; }
+
+      # The release person's email is masked before any step can print it: GitHub masks a secret,
+      # not a repository variable, and this repository's logs are public. This step's own header
+      # still lists a variable's value, so keep the email as the secret RELEASE_EMAIL (read first).
+      - name: Mask the release email
+        env:
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+        run: |
+          [ -z "$RELEASE_EMAIL" ] || echo "::add-mask::$RELEASE_EMAIL"
+
       # Staging never touches production's project: its ref in any staging setting stops the job.
       - name: Not production
         env:
@@ -237,9 +256,10 @@ jobs:
         working-directory: packages/core
         env:
           VERSION: ${{ inputs.version }}
-          RELEASE_EMAIL: ${{ vars.RELEASE_EMAIL }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
           CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
         run: |
+          echo "::add-mask::$RELEASE_EMAIL"
           set -euo pipefail
           manifest=$(node -p "require('../../packs/brandbase/manifest.json').version")
           VERSION=${VERSION:-$manifest}
@@ -315,6 +335,13 @@ jobs:
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
         run: |
+          set -euo pipefail
+          # The files' address in fly.staging.toml is the staging branch's, never production's: a
+          # real key put on the app then reaches the branch's Storage at most.
+          files_url=$(sed -n 's/^ *SUPABASE_URL *= *"\(.*\)" *$/\1/p' fly.staging.toml)
+          case "${files_url,,}" in
+            ""|*"${PRODUCTION_REF,,}"*) echo "fly.staging.toml's SUPABASE_URL must be the staging branch's"; exit 1 ;;
+          esac
           flyctl deploy --remote-only --ha=false -c fly.staging.toml -a "$APP"
           for i in $(seq 1 20); do curl -fsS "https://$APP.fly.dev/health" && echo && exit 0; sleep 6; done
           echo "the server did not answer /health"; exit 1
