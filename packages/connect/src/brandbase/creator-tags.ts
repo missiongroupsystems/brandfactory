@@ -302,6 +302,7 @@ export function creatorTags(
           provider: {
             only: config.providers,
             allow_fallbacks: true,
+            require_parameters: true,
             data_collection: 'deny',
           },
         }),

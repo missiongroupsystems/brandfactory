@@ -210,7 +210,7 @@ describe('the creator tags job', () => {
     expect(first.body).toMatchObject({
       model: 'deepseek/deepseek-v4.1-flash',
       response_format: { type: 'json_object' },
-      provider: { only: ['together'], data_collection: 'deny' },
+      provider: { only: ['together'], require_parameters: true, data_collection: 'deny' },
       usage: { include: true },
     })
     // One DeepSeek model and no fallback to another model.

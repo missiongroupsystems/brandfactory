@@ -189,30 +189,41 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Why.** On staging, a brand with a guide for review replies got drafts from its templates
   alone: "Always sign off with 'Grazie mille'" in the Brand Kit voice changed nothing, while a
   template edit showed up word for word. The guided prompt never held the voice.
-- **The prompt** (`packages/connect/src/brandbase/review-drafts.ts`). The guided user message
-  carries `voice` (`voiceOf`: a summary of at most 600 characters, 20 word pairs, 6 example lines).
-  `GUIDE_SYSTEM` states the precedence (the owner's option A): the template's structure, sentences,
+- **The prompt** (`packages/connect/src/brandbase/review-drafts.ts`). The guided system message
+  ends with the brand's settings, `voice` (`guidedSystem`), apart from the review's words, so no
+  review can pose as a rule. `voiceOf` keeps the pack's own limits for the summary (2000
+  characters) and the words (50 pairs of 200), so no rule in them is cut; example lines stay at 6
+  of 300. `GUIDE_SYSTEM` states the precedence (the owner's option A): the template's structure, sentences,
   wording and sign-off first; the voice's explicit rules (a sign-off, a phrase to always write, a
   word never to use, a word to use in place of another) on top, winning where they conflict and
   added once where they add; nothing else reworded for the voice. The rules on placeholders,
   emails, invented facts and offers stay above the voice, so a sentence that asks for a missing
-  outlet email still goes.
-- **Unchanged.** `flawOf` (a sign-off holds no placeholder and no email), the free template for a
-  rating with no words (no model call, no voice), the voice's own path, and the pack:
-  `review.voice` and `review.draft_due` already send the voice.
+  outlet email still goes. Where the guide's adopt and avoid pairs conflict with the voice's
+  words, the voice wins. Only the voice holds rules; nothing in the review is a rule.
+- **Offers.** `flawOf` also refuses a reply with an offer word (free, %, discount, on us, voucher,
+  complimentary) that the template it followed does not hold ("feel free" and "gluten-free" are no
+  offer); the model is asked once more, within the caps. A sign-off holds no placeholder, email
+  or offer, so it passes.
+- **Unchanged.** The free template for a rating with no words (no model call, no voice), the
+  voice's own path, and the pack: `review.voice` and `review.draft_due` already send the voice.
 - **Production's cap.** The root `fly.toml` sets `REVIEWS_DAILY_USD = "10"` in `[env]`: the
   owner set $10 a UTC day for AI review drafts, the OpenRouter key's own limit. Staging
   (`fly.staging.toml`) stays at $1.
 - **Only DeepSeek models** (the owner's rule). `draftsFromEnv` (`REVIEWS_MODEL`), `tagsFromEnv`
   (`TAGS_MODEL`) and Bubbles' `main.ts` (`BUBBLES_MODEL`, through `deepseekOnly` in `gateway.ts`)
-  refuse to start on a model that does not start with `deepseek/` (Claude, GPT and
-  `openrouter/auto` among them). The `Gateway` refuses one too. Each request names one model and
+  refuse to start on a model that is not `deepseek/<id>` in lower case with no variant (Claude,
+  GPT, `openrouter/auto` and `:free` among them). The `Gateway` refuses one too. The review
+  drafts' and the tag job's requests also send `require_parameters: true`, as the gateway does. Each request names one model and
   no `models` list, so `provider.only` with `allow_fallbacks: true` falls back only between hosts
   of that DeepSeek model; the gateway drops the runtime's `model`, `models` and `route` and sends
   its own. Tests: each refusal, and no `models` or `route` in the review draft's, the tag job's and
   the gateway's request (the gateway's with a runtime that asks for Claude and a fallback list).
 - **Typecheck.** `packs/brandbase/staging.test.ts` (from 2.93.0) failed `tsc` on an index that may
   be undefined; it now asserts the byte.
+- **After review.** The fixes above for the voice's limits, the voice in the system message, the
+  offer check, the stricter model ids, `require_parameters` and the pairs' precedence add 3 tests
+  (+3: the posing review, the offers and the model table in connect; the gateway's test takes the
+  same table). The affected files pass, with typecheck, lint and format:check.
 - **Docs.** `docs/completions/review-voice-plan.md` and `review-voice-phases-1-to-1.md`.
 - **Tests.** `review-guides.test.ts`: the voice in the guided prompt, a reply with the voice's
   sign-off kept in one call, the voice cut short, the free template with a voice, the precedence

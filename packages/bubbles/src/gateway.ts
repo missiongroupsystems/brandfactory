@@ -70,7 +70,8 @@ export const MAX_TOKENS = 1200
  * and never a `models` list, so OpenRouter's fallbacks go only between hosts of it.
  */
 export function deepseekOnly(name: string, model: string): string {
-  if (!/^deepseek\/[a-z0-9][a-z0-9._:-]*$/i.test(model)) {
+  // Lower case only, and no variant (`:free`, `:nitro`): a variant routes to other hosts.
+  if (!/^deepseek\/[a-z0-9][a-z0-9._-]*$/.test(model)) {
     throw new Error(`${name}: a DeepSeek model, "deepseek/…", not "${model}"`)
   }
   return model
