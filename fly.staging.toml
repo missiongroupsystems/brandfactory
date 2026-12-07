@@ -1,9 +1,11 @@
 # The staging core: the same server as fly.toml, on its own Fly app `brandfactory-staging` (region
-# sin) and its own Supabase project "BrandBase Staging" (ap-southeast-1), used as its Postgres
-# only. People sign in with their production Supabase accounts (the same Passport project, whose
-# JWKS and issuer are below); everything else is staging's own. No production
-# secret goes here or on the app. Plan: docs/executing/staging-core-plan.md. The Staging workflow
-# (.github/workflows/staging.yml) migrates, releases, seeds and deploys it.
+# sin). Its database is a Supabase branch (ref xndgmqtyektqvnaxfpky) of the production project, not
+# a project of its own, used as its Postgres only. WARNING: never merge that branch into production
+# in Supabase: a merge would apply staging's changes to production's database. People sign in with
+# their production Supabase accounts (the production project, whose JWKS and issuer are below);
+# everything else is staging's own. No production secret goes here or on the app. Plan:
+# docs/executing/staging-core-plan.md. The Staging workflow (.github/workflows/staging.yml)
+# migrates, releases, seeds and deploys it.
 #
 #   fly deploy -c fly.staging.toml --remote-only
 #
@@ -11,14 +13,19 @@
 #   REVIEWS_OPENROUTER_API_KEY  an OpenRouter key of staging's own, with a credit limit (say $2):
 #                          the AI drafts of the seeded Google reviews. Never production's key.
 # The Staging workflow's `setup` task stages the rest:
-#   DATABASE_URL           the server's login `core_server` on the staging project's direct host
+#   DATABASE_URL           the server's login `core_server` on the staging branch's direct host
 #                          over IPv6, as production's: postgres://core_server:…@db.<ref>.supabase.co:5432/postgres
 #                          ?sslmode=verify-full&sslrootcert=/etc/supabase-ca.crt (the [[files]]
 #                          entry below), its password derived from STAGING_DB_PASSWORD
 #   FILES_SECRET, AGENT_SECRET  random (openssl rand -base64 32), made only when missing
 #
-# Files: FILES_PROVIDER=supabase with a placeholder service key, so an upload fails and nothing
-# else does. Staging keeps no files and holds no key to production's Storage.
+# Files: FILES_PROVIDER=supabase on the staging branch's own address, with a placeholder service
+# key, so an upload fails and nothing else does. The core has two providers, disk and supabase, and
+# refuses disk on a remote database (packages/core/src/env.ts), so supabase it is. SUPABASE_URL here
+# is read for files only (sign-in reads the JWKS and issuer), and it names the branch: a key put on
+# the app reaches the branch's Storage at most, never production's. Changing SUPABASE_URL to
+# production's address is refused by a test (packs/brandbase/staging.test.ts) and by the Staging
+# workflow.
 
 app            = "brandfactory-staging"
 primary_region = "sin"
@@ -45,15 +52,17 @@ kill_timeout   = 300
 [env]
   CORE_ENVIRONMENT     = "staging"
   AUTH_PROVIDER        = "supabase"
-  # Passport's project, as production: these are public addresses, not secrets.
-  SUPABASE_URL         = "https://qcxikcauwonrbftqiitp.supabase.co"
+  # The staging branch's own address, for files only: never production's (see Files above).
+  SUPABASE_URL         = "https://xndgmqtyektqvnaxfpky.supabase.co"
+  # Sign-in: production's project, as production. Public addresses, not secrets.
   SUPABASE_JWKS_URL    = "https://qcxikcauwonrbftqiitp.supabase.co/auth/v1/.well-known/jwks.json"
   SUPABASE_JWT_ISSUER  = "https://qcxikcauwonrbftqiitp.supabase.co/auth/v1"
   FILES_PROVIDER       = "supabase"
   FILES_BUCKET         = "staging-none"
   SUPABASE_SERVICE_KEY = "staging-placeholder-no-uploads"
   PUBLIC_URL           = "https://brandfactory-staging.fly.dev"
-  CORS_ALLOWED_ORIGINS = "https://brandbase-staging.vercel.app"
+  # Comma-separated: the server splits on "," and trims each (packages/core/src/env.ts).
+  CORS_ALLOWED_ORIGINS = "https://staging.brandbase.missionsystems.ai,https://brandbase-staging.vercel.app"
   # The seeded Google reviews, with real AI drafts and no Google client (packages/connect
   # env.ts). The server refuses it with CORE_ENVIRONMENT=production or GOOGLE_CLIENT_ID set.
   REVIEWS_DEMO         = "on"
@@ -61,7 +70,7 @@ kill_timeout   = 300
   REVIEWS_AS           = "staging-reviews"
   REVIEWS_DAILY_USD    = "1"
 
-# Supabase's root certificate, as in fly.toml: it signs the staging project's hosts too.
+# Supabase's root certificate, as in fly.toml: it signs the staging branch's hosts too.
 [[files]]
   guest_path = "/etc/supabase-ca.crt"
   local_path = "packages/core/supabase-ca.crt"

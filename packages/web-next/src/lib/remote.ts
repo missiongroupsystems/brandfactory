@@ -92,11 +92,23 @@ function sessionName(): string {
   return typeof name === 'string' ? name.trim() : ''
 }
 
+/**
+ * True on the staging web (`NEXT_PUBLIC_STAGING=1`, or a core whose address names the staging
+ * app, so a missing flag cannot turn this off). Staging signs in with production's Supabase
+ * accounts, so it never changes one: no first-sign-in password, no name or password edits.
+ */
+export const staging = () =>
+  process.env.NEXT_PUBLIC_STAGING === '1' ||
+  /brandfactory-staging/.test(process.env.NEXT_PUBLIC_CORE_URL ?? '')
+
+/** Where a person on staging changes their name or password: production's own web. */
+export const PRODUCTION_WEB = 'https://branding.missionsystems.ai'
+
 /** True when sign-in goes through Supabase; otherwise the core runs dev sign-in (an id). */
 export const passwordSignIn = SUPABASE_URL !== ''
 
 /** True on a first sign-in: the person sets a password of their own before anything else. */
-export const needsPassword = () => readSession()?.needsPassword === true
+export const needsPassword = () => !staging() && readSession()?.needsPassword === true
 
 /**
  * Sets the person's own password on their first sign-in, and marks the account so it is not
@@ -126,6 +138,10 @@ export async function saveName(name: string): Promise<void> {
 
 /** Changes the signed-in person's own Supabase account. A refusal keeps Supabase's own code. */
 async function updateUser(body: object, failed: string): Promise<void> {
+  // Staging's accounts are production's: staging never sends a change to them.
+  if (staging()) {
+    throw new RemoteError(409, 'STAGING', `Change it on ${PRODUCTION_WEB}.`)
+  }
   const bearer = await freshToken()
   // The session ended while the screen was up (a refresh refused): nothing to change it as.
   if (!bearer) throw new RemoteError(401, 'SIGN_IN', 'Sign in again, then try again.')
