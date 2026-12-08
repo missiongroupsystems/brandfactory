@@ -3,7 +3,9 @@
  * with a made-up location, the demo's Google reviews for those locations, the people who sign in
  * (copied from production's accounts: principal, loadout, user and company member), and the
  * person the AI drafts' spend ledger runs as (`REVIEWS_AS`). Each step is idempotent: a second run
- * adds only what is missing and changes nothing already there. `staging.ts` runs it.
+ * adds only what is missing and changes nothing already there. `staging.ts` runs it. With
+ * production's brands (`brands`, from `export-brands`), the demo's brands production does not have
+ * go, and the Google accounts and demo reviews go to production's brands (`staging-brands.ts`).
  *
  * Nothing here talks to Google: the server runs with `REVIEWS_DEMO=on` (packages/connect), which
  * refuses Post reply and runs no reviews job. The account's tokens are no tokens.
@@ -12,13 +14,21 @@ import { principalClaimsSql } from '../../../packages/core/src/claims'
 import { type Conn, type Db } from '../../../packages/core/src/db'
 import { addPrincipal, liveVersion, setLoadout } from '../../../packages/core/src/registry'
 import type { Review } from '../../../packages/web-next/src/data/reviews'
+import {
+  type BrandsExport,
+  importBrands,
+  locationIdOf,
+  seedBrandAccounts,
+  stagingLocation,
+  upsertStagingAccount,
+} from './staging-brands'
+
+export { locationIdOf }
 
 /** The company `seed.ts` puts every demo brand in. */
 export const DEMO_ORG = 'demo'
 /** The principal of the drafts' spend ledger, when `REVIEWS_AS` names no other. */
 export const REVIEWS_PERSON = 'staging-reviews'
-/** What the seeded Google account's tokens hold: nothing that opens. */
-const NO_TOKENS = 'staging-demo-no-tokens'
 
 export interface Member {
   id: string
@@ -81,27 +91,24 @@ export function parseMembers(text: string): { members: Member[]; skipped: number
   return { members, skipped }
 }
 
-/** The made-up Google location of the demo brand at `position`: digits, as Google's ids are. */
-export const locationIdOf = (position: number) => String(9100000000000000001n + BigInt(position))
-
-/** One fake Google account per demo brand that has reviews, linked to its own location. */
-export async function seedAccounts(db: Conn, brandIds: string[]) {
+/**
+ * One fake Google account per demo brand that has reviews, linked to its own location, named
+ * with an outlet of the brand's guide for review replies when it has one (`stagingLocation`), so
+ * the reply's contact email is that outlet's. Its tokens are no tokens. `only`: the brands to
+ * link; the others keep their place, so each keeps its location id.
+ */
+export async function seedAccounts(db: Conn, brandIds: string[], only?: Set<string>) {
   let added = 0
   for (const [position, brand] of brandIds.entries()) {
-    const [row] = await db.query<{ name: string }>(
-      'select name from brandbase.brands where id = $1',
+    if (only && !only.has(brand)) continue
+    const [row] = await db.query<{ name: string; review_guide: unknown }>(
+      `select b.name, k.review_guide from brandbase.brands b
+       left join brandbase.brand_kits k on k.brand_id = b.id where b.id = $1`,
       [brand],
     )
     if (!row) continue
-    const location = { account: '0', id: locationIdOf(position), title: `${row.name} (staging)` }
-    const rows = await db.query(
-      `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by)
-       values ($1, 'google', $2, 'Staging demo', $3, $4::jsonb, 'staging-seed')
-       on conflict (brand_id, platform) do nothing
-       returning brand_id`,
-      [brand, `staging-${brand}`, NO_TOKENS, JSON.stringify({ location })],
-    )
-    added += rows.length
+    const location = stagingLocation({ name: row.name, position }, row.review_guide, null)
+    added += await upsertStagingAccount(db, brand, location)
   }
   return added
 }
@@ -109,6 +116,7 @@ export async function seedAccounts(db: Conn, brandIds: string[]) {
 /**
  * The demo's reviews as rows for each brand's linked location, ages counted back from `now`. A
  * posted review keeps its reply, as Google approved it. Drafts are left out: the model writes them.
+ * A demo review already there moves to the brand's linked location when that changed.
  */
 export async function seedReviews(db: Conn, reviewsByBrand: Record<string, Review[]>, now: Date) {
   let added = 0
@@ -126,7 +134,8 @@ export async function seedReviews(db: Conn, reviewsByBrand: Record<string, Revie
            (brand_id, review_id, location, stars, author, text, created_at, updated_at,
             reply_text, reply_at, reply_state)
          values ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, $10)
-         on conflict (brand_id, review_id) do nothing
+         on conflict (brand_id, review_id) do update set location = excluded.location
+           where brandbase.reviews.location <> excluded.location
          returning review_id`,
         [
           brand,
@@ -196,6 +205,15 @@ export interface StagingOptions {
   /** `REVIEWS_AS` on the server. */
   reviewsAs: string
   now: Date
+  /**
+   * Production's brands (the `export-brands` task's file, `staging-brands.ts`). With it, staging
+   * shows production's brands instead of the demo's.
+   */
+  brands?: BrandsExport
+  /** The repository's copy of the Google Doc's guides, for a production brand with none. */
+  repoGuides?: Readonly<Record<string, unknown>>
+  /** The demo brands' names: a demo review that names one is not given to another brand. */
+  demoNames?: string[]
 }
 
 /** Every step, in order. Needs the demo's data (`seed.ts`) and a live version of the pack. */
@@ -205,8 +223,6 @@ export async function seedStaging(db: Conn, o: StagingOptions) {
   const ops = Object.keys(live.content.ops)
   const [org] = await db.query('select 1 from brandbase.organizations where id = $1', [DEMO_ORG])
   if (!org) throw new Error(`no company ${DEMO_ORG}: run seed.ts first`)
-  const accounts = await seedAccounts(db, Object.keys(o.reviewsByBrand))
-  const reviews = await seedReviews(db, o.reviewsByBrand, o.now)
   let members = 0
   let conflicts = 0
   for (const m of o.members) {
@@ -225,7 +241,41 @@ export async function seedStaging(db: Conn, o: StagingOptions) {
   // SEED_MEMBERS) removes no one.
   const removed =
     o.members.length > 0 ? await pruneMembers(db, [...o.members.map((m) => m.id), o.reviewsAs]) : 0
-  return { accounts, reviews, members, conflicts, removed }
+  if (!o.brands) {
+    // The demo company's brands only: a later run with no brands file (a new person) leaves a
+    // production brand's account and reviews as the brand copy made them.
+    const demoBrands = new Set(
+      (
+        await db.query<{ id: string }>(
+          'select id from brandbase.brands where org_id = $1 and id = any($2::text[])',
+          [DEMO_ORG, Object.keys(o.reviewsByBrand)],
+        )
+      ).map((b) => b.id),
+    )
+    const accounts = await seedAccounts(db, Object.keys(o.reviewsByBrand), demoBrands)
+    const reviews = await seedReviews(
+      db,
+      Object.fromEntries(Object.entries(o.reviewsByBrand).filter(([id]) => demoBrands.has(id))),
+      o.now,
+    )
+    return { accounts, reviews, members, conflicts, removed }
+  }
+  // Production's brands: written after the people, whose places in the companies they carry.
+  const brands = await importBrands(db, o.brands, {
+    demoOrg: DEMO_ORG,
+    members: o.members.length > 0 ? o.members.map((m) => m.id) : null,
+    reviewsAs: o.reviewsAs,
+    repoGuides: o.repoGuides ?? {},
+    now: o.now,
+  })
+  const { accounts, demo } = await seedBrandAccounts(
+    db,
+    o.brands,
+    o.reviewsByBrand,
+    o.demoNames ?? [],
+  )
+  const reviews = await seedReviews(db, demo, o.now)
+  return { accounts, reviews, members, conflicts, removed, brands }
 }
 
 const ROLLBACK = 'export-users: roll back'

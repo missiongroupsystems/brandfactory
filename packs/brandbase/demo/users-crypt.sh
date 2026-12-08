@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Encrypts and decrypts the export of production's people (export-users.ts) for its trip from the
-# Production workflow to the Staging workflow as an artifact, which anyone can download from a
-# public repository. Never upload the plain file.
+# Encrypts and decrypts the exports of production's people (export-users.ts) and brands
+# (export-brands.ts) for their trip from the Production workflow to the Staging workflow as
+# artifacts, which anyone can download from a public repository. Never upload a plain file.
 #
 #   STAGING_DB_PASSWORD=… users-crypt.sh encrypt <plain> <sealed>    writes <sealed> and <sealed>.tag
 #   STAGING_DB_PASSWORD=… users-crypt.sh decrypt <sealed> <plain>    checks <sealed>.tag first

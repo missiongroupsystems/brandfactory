@@ -19,6 +19,14 @@ name: Production
 #   export-users  read only: the id, email and name of each active person, for the staging core's
 #            seed (staging.yml, task seed). The file goes into the artifact production-users, kept
 #            one day; the log shows a count only (packs/brandbase/demo/export-users.ts)
+#   export-brands  read only: the brands, their companies and the people's places in them, their
+#            kits (voice and its versions, colours, logo addresses), their guides for review
+#            replies with templates, outlet emails and versions, and the Google reviews with their
+#            AI drafts, as the active people read them; never an account, token, sign-in,
+#            connection, feed, post, idea, file or spend. For the staging core's seed (staging.yml,
+#            task seed, brands_run). Sealed as export-users is, into the artifact
+#            production-brands, kept one day; the log shows counts only
+#            (packs/brandbase/demo/export-brands.ts, staging-brands.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -49,6 +57,7 @@ on:
             agent-loadout,
             roster-pictures,
             export-users,
+            export-brands,
           ]
       version:
         description: The pack version to release (release only), e.g. 1.16.0
@@ -250,6 +259,37 @@ jobs:
           path: |
             ${{ runner.temp }}/sealed/users.enc
             ${{ runner.temp }}/sealed/users.enc.tag
+          retention-days: 1
+          if-no-files-found: error
+
+      # Read only, as Export users: each active person's view is read in a transaction that is rolled
+      # back, under the row rules. The file holds names, review words and emails, so it is sealed
+      # with the same script and key before the upload, and the plain file is deleted first. The log
+      # shows counts only.
+      - name: Export brands
+        if: inputs.task == 'export-brands'
+        env:
+          STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/brands.json"' EXIT
+          [ -n "$STAGING_DB_PASSWORD" ] || { echo "set the secret STAGING_DB_PASSWORD: the export is sealed with it"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/sealed"
+          EXPORT_FILE="$RUNNER_TEMP/brands.json" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-brands.ts
+          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/brands.json" "$RUNNER_TEMP/sealed/brands.enc"
+          rm -f "$RUNNER_TEMP/brands.json"
+          [ "$(head -c 8 "$RUNNER_TEMP/sealed/brands.enc")" = "Salted__" ] || { echo "the export is not sealed"; exit 1; }
+          [ -s "$RUNNER_TEMP/sealed/brands.enc.tag" ] || { echo "the export has no tag"; exit 1; }
+          echo "the export is sealed"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.task == 'export-brands'
+        with:
+          name: production-brands
+          path: |
+            ${{ runner.temp }}/sealed/brands.enc
+            ${{ runner.temp }}/sealed/brands.enc.tag
           retention-days: 1
           if-no-files-found: error
 
