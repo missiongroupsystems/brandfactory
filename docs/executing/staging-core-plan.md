@@ -221,3 +221,113 @@ again, then `seed` with its run id (only the missing rows are added).
    branch can change.
 4. **`next.config.ts`.** No change: `images.unoptimized` follows `NEXT_PUBLIC_CORE_URL`, which the
    `staging` branch sets.
+
+## The brand copy (`feat/staging-prod-brands`, 2.95.0)
+
+Staging shows production's brands and their setup, so the team can try the review drafts on the
+real brand kits and the templates of the Google Doc "Brand Autoreply Templates". It follows the
+people's copy (`export-users`) step for step: a read-only production task, a sealed artifact kept
+one day, counts only in the public log, and the staging `seed` that opens it.
+
+### What is copied
+
+`packs/brandbase/demo/staging-brands.ts`, `EXPORTED`, names every table and column. The export
+reads nothing else.
+
+| Table | Columns |
+| --- | --- |
+| `organizations` | `id`, `name`, `created_at` |
+| `org_members` | `user_id`, `org_id`, `role`, `created_at` |
+| `brands` | `id`, `org_id`, `name`, `handle`, `line`, `position`, `timezone`, `locations`, `collaborators`, `created_at` |
+| `brand_kits` | `brand_id`, `org_id`, `voice`, `colours`, `logo`, `logos`, `review_guide`, `version`, `updated_at` |
+| `voice_versions` | `brand_id`, `n`, `by`, `note`, `voice`, `created_at` |
+| `review_guide_versions` | `brand_id`, `n`, `by`, `note`, `guide`, `created_at` |
+| `reviews` | `brand_id`, `review_id`, `location`, `stars`, `author`, `anonymous`, `text`, `created_at`, `updated_at`, `reply_text`, `reply_at`, `reply_state` |
+| `review_drafts` | `brand_id`, `review_id`, `n`, `text`, `template`, `free`, `made_by`, `created_at` |
+
+Left out: the columns `brands.linked` (live links), `brands.tiktok_defaults`, `reviews.synced_at`
+and `review_drafts.cost_usd` (a spend); and the whole tables `accounts` (sealed tokens, every
+sign-in: Google, Meta, TikTok, Pinterest, Make), `connections`, `make_orgs`, `calendar_feeds`,
+`gcal_calendars`, `gcal_events`, `event_feeds`, `event_orgs`, `posts`, `post_jobs`, `post_sends`,
+`post_readings`, `ideas`, `media`, `brand_files`, the inbox, capture and moodboard tables, the
+influencer tables, `users` (the people come from `export-users`), `review_replies`,
+`review_syncs` and `review_spend`. The schema has no font column: the kit has no fonts to copy.
+
+**How it reads.** The database login cannot pass the row rules, so `productionBrands` reads as
+`productionPeople` does: for each person principal, with their claims and the runtime role, in a
+transaction that is rolled back. An active person sees the brands of their companies and their own
+places in them; the views are joined. A brand that no active person reaches is not copied.
+
+**Logos.** A kit's logos are addresses. An uploaded logo is production's stable file address,
+`https://brandfactory.fly.dev/files/<signature>/brandbase/<uuid>.<ext>`: production's core checks
+its own signature and sends the browser on to a short-lived URL in production's Storage. Staging's
+core cannot sign or serve that file, and staging's Storage has no copy. The copy keeps every
+address as it is, so the staging page shows the logo, which the browser reads from production's
+core. No file is copied, and staging never writes to production's files. A path such as
+`/brands/x.png` stays a path on the staging web, which has the same files.
+
+**The Google Doc's templates.** Migration 0037 loaded the doc into production's brands, so they
+come over in `brand_kits.review_guide` and `review_guide_versions`, word for word with their
+outlet emails. A production brand with no guide takes the repository's copy of the doc
+(`packages/web-next/src/data/review-guides.ts`, `REVIEW_GUIDES`) by its id, else by its name in
+the id's form ("Casa Vostra" is `casa-vostra`), as version 1 by "Brand Autoreply Templates".
+
+### What the staging seed does with it
+
+`staging.ts` with `SEED_BRANDS_FILE` (CORE_ENVIRONMENT=staging only; the other guards stay), in
+one transaction, after the people:
+
+1. Clears a demo brand whose id production also has (casa-vostra, temper, carlitos): its
+   creators' engagements, then the brand with every row tied to it (posts, ideas, shoots,
+   comments, connections, live links), then any row left with its id. Then upserts the
+   companies, the brands (a new brand has no live link) and their kits by id. A brand with no
+   kit gets a blank one.
+2. Makes each brand's voice versions and guide versions production's; a demo version goes.
+3. Makes a brand's reviews production's when production has any, with their drafts.
+4. Gives each person staging has (from `users_run`) their production places, and the drafts'
+   ledger person (`REVIEWS_AS`) a place in each company. Anyone else in those companies leaves.
+5. Removes the demo company's brands that production does not have, with all their demo data.
+6. Gives each production brand a staging-only Google account: tokens `staging-demo-no-tokens`,
+   `connected_by` `staging-seed`. A brand with real reviews links production's location of its
+   latest review, so its reviews show; Post reply still says "Staging does not post to Google."
+   (409 `STAGING`), as the server runs with `REVIEWS_DEMO=on`. A brand with no reviews links a
+   made-up location and gets demo reviews: its own demo list, else every demo review that names
+   no demo brand, with no reply.
+7. Names each location for an outlet of the brand's guide: "Casa Vostra Raffles City (staging)".
+   The drafter's `emailFor` then finds the outlet's email by name (or by the location id that the
+   guide ties to an outlet). Before, the title was "<Brand> (staging)" and the outlet's email was
+   dropped for the default.
+
+A second run adds and changes nothing (`staging-brands.test.ts`).
+
+Guards: before any download the `seed` checks that `users_run` and `brands_run` are digits and
+name a successful hand-started run of this repository's Production workflow on `main` whose one
+job is `export-users` or `export-brands`. Each export is sealed under keys of its own kind
+(`users-crypt.sh … users|brands`), so one file cannot open as the other. On an error, the
+scripts print only the code, table, column and constraint (`safe-exit.ts`), never a row. A later `seed` with no
+`brands_run` (a new person only) links and fills the demo company's brands only, so it leaves
+production's brands as the copy made them.
+
+### Runs, in order
+
+1. Merge to `main` (both workflows run from `main`).
+2. Production workflow, task `export-users`. Note its run id.
+3. Production workflow, task `export-brands`. Note its run id.
+4. Staging workflow, task `seed`, with `users_run` = step 2's id and `brands_run` = step 3's id.
+5. Delete the `production-users` and `production-brands` artifacts of steps 2 and 3.
+6. Check in the browser: the brand switcher on https://staging.brandbase.missionsystems.ai lists
+   production's brands; a brand's page shows its logos and its review templates; a review's
+   draft follows a template with the outlet's email; Post reply says "Staging does not post to
+   Google."
+
+```bash
+gh api -X POST repos/missiongroupsystems/brandfactory/actions/workflows/production.yml/dispatches \
+  -f ref=main -f 'inputs[task]=export-users'
+gh api -X POST repos/missiongroupsystems/brandfactory/actions/workflows/production.yml/dispatches \
+  -f ref=main -f 'inputs[task]=export-brands'
+# The two run ids, newest first:
+gh api 'repos/missiongroupsystems/brandfactory/actions/workflows/production.yml/runs?per_page=2' \
+  --jq '.workflow_runs[] | [.id, .display_title, .conclusion] | @tsv'
+gh api -X POST repos/missiongroupsystems/brandfactory/actions/workflows/staging.yml/dispatches \
+  -f ref=main -f 'inputs[task]=seed' -f 'inputs[users_run]=<id>' -f 'inputs[brands_run]=<id>'
+```

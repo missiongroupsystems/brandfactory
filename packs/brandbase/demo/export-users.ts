@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs'
 import { openPostgres } from '../../../packages/core/src/db'
 import { productionPeople } from './staging-seed'
+import { runSafely } from './safe-exit'
 
 async function main() {
   const url = process.env.DATABASE_URL
@@ -26,4 +27,4 @@ async function main() {
   }
 }
 
-await main()
+await runSafely('export-users', main)

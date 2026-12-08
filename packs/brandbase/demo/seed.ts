@@ -24,6 +24,7 @@ import type * as InboxData from '../../../packages/web-next/src/data/inbox'
 import type * as GuidesData from '../../../packages/web-next/src/data/review-guides'
 import type * as PublishData from '../../../packages/web-next/src/data/publish'
 import type * as ShootsData from '../../../packages/web-next/src/data/shoots'
+import { runSafely } from './safe-exit'
 
 // `web-next` is not an ES module package, so its files load as CommonJS: the exports arrive on
 // the default export.
@@ -435,4 +436,4 @@ async function main() {
   }
 }
 
-await main()
+await runSafely('seed', main)

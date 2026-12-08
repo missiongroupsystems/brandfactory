@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Encrypts and decrypts the export of production's people (export-users.ts) for its trip from the
-# Production workflow to the Staging workflow as an artifact, which anyone can download from a
-# public repository. Never upload the plain file.
+# Encrypts and decrypts the exports of production's people (export-users.ts) and brands
+# (export-brands.ts) for their trip from the Production workflow to the Staging workflow as
+# artifacts, which anyone can download from a public repository. Never upload a plain file.
 #
-#   STAGING_DB_PASSWORD=… users-crypt.sh encrypt <plain> <sealed>    writes <sealed> and <sealed>.tag
-#   STAGING_DB_PASSWORD=… users-crypt.sh decrypt <sealed> <plain>    checks <sealed>.tag first
+#   STAGING_DB_PASSWORD=… users-crypt.sh encrypt <plain> <sealed> users|brands    writes <sealed> and <sealed>.tag
+#   STAGING_DB_PASSWORD=… users-crypt.sh decrypt <sealed> <plain> users|brands    checks <sealed>.tag first
+#
+# The kind is part of each key's label, so each export has keys of its own: a users file renamed
+# as a brands file (or the reverse) fails its tag and never opens as the other.
 #
 # AES-256-CBC with PBKDF2 (openssl enc), then an HMAC-SHA256 tag of the sealed bytes: CBC alone
 # has no integrity, and a wrong key could open to garbage. Each key is HMAC-SHA256 of a label of
@@ -16,7 +19,12 @@ set -euo pipefail
 mode=${1:-}
 in=${2:-}
 out=${3:-}
-[ -n "$mode" ] && [ -n "$in" ] && [ -n "$out" ] || { echo "users-crypt: encrypt|decrypt <in> <out>" >&2; exit 2; }
+kind=${4:-}
+[ -n "$mode" ] && [ -n "$in" ] && [ -n "$out" ] || { echo "users-crypt: encrypt|decrypt <in> <out> users|brands" >&2; exit 2; }
+case $kind in
+  users|brands) ;;
+  *) echo "users-crypt: the kind is users or brands" >&2; exit 2 ;;
+esac
 [ -n "${STAGING_DB_PASSWORD:-}" ] || { echo "users-crypt: set STAGING_DB_PASSWORD" >&2; exit 1; }
 
 # HMAC-SHA256 keyed by $HMAC_KEY of the label given, or of a file's bytes with --file.
@@ -28,8 +36,8 @@ hmac() {
     process.stdout.write(createHmac("sha256", process.env.HMAC_KEY).update(data).digest("hex"))' -- "$@"
 }
 derive() { HMAC_KEY=$STAGING_DB_PASSWORD hmac --label "$1"; }
-USERS_KEY=$(derive brandbase-staging/export-users)
-mac_key=$(derive brandbase-staging/export-users-mac)
+USERS_KEY=$(derive "brandbase-staging/export-$kind")
+mac_key=$(derive "brandbase-staging/export-$kind-mac")
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
   echo "::add-mask::$USERS_KEY"
   echo "::add-mask::$mac_key"

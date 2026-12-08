@@ -13,7 +13,10 @@ name: Staging
 #            checked-out manifest's), then people's loadouts follow it
 #   seed     the demo's data (once), then staging's own: a Google account and the demo's reviews
 #            per brand, the people who sign in (from the production `export-users` run named in
-#            `users_run`, else the SEED_MEMBERS secret) and the AI drafts' ledger person
+#            `users_run`, else the SEED_MEMBERS secret) and the AI drafts' ledger person. With
+#            `brands_run` (a production `export-brands` run), production's brands instead of the
+#            demo's: their kits, review guides and reviews, a staging-only Google account each
+#            (no tokens), demo reviews for a brand with none, and the demo's other brands removed
 #   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
 #
 # The owner sets four values, all in web dashboards; the workflow makes everything else:
@@ -23,8 +26,9 @@ name: Staging
 #   secret    FLY_STAGING_API_TOKEN   a deploy token for brandfactory-staging (Fly dashboard, the
 #                                     app's Tokens)
 #   Fly       REVIEWS_OPENROUTER_API_KEY, on the app (Fly dashboard, the app's Secrets)
-# STAGING_DB_PASSWORD also seals the production-users artifact (Production, export-users) and
-# opens it in `seed`: the repository is public, so the artifact is never plain text.
+# STAGING_DB_PASSWORD also seals the production-users and production-brands artifacts (Production,
+# export-users and export-brands) and opens them in `seed`: the repository is public, so an
+# artifact is never plain text.
 # Optional: variable STAGING_POOLER_HOST (else the step tries aws-0 and aws-1 of ap-southeast-1
 # and keeps the one that knows the branch), secret SEED_MEMBERS (uuid:email[:name] per line,
 # when no users_run is given). Reused from production: RELEASE_PASSWORD, RELEASE_EMAIL (the
@@ -54,6 +58,10 @@ on:
         description: The run id of a Production export-users run (seed only)
         required: false
         type: string
+      brands_run:
+        description: The run id of a Production export-brands run (seed only)
+        required: false
+        type: string
 
 concurrency:
   group: staging
@@ -61,7 +69,7 @@ concurrency:
 
 permissions:
   contents: read
-  # The seed downloads the production-users artifact of another run.
+  # The seed downloads the production-users and production-brands artifacts of other runs.
   actions: read
 
 jobs:
@@ -308,12 +316,47 @@ jobs:
             core promote brandbase "$VERSION" --env staging
           fi
 
+      # Before any download: each run id is digits only, and names a run of this repository's
+      # Production workflow on main, started by hand, for the task its artifact belongs to, that
+      # ended in success. A run of another workflow, branch or task is refused.
+      - name: Check the production runs
+        if: inputs.task == 'seed' && (inputs.users_run != '' || inputs.brands_run != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USERS_RUN: ${{ inputs.users_run }}
+          BRANDS_RUN: ${{ inputs.brands_run }}
+        run: |
+          set -euo pipefail
+          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production.yml" --jq .id)
+          check() {
+            local run=$1 task=$2
+            [ -n "$run" ] || return 0
+            [[ "$run" =~ ^[0-9]+$ ]] || { echo "the $task run id is not a number"; exit 1; }
+            got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" \
+              --jq '[.workflow_id, .repository.full_name, .head_repository.full_name, .head_branch, .event, .status, .conclusion] | map(tostring) | join(" ")')
+            want="$workflow $GITHUB_REPOSITORY $GITHUB_REPOSITORY main workflow_dispatch completed success"
+            [ "$got" = "$want" ] || { echo "run $run is not a successful Production run on main of this repository"; exit 1; }
+            jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[].name] | join(" ")')
+            [ "$jobs" = "$task" ] || { echo "run $run is not a Production $task run"; exit 1; }
+            echo "run $run: Production $task on main, success"
+          }
+          check "$USERS_RUN" export-users
+          check "$BRANDS_RUN" export-brands
+
       - uses: actions/download-artifact@v4
         if: inputs.task == 'seed' && inputs.users_run != ''
         with:
           name: production-users
           path: ${{ runner.temp }}/users
           run-id: ${{ inputs.users_run }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/download-artifact@v4
+        if: inputs.task == 'seed' && inputs.brands_run != ''
+        with:
+          name: production-brands
+          path: ${{ runner.temp }}/brands
+          run-id: ${{ inputs.brands_run }}
           github-token: ${{ github.token }}
 
       - name: Seed
@@ -323,15 +366,24 @@ jobs:
           SEED_MEMBERS: ${{ secrets.SEED_MEMBERS }}
           STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
           USERS_RUN: ${{ inputs.users_run }}
+          BRANDS_RUN: ${{ inputs.brands_run }}
         run: |
           set -euo pipefail
           umask 077
-          trap 'rm -f "$RUNNER_TEMP/users.txt"' EXIT
+          trap 'rm -f "$RUNNER_TEMP/users.txt" "$RUNNER_TEMP/brands.json"' EXIT
           SEED_ONCE=on pnpm -s exec tsx demo/seed.ts
+          # Production's brands, opened from the export-brands run (staging-brands.ts reads it).
+          if [ -n "$BRANDS_RUN" ]; then
+            brands="$RUNNER_TEMP/brands/brands.enc"
+            [ -f "$brands" ] && [ -f "$brands.tag" ] || { echo "the run has no sealed production-brands file and tag"; exit 1; }
+            bash demo/users-crypt.sh decrypt "$brands" "$RUNNER_TEMP/brands.json" brands
+            rm -f "$brands" "$brands.tag"
+            export SEED_BRANDS_FILE="$RUNNER_TEMP/brands.json"
+          fi
           sealed="$RUNNER_TEMP/users/users.enc"
           if [ -n "$USERS_RUN" ]; then
             [ -f "$sealed" ] && [ -f "$sealed.tag" ] || { echo "the run has no sealed production-users file and tag"; exit 1; }
-            bash demo/users-crypt.sh decrypt "$sealed" "$RUNNER_TEMP/users.txt"
+            bash demo/users-crypt.sh decrypt "$sealed" "$RUNNER_TEMP/users.txt" users
             SEED_MEMBERS_FILE="$RUNNER_TEMP/users.txt" pnpm -s exec tsx demo/staging.ts
             rm -f "$RUNNER_TEMP/users.txt" "$sealed" "$sealed.tag"
           else
