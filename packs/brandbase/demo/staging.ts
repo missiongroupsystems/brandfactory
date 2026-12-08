@@ -31,6 +31,7 @@ import {
   type Role,
   seedStaging,
 } from './staging-seed'
+import { runSafely } from './safe-exit'
 
 // `web-next` is not an ES module package, so its files load as CommonJS (as in `seed.ts`).
 const load = async <T>(name: string): Promise<T> => {
@@ -107,4 +108,4 @@ async function main() {
   }
 }
 
-await main()
+await runSafely('staging', main)

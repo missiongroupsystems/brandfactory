@@ -246,7 +246,7 @@ jobs:
           [ -n "$STAGING_DB_PASSWORD" ] || { echo "set the secret STAGING_DB_PASSWORD: the export is sealed with it"; exit 1; }
           mkdir -p "$RUNNER_TEMP/sealed"
           EXPORT_FILE="$RUNNER_TEMP/users.txt" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-users.ts
-          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/users.txt" "$RUNNER_TEMP/sealed/users.enc"
+          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/users.txt" "$RUNNER_TEMP/sealed/users.enc" users
           rm -f "$RUNNER_TEMP/users.txt"
           [ "$(head -c 8 "$RUNNER_TEMP/sealed/users.enc")" = "Salted__" ] || { echo "the export is not sealed"; exit 1; }
           [ -s "$RUNNER_TEMP/sealed/users.enc.tag" ] || { echo "the export has no tag"; exit 1; }
@@ -277,7 +277,7 @@ jobs:
           [ -n "$STAGING_DB_PASSWORD" ] || { echo "set the secret STAGING_DB_PASSWORD: the export is sealed with it"; exit 1; }
           mkdir -p "$RUNNER_TEMP/sealed"
           EXPORT_FILE="$RUNNER_TEMP/brands.json" pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/export-brands.ts
-          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/brands.json" "$RUNNER_TEMP/sealed/brands.enc"
+          bash packs/brandbase/demo/users-crypt.sh encrypt "$RUNNER_TEMP/brands.json" "$RUNNER_TEMP/sealed/brands.enc" brands
           rm -f "$RUNNER_TEMP/brands.json"
           [ "$(head -c 8 "$RUNNER_TEMP/sealed/brands.enc")" = "Salted__" ] || { echo "the export is not sealed"; exit 1; }
           [ -s "$RUNNER_TEMP/sealed/brands.enc.tag" ] || { echo "the export has no tag"; exit 1; }

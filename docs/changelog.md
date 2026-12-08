@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. No pack change. 2613 tests by count (2604 and 9 new); only the affected files ran here: `staging-brands.test.ts` (9) and `staging.test.ts` (14) pass.
+- **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
 - **2.94.1** — 2026-12-08 — `fix/staging-warm`: the staging core keeps its one machine running (`auto_stop_machines = "off"`, `min_machines_running = 1`), so the first sign-in on staging no longer waits about 10 s for a cold start. Config only; no test change.
 - **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
 - **2.93.1** — 2026-12-07 — `fix/staging-review`: review fixes for staging. The staging web (`NEXT_PUBLIC_STAGING=1`) never changes a production Supabase account: no password screen on a first sign-in, the profile page shows the name and email to read with one line to change them on https://branding.missionsystems.ai, and `setPassword` and `saveName` refuse with no request. `fly.staging.toml` allows https://staging.brandbase.missionsystems.ai and https://brandbase-staging.vercel.app and sends files to the staging branch's own Storage address, never production's. The Staging workflow runs from `main` only; both workflows mask `RELEASE_EMAIL` first. The database is a Supabase branch of the production project: never merge it into production. No pack change. 2602 tests by count: 2238 pass, 364 skipped without a Postgres server (two connect tests timed out at 30 s in the full run under load and pass alone).
@@ -212,13 +212,26 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Logos.** The addresses are copied as they are. An uploaded logo is production's signed file
   address on `brandfactory.fly.dev`, which the staging page loads from production's core; no file
   is copied.
-- **Tests.** `packs/brandbase/staging-brands.test.ts` (9, PGlite): the export's tables and columns
+- **Review fixes.** A demo brand whose id production also has (casa-vostra, temper, carlitos) is
+  cleared before the copy takes it (`clearDemoBrands`): its creators' engagements, then the brand
+  with every row tied to it (posts, ideas, shoots, comments, connections, its live links), then
+  any row left with its id; the copy writes it afresh. `safe-exit.ts`: `staging.ts`,
+  `export-brands.ts`, `export-users.ts` and `seed.ts` print on an error only its code, table,
+  column and constraint (a database error's `detail` holds the row, and the logs are public), or
+  their own plain message. `parseBrands` says "the brands file is not JSON" and never quotes the
+  file. `users-crypt.sh` takes the kind (`users` or `brands`) in each key's label, so a users file
+  renamed as the brands file fails its tag. The Staging workflow's `seed` checks that each run id
+  is digits and names a successful hand-started run of this repository's Production workflow on
+  `main` whose one job is the task (`export-users`, `export-brands`), before any download.
+- **Tests.** `packs/brandbase/staging-brands.test.ts` (11, PGlite): the export's tables and columns
   and nothing excluded, the reads under the row rules and rolled back, the guide and its templates
   word for word, the file's shape check, the seal and open round trip, the import (production's
   brands only, the demo brands and their data removed, kits, versions, places), the accounts with
-  no tokens and outlet-named locations, and a second run with no change.
-- **Gate.** 2613 tests by count (2604 and 9 new). Only the affected files ran here:
-  `staging-brands.test.ts` 9 pass, `staging.test.ts` 14 pass; typecheck, lint and format:check
+  no tokens and outlet-named locations, a second run with no change, a taken-over demo brand with
+  no demo row left, a swapped sealed file refused, and a constraint error printed with no row
+  value.
+- **Gate.** 2615 tests by count (2604 and 11 new). Only the affected files ran here:
+  `staging-brands.test.ts` 11 pass, `staging.test.ts` 14 pass; typecheck, lint and format:check
   pass.
 
 ## 2.94.1 — 2026-12-08

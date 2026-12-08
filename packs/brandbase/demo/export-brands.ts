@@ -11,6 +11,7 @@
 import { writeFileSync } from 'node:fs'
 import { openPostgres } from '../../../packages/core/src/db'
 import { countsOf, productionBrands } from './staging-brands'
+import { runSafely } from './safe-exit'
 
 async function main() {
   const url = process.env.DATABASE_URL
@@ -39,4 +40,4 @@ async function main() {
   }
 }
 
-await main()
+await runSafely('export-brands', main)

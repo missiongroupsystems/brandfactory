@@ -277,8 +277,11 @@ the id's form ("Casa Vostra" is `casa-vostra`), as version 1 by "Brand Autoreply
 `staging.ts` with `SEED_BRANDS_FILE` (CORE_ENVIRONMENT=staging only; the other guards stay), in
 one transaction, after the people:
 
-1. Upserts the companies, the brands (a new brand has no live link) and their kits by id. A brand
-   with no kit gets a blank one.
+1. Clears a demo brand whose id production also has (casa-vostra, temper, carlitos): its
+   creators' engagements, then the brand with every row tied to it (posts, ideas, shoots,
+   comments, connections, live links), then any row left with its id. Then upserts the
+   companies, the brands (a new brand has no live link) and their kits by id. A brand with no
+   kit gets a blank one.
 2. Makes each brand's voice versions and guide versions production's; a demo version goes.
 3. Makes a brand's reviews production's when production has any, with their drafts.
 4. Gives each person staging has (from `users_run`) their production places, and the drafts'
@@ -295,7 +298,13 @@ one transaction, after the people:
    guide ties to an outlet). Before, the title was "<Brand> (staging)" and the outlet's email was
    dropped for the default.
 
-A second run adds and changes nothing (`staging-brands.test.ts`). A later `seed` with no
+A second run adds and changes nothing (`staging-brands.test.ts`).
+
+Guards: before any download the `seed` checks that `users_run` and `brands_run` are digits and
+name a successful hand-started run of this repository's Production workflow on `main` whose one
+job is `export-users` or `export-brands`. Each export is sealed under keys of its own kind
+(`users-crypt.sh … users|brands`), so one file cannot open as the other. On an error, the
+scripts print only the code, table, column and constraint (`safe-exit.ts`), never a row. A later `seed` with no
 `brands_run` (a new person only) links and fills the demo company's brands only, so it leaves
 production's brands as the copy made them.
 

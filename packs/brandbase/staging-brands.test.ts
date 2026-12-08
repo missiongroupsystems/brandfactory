@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,7 @@ import {
   repoGuideFor,
   stagingLocation,
 } from './demo/staging-brands'
+import { safeError } from './demo/safe-exit'
 import { REVIEWS_PERSON, seedStaging } from './demo/staging-seed'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -105,7 +106,18 @@ async function staged() {
       '{"summary": "Demo", "words": [], "examples": []}', '[]', '{}' from brandbase.brands;
     insert into brandbase.voice_versions (brand_id, n, by, voice)
       values ('temper', 3, 'Demo', '{"summary": "Demo", "words": [], "examples": []}');
-    insert into brandbase.posts (id, brand_id, format, hook) values ('carlitos-p1', 'carlitos', 'reel', 'Demo');`)
+    insert into brandbase.posts (id, brand_id, format, hook) values
+      ('carlitos-p1', 'carlitos', 'reel', 'Demo'), ('temper-p1', 'temper', 'reel', 'Demo');
+    insert into brandbase.ideas (id, brand_id, format, hook) values ('temper-i1', 'temper', 'reel', 'Demo');
+    insert into brandbase.shoots (id, brand_id, title, day, start, "end", origin)
+      values ('temper-s1', 'temper', 'Demo', '2026-10-08', '10:00', '12:00', 'lark');
+    insert into brandbase.comments (id, brand_id, kind, target_id, name, text)
+      values ('temper-c1', 'temper', 'shoot', 'temper-s1', 'Guest', 'Demo');
+    insert into brandbase.connections (brand_id, key, status) values ('temper', 'lark', 'connected');
+    insert into brandbase.influencers (id, org_id, slug, name)
+      values ('00000000-0000-0000-0000-000000000001', 'demo', 'demo-creator', 'Demo Creator');
+    insert into brandbase.influencer_engagements (influencer_id, org_id, brand_id, name)
+      values ('00000000-0000-0000-0000-000000000001', 'demo', 'temper', 'Demo tasting');`)
   return db
 }
 
@@ -211,8 +223,8 @@ describe('export-brands', () => {
     const tmp = mkdtempSync(path.join(tmpdir(), 'brands-'))
     const plain = JSON.stringify(data)
     writeFileSync(path.join(tmp, 'brands.json'), plain)
-    const run = (mode: string, from: string, to: string) =>
-      execFileSync('bash', [path.join(dir, 'demo/users-crypt.sh'), mode, from, to], {
+    const run = (mode: string, from: string, to: string, kind = 'brands') =>
+      execFileSync('bash', [path.join(dir, 'demo/users-crypt.sh'), mode, from, to, kind], {
         env: { PATH: process.env.PATH, STAGING_DB_PASSWORD: 'db-password-1' },
         stdio: 'pipe',
       })
@@ -224,6 +236,21 @@ describe('export-brands', () => {
     }
     run('decrypt', path.join(tmp, 'brands.enc'), path.join(tmp, 'back.json'))
     expect(parseBrands(readFileSync(path.join(tmp, 'back.json'), 'utf8'))).toEqual(data)
+
+    // Each export has its own keys: a users file renamed as the brands file fails its tag.
+    writeFileSync(path.join(tmp, 'users.txt'), 'a:b@x.example:C\n')
+    run('encrypt', path.join(tmp, 'users.txt'), path.join(tmp, 'swap.enc'), 'users')
+    let stderr = ''
+    try {
+      run('decrypt', path.join(tmp, 'swap.enc'), path.join(tmp, 'swap.json'))
+    } catch (e) {
+      stderr = String((e as { stderr?: Buffer }).stderr)
+    }
+    expect(stderr).toMatch(/tag does not match/)
+    expect(existsSync(path.join(tmp, 'swap.json'))).toBe(false)
+    expect(() =>
+      run('encrypt', path.join(tmp, 'users.txt'), path.join(tmp, 'x.enc'), 'other'),
+    ).toThrow()
   })
 })
 
@@ -243,14 +270,28 @@ describe('the staging seed with production’s brands', () => {
   it('shows production’s brands only, with their kits, guides, versions and places', async () => {
     const { db, brands } = await seeded()
     const out = await seedStaging(db, options(brands))
-    expect(out.brands).toMatchObject({ removed: 2, fromRepo: 1, skippedPlaces: 2 })
+    expect(out.brands).toMatchObject({ removed: 2, fromRepo: 1, skippedPlaces: 2, takenOver: 1 })
 
     expect(await db.query('select id, org_id, linked from brandbase.brands order by id')).toEqual([
       { id: 'casa', org_id: 'co-a', linked: [] },
       { id: 'osteria', org_id: 'co-a', linked: [] },
-      // A demo brand production also has takes production's company and keeps its demo data.
-      { id: 'temper', org_id: 'co-b', linked: ['ig'] },
+      // A demo brand production also has is written afresh: production's company, no live link.
+      { id: 'temper', org_id: 'co-b', linked: [] },
     ])
+    // ...and none of its demo rows stays under the real brand.
+    for (const table of [
+      'posts',
+      'ideas',
+      'shoots',
+      'comments',
+      'connections',
+      'influencer_engagements',
+    ]) {
+      expect(await db.query(`select 1 from brandbase.${table} where brand_id = 'temper'`)).toEqual(
+        [],
+      )
+    }
+    expect(await db.query(`select 1 from brandbase.influencer_engagements`)).toEqual([])
     // The removed demo brands' data went with them.
     for (const table of ['brand_kits', 'accounts', 'reviews']) {
       expect(
@@ -356,6 +397,33 @@ describe('the staging seed with production’s brands', () => {
     const before = await db.query('select * from brandbase.accounts order by brand_id')
     expect(await seedStaging(db, options())).toMatchObject({ accounts: 0, reviews: 0 })
     expect(await db.query('select * from brandbase.accounts order by brand_id')).toEqual(before)
+  })
+})
+
+describe('a failed script', () => {
+  it('prints a database error’s code, table and constraint only, never the row', async () => {
+    const db = await production()
+    const err = await db
+      .query(
+        `insert into brandbase.reviews (brand_id, review_id, location, stars, author, text, created_at, updated_at)
+         values ('casa', 'g-r9', '4242', 9, 'Secret Author', 'Secret words', now(), now())`,
+      )
+      .then(() => null)
+      .catch((e: unknown) => e)
+    expect(err).not.toBeNull()
+    // The raw error does carry the row: that is what must not reach the public log.
+    expect(JSON.stringify(err, Object.getOwnPropertyNames(err))).toContain('Secret Author')
+    const line = safeError(err)
+    expect(line).toMatch(/^failed \(code=23514 table=reviews constraint=\S+\)$/)
+    for (const word of ['Secret', 'casa', 'g-r9', '4242']) expect(line).not.toContain(word)
+  })
+
+  it('prints its own plain message, and a fixed line for anything else', () => {
+    expect(safeError(new Error('set DATABASE_URL'))).toBe('failed: set DATABASE_URL')
+    expect(safeError(new SyntaxError('Unexpected token s in "secret"'))).toBe(
+      'failed (no detail is printed)',
+    )
+    expect(() => parseBrands('{"secret": ')).toThrow(/^the brands file is not JSON$/)
   })
 })
 

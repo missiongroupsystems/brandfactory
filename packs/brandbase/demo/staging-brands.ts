@@ -174,7 +174,13 @@ export function countsOf(data: BrandsExport) {
  * outside `EXPORTED`. A bad file stops the seed before it writes.
  */
 export function parseBrands(text: string): BrandsExport {
-  const data = JSON.parse(text) as Partial<BrandsExport>
+  let data: Partial<BrandsExport>
+  try {
+    data = JSON.parse(text) as Partial<BrandsExport>
+  } catch {
+    // JSON.parse quotes the text it could not read: a fixed message, never the file's words.
+    throw new Error('the brands file is not JSON')
+  }
   if (data?.format !== BRANDS_FORMAT) throw new Error(`the brands file is not ${BRANDS_FORMAT}`)
   for (const table of TABLES) {
     const rows = data.tables?.[table]
@@ -215,6 +221,40 @@ async function upsert(
     [JSON.stringify(rows)],
   )
   return done.length
+}
+
+/**
+ * A demo brand whose id production also has (casa-vostra, temper, carlitos) is cleared before the
+ * copy takes it over: its creators' engagements first (their key to the brand is checked at the
+ * commit), then the brand itself, which takes with it every row tied to it (posts, ideas, shoots,
+ * comments, the inbox, the moodboard, its kit, accounts and reviews, its live links), then any
+ * row left with its id. The copy then writes the brand afresh. Returns how many were cleared.
+ */
+export async function clearDemoBrands(db: Conn, demoOrg: string, brandIds: string[]) {
+  const taken = (
+    await db.query<{ id: string }>(
+      'select id from brandbase.brands where org_id = $1 and id = any($2::text[])',
+      [demoOrg, brandIds],
+    )
+  ).map((b) => b.id)
+  if (taken.length === 0) return 0
+  await db.query('delete from brandbase.influencer_engagements where brand_id = any($1::text[])', [
+    taken,
+  ])
+  await db.query('delete from brandbase.brands where id = any($1::text[])', [taken])
+  const tables = await db.query<{ table_name: string }>(
+    `select c.table_name from information_schema.columns c
+     join information_schema.tables t on t.table_schema = c.table_schema and t.table_name = c.table_name
+     where c.table_schema = 'brandbase' and c.column_name = 'brand_id' and t.table_type = 'BASE TABLE'
+     order by c.table_name`,
+  )
+  for (const { table_name } of tables) {
+    if (!/^[a-z_]+$/.test(table_name)) continue
+    await db.query(`delete from brandbase."${table_name}" where brand_id = any($1::text[])`, [
+      taken,
+    ])
+  }
+  return taken.length
 }
 
 /** The repository's copy of the Google Doc's guide for a brand: by its id, else by its name. */
@@ -265,6 +305,8 @@ export async function importBrands(db: Conn, data: BrandsExport, o: ImportOption
   const t = data.tables
   const brandIds = t.brands.map((b) => String(b.id))
   const changed: Record<string, number> = {}
+
+  const takenOver = await clearDemoBrands(db, o.demoOrg, brandIds)
 
   changed.organizations = await upsert(db, 'organizations', t.organizations)
   // A new brand starts with no live link: `linked` keeps its default.
@@ -357,6 +399,7 @@ export async function importBrands(db: Conn, data: BrandsExport, o: ImportOption
     changed,
     fromRepo,
     removed: removed.length,
+    takenOver,
     skippedPlaces: t.org_members.length - theirs.length,
   }
 }

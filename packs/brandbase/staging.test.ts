@@ -184,7 +184,7 @@ describe('the staging seed', () => {
 describe('the sealed export (users-crypt.sh)', () => {
   const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'demo/users-crypt.sh')
   const run = (mode: string, from: string, to: string, password = 'db-password-1') =>
-    execFileSync('bash', [script, mode, from, to], {
+    execFileSync('bash', [script, mode, from, to, 'users'], {
       env: { PATH: process.env.PATH, STAGING_DB_PASSWORD: password },
       stdio: 'pipe',
     })
