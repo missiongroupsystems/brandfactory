@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.94.1** — 2026-12-08 — `fix/staging-warm`: the staging core keeps its one machine running (`auto_stop_machines = "off"`, `min_machines_running = 1`), so the first sign-in on staging no longer waits about 10 s for a cold start. Config only; no test change.
 - **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
 - **2.93.1** — 2026-12-07 — `fix/staging-review`: review fixes for staging. The staging web (`NEXT_PUBLIC_STAGING=1`) never changes a production Supabase account: no password screen on a first sign-in, the profile page shows the name and email to read with one line to change them on https://branding.missionsystems.ai, and `setPassword` and `saveName` refuse with no request. `fly.staging.toml` allows https://staging.brandbase.missionsystems.ai and https://brandbase-staging.vercel.app and sends files to the staging branch's own Storage address, never production's. The Staging workflow runs from `main` only; both workflows mask `RELEASE_EMAIL` first. The database is a Supabase branch of the production project: never merge it into production. No pack change. 2602 tests by count: 2238 pass, 364 skipped without a Postgres server (two connect tests timed out at 30 s in the full run under load and pass alone).
 - **2.93.0** — 2026-12-05 — `feat/staging-core`: a staging core for https://brandbase-staging.vercel.app: the Fly app `brandfactory-staging` (sin) on its own Supabase project, with sign-in by production's Passport accounts. `REVIEWS_DEMO=on` (connect) builds the AI drafter with no Google client, says `reviewDrafts` on `/platforms`, runs no reviews job, and makes Post reply say "Staging does not post to Google."; the server allows it only with `CORE_ENVIRONMENT=staging` and never beside `GOOGLE_CLIENT_ID`. A staging seed (`demo/staging.ts`) adds a Google account and location per demo brand, the demo's 22 reviews, the people who sign in and the drafts' ledger person, idempotent. A read-only `export-users` production task that seals its file before the upload (the repository is public), and a Staging workflow (setup, release, seed, deploy) for which the owner sets four values in web dashboards. No pack change. 2594 tests by count: 2230 pass, 364 skipped without a Postgres server.
@@ -184,6 +185,14 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.94.1 — 2026-12-08
+
+- **What.** `fly.staging.toml`: `auto_stop_machines = "off"` and `min_machines_running = 1`, so
+  the staging core's one machine stays up.
+- **Why.** A stopped machine made the first sign-in on https://staging.brandbase.missionsystems.ai
+  wait about 10 s on "Signing in…" (seen in a Playwright run of the sign-in).
+- **Tests.** Config only; no test change.
 
 ## 2.94.0 — 2026-12-07
 
