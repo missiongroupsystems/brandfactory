@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Gateway, type GatewayOptions } from './gateway'
+import { deepseekOnly, Gateway, type GatewayOptions } from './gateway'
 
 const servers: { close(): unknown }[] = []
 afterEach(async () => {
@@ -60,6 +60,25 @@ const ok = {
   tools: [{ type: 'function', function: { name: 'mcp__toy__note__list' } }],
 }
 
+/** The same table as connect's review-guides test. */
+const DEEPSEEK_CASES: [string, boolean][] = [
+  ['deepseek/deepseek-v4.1-flash', true],
+  ['deepseek/deepseek-chat-v3.1', true],
+  ['deepseek/deepseek-r1-0528', true],
+  ['deepseek/deepseek-v4.1-flash:free', false],
+  ['deepseek/deepseek-chat:nitro', false],
+  ['DeepSeek/deepseek-v4.1-flash', false],
+  ['deepseek/DeepSeek-V4', false],
+  ['deepseek/', false],
+  ['deepseek', false],
+  [' deepseek/deepseek-v4.1-flash', false],
+  ['deepseek/deepseek-v4.1-flash ', false],
+  ['anthropic/claude-opus-4', false],
+  ['openai/gpt-5', false],
+  ['openrouter/auto', false],
+  ['', false],
+]
+
 describe('the model gateway', () => {
   it('keeps the OpenRouter key from the runtime and serves only runtimes it gave a pass', async () => {
     const up = await upstream()
@@ -103,6 +122,49 @@ describe('the model gateway', () => {
       stream_options: { include_usage: true },
       provider: { only: ['together', 'novita'], data_collection: 'deny' },
     })
+  })
+
+  it('sends OpenRouter only its DeepSeek model, whatever model or fallbacks the runtime asks for', async () => {
+    const up = await upstream()
+    const g = await gateway({ upstream: up.url })
+    const { token } = g.pass()
+    expect(
+      (
+        await ask(g, token, {
+          ...ok,
+          model: 'anthropic/claude-opus-4',
+          models: ['anthropic/claude-opus-4', 'openai/gpt-5'],
+          route: 'fallback',
+          provider: { only: ['anthropic'], allow_fallbacks: true },
+        })
+      ).status,
+    ).toBe(200)
+    const sent = up.seen[0]!.body
+    expect(sent.model).toBe('deepseek/deepseek-v4.1-flash')
+    expect(sent).not.toHaveProperty('models')
+    expect(sent).not.toHaveProperty('route')
+    expect(sent.provider).toMatchObject({ only: ['together', 'novita'] })
+  })
+
+  it('refuses to start on a model that is not DeepSeek’s, in lower case and with no variant', () => {
+    for (const [m, ok] of DEEPSEEK_CASES) {
+      if (ok) {
+        expect(deepseekOnly('BUBBLES_MODEL', m), m).toBe(m)
+        continue
+      }
+      expect(() => deepseekOnly('BUBBLES_MODEL', m)).toThrow(/BUBBLES_MODEL: a DeepSeek model/)
+      expect(
+        () =>
+          new Gateway({
+            upstream: 'http://127.0.0.1:9',
+            apiKey: 'k',
+            model: m,
+            providers: [],
+            toolPrefix: 'mcp__toy__',
+            dailyUsd: 1,
+          }),
+      ).toThrow(/DeepSeek model/)
+    }
   })
 
   it('ends a turn at its request budget, and the next turn counts afresh', async () => {

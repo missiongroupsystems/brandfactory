@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { serve } from '@hono/node-server'
 import { coreAgentSession, createBubbles } from './app'
-import { Gateway } from './gateway'
+import { deepseekOnly, Gateway } from './gateway'
 import { patch, PERSONA } from './prompt'
 import { Runtime } from './runtime'
 import { Turns } from './turns'
@@ -22,7 +22,7 @@ function need(name: string): string {
 const env = process.env
 const coreUrl = need('CORE_URL').replace(/\/$/, '')
 const pack = env.BUBBLES_PACK ?? 'brandbase'
-const model = env.BUBBLES_MODEL ?? 'deepseek/deepseek-v4.1-flash'
+const model = deepseekOnly('BUBBLES_MODEL', env.BUBBLES_MODEL || 'deepseek/deepseek-v4.1-flash')
 const brief = env.BUBBLES_BRIEF ? readFileSync(env.BUBBLES_BRIEF, 'utf8') : ''
 const bin = need('DSH_BIN')
 const dailyUsd = Number(env.BUBBLES_DAILY_USD ?? 5)

@@ -1,6 +1,6 @@
 import { createCore } from '@brandfactory/core/src/app'
 import { call } from '@brandfactory/core/src/run'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   creatorTags,
   DEFAULT_MODEL,
@@ -143,14 +143,30 @@ describe('the creator tags settings', () => {
         TAGS_OPENROUTER_API_KEY: KEY,
         TAGS_AS: 'p/tags',
         META_WEBHOOK_AS: 'p/meta',
-        TAGS_MODEL: 'other/model',
+        TAGS_MODEL: 'deepseek/deepseek-chat-v3.1',
         TAGS_DAILY_USD: '0.5',
       }),
-    ).toMatchObject({ as: 'p/tags', model: 'other/model', dailyUsd: 0.5 })
+    ).toMatchObject({ as: 'p/tags', model: 'deepseek/deepseek-chat-v3.1', dailyUsd: 0.5 })
     // An empty cap is the default, not zero.
     expect(
       tagsFromEnv({ TAGS_OPENROUTER_API_KEY: KEY, TAGS_AS: 'p', TAGS_DAILY_USD: '' }),
     ).toMatchObject({ dailyUsd: 1 })
+  })
+
+  it('stop the server on a model that is not DeepSeek’s', () => {
+    for (const v of [
+      'anthropic/claude-opus-4',
+      'openai/gpt-5',
+      'other/model',
+      'deepseek',
+      'deepseek/',
+      'openrouter/auto',
+      ' deepseek/deepseek-v4.1-flash',
+    ]) {
+      expect(() =>
+        tagsFromEnv({ TAGS_OPENROUTER_API_KEY: KEY, TAGS_AS: 'p', TAGS_MODEL: v }),
+      ).toThrow(/TAGS_MODEL/)
+    }
   })
 
   it('stop the server on a daily cap that is no amount', () => {
@@ -197,6 +213,10 @@ describe('the creator tags job', () => {
       provider: { only: ['together'], data_collection: 'deny' },
       usage: { include: true },
     })
+    // One DeepSeek model and no fallback to another model.
+    expect(first.body).not.toHaveProperty('models')
+    expect(first.body.provider).not.toHaveProperty('require_parameters')
+    expect(first.body).not.toHaveProperty('route')
     const [system, user] = first.body.messages as { role: string; content: string }[]
     expect(system).toEqual({ role: 'system', content: SYSTEM })
     expect(JSON.parse(user!.content)).toEqual({
@@ -274,6 +294,16 @@ describe('the creator tags job', () => {
     t.state.otherwise = { content: '{"tags": ["pasta"]}' }
     expect(await t.job.once()).toMatchObject({ tagged: 2 })
     expect(t.job.spentToday).toBeCloseTo(0.01)
+  })
+
+  it('stops the run when OpenRouter has no host for the model (404), and records nothing', async () => {
+    const t = await setUp()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    t.state.answers = [{ status: 404 }]
+    expect(await t.job.once()).toMatchObject({ tagged: 0, refused: 0, stopped: 'upstream' })
+    expect(warn).toHaveBeenCalledWith('creator tags: OpenRouter answered 404, no endpoint')
+    expect(await t.tagsOfAna()).toMatchObject({ tried: false })
+    warn.mockRestore()
   })
 
   it('lets a person whose input OpenRouter refuses wait six hours, and tags the rest', async () => {

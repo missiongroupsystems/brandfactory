@@ -50,10 +50,24 @@ describe('Google’s settings', () => {
         REVIEWS_DRAFTS_PER_REVIEW: '3',
       }),
     ).toMatchObject({ dailyUsd: 0.5, perReview: 3 })
+    expect(
+      draftsFromEnv({
+        REVIEWS_OPENROUTER_API_KEY: 'k',
+        REVIEWS_MODEL: 'deepseek/deepseek-chat-v3.1',
+      }),
+    ).toMatchObject({ model: 'deepseek/deepseek-chat-v3.1' })
+    expect(draftsFromEnv({ REVIEWS_OPENROUTER_API_KEY: 'k' })).toMatchObject({
+      model: 'deepseek/deepseek-v4.1-flash',
+    })
     for (const bad of [
       { REVIEWS_DAILY_USD: 'lots' },
       { REVIEWS_DAILY_USD: '-1' },
       { REVIEWS_DRAFTS_PER_REVIEW: '30' },
+      // Only DeepSeek's models: no Claude, no other, and no router that picks one.
+      { REVIEWS_MODEL: 'anthropic/claude-opus-4' },
+      { REVIEWS_MODEL: 'openai/gpt-5' },
+      { REVIEWS_MODEL: 'openrouter/auto' },
+      { REVIEWS_MODEL: 'deepseek/' },
     ]) {
       expect(() => draftsFromEnv({ REVIEWS_OPENROUTER_API_KEY: 'k', ...bad })).toThrow(
         /invalid environment/,
@@ -98,7 +112,7 @@ describe('the drafter and its ledger', () => {
   }
   const config = {
     apiKey: 'k',
-    model: 'm',
+    model: 'deepseek/deepseek-v4.1-flash',
     providers: [],
     dailyUsd: 1,
     perReview: 5,

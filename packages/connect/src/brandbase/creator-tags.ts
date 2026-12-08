@@ -2,6 +2,7 @@ import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { PACK } from './accounts'
 import { type Discovery, discovery, readersOf } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
+import { isDeepSeek } from './review-drafts'
 
 /**
  * Creator tags (docs/completions/creator-tags-phases-1-to-1.md): a few short topic tags for each
@@ -80,6 +81,10 @@ export function tagsFromEnv(env: NodeJS.ProcessEnv = process.env): TagsConfig | 
   if (!Number.isFinite(dailyUsd) || dailyUsd <= 0) {
     throw new Error('invalid environment:\n  - TAGS_DAILY_USD: a dollar amount')
   }
+  const model = env.TAGS_MODEL || DEFAULT_MODEL
+  if (!isDeepSeek(model)) {
+    throw new Error('invalid environment:\n  - TAGS_MODEL: a DeepSeek model, "deepseek/…"')
+  }
   const as = env.TAGS_AS || env.META_WEBHOOK_AS
   if (!as) {
     console.warn('creator tags: off, TAGS_AS (or META_WEBHOOK_AS) is not set')
@@ -88,7 +93,7 @@ export function tagsFromEnv(env: NodeJS.ProcessEnv = process.env): TagsConfig | 
   return {
     apiKey,
     as,
-    model: env.TAGS_MODEL || DEFAULT_MODEL,
+    model,
     providers: env.TAGS_PROVIDERS
       ? env.TAGS_PROVIDERS.split(',')
           .map((p) => p.trim())
@@ -312,7 +317,10 @@ export function creatorTags(
       void res.body?.cancel().catch(() => undefined)
       // Our key or credit refused, or a limit: the run stops and tries again. A server error
       // stops the run too, and may be this person's input. Any other refusal is of the input.
-      if (STOP.has(res.status)) return 'upstream'
+      // 404: no host of the model takes the request now (OpenRouter's "no endpoints"), for any
+      // person: the run stops, as for our key, and says so in the log.
+      if (res.status === 404) console.warn('creator tags: OpenRouter answered 404, no endpoint')
+      if (STOP.has(res.status) || res.status === 404) return 'upstream'
       return res.status >= 500 ? 'down' : 'refused'
     }
     const body = (await res.json().catch(() => null)) as {

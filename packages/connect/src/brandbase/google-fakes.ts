@@ -203,7 +203,7 @@ export function fakeModel(contents: string[], cost = 0.0003) {
 
 export const CONFIG = {
   apiKey: 'or-key',
-  model: 'test/model',
+  model: 'deepseek/deepseek-v4.1-flash',
   providers: ['p'],
   dailyUsd: 1,
   perReview: 3,

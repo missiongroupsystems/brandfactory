@@ -64,6 +64,19 @@ const KEPT = [
  */
 export const MAX_TOKENS = 1200
 
+/**
+ * The model, when it is one of DeepSeek's on OpenRouter; else it throws, and the server does not
+ * start. The owner allows no other model and no fallback to one: the gateway names this one model
+ * and never a `models` list, so OpenRouter's fallbacks go only between hosts of it.
+ */
+export function deepseekOnly(name: string, model: string): string {
+  // Lower case only, and no variant (`:free`, `:nitro`): a variant routes to other hosts.
+  if (!/^deepseek\/[a-z0-9][a-z0-9._-]*$/.test(model)) {
+    throw new Error(`${name}: a DeepSeek model, "deepseek/…", not "${model}"`)
+  }
+  return model
+}
+
 export class Gateway {
   private passes = new Map<string, { requests: number }>()
   private spend = { day: '', usd: 0 }
@@ -73,6 +86,7 @@ export class Gateway {
   readonly maxRequests: number
 
   constructor(private opts: GatewayOptions) {
+    deepseekOnly('the gateway’s model', opts.model)
     this.maxRequests = opts.maxRequests ?? 12
     this.server = createServer((req, res) => {
       this.handle(req, res).catch((err: unknown) => {
@@ -157,7 +171,9 @@ export class Gateway {
     const hold = this.opts.holdUsd ?? 0.02
     this.charge(hold)
 
-    // Only the fields a chat needs: the runtime cannot add routing or plugin fields of its own.
+    // Only the fields a chat needs: the runtime cannot add routing or plugin fields of its own,
+    // nor name a model (`model`, a `models` fallback list, `route`): OpenRouter gets the one
+    // DeepSeek model this gateway was given, whatever the runtime asks for.
     const kept = Object.fromEntries(
       KEPT.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]),
     )
