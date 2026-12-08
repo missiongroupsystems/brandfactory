@@ -12,7 +12,9 @@
  * the day can pass it by one answer's cost. Each review has at most `REVIEWS_DRAFTS_PER_REVIEW`
  * AI drafts asked a day, counted with the stored ones (the pack refuses more than 20 stored). The
  * model gets the brand's name and voice and the review's stars, words and the reviewer's first
- * name, never a token or anything else. The log holds counts only.
+ * name, never a token or anything else. On both paths (the voice's own and a guide's) the voice
+ * goes in the system message, as the brand's settings, apart from the review's words: only the
+ * voice holds rules, and nothing in a review is a rule. The log holds counts only.
  *
  * A brand with a guide for review replies (`kit.review_guide_save`,
  * docs/completions/review-templates-plan.md) gets drafts from its own templates instead: the model
@@ -387,51 +389,13 @@ export function noTextCase(guide: Guide, n: number): GuideCase | undefined {
 }
 
 /**
- * Phrases shaped as an offer: a discount, something free, something on us, a voucher or a refund.
- * Only the shape counts, so "gluten free", "count on us", "100% agree" and "complimentary words"
- * pass. English only: an offer in another language is not found, and the prompt's own rule
- * ("Never offer money, a discount or a free meal") is all that holds it.
- */
-const OFFERS: RegExp[] = [
-  /\d+\s?%\s*off\b/i,
-  /%\s*(?:off|discount)\b/i,
-  /\bfree\s+(?:meal|dessert|drinks?|dish|coffee|round|night|visit|stay|starter|main|glass|bottle)s?\b/i,
-  /\bfree\s+of\s+charge\b/i,
-  /(?:\b(?:is|are|be)|['’]s)\s+on\s+us\b/i,
-  /\bon\s+the\s+house\b/i,
-  /\b(?:gift\s+cards?|vouchers?|refunds?)\b/i,
-  /\bcomplimentary\s+(?:meal|dessert|drink|dish|round)s?\b/i,
-]
-
-/**
- * The first offer a reply makes that its template does not already make ("20% off", "a free
- * dessert", "it's on us", "a voucher"); null for none. English only.
- */
-export function offerIn(reply: string, template = ''): string | null {
-  for (const re of OFFERS) {
-    const found = re.exec(reply)
-    if (found && !re.test(template)) return found[0]
-  }
-  return null
-}
-
-/**
  * What is wrong with a reply, in words for the model's second try; null when nothing is: a
- * placeholder left in it, an email the guide did not give, or an offer (`offerIn`, English only)
- * that the template it followed does not make.
+ * placeholder left in it, or an email the guide did not give. No check looks for an offer: the
+ * prompts forbid one, and a person reads every draft before it is posted.
  */
-const offerFlaw = (offer: string) =>
-  `it makes an offer ("${offer}"); never offer money, a discount or a free meal`
-
-export function flawOf(
-  reply: string,
-  allowed: ReadonlySet<string> | null,
-  template?: string,
-): string | null {
+export function flawOf(reply: string, allowed: ReadonlySet<string> | null): string | null {
   const left = placeholdersIn(reply)
   if (left.length > 0) return `it still holds the placeholder ${left[0]}`
-  const offer = offerIn(reply, template)
-  if (offer) return offerFlaw(offer)
   if (allowed) {
     // Each email the guide gives comes out first, whole and whatever its capitals; any email
     // left is not one the guide gives.
@@ -655,26 +619,12 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       spent += out.cost
       const text = replyOf(out.content)
       if (!text) return 'malformed'
-      // A reply in the voice is kept as the model wrote it, unless it makes an offer; a guided
-      // one is checked in full.
-      if (!guide) {
-        const offer = offerIn(text)
-        if (!offer) return { text, cost: Math.min(spent, 1) }
-        if (attempt === 2) return 'malformed'
-        messages.push(
-          { role: 'assistant', content: String(out.content) },
-          {
-            role: 'user',
-            content: `Your reply cannot be posted: ${offerFlaw(offer)}. Write it again, in the same JSON shape.`,
-          },
-        )
-        continue
-      }
+      // A reply in the voice is kept as the model wrote it; a guided one is checked.
+      if (!guide) return { text, cost: Math.min(spent, 1) }
       const id = caseOf(out.content)
       const used = offered.find((c) => c.id === id)
       const flaw =
-        flawOf(text, allowed, used?.text) ??
-        (used ? null : 'it names no template id from the list as "case"')
+        flawOf(text, allowed) ?? (used ? null : 'it names no template id from the list as "case"')
       if (!flaw && used) return { text, cost: Math.min(spent, 1), template: used.label }
       // Asked once more, within the caps, with what was wrong.
       if (attempt === 2) return 'malformed'

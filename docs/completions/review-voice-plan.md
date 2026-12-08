@@ -25,10 +25,10 @@ changed no draft, while an edit to a template showed up in the next draft word f
    what the model fills in. No rule of the voice overrides the rules on placeholders, emails,
    invented facts and offers, so a missing outlet email still drops the sentence that asks for it.
    The voice's words win over the guide's adopt and avoid pairs. Only the voice holds rules.
-3. **The checks.** A sign-off holds no placeholder and no email, so it passes. `offerIn` finds a
-   phrase shaped as an offer ("10% off", "a free dessert", "it's on us", "on the house", a
-   voucher), English only; `flawOf` refuses one the template it followed does not already make,
-   and the voice's own path (no guide, `voicedSystem`) refuses any. An email in the voice is not
+3. **The checks.** A sign-off holds no placeholder and no email, so it passes. No check looks
+   for an offer: both prompts forbid one, and a person reads every draft before it is posted. The
+   voice's own path (no guide) also puts the voice in the system message (`voicedSystem`). An
+   email in the voice is not
    added to the emails a reply may write; the guide's emails stay the only ones. OpenRouter's 404
    (no host for the model) is `down`, with a log line.
 4. **The free template.** A rating with no words that a no-words template covers is still filled
@@ -37,5 +37,5 @@ changed no draft, while an edit to a template showed up in the next draft word f
    (`coalesce(k.voice, '{}')`) beside the guide.
 6. **Tests** (`review-guides.test.ts`, the fake model): the guided prompt holds the voice; a reply
    with the voice's sign-off is kept with one call; the voice keeps the pack's limits; a review
-   that poses as a rule stays out of the settings; offers are flaws; the free template asks
+   that poses as a rule stays out of the settings; both prompts forbid offers; the free template asks
    no model with a voice; `GUIDE_SYSTEM` holds the precedence; `flawOf` takes a sign-off.

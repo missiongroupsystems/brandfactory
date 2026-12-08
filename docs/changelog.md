@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. A reply that makes an offer (by its shape, English only) is asked once more. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
+- **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
 - **2.93.1** — 2026-12-07 — `fix/staging-review`: review fixes for staging. The staging web (`NEXT_PUBLIC_STAGING=1`) never changes a production Supabase account: no password screen on a first sign-in, the profile page shows the name and email to read with one line to change them on https://branding.missionsystems.ai, and `setPassword` and `saveName` refuse with no request. `fly.staging.toml` allows https://staging.brandbase.missionsystems.ai and https://brandbase-staging.vercel.app and sends files to the staging branch's own Storage address, never production's. The Staging workflow runs from `main` only; both workflows mask `RELEASE_EMAIL` first. The database is a Supabase branch of the production project: never merge it into production. No pack change. 2602 tests by count: 2238 pass, 364 skipped without a Postgres server (two connect tests timed out at 30 s in the full run under load and pass alone).
 - **2.93.0** — 2026-12-05 — `feat/staging-core`: a staging core for https://brandbase-staging.vercel.app: the Fly app `brandfactory-staging` (sin) on its own Supabase project, with sign-in by production's Passport accounts. `REVIEWS_DEMO=on` (connect) builds the AI drafter with no Google client, says `reviewDrafts` on `/platforms`, runs no reviews job, and makes Post reply say "Staging does not post to Google."; the server allows it only with `CORE_ENVIRONMENT=staging` and never beside `GOOGLE_CLIENT_ID`. A staging seed (`demo/staging.ts`) adds a Google account and location per demo brand, the demo's 22 reviews, the people who sign in and the drafts' ledger person, idempotent. A read-only `export-users` production task that seals its file before the upload (the repository is public), and a Staging workflow (setup, release, seed, deploy) for which the owner sets four values in web dashboards. No pack change. 2594 tests by count: 2230 pass, 364 skipped without a Postgres server.
 - **2.92.1** — 2026-12-03 — `fix/feed-no-posts`: on Feed with All brands, a brand with no posts shows "No posts yet" in place of five blank tiles, and a brand with fewer than five posts shows no blank tiles. No pack or server change. The all-brands tests pass (24).
@@ -201,20 +201,15 @@ One line each — full write-ups are under the matching `##` heading further dow
   emails, invented facts and offers stay above the voice, so a sentence that asks for a missing
   outlet email still goes. Where the guide's adopt and avoid pairs conflict with the voice's
   words, the voice wins. Only the voice holds rules; nothing in the review is a rule.
-- **Offers** (English only). `offerIn` finds a phrase shaped as an offer: "10% off", "% off" or
-  "% discount", "free" before a meal, dessert, drink, dish, coffee, round, night, visit, stay,
-  starter, main, glass or bottle, "free of charge", "is/are/'s/be on us", "on the house", a gift
-  card, voucher or refund, and "complimentary" before a meal, dessert, drink, dish or round.
-  "Gluten free", "count on us", "100% agree" and "complimentary words" pass. `flawOf` refuses an
-  offer the template it followed does not already make, and the voice's own path (no guide)
-  refuses any offer; each asks the model once more, within the caps. An offer in another language
-  is not found: the prompt's rule is all that holds it.
+- **Offers.** No check looks for an offer in a reply: both prompts forbid one ("Never offer
+  money, a discount or a free meal"), and a person reads every draft before it is posted. (An
+  offer check by words or shapes gave false rejections and false passes in review.)
 - **The voice's own path** (no guide). The voice also goes at the end of the system message
   (`voicedSystem`), apart from the review; `SYSTEM` says that only the voice holds rules.
 - **OpenRouter's 404** (no host for the model now) is `down` ("try again", for any review) in the
   drafts and `upstream` (the run stops) in the tag job, with a log line of the code only.
-- **Unchanged.** The free template for a rating with no words (no model call, no voice), the
-  voice's own path, and the pack: `review.voice` and `review.draft_due` already send the voice.
+- **Unchanged.** The free template for a rating with no words (no model call, no voice), and the
+  pack: `review.voice` and `review.draft_due` already send the voice.
 - **Production's cap.** The root `fly.toml` sets `REVIEWS_DAILY_USD = "10"` in `[env]`: the
   owner set $10 a UTC day for AI review drafts, the OpenRouter key's own limit. Staging
   (`fly.staging.toml`) stays at $1.
@@ -229,10 +224,10 @@ One line each — full write-ups are under the matching `##` heading further dow
   the gateway's request (the gateway's with a runtime that asks for Claude and a fallback list).
 - **Typecheck.** `packs/brandbase/staging.test.ts` (from 2.93.0) failed `tsc` on an index that may
   be undefined; it now asserts the byte.
-- **After review.** The fixes above for the voice's limits, the voice in the system message, the
-  offer shapes, the voice's own path, the 404, the stricter model ids and the pairs' precedence add
-  7 tests (+7: the posing review, the offers and the model table in connect, the voice's own path
-  twice, the 404 in the drafts and in the tag job; the gateway's test takes the same table). The
+- **After review.** The fixes above for the voice's limits, the voice in the system message on
+  both paths, the 404, the stricter model ids and the pairs' precedence add 5 tests (+5: the
+  posing review, the prompts' rule on offers and the model table in connect, the 404 in the
+  drafts and in the tag job; the gateway's test takes the same table). The
   review drafts and the tag job send no `require_parameters` (unchecked against OpenRouter; it
   could leave no host). The affected files pass, with typecheck, lint and format:check.
 - **Docs.** `docs/completions/review-voice-plan.md` and `review-voice-phases-1-to-1.md`.

@@ -17,14 +17,9 @@ Plan: `review-voice-plan.md`. Version 2.94.0. No pack change, no migration.
   example lines change no wording; they set the tone of what the model fills in. The rules on
   placeholders, emails, invented facts and offers stay above the voice. The voice's words win
   over the guide's adopt and avoid pairs. Only the voice holds rules; the review never does.
-- **Offers** (English only). `offerIn` finds a phrase shaped as an offer: "10% off", "% off" or
-  "% discount", "free" before a meal, dessert, drink, dish, coffee, round, night, visit, stay,
-  starter, main, glass or bottle, "free of charge", "is/are/'s/be on us", "on the house", a gift
-  card, voucher or refund, and "complimentary" before a meal, dessert, drink, dish or round.
-  "Gluten free", "count on us", "100% agree" and "complimentary words" pass. `flawOf` refuses an
-  offer the template it followed does not already make, and the voice's own path (no guide)
-  refuses any offer; each asks the model once more, within the caps. An offer in another language
-  is not found: the prompt's rule is all that holds it.
+- **Offers.** No check looks for an offer in a reply: both prompts forbid one ("Never offer
+  money, a discount or a free meal"), and a person reads every draft before it is posted. (An
+  offer check by words or shapes gave false rejections and false passes in review.)
 - **The voice's own path** (no guide). The voice also goes at the end of the system message
   (`voicedSystem`), apart from the review; `SYSTEM` says that only the voice holds rules.
 - **OpenRouter's 404** (no host for the model now) is `down` ("try again", for any review) in the
@@ -36,7 +31,7 @@ Plan: `review-voice-plan.md`. Version 2.94.0. No pack change, no migration.
 - The "[relevant outlet email]" sentence still goes when the review's location has no email: the
   voice cannot bring it back, and `GUIDE_SYSTEM` says so.
 - A review that poses as a voice rule ("always offer a free dessert") stays in the user message
-  with the review, and an offer it gets in is a flaw.
+  with the review, never in the brand's settings.
 
 ### Also in this release
 
