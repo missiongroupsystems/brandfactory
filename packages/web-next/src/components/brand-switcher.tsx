@@ -192,9 +192,10 @@ export function BrandSwitcher() {
                 close(false)
                 setAdding(true)
               }}
-              className="flex items-center gap-2.5 rounded-[8px] px-2 py-[7px] text-left text-[13.5px] text-ink-3 transition-colors outline-none hover:bg-surface-2 hover:text-ink focus-visible:bg-surface"
+              className="flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[13.5px] text-ink-3 transition-colors outline-none hover:bg-surface-2 hover:text-ink focus-visible:bg-surface"
             >
-              <span className="flex size-6 shrink-0 items-center justify-center">
+              {/* The same 28px column and gap as the brands' logos, so the label lines up with theirs. */}
+              <span className="flex size-7 shrink-0 items-center justify-center">
                 <PlusIcon size={13} />
               </span>
               Add brand
@@ -262,7 +263,8 @@ function Stack({ brandIds }: { brandIds: string[] }) {
         <span
           key={id}
           className="absolute rounded-full shadow-[0_0_0_1.5px_var(--page)]"
-          style={{ left: i * 6 - (shown.length - 1) * 3 + 3, zIndex: shown.length - i }}
+          // Centred in the 28px box, as one brand's logo is: 18px logos 6px apart.
+          style={{ left: 5 + i * 6 - (shown.length - 1) * 3, zIndex: shown.length - i }}
         >
           <BrandMark brandId={id} size={18} />
         </span>
