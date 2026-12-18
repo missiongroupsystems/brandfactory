@@ -225,11 +225,21 @@ export function GcalAll() {
                 <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
                   <BrandMark brandId={b.id} size={22} />
                   <span className="min-w-0 flex-1 truncate text-[13.5px]">{b.name}</span>
-                  <span
-                    className={`max-w-[50%] truncate text-[12.5px] ${n ? 'text-ink-3' : a?.account ? 'text-fail-ink' : 'text-ink-5'}`}
-                  >
-                    {n ? calendarsWord(n) : a?.account ? 'Pick calendars' : 'Not connected'}
-                  </span>
+                  {!n && a?.account ? (
+                    <button
+                      type="button"
+                      onClick={() => setPicking(true)}
+                      className="max-w-[50%] truncate rounded-full text-[12.5px] text-fail-ink underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]"
+                    >
+                      Pick calendars
+                    </button>
+                  ) : (
+                    <span
+                      className={`max-w-[50%] truncate text-[12.5px] ${n ? 'text-ink-3' : 'text-ink-5'}`}
+                    >
+                      {n ? calendarsWord(n) : 'Not connected'}
+                    </span>
+                  )}
                 </li>
               )
             })}

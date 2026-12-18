@@ -1,6 +1,6 @@
 {
   "name": "account.google_list",
-  "description": "Every Google account linked to a location, in the brands within the caller's reach, with its sealed tokens and how the last read of its reviews went: the reviews job reads them. Internal: packages/connect, as the principal REVIEWS_AS names.",
+  "description": "Every location a brand's Google account links, one row each, in the brands within the caller's reach, with the account's sealed tokens and how the last read of that location's reviews went: the reviews job reads them. Internal: packages/connect, as the principal REVIEWS_AS names.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -10,5 +10,5 @@
   "before": ["account.exists"],
   "internal": true,
   "returns": "many",
-  "sql": "select jsonb_build_object('brand', a.brand_id, 'accountId', a.account_id, 'tokens', a.tokens, 'location', a.details -> 'location', 'syncedAt', brandbase.iso(s.synced_at), 'nextAt', brandbase.iso(s.next_at), 'failures', coalesce(s.failures, 0)) as result from brandbase.accounts a left join brandbase.review_syncs s on s.brand_id = a.brand_id and s.location = a.details -> 'location' ->> 'id' where a.platform = 'google' and a.details -> 'location' ->> 'id' is not null order by a.brand_id"
+  "sql": "select jsonb_build_object('brand', a.brand_id, 'accountId', a.account_id, 'tokens', a.tokens, 'location', l.value, 'syncedAt', brandbase.iso(s.synced_at), 'nextAt', brandbase.iso(s.next_at), 'failures', coalesce(s.failures, 0)) as result from brandbase.accounts a cross join lateral jsonb_array_elements(case when jsonb_typeof(a.details -> 'locations') = 'array' then a.details -> 'locations' else '[]'::jsonb end) with ordinality as l (value, n) left join brandbase.review_syncs s on s.brand_id = a.brand_id and s.location = l.value ->> 'id' where a.platform = 'google' order by a.brand_id, l.n"
 }

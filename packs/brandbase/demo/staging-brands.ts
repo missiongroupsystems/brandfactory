@@ -413,42 +413,59 @@ interface OutletEmail {
   location?: unknown
 }
 
+/** The most made-up locations a staging brand gets, one per outlet of its guide. */
+const MAX_STAGING_LOCATIONS = 6
+
 /**
- * The location a staging account links for a brand: production's location of its latest review
- * when it has reviews, else the outlet tied to a location in its guide, else a made-up one. Its
- * name holds an outlet's name from the guide's emails, so the reply's contact email is the outlet's
- * (`emailFor` in packages/connect finds it by the location's id, else by that name).
+ * The locations a staging account links for a brand, one per outlet, as a brand with several
+ * outlets links on production. With reviews: production's locations of its reviews, the latest
+ * first. Else the outlets tied to a location in its guide; else one made-up location per outlet of
+ * its guide (the first keeps the id a brand had when staging linked one location); else one
+ * made-up location. Each name holds an outlet's name from the guide's emails, so the reply's
+ * contact email is the outlet's (`emailFor` in packages/connect finds it by the location's id,
+ * else by that name).
  */
-export function stagingLocation(
+export function stagingLocations(
   brand: { name: string; position: number },
   guide: unknown,
-  realLocation: string | null,
+  realLocations: string[],
 ) {
   const emails = ((guide as { emails?: OutletEmail[] } | null)?.emails ?? []).filter(
     (e) => typeof e.label === 'string' && e.label.trim() && typeof e.email === 'string',
   )
-  const tied = emails.find((e) => typeof e.location === 'string' && e.location)
-  const id = realLocation ?? (tied ? String(tied.location) : locationIdOf(brand.position))
-  const outlet =
-    emails.find((e) => e.location === id) ?? emails.find((e) => !e.location) ?? undefined
-  const label = outlet ? String(outlet.label).trim() : ''
-  const named = label && !brand.name.toLowerCase().includes(label.toLowerCase())
-  return {
-    account: '0',
-    id,
-    title: `${brand.name}${named ? ` ${label}` : ''} (staging)`,
-  }
+  const tiedTo = (e: OutletEmail) =>
+    typeof e.location === 'string' && e.location ? e.location : ''
+  const free = emails.filter((e) => !tiedTo(e))
+  const base = BigInt(locationIdOf(brand.position))
+  const ids = realLocations.length
+    ? [...new Set(realLocations)]
+    : emails.some(tiedTo)
+      ? [...new Set(emails.map(tiedTo).filter(Boolean))]
+      : Array.from({ length: Math.max(1, Math.min(free.length, MAX_STAGING_LOCATIONS)) }, (_, k) =>
+          String(base + BigInt(k) * 1_000_000_000n),
+        )
+  const left = [...free]
+  const seen = new Set<string>()
+  return ids.map((id, k) => {
+    const outlet = emails.find((e) => tiedTo(e) === id) ?? left.shift()
+    const label = outlet ? String(outlet.label).trim() : ''
+    const named = label && !brand.name.toLowerCase().includes(label.toLowerCase())
+    let title = `${brand.name}${named ? ` ${label}` : ''}`
+    if (seen.has(title)) title = `${title} ${k + 1}`
+    seen.add(title)
+    return { account: '0', id, title: `${title} (staging)` }
+  })
 }
 
 /**
- * One staging-only Google account per brand, with dummy tokens: on production's location for a
- * brand with real reviews, else on a made-up one. An existing staging-only account takes the new
- * location; an account of any other kind is never changed. Returns the accounts added or changed.
+ * One staging-only Google account per brand, with dummy tokens, linking its locations: production's
+ * for a brand with real reviews, else made-up ones. An existing staging-only account takes the new
+ * locations; an account of any other kind is never changed. Returns the accounts added or changed.
  */
 export async function upsertStagingAccount(
   db: Conn,
   brand: string,
-  location: { account: string; id: string; title: string },
+  locations: { account: string; id: string; title: string }[],
 ) {
   const rows = await db.query(
     `insert into brandbase.accounts as a (brand_id, platform, account_id, username, tokens, details, connected_by)
@@ -456,7 +473,7 @@ export async function upsertStagingAccount(
      on conflict (brand_id, platform) do update set details = excluded.details, updated_at = now()
        where a.connected_by = $5 and a.tokens = $3 and a.details is distinct from excluded.details
      returning brand_id`,
-    [brand, `staging-${brand}`, NO_TOKENS, JSON.stringify({ location }), STAGING_SEED],
+    [brand, `staging-${brand}`, NO_TOKENS, JSON.stringify({ locations }), STAGING_SEED],
   )
   return rows.length
 }
@@ -480,7 +497,7 @@ export function demoReviewsFor(
 
 /**
  * A staging-only Google account for every brand of the export: production's reviews stay on
- * production's location; a brand with none gets demo reviews (`demoReviewsFor`), so its drafts
+ * production's locations, every one of them; a brand with none gets demo reviews (`demoReviewsFor`), so its drafts
  * can be tried. The reviews themselves are written by `seedReviews` in staging-seed.ts.
  */
 export async function seedBrandAccounts(
@@ -489,12 +506,19 @@ export async function seedBrandAccounts(
   reviewsByBrand: Record<string, Review[]>,
   demoNames: string[],
 ) {
-  const latest = new Map<string, { at: number; location: string }>()
+  // Each brand's real locations, the one with the latest review first.
+  const latest = new Map<string, Map<string, number>>()
   for (const r of data.tables.reviews) {
     const at = new Date(String(r.created_at)).getTime()
-    const had = latest.get(String(r.brand_id))
-    if (!had || at > had.at) latest.set(String(r.brand_id), { at, location: String(r.location) })
+    const brand = latest.get(String(r.brand_id)) ?? new Map<string, number>()
+    const location = String(r.location)
+    brand.set(location, Math.max(brand.get(location) ?? 0, at))
+    latest.set(String(r.brand_id), brand)
   }
+  const realOf = (brand: string) =>
+    [...(latest.get(brand) ?? new Map<string, number>())]
+      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+      .map(([location]) => location)
   const demo: Record<string, Review[]> = {}
   let accounts = 0
   const brands = [...data.tables.brands].sort(
@@ -506,10 +530,10 @@ export async function seedBrandAccounts(
       'select review_guide from brandbase.brand_kits where brand_id = $1',
       [id],
     )
-    const real = latest.get(id)?.location ?? null
-    const location = stagingLocation({ name: String(b.name), position }, kit?.review_guide, real)
-    accounts += await upsertStagingAccount(db, id, location)
-    if (!real) demo[id] = demoReviewsFor(id, reviewsByBrand, demoNames)
+    const real = realOf(id)
+    const locations = stagingLocations({ name: String(b.name), position }, kit?.review_guide, real)
+    accounts += await upsertStagingAccount(db, id, locations)
+    if (real.length === 0) demo[id] = demoReviewsFor(id, reviewsByBrand, demoNames)
   }
   return { accounts, demo }
 }

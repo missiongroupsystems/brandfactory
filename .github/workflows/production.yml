@@ -27,6 +27,10 @@ name: Production
 #            task seed, brands_run). Sealed as export-users is, into the artifact
 #            production-brands, kept one day; the log shows counts only
 #            (packs/brandbase/demo/export-brands.ts, staging-brands.ts)
+#   google-locations  read only: as the release person, through the route the Google location
+#            dialog reads, each brand with a linked Google account and the names of the locations
+#            it may read, a * before the ones it reads; names only, never a token, email or address
+#            (packs/brandbase/demo/google-locations.ts). Pick the outlets in the dialog itself
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -54,6 +58,7 @@ on:
             meta,
             pinterest,
             reviews,
+            google-locations,
             agent-loadout,
             roster-pictures,
             export-users,
@@ -194,8 +199,11 @@ jobs:
           unset CORE_PASSWORD
           core publish ../../packs/brandbase
           core test brandbase "$VERSION"
-          core migrate brandbase "$VERSION"
+          # `before` reads only the registry, so it runs ahead of the migration: the live moves
+          # meet the new schema for as short a time as possible (0040 breaks 1.36.0's
+          # review.synced), with migrate and promote back to back.
           pnpm -s exec tsx scripts/loadouts.ts before brandbase > "$RUNNER_TEMP/before.json"
+          core migrate brandbase "$VERSION"
           core promote brandbase "$VERSION"
           pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
 
@@ -388,6 +396,21 @@ jobs:
           })().catch((e) => { console.error(e.message); process.exit(1) })'
           echo "Google reviews lines in the server log:"
           flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "google reviews|google:|review drafts" | tail -n 60 || echo "  none"
+
+      # Read only, as the release person, through the route the dialog on Connections reads. It
+      # prints brand and location names only; an error prints one safe line.
+      - name: Google locations
+        if: inputs.task == 'google-locations'
+        working-directory: packages/core
+        env:
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          echo "::add-mask::$RELEASE_EMAIL"
+          set -uo pipefail
+          pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
+          unset CORE_PASSWORD
+          pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/google-locations.ts
 
       - name: Deploy
         if: inputs.task == 'deploy'

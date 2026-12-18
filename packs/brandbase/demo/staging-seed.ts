@@ -1,7 +1,8 @@
 /**
  * What the staging core holds beside the demo's data (`seed.ts`): a Google account per demo brand
- * with a made-up location, the demo's Google reviews for those locations, the people who sign in
- * (copied from production's accounts: principal, loadout, user and company member), and the
+ * with made-up locations (one per outlet), the demo's Google reviews spread over those locations,
+ * the people who sign in (copied from production's accounts: principal, loadout, user and company
+ * member), and the
  * person the AI drafts' spend ledger runs as (`REVIEWS_AS`). Each step is idempotent: a second run
  * adds only what is missing and changes nothing already there. `staging.ts` runs it. With
  * production's brands (`brands`, from `export-brands`), the demo's brands production does not have
@@ -19,7 +20,7 @@ import {
   importBrands,
   locationIdOf,
   seedBrandAccounts,
-  stagingLocation,
+  stagingLocations,
   upsertStagingAccount,
 } from './staging-brands'
 
@@ -92,9 +93,9 @@ export function parseMembers(text: string): { members: Member[]; skipped: number
 }
 
 /**
- * One fake Google account per demo brand that has reviews, linked to its own location, named
- * with an outlet of the brand's guide for review replies when it has one (`stagingLocation`), so
- * the reply's contact email is that outlet's. Its tokens are no tokens. `only`: the brands to
+ * One fake Google account per demo brand that has reviews, linked to its own locations, one per
+ * outlet of the brand's guide for review replies when it has outlets (`stagingLocations`), so each
+ * reply's contact email is its outlet's. Its tokens are no tokens. `only`: the brands to
  * link; the others keep their place, so each keeps its location id.
  */
 export async function seedAccounts(db: Conn, brandIds: string[], only?: Set<string>) {
@@ -107,28 +108,30 @@ export async function seedAccounts(db: Conn, brandIds: string[], only?: Set<stri
       [brand],
     )
     if (!row) continue
-    const location = stagingLocation({ name: row.name, position }, row.review_guide, null)
-    added += await upsertStagingAccount(db, brand, location)
+    const locations = stagingLocations({ name: row.name, position }, row.review_guide, [])
+    added += await upsertStagingAccount(db, brand, locations)
   }
   return added
 }
 
 /**
- * The demo's reviews as rows for each brand's linked location, ages counted back from `now`. A
- * posted review keeps its reply, as Google approved it. Drafts are left out: the model writes them.
- * A demo review already there moves to the brand's linked location when that changed.
+ * The demo's reviews as rows for each brand's linked locations, spread over them in turn, so every
+ * outlet has reviews; ages counted back from `now`. A posted review keeps its reply, as Google
+ * approved it. Drafts are left out: the model writes them. A demo review already there moves to
+ * its location when that changed.
  */
 export async function seedReviews(db: Conn, reviewsByBrand: Record<string, Review[]>, now: Date) {
   let added = 0
   for (const [brand, reviews] of Object.entries(reviewsByBrand)) {
-    const [linked] = await db.query<{ id: string }>(
-      `select details -> 'location' ->> 'id' as id from brandbase.accounts
-       where brand_id = $1 and platform = 'google'`,
+    const linked = await db.query<{ id: string }>(
+      `select l ->> 'id' as id from brandbase.accounts a,
+         jsonb_array_elements(coalesce(a.details -> 'locations', '[]')) with ordinality as x (l, n)
+       where a.brand_id = $1 and a.platform = 'google' order by x.n`,
       [brand],
     )
-    if (!linked?.id) continue
+    if (linked.length === 0) continue
     const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000)
-    for (const r of reviews) {
+    for (const [i, r] of reviews.entries()) {
       const rows = await db.query(
         `insert into brandbase.reviews
            (brand_id, review_id, location, stars, author, text, created_at, updated_at,
@@ -140,7 +143,7 @@ export async function seedReviews(db: Conn, reviewsByBrand: Record<string, Revie
         [
           brand,
           r.id,
-          linked.id,
+          linked[i % linked.length]!.id,
           r.stars,
           r.author,
           r.text,

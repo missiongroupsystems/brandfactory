@@ -71,8 +71,8 @@ const review = (id: string, extra: object = {}) => ({
   job: null,
   ...extra,
 })
-const list = (reviews: unknown[], linked = true) => ({
-  body: { linked, location: linked ? 'Casa Vostra Orchard' : null, sync: null, reviews },
+const list = (reviews: unknown[], linked = true, locations = ['Casa Vostra Orchard']) => ({
+  body: { linked, locations: linked ? locations : [], sync: null, reviews },
 })
 
 beforeEach(() => {
@@ -129,6 +129,39 @@ describe('Reviews on the core', () => {
       await screen.findByText('The reviews did not load. Try again in a minute.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
+  })
+
+  it('names each review’s outlet where the brand reads several, and none where it reads one', async () => {
+    const outlets = ['Casa Vostra - Jem', 'Casa Vostra - Raffles City']
+    answers[LIST] = [
+      list(
+        [
+          review('r1', { location: 'Casa Vostra - Jem' }),
+          review('r2', { location: 'Casa Vostra - Raffles City', text: 'Lovely tiramisu.' }),
+        ],
+        true,
+        outlets,
+      ),
+      list([review('t1', { location: 'Temper Bar' })], true, ['Temper Bar']),
+    ]
+    await loadReviews('casa-vostra')
+    await loadReviews('temper')
+    expect(reviewsOf('casa-vostra').map((r) => [r.googleId, r.outlet])).toEqual([
+      ['r1', 'Casa Vostra - Jem'],
+      ['r2', 'Casa Vostra - Raffles City'],
+    ])
+    expect(reviewsOf('temper').map((r) => r.outlet)).toEqual([undefined])
+    answers[LIST] = list(
+      [
+        review('r1', { location: 'Casa Vostra - Jem' }),
+        review('r2', { location: 'Casa Vostra - Raffles City', text: 'Lovely tiramisu.' }),
+      ],
+      true,
+      outlets,
+    )
+    page()
+    expect(await screen.findAllByText(/Casa Vostra - Raffles City ·/)).not.toHaveLength(0)
+    expect(screen.getAllByText(/Casa Vostra - Jem ·/)).not.toHaveLength(0)
   })
 
   it('keeps apart one Google review that two brands linked to one location both hold', async () => {

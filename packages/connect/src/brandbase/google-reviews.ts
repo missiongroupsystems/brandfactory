@@ -6,13 +6,13 @@ import { type DraftInput, freeDraft, HOLD_USD, type ReviewDrafter } from './revi
 
 /**
  * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
- * reads each linked location's reviews, newest change first, and stores the new and the changed
+ * reads the reviews of each location every brand links (one brand may link several outlets), newest change first, and stores the new and the changed
  * (`review.upsert`); it stops at the first page that holds a review stored unchanged, since every
  * older one is too. Then it asks for one AI draft for each new review with no reply.
  *
  * Quota: Google gives an approved project 300 requests a minute for each Business Profile API.
  * The job reads one location at a time, `gapMs` (1 second) between calls, at most 10 pages on a
- * location's first read and 3 after, so a run of 30 brands makes about 60 calls in about a minute.
+ * location's first read and 3 after, so a run of 30 locations makes about 60 calls in about a minute.
  * A location Google answers with 429 or a server error waits 15 minutes, doubled each time, at
  * most 6 hours (`review.synced`); the 15-minute loop spreads the retries.
  *
@@ -44,7 +44,7 @@ export function reviewsFromEnv(env: NodeJS.ProcessEnv = process.env): ReviewsCon
   return { as }
 }
 
-/** A row `account.google_list` answers. */
+/** A row `account.google_list` answers: one per location a brand links. */
 interface Linked {
   brand: string
   accountId: string
@@ -58,6 +58,8 @@ interface Linked {
 /** What one run did, in counts. */
 export interface ReviewsRun {
   brands: number
+  /** The locations those brands link; one brand may link several. */
+  locations: number
   read: number
   /** Brands put off by an earlier failure. */
   waiting: number
@@ -109,7 +111,7 @@ export function reviewsJob(
       accountId: row.accountId,
       username: '',
       tokens: row.tokens,
-      details: { location: row.location },
+      details: { locations: [row.location] },
     }
     const base = { brand: row.brand, location: row.location.id }
     try {
@@ -230,6 +232,7 @@ export function reviewsJob(
   async function run(): Promise<ReviewsRun> {
     const counts: ReviewsRun = {
       brands: 0,
+      locations: 0,
       read: 0,
       waiting: 0,
       added: 0,
@@ -241,7 +244,8 @@ export function reviewsJob(
     }
     called = false
     const rows = (await move('account.google_list', {})) as Linked[]
-    counts.brands = rows.length
+    counts.brands = new Set(rows.map((r) => r.brand)).size
+    counts.locations = rows.length
     const now = core.now().getTime()
     for (const row of rows) {
       if (row.nextAt && Date.parse(row.nextAt) > now) {
