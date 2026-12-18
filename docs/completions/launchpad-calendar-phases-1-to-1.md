@@ -27,7 +27,11 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
 - `team_events.version`, bumped by `event.edit` and by Launchpad's writes, as a shoot's and a
   post's are. `crew.email` (one lower-case address, `crew_email`, refused as `BAD_EMAIL`).
   `shoots.invited_by` and `invited_by_email`, written by `shoot.invite`: the email is kept on the
-  shoot because a reader of the shoot reads only their own `users` row.
+  shoot because a reader of the shoot reads only their own `users` row. It is for Launchpad alone:
+  `shoot_json` (redefined in 0040) and `brand.state` leave it out, so no screen shows a colleague's
+  address, and `launchpad_item` answers it only while `invited_by` still names someone (a deleted
+  inviter's `ON DELETE SET NULL` takes it out of the answer, since the core allows no trigger to
+  clear it).
   `brands.launchpad_seen_at`, when Launchpad last read the brand.
 - `brandbase.launchpad_item(brand, key)` is one item in Launchpad's shape, or the key marked
   deleted; `launchpad_window` is a page of a window in key order; `launchpad_fingerprint` is the
@@ -75,7 +79,10 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
 ### The shoot screen
 
 - Who comes takes an email per person (an email field beside the role, and a line under each name
-  that adds or changes one). A person with none reads "No email: not invited".
+  that adds or changes one). Before the invites go out, a person with no email shows a quiet
+  "Add email" with the row's hover or a keyboard focus (always on a touch screen), as the remove
+  mark does; nobody is called out before anything is sent. After them, a person left out reads
+  "Not invited: no email".
 - "Send invites" replaces "Send Lark invites", and "Connect Lark calendar" is gone. Without a
   Launchpad read in the last day, the line under the facts says to link the brand, and the button
   waits. The demo, with no Launchpad, counts every brand as linked.
@@ -96,6 +103,10 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
 
 ### What is still owed
 
+- **The inviter's address is a copy.** `invited_by_email` is taken when Send invites is pressed.
+  If the inviter later changes their email in Brand Base, Launchpad keeps reading the old address
+  until the next Send invites on that shoot, and makes the meeting with the link holder as
+  organiser if the old address names nobody there.
 - People whose Launchpad address is the other group domain (`@ebbflowgroup.com` for
   `@missiongroup.com`) are not found; the lookup matches one address.
 - `users` has no index on `lower(email)`; the lookup scans, and two rows that differ only by case

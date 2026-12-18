@@ -155,14 +155,21 @@ describe('the shoot invites, sent from Launchpad', () => {
     show(<ShootPage id="cv-shoot-raffles" />)
     expect(screen.getByText('On Launchpad’s calendar')).toBeInTheDocument()
     expect(screen.queryByText(/Lark/)).toBeNull()
+    // Before the invites, a person with no email is offered one, quietly; nobody is called out.
+    expect(screen.getByRole('button', { name: 'Add email for Nat Lim' })).toBeInTheDocument()
+    expect(screen.queryByText('Not invited: no email')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Send invites' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Invites sent' })).toBeDisabled()
+    // After them, each person left out for want of an email says so.
+    expect(
+      screen.getByRole('button', { name: "Not invited: no email, add Nat Lim's email" }),
+    ).toBeInTheDocument()
   })
 
   it('keeps an email typed for someone already on the crew', () => {
     show(<ShootPage id="cv-shoot-raffles" />)
-    fireEvent.click(screen.getByRole('button', { name: /add Nat Lim's email/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add email for Nat Lim' }))
     fireEvent.change(screen.getByRole('textbox', { name: "Nat Lim's email" }), {
       target: { value: 'Nat@Example.com' },
     })

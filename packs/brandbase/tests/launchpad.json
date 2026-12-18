@@ -1122,8 +1122,7 @@
           },
           "expect": {
             "result": {
-              "invitedBy": "member",
-              "invitedByEmail": "member@example.com"
+              "invitedBy": "member"
             }
           }
         },
@@ -1138,6 +1137,32 @@
             "result": {
               "invited_by": "member@example.com"
             }
+          }
+        },
+        {
+          "sql": "update brandbase.shoots set invited_by = null where id = 's1'"
+        },
+        {
+          "call": "launchpad.item",
+          "as": "owner",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1"
+          },
+          "expect": {
+            "result": {
+              "invited_by": null
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from jsonb_object_keys((select brandbase.shoot_json(s) from brandbase.shoots s where s.id = 's1')) k where k ilike '%email%'",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
           }
         },
         {

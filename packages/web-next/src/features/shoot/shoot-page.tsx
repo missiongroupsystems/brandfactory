@@ -425,6 +425,7 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
                 <CrewEmail
                   email={c.email ?? null}
                   name={c.name}
+                  invited={invited.includes(c.name)}
                   onSave={(next) => setCrewEmail(brand.id, shoot.id, i, next)}
                 />
               </span>
@@ -519,10 +520,13 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}$/
 function CrewEmail({
   email,
   name,
+  invited,
   onSave,
 }: {
   email: string | null
   name: string
+  /** Whether Send invites has covered them: then a missing email is worth saying. */
+  invited: boolean
   onSave: (email: string | null) => void
 }) {
   const [editing, setEditing] = React.useState(false)
@@ -538,6 +542,10 @@ function CrewEmail({
   }, [editing])
   const ok = value.trim() === '' || EMAIL.test(value.trim())
   if (!editing) {
+    // Before the invites, a row with no email offers one quietly: on a pointer it shows with the
+    // row's hover or a keyboard focus, as the remove mark does; on a touch screen it always shows.
+    // After them, a person left out says so.
+    const quiet = !email && !invited
     return (
       <button
         ref={opener}
@@ -546,12 +554,23 @@ function CrewEmail({
           setValue(email ?? '')
           setEditing(true)
         }}
-        className="w-fit truncate text-left text-[12px] text-ink-4 underline-offset-2 transition-colors hover:text-ink hover:underline"
+        className={`w-fit truncate text-left text-[12px] underline-offset-2 transition-[color,opacity] hover:text-ink hover:underline ${
+          quiet
+            ? 'text-ink-5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/crew:opacity-100 focus-visible:opacity-100'
+            : 'text-ink-4'
+        }`}
       >
-        {email ?? 'No email: not invited'}
-        <span className="sr-only">
-          {email ? `, change ${name}'s email` : `, add ${name}'s email`}
-        </span>
+        {email ?? (invited ? 'Not invited: no email' : 'Add email')}
+        {email || invited ? (
+          <span className="sr-only">
+            {email ? `, change ${name}'s email` : `, add ${name}'s email`}
+          </span>
+        ) : (
+          <>
+            {' '}
+            <span className="sr-only">for {name}</span>
+          </>
+        )}
       </button>
     )
   }

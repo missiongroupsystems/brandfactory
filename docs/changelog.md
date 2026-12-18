@@ -195,7 +195,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   shoot invites to the team and to freelancers; the owner chose Google, which Launchpad already
   links, over Lark. Record: `docs/completions/launchpad-calendar-phases-1-to-1.md`.
 - **Pack.** 1.37.0, migration `0040_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
-  `shoots.invited_by` and `invited_by_email`, `brands.launchpad_seen_at`, the item, window and
+  `shoots.invited_by` and `invited_by_email` (for Launchpad only: `shoot_json` and `brand.state`
+  leave it out), `brands.launchpad_seen_at`, the item, window and
   fingerprint functions, and `launchpad_readers` with its policy on `users`. Eleven internal
   `launchpad.*` moves; `shoot.crew_email`; `shoot.add_crew` takes an email; `event.edit` bumps the
   version. `shoot.invite` is a write that needs a Launchpad read in the last day
