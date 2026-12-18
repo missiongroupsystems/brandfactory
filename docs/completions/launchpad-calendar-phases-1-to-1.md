@@ -94,6 +94,8 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
   empty email field closes when it is left. The body keeps clear of the screen's sides
   (`safe-area-inset-left/right`), because with `viewport-fit=cover` the Dynamic Island covered the
   logo and the crew's initials in landscape.
+- A signed-out person who opens a Launchpad link now returns to that post or shoot after signing
+  in (`lib/after-sign-in.ts`, a path on this site kept for the tab), not to the home page.
 
 ### Release
 
