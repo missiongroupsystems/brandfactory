@@ -199,7 +199,7 @@ the platforms off.
 
 - `components/brand-switcher.tsx`: the "Add brand" row has the brand rows' 28 px icon box, 12 px
   gap, 10 px radius and padding, so its label starts where the brand names start (it was 6 px to
-  the left). The "All brands" logo stack is centred in its 28 px box (it stood 3 px out to the left,
+  the left). The "All brands" logo stack is centred in its 28 px box (it stood 2 px out to the left,
   in the menu and in the header's pill).
 - `features/connections/all-connections.tsx`: the Replace dialog (Pinterest, Google Business
   Profile, Google Calendar) is 440 px wide, as the location and calendar pickers of the same flow

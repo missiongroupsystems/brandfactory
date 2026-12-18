@@ -225,7 +225,7 @@ export function ReplaceDialog({
               <BrandMark brandId={b.id} size={28} />
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{b.name}</span>
               {b.account && (
-                <span className="max-w-[45%] truncate text-[12.5px] text-ink-4">{b.account}</span>
+                <span className="max-w-[50%] truncate text-[12.5px] text-ink-4">{b.account}</span>
               )}
             </li>
           ))}
