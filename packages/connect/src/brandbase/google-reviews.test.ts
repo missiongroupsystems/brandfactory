@@ -26,7 +26,9 @@ describe('Post reply', () => {
       status: 'sent',
       reply: { text: 'Sorry, Wei Ling.', at: '2026-10-06T04:00:02.000Z', state: 'PENDING' },
     })
-    expect(t.g.state.replies).toEqual([{ review: 'r1', comment: 'Sorry, Wei Ling.' }])
+    expect(t.g.state.replies).toEqual([
+      { location: '9001', review: 'r1', comment: 'Sorry, Wei Ling.' },
+    ])
     const r1 = (await t.list()).reviews.find((r: { id: string }) => r.id === 'r1')
     expect(r1).toMatchObject({
       reply: { text: 'Sorry, Wei Ling.', state: 'PENDING' },
@@ -309,6 +311,85 @@ describe('Regenerate', () => {
   })
 })
 
+describe('several locations for one brand', () => {
+  it('reads each location, keeps each review with its outlet, and posts a reply to its own location', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    const put = await t.call('PUT', '/brands/casa/google/location', {
+      locations: [
+        { account: '111', id: '9001' },
+        { account: '111', id: '9003' },
+      ],
+    })
+    expect(put.status).toBe(200)
+    t.g.state.reviews = [gReview('orchard-1', 'FOUR', '2026-10-05T10:00:00Z')]
+    t.g.state.jemReviews = [
+      gReview('jem-1', 'TWO', '2026-10-05T11:00:00Z'),
+      gReview('jem-2', 'FIVE', '2026-10-04T11:00:00Z'),
+    ]
+    const run = await t.job().once()
+    expect(run).toMatchObject({ brands: 1, locations: 2, read: 2, added: 3, failed: 0 })
+    expect(
+      t.g.calls.filter((c) => c.endsWith('/reviews')).map((c) => c.split('/locations/')[1]),
+    ).toEqual(['9003/reviews', '9001/reviews'])
+    const list = await t.list()
+    expect(list).toMatchObject({
+      linked: true,
+      locations: ['Casa Vostra Jem', 'Casa Vostra Orchard'],
+      reviews: [
+        { id: 'jem-1', location: 'Casa Vostra Jem' },
+        { id: 'orchard-1', location: 'Casa Vostra Orchard' },
+        { id: 'jem-2', location: 'Casa Vostra Jem' },
+      ],
+    })
+    expect(
+      await t.db.query(
+        'select location, synced_at is not null as read from brandbase.review_syncs order by location',
+      ),
+    ).toEqual([
+      { location: '9001', read: true },
+      { location: '9003', read: true },
+    ])
+    expect(
+      (await t.call('POST', '/brands/casa/reviews/jem-1/reply', { text: 'Sorry.' })).status,
+    ).toBe(200)
+    t.setNow(new Date(NOW.getTime() + 60_000))
+    expect(
+      (await t.call('POST', '/brands/casa/reviews/orchard-1/reply', { text: 'Thanks.' })).status,
+    ).toBe(200)
+    expect(t.g.state.replies).toEqual([
+      { location: '9003', review: 'jem-1', comment: 'Sorry.' },
+      { location: '9001', review: 'orchard-1', comment: 'Thanks.' },
+    ])
+  })
+
+  it('a location Google limits waits on its own; the brand’s other location reads on', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.call('PUT', '/brands/casa/google/location', {
+      locations: [
+        { account: '111', id: '9001' },
+        { account: '111', id: '9003' },
+      ],
+    })
+    t.g.state.reviews = [gReview('orchard-1', 'FOUR', '2026-10-05T10:00:00Z')]
+    t.g.state.jemReviews = [gReview('jem-1', 'TWO', '2026-10-05T11:00:00Z')]
+    t.g.state.limitLocation = '9003'
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await t.job().once()).toMatchObject({ read: 1, failed: 1, added: 1 })
+    errors.mockRestore()
+    t.g.state.limitLocation = null
+    t.setNow(new Date(NOW.getTime() + 5 * 60_000))
+    expect(await t.job().once()).toMatchObject({ locations: 2, waiting: 1, read: 1, added: 0 })
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    expect(await t.job().once()).toMatchObject({ locations: 2, waiting: 0, read: 2, added: 1 })
+    expect((await t.list()).reviews.map((r: { id: string }) => r.id)).toEqual([
+      'jem-1',
+      'orchard-1',
+    ])
+  })
+})
+
 describe('the reviews job', () => {
   it('reads every page on a first read, then stops at the first page with a review stored unchanged', async () => {
     const t = await setup({ drafts: null })
@@ -319,7 +400,14 @@ describe('the reviews job', () => {
     )
     const infos = vi.spyOn(console, 'info').mockImplementation(() => undefined)
     const first = await t.job().once()
-    expect(first).toMatchObject({ brands: 1, read: 1, added: 120, changed: 0, failed: 0 })
+    expect(first).toMatchObject({
+      brands: 1,
+      locations: 1,
+      read: 1,
+      added: 120,
+      changed: 0,
+      failed: 0,
+    })
     expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(3)
     // The log holds counts only.
     expect(JSON.stringify(infos.mock.calls)).not.toMatch(/Words of|Wei Ling|access:|refresh:/)

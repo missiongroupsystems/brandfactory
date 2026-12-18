@@ -2,9 +2,9 @@
 
 /**
  * Each brand's Google Business Profile on the core: the Google sign-in (for one brand, or one
- * sign-in for every brand from All brands), the location the brand's reviews come from, and
- * Disconnect. Kept in memory outside React, like `tiktok.ts`, and filled from each brand's state
- * (`google`: the account's name and the location picked). The static demo never calls these.
+ * sign-in for every brand from All brands), the locations (outlets) the brand's reviews come from,
+ * and Disconnect. Kept in memory outside React, like `tiktok.ts`, and filled from each brand's
+ * state (`google`: the account's name and the locations picked). The static demo never calls these.
  */
 
 import * as React from 'react'
@@ -15,8 +15,37 @@ import { loadBrand, onState, platformOn, remote, request } from '@/lib/remote'
 export interface GoogleAccount {
   /** The Google account's own name. */
   name: string
-  /** The location's name on Google, or null until one is picked. */
+  /** The locations picked, in Google's order; empty until one is picked. */
+  locations: { id: string; title: string }[]
+  /** What a row shows: the one location's name, or the first and how many more; null for none. */
   location: string | null
+}
+
+/** One location's name, or the first and how many more ("Casa Vostra - Jem + 3 more"). */
+export function locationsLabel(locations: { title: string }[]): string | null {
+  const [first, ...more] = locations
+  if (!first) return null
+  return more.length ? `${first.title} + ${more.length} more` : first.title
+}
+
+/** An account as the brand's state gives it; a core before 1.37.0 gives one location's name. */
+function accountOf(v: unknown): GoogleAccount | null {
+  if (!v || typeof v !== 'object') return null
+  const a = v as { name?: unknown; locations?: unknown; location?: unknown }
+  const locations = Array.isArray(a.locations)
+    ? a.locations.flatMap((l: { id?: unknown; title?: unknown } | null) =>
+        l && typeof l.id === 'string' && typeof l.title === 'string'
+          ? [{ id: l.id, title: l.title }]
+          : [],
+      )
+    : typeof a.location === 'string'
+      ? [{ id: '', title: a.location }]
+      : []
+  return {
+    name: typeof a.name === 'string' ? a.name : '',
+    locations,
+    location: locationsLabel(locations),
+  }
 }
 
 /** A location the signed-in Google account manages, as the server reads it live. */
@@ -31,6 +60,8 @@ export interface GoogleLocation {
 export interface GoogleSetup {
   account: { name: string } | null
   location: { account: string; id: string; title: string } | null
+  /** Every location the brand reads now; absent on a server before 1.37.0 (`location` only). */
+  picked?: { account: string; id: string; title: string }[]
   locations: GoogleLocation[]
   suggested: string | null
   /** False for a member who did not sign in and is no owner or admin: the location's name only. */
@@ -56,7 +87,7 @@ function subscribe(listener: () => void) {
 
 if (remote) {
   onState((brandId, s) => {
-    const account = s.google as GoogleAccount | null | undefined
+    const account = accountOf(s.google)
     const { [brandId as BrandId]: _, ...others } = accounts
     accounts = account ? { ...others, [brandId]: account } : others
     changed()
@@ -123,19 +154,29 @@ export const finishGoogle = (code: string, state: string) =>
     { code, state },
   )
 
-/** The brand's account, its location, and every location the account manages. */
+/** The brand's account, its locations, and every location the account manages. */
 export const googleSetup = (brandId: BrandId) =>
   request<GoogleSetup>('GET', `/brands/${brandId}/google`)
 
-/** Keeps the location a brand's reviews come from. */
-export async function pickLocation(brandId: BrandId, location: GoogleLocation) {
-  await request('PUT', `/brands/${brandId}/google/location`, {
-    account: location.account,
-    id: location.id,
-  })
+/** The ids of the locations a brand reads now, from its setup. */
+export const pickedIds = (setup: GoogleSetup): string[] =>
+  (setup.picked ?? (setup.location ? [setup.location] : [])).map((l) => l.id)
+
+/** Keeps the locations (one or more) a brand's reviews come from, in place of the ones before. */
+export async function pickLocations(brandId: BrandId, picked: GoogleLocation[]) {
+  const got = await request<{ locations?: { id: string; title: string }[] }>(
+    'PUT',
+    `/brands/${brandId}/google/location`,
+    { locations: picked.map((l) => ({ account: l.account, id: l.id })) },
+  )
+  const locations = (got?.locations ?? picked).map((l) => ({ id: l.id, title: l.title }))
   accounts = {
     ...accounts,
-    [brandId]: { name: accounts[brandId]?.name ?? '', location: location.title },
+    [brandId]: {
+      name: accounts[brandId]?.name ?? '',
+      locations,
+      location: locationsLabel(locations),
+    },
   }
   changed()
 }
@@ -153,17 +194,19 @@ export async function disconnectGoogle(brandId: BrandId) {
   }
 }
 
+/** A name's words, in lower case with no accents, of two letters or more. */
+const words = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((w) => w.length > 1),
+  )
+
 /** The location whose name holds most of the brand's words, as the server suggests it. */
 export function suggest(brandName: string, locations: GoogleLocation[]): string | null {
-  const words = (s: string) =>
-    new Set(
-      s
-        .toLowerCase()
-        .normalize('NFKD')
-        .replace(/[̀-ͯ]/g, '')
-        .split(/[^\p{L}\p{N}]+/u)
-        .filter((w) => w.length > 1),
-    )
   const want = words(brandName)
   if (want.size === 0) return null
   let best: { id: string; score: number } | null = null
@@ -173,6 +216,23 @@ export function suggest(brandName: string, locations: GoogleLocation[]): string 
     if (score >= 0.5 && (!best || score > best.score)) best = { id: l.id, score }
   }
   return best?.id ?? null
+}
+
+/**
+ * Every location whose name holds as many of the brand's words as the closest one, in Google's
+ * order: all of a brand's outlets when their names hold the brand's name ("Casa Vostra - Jem",
+ * "Casa Vostra - Raffles City").
+ */
+export function suggestAll(brandName: string, locations: GoogleLocation[]): string[] {
+  const want = words(brandName)
+  if (want.size === 0) return []
+  const scored = locations.map((l) => {
+    const have = words(l.title)
+    return { id: l.id, n: [...want].filter((w) => have.has(w)).length }
+  })
+  const top = Math.max(0, ...scored.map((x) => x.n))
+  if (top / want.size < 0.5) return []
+  return scored.filter((x) => x.n === top).map((x) => x.id)
 }
 
 /**

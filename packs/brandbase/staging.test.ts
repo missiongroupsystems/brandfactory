@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { loadEnv } from '../../packages/core/src/env'
 import { readPack } from '../../packages/core/src/pack'
 import { freshDb, goLive, person } from '../../packages/core/src/testing'
+import { REVIEW_GUIDES } from '../../packages/web-next/src/data/review-guides'
 import { REVIEWS_BY_BRAND } from '../../packages/web-next/src/data/reviews'
 import {
   locationIdOf,
@@ -103,14 +104,14 @@ describe('the staging seed', () => {
     const [linked] = await db.query<{ n: number }>(
       `select count(*)::int as n from brandbase.reviews r join brandbase.accounts a
          on a.brand_id = r.brand_id and a.platform = 'google'
-         and a.details -> 'location' ->> 'id' = r.location`,
+         and a.details -> 'locations' @> jsonb_build_array(jsonb_build_object('id', r.location))`,
     )
     expect(linked!.n).toBe(total)
     const [casa] = await db.query<{ details: unknown }>(
       `select details from brandbase.accounts where brand_id = 'casa-vostra'`,
     )
     expect(casa!.details).toEqual({
-      location: { account: '0', id: locationIdOf(0), title: 'Casa Vostra (staging)' },
+      locations: [{ account: '0', id: locationIdOf(0), title: 'Casa Vostra (staging)' }],
     })
     // A posted review keeps its reply.
     const posted = await db.query(`select 1 from brandbase.reviews where reply_text is not null`)
@@ -134,6 +135,37 @@ describe('the staging seed', () => {
         await db.query(`select role from brandbase.org_members where user_id = $1`, [id]),
       ).toEqual([{ role }])
     }
+  })
+
+  it('links one location per outlet of a brand’s guide, and spreads the demo reviews over them', async () => {
+    const db = await staged()
+    await db.query(
+      `insert into brandbase.brand_kits (brand_id, org_id, voice, colours, logo, review_guide)
+       values ('casa-vostra', 'demo', '{}', '[]', '{}', $1::jsonb)`,
+      [JSON.stringify(REVIEW_GUIDES['casa-vostra'])],
+    )
+    await seedStaging(db, options)
+    const [casa] = await db.query<{ details: { locations: { id: string; title: string }[] } }>(
+      `select details from brandbase.accounts where brand_id = 'casa-vostra'`,
+    )
+    expect(casa!.details.locations.map((l) => l.title)).toEqual([
+      'Casa Vostra Raffles City (staging)',
+      'Casa Vostra Tampines Mall (staging)',
+      'Casa Vostra JEM (staging)',
+      'Casa Vostra Wisma Atria (staging)',
+    ])
+    // The first outlet keeps the id the brand had with one location, so its reviews stay put.
+    expect(casa!.details.locations[0]!.id).toBe(locationIdOf(0))
+    // Every outlet holds reviews, and every review is on one of the brand's locations.
+    const per = await db.query<{ location: string; n: number }>(
+      `select location, count(*)::int as n from brandbase.reviews where brand_id = 'casa-vostra'
+       group by location order by location`,
+    )
+    expect(per.map((p) => p.location).sort()).toEqual(
+      casa!.details.locations.map((l) => l.id).sort(),
+    )
+    expect(per.reduce((n, p) => n + p.n, 0)).toBe(REVIEWS_BY_BRAND['casa-vostra']!.length)
+    expect(await seedStaging(db, options)).toMatchObject({ accounts: 0, reviews: 0 })
   })
 
   it('removes a member the list no longer names, and keeps the ledger person', async () => {

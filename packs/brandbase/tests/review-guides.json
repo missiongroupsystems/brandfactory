@@ -741,11 +741,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Raffles City"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Raffles City"
+              }
+            ]
           }
         },
         {
@@ -1119,11 +1121,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Raffles City"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Raffles City"
+              }
+            ]
           }
         },
         {
@@ -1186,11 +1190,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Raffles City"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Raffles City"
+              }
+            ]
           }
         },
         {

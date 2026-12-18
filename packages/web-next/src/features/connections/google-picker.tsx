@@ -4,24 +4,44 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 
 import { BrandMark } from '@/components/brand-mark'
-import { CheckIcon } from '@/components/icons'
+import { CheckIcon, ChevronIcon } from '@/components/icons'
 import type { Brand } from '@/data/brands'
 import { report } from '@/lib/remote'
 
-import { type GoogleLocation, googleSetup, pickLocation, suggest } from './google'
+import {
+  type GoogleLocation,
+  googleSetup,
+  locationsLabel,
+  pickedIds,
+  pickLocations,
+  suggestAll,
+  useGoogleAccounts,
+} from './google'
 
 /**
- * Picks the Google location each brand's reviews come from, from the locations the signed-in
- * Google account manages. One brand: a list, the closest name ticked. Several (after Connect on
- * All brands): a menu per brand, each set to its closest name. A dialog on a desktop, a sheet from
- * the bottom on a phone.
+ * Picks the Google locations (one or more outlets) each brand's reviews come from, from the
+ * locations the signed-in Google account manages. One brand: a list of checkboxes, the brand's
+ * locations ticked, else every location named for the brand. Several (after Connect on All
+ * brands): a row per brand that opens the same list. A dialog on a desktop, a sheet from the
+ * bottom on a phone.
  */
-export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: () => void }) {
+export function LocationPicker({
+  brands,
+  onClose,
+  start = null,
+}: {
+  brands: Brand[]
+  onClose: () => void
+  /** On All brands: the brand whose row opens first. */
+  start?: string | null
+}) {
   const [locations, setLocations] = React.useState<GoogleLocation[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [locked, setLocked] = React.useState(false)
-  const [picked, setPicked] = React.useState<Record<string, string>>({})
+  const [picked, setPicked] = React.useState<Record<string, string[]>>({})
+  const [open, setOpen] = React.useState<string | null>(start)
   const [saving, setSaving] = React.useState(false)
+  const held = useGoogleAccounts()
   const title = React.useId()
   const root = React.useRef<HTMLDivElement>(null)
   const close = React.useEffectEvent(onClose)
@@ -35,12 +55,17 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
         if (!live) return
         setLocked(!setup.canPick)
         setLocations(setup.locations)
-        // Each brand starts on its own location, else the one whose name is closest.
+        // Each brand starts on its own locations, else every one named for it.
+        const listed = new Set(setup.locations.map((l) => l.id))
         setPicked(
           Object.fromEntries(
             brands.map((b) => {
-              const own = b.id === first.id ? setup.location?.id : undefined
-              return [b.id, own ?? suggest(b.name, setup.locations) ?? '']
+              const own = (
+                b.id === first.id
+                  ? pickedIds(setup)
+                  : (held[b.id]?.locations ?? []).map((l) => l.id)
+              ).filter((id) => listed.has(id))
+              return [b.id, own.length ? own : suggestAll(b.name, setup.locations)]
             }),
           ),
         )
@@ -73,10 +98,10 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
     setSaving(true)
     const failed: string[] = []
     for (const b of brands) {
-      const loc = locations.find((l) => l.id === picked[b.id])
-      if (!loc) continue
+      const chosen = locations.filter((l) => picked[b.id]?.includes(l.id))
+      if (chosen.length === 0) continue
       try {
-        await pickLocation(b.id, loc)
+        await pickLocations(b.id, chosen)
       } catch {
         failed.push(b.name)
       }
@@ -87,7 +112,12 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
   }
 
   const one = brands.length === 1
-  const any = brands.some((b) => picked[b.id])
+  const any = brands.some((b) => (picked[b.id]?.length ?? 0) > 0)
+  const toggle = (brandId: string, id: string) =>
+    setPicked((p) => {
+      const was = p[brandId] ?? []
+      return { ...p, [brandId]: was.includes(id) ? was.filter((x) => x !== id) : [...was, id] }
+    })
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0">
       <button
@@ -107,10 +137,12 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={title} className="text-[19px] font-medium tracking-[-0.02em]">
-            {one ? 'Pick the Google location' : 'Pick each brand’s location'}
+            {one ? 'Pick the Google locations' : 'Pick each brand’s locations'}
           </h2>
           <p className="text-[13.5px] text-ink-3">
-            {one ? `${first?.name}’s reviews come from it.` : 'Each brand’s reviews come from it.'}
+            {one
+              ? `${first?.name}’s reviews come from each one you tick.`
+              : 'Each brand’s reviews come from each one you tick.'}
           </p>
         </div>
 
@@ -121,7 +153,7 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
         ) : locked ? (
           <p className="text-[13.5px] text-ink-3">
             Only the person who connected Google, or an owner or admin of the company, picks the
-            location.
+            locations.
           </p>
         ) : locations === null ? (
           <p className="text-[13.5px] text-ink-4">Reading the account’s locations…</p>
@@ -131,65 +163,52 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
             brand’s Business Profile.
           </p>
         ) : one && first ? (
-          <ul
-            role="radiogroup"
-            aria-label="Locations"
-            className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1"
-          >
-            {locations.map((l) => {
-              const on = picked[first.id] === l.id
+          <Checklist
+            label="Locations"
+            locations={locations}
+            picked={picked[first.id] ?? []}
+            onToggle={(id) => toggle(first.id, id)}
+          />
+        ) : (
+          <ul aria-label="Brands" className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1">
+            {brands.map((b) => {
+              const mine = locations.filter((l) => picked[b.id]?.includes(l.id))
+              const expanded = open === b.id
               return (
-                <li key={l.id}>
+                <li key={b.id} className="flex shrink-0 flex-col">
                   <button
                     type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPicked({ [first.id]: l.id })}
-                    className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors ${on ? 'bg-surface' : 'hover:bg-surface-2'}`}
+                    aria-expanded={expanded}
+                    onClick={() => setOpen(expanded ? null : b.id)}
+                    className="flex min-w-0 items-center gap-3 rounded-[12px] px-1 py-2 text-left transition-colors hover:bg-surface-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]"
                   >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[14px] font-medium">{l.title}</span>
-                      {l.address && (
-                        <span className="truncate text-[12.5px] text-ink-4">{l.address}</span>
-                      )}
+                    <BrandMark brandId={b.id} size={28} />
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium">
+                      {b.name}
                     </span>
                     <span
-                      aria-hidden="true"
-                      className={`flex size-5 shrink-0 items-center justify-center rounded-full ${on ? 'bg-ink text-page' : 'shadow-[inset_0_0_0_1.5px_var(--line-strong)]'}`}
+                      className={`max-w-[55%] min-w-0 truncate text-[13px] ${mine.length ? 'text-ink-3' : 'text-ink-5'}`}
                     >
-                      {on && <CheckIcon size={9} strokeWidth={2.4} />}
+                      {locationsLabel(mine) ?? 'None yet'}
+                    </span>
+                    <span className="shrink-0 pr-1 text-ink-4">
+                      <ChevronIcon open={expanded} />
                     </span>
                   </button>
+                  {expanded && (
+                    <div className="pt-1 pb-2 pl-10">
+                      <Checklist
+                        nested
+                        label={`${b.name}’s locations`}
+                        locations={locations}
+                        picked={picked[b.id] ?? []}
+                        onToggle={(id) => toggle(b.id, id)}
+                      />
+                    </div>
+                  )}
                 </li>
               )
             })}
-          </ul>
-        ) : (
-          <ul aria-label="Brands" className="-mx-1 flex min-h-0 flex-col overflow-y-auto px-1">
-            {brands.map((b) => (
-              <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
-                <BrandMark brandId={b.id} size={28} />
-                <label
-                  htmlFor={`loc-${b.id}`}
-                  className="min-w-0 flex-1 truncate text-[14px] font-medium"
-                >
-                  {b.name}
-                </label>
-                <select
-                  id={`loc-${b.id}`}
-                  value={picked[b.id] ?? ''}
-                  onChange={(e) => setPicked((p) => ({ ...p, [b.id]: e.target.value }))}
-                  className="h-9 max-w-[55%] min-w-0 rounded-full bg-surface px-3 text-[13px] text-ink outline-none"
-                >
-                  <option value="">None yet</option>
-                  {locations.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.title}
-                    </option>
-                  ))}
-                </select>
-              </li>
-            ))}
           </ul>
         )}
 
@@ -215,5 +234,57 @@ export function LocationPicker({ brands, onClose }: { brands: Brand[]; onClose: 
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** The account's locations as checkboxes: each one ticked reads into the brand's reviews. */
+function Checklist({
+  label,
+  locations,
+  picked,
+  onToggle,
+  nested = false,
+}: {
+  /** Inside a brand's row on All brands: the list of brands scrolls, not this list. */
+  nested?: boolean
+  label: string
+  locations: GoogleLocation[]
+  picked: string[]
+  onToggle: (id: string) => void
+}) {
+  return (
+    <ul
+      role="group"
+      aria-label={label}
+      className={`-mx-1 flex flex-col gap-0.5 px-1 ${nested ? '' : 'min-h-0 overflow-y-auto'}`}
+    >
+      {locations.map((l) => {
+        const on = picked.includes(l.id)
+        return (
+          <li key={l.id}>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              onClick={() => onToggle(l.id)}
+              className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] ${on ? 'bg-surface' : 'hover:bg-surface-2'}`}
+            >
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-[14px] font-medium">{l.title}</span>
+                {l.address && (
+                  <span className="truncate text-[12.5px] text-ink-4">{l.address}</span>
+                )}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`flex size-5 shrink-0 items-center justify-center rounded-[6px] ${on ? 'bg-ink text-page' : 'shadow-[inset_0_0_0_1.5px_var(--line-strong)]'}`}
+              >
+                {on && <CheckIcon size={9} strokeWidth={2.4} />}
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

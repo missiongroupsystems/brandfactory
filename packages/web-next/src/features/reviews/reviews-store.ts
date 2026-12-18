@@ -15,7 +15,7 @@ import { type ReviewWork, type Work } from './model'
  *
  * In the demo the reviews are `data/reviews.ts`, and the AI and Google are simulated. On the core
  * each brand's reviews come from `GET /brands/:b/reviews` (`review.list`: what the server's job
- * read from the brand's Google Business Profile location), a review with no draft asks the server for
+ * read from the brand's Google Business Profile locations), a review with no draft asks the server for
  * one by itself when it opens, Regenerate asks for another, and Post reply waits for Google's answer.
  */
 let work: Work = {}
@@ -44,7 +44,8 @@ function update(id: string, fn: (w: ReviewWork) => ReviewWork) {
 /** A brand's reviews on the core, and whether a location is linked at all. */
 export interface BrandReviews {
   linked: boolean
-  location: string | null
+  /** The names of the locations (outlets) the brand reads. */
+  locations: string[]
   /** The last read's error code (`GOOGLE_RECONNECT`), or null. */
   error: string | null
   reviews: Review[]
@@ -53,6 +54,8 @@ export interface BrandReviews {
 /** A review as `review.list` answers it. */
 interface CoreReview {
   id: string
+  /** The name of the location the review came from (a core from 1.37.0). */
+  location?: string | null
   author: string
   anonymous: boolean
   stars: number
@@ -65,7 +68,9 @@ interface CoreReview {
 
 interface CoreList {
   linked: boolean
-  location: string | null
+  locations?: string[]
+  /** A core before 1.37.0: its one location's name. */
+  location?: string | null
   sync: { at: string | null; error: string | null } | null
   reviews: CoreReview[]
 }
@@ -79,10 +84,12 @@ const minutesSince = (at: string | null, now: number) =>
   at ? Math.max(0, Math.floor((now - Date.parse(at)) / 60_000)) : 0
 
 /** A review from the core in the page's shape. */
-function reviewOf(brandId: string, r: CoreReview, now: number): Review {
+function reviewOf(brandId: string, r: CoreReview, now: number, several: boolean): Review {
   return {
     id: `${brandId}:${r.id}`,
     googleId: r.id,
+    // The outlet shows only where the brand reads several.
+    outlet: several && r.location ? r.location : undefined,
     brandId: brandId as Review['brandId'],
     author: r.author,
     stars: Math.min(5, Math.max(1, r.stars)) as Stars,
@@ -114,14 +121,15 @@ export async function loadReviews(brandId: string) {
   failedLoads.delete(brandId)
   const now = Date.now()
   const before = new Map((loaded[brandId]?.reviews ?? []).map((r) => [r.id, r]))
+  const locations = got.locations ?? (got.location ? [got.location] : [])
   loaded = {
     ...loaded,
     [brandId]: {
       linked: got.linked,
-      location: got.location,
+      locations,
       error: got.sync?.error ?? null,
       reviews: got.reviews.map((x) =>
-        kept(reviewOf(brandId, x, now), before.get(`${brandId}:${x.id}`)),
+        kept(reviewOf(brandId, x, now, locations.length > 1), before.get(`${brandId}:${x.id}`)),
       ),
     },
   }

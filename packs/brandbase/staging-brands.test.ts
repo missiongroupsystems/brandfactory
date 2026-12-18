@@ -18,7 +18,8 @@ import {
   parseBrands,
   productionBrands,
   repoGuideFor,
-  stagingLocation,
+  locationIdOf,
+  stagingLocations,
 } from './demo/staging-brands'
 import { safeError } from './demo/safe-exit'
 import { REVIEWS_PERSON, seedStaging } from './demo/staging-seed'
@@ -346,23 +347,25 @@ describe('the staging seed with production’s brands', () => {
       brand_id: string
       tokens: string
       connected_by: string
-      details: { location: { id: string; title: string } }
+      details: { locations: { id: string; title: string }[] }
     }>(`select brand_id, tokens, connected_by, details from brandbase.accounts order by brand_id`)
     expect(accounts.map((a) => a.brand_id)).toEqual(['casa', 'osteria', 'temper'])
     for (const a of accounts) {
       expect(a.tokens).toBe(NO_TOKENS)
       expect(a.connected_by).toBe('staging-seed')
     }
-    const casa = accounts[0]!.details.location
+    const [casa] = accounts[0]!.details.locations
     // Production's reviews stay on production's location, under an outlet's name.
-    expect(casa).toEqual({ account: '0', id: '4242', title: 'Casa Vostra Raffles City (staging)' })
-    expect(emailFor(guideOf(GUIDE)!, casa.id, casa.title)).toBe('raffles@casa.example')
-    expect(accounts[1]!.details.location.title).toBe('Osteria (staging)')
+    expect(accounts[0]!.details.locations).toEqual([
+      { account: '0', id: '4242', title: 'Casa Vostra Raffles City (staging)' },
+    ])
+    expect(emailFor(guideOf(GUIDE)!, casa!.id, casa!.title)).toBe('raffles@casa.example')
+    expect(accounts[1]!.details.locations.map((l) => l.title)).toEqual(['Osteria (staging)'])
 
     // casa holds its real reviews and their draft only; the others hold demo reviews.
     const reviews = await db.query<{ brand_id: string; n: number; located: number }>(
       `select r.brand_id, count(*)::int as n,
-         count(*) filter (where r.location = a.details -> 'location' ->> 'id')::int as located
+         count(*) filter (where a.details -> 'locations' @> jsonb_build_array(jsonb_build_object('id', r.location)))::int as located
        from brandbase.reviews r join brandbase.accounts a on a.brand_id = r.brand_id
        group by r.brand_id order by r.brand_id`,
     )
@@ -430,14 +433,45 @@ describe('a failed script', () => {
 describe('the staging location and the repository’s guides', () => {
   it('names the location for an outlet with no location, or takes the one an outlet is tied to', () => {
     const tied = { emails: [{ label: 'JEM', email: 'jem@x.example', location: '777' }] }
-    expect(stagingLocation({ name: 'Casa', position: 0 }, tied, null)).toMatchObject({
-      id: '777',
-      title: 'Casa JEM (staging)',
-    })
-    expect(stagingLocation({ name: 'Casa', position: 0 }, null, null).title).toBe('Casa (staging)')
+    expect(stagingLocations({ name: 'Casa', position: 0 }, tied, [])).toEqual([
+      { account: '0', id: '777', title: 'Casa JEM (staging)' },
+    ])
+    expect(stagingLocations({ name: 'Casa', position: 0 }, null, [])).toEqual([
+      { account: '0', id: locationIdOf(0), title: 'Casa (staging)' },
+    ])
     // An outlet whose name the brand's name holds already is not said twice.
     const own = { emails: [{ label: 'Casa', email: 'c@x.example', location: null }] }
-    expect(stagingLocation({ name: 'Casa', position: 0 }, own, null).title).toBe('Casa (staging)')
+    expect(stagingLocations({ name: 'Casa', position: 0 }, own, []).map((l) => l.title)).toEqual([
+      'Casa (staging)',
+    ])
+  })
+
+  it('gives a brand one location per outlet, the first on the id it had, and each real location', () => {
+    const outlets = {
+      emails: [
+        { label: 'Raffles City', email: 'r@x.example', location: null },
+        { label: 'JEM', email: 'j@x.example', location: null },
+      ],
+    }
+    const made = stagingLocations({ name: 'Casa', position: 2 }, outlets, [])
+    expect(made).toEqual([
+      { account: '0', id: locationIdOf(2), title: 'Casa Raffles City (staging)' },
+      {
+        account: '0',
+        id: String(BigInt(locationIdOf(2)) + 1_000_000_000n),
+        title: 'Casa JEM (staging)',
+      },
+    ])
+    // Production's locations, each once, each with the next outlet's name, then the brand's own.
+    expect(
+      stagingLocations({ name: 'Casa', position: 2 }, outlets, ['11', '12', '11', '13']).map(
+        (l) => [l.id, l.title],
+      ),
+    ).toEqual([
+      ['11', 'Casa Raffles City (staging)'],
+      ['12', 'Casa JEM (staging)'],
+      ['13', 'Casa (staging)'],
+    ])
   })
 
   it('finds a brand’s guide in the repository by its id, else by its name', () => {

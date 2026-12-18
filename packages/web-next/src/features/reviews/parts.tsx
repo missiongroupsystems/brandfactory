@@ -136,6 +136,7 @@ export function ReviewHead({
           <Stars n={r.stars} size={size === 'sm' ? 11 : 12} />
           <span className="truncate">
             {all ? `${r.author} · ` : ''}
+            {r.outlet ? `${r.outlet} · ` : ''}
             {googleAgo(r.minutes)}
           </span>
         </span>

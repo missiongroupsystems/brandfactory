@@ -815,6 +815,9 @@ function ItemRow({
               </span>
             </span>
             <span className="truncate text-[13px] text-ink-3">
+              {it.kind === 'review' && it.r.outlet && (
+                <span className="text-ink-4">{it.r.outlet} · </span>
+              )}
               {text || 'Rated with no review.'}
             </span>
           </span>

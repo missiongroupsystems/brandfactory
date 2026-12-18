@@ -22,7 +22,7 @@ export function GoogleAll() {
   const accounts = useGoogleAccounts()
   const [asking, setAsking] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
-  const [picking, setPicking] = React.useState(false)
+  const [picking, setPicking] = React.useState<false | { start: string | null }>(false)
   const button = React.useRef<HTMLButtonElement>(null)
   const held = brands.filter((b) => accounts[b.id])
   const placed = held.filter((b) => accounts[b.id]?.location)
@@ -63,7 +63,7 @@ export function GoogleAll() {
                 {held.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setPicking(true)}
+                    onClick={() => setPicking({ start: null })}
                     className="h-8 rounded-full px-3 text-[12.5px] font-medium text-ink-2 transition-colors hover:text-ink"
                   >
                     Locations
@@ -96,11 +96,21 @@ export function GoogleAll() {
                 <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
                   <BrandMark brandId={b.id} size={22} />
                   <span className="min-w-0 flex-1 truncate text-[13.5px]">{b.name}</span>
-                  <span
-                    className={`max-w-[50%] truncate text-[12.5px] ${a?.location ? 'text-ink-3' : a ? 'text-fail-ink' : 'text-ink-5'}`}
-                  >
-                    {a?.location ?? (a ? 'Pick a location' : 'Not connected')}
-                  </span>
+                  {a && !a.location ? (
+                    <button
+                      type="button"
+                      onClick={() => setPicking({ start: b.id })}
+                      className="max-w-[50%] truncate rounded-full text-[12.5px] text-fail-ink underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]"
+                    >
+                      Pick locations
+                    </button>
+                  ) : (
+                    <span
+                      className={`max-w-[50%] truncate text-[12.5px] ${a ? 'text-ink-3' : 'text-ink-5'}`}
+                    >
+                      {a?.location ?? 'Not connected'}
+                    </span>
+                  )}
                 </li>
               )
             })}
@@ -120,7 +130,9 @@ export function GoogleAll() {
           onConfirm={start}
         />
       )}
-      {picking && <LocationPicker brands={held} onClose={() => setPicking(false)} />}
+      {picking && (
+        <LocationPicker brands={held} start={picking.start} onClose={() => setPicking(false)} />
+      )}
     </>
   )
 }
