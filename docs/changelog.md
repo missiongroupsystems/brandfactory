@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.96.1** — 2026-12-18 — `claude/review-polish`: old Google reviews come in as read, and five small fixes the owner saw on production. A review that a location's first good read adds is read on arrival for everyone: no unread dot, and the Inbox badge does not count it; a later read adds a new review unread, and "To reply" is unchanged (pack 1.38.0, migration `0041_reviews_read_on_arrival.sql`, additive, with a backfill that marks every review written before its location's first read). Connections: the Google row says "Pick locations" (not "Pick a location"); the All brands Pinterest card says "Change" once any brand holds an account, as the Google cards do; a brand whose Google account lists no location named for it shows a grey "No location" (still a button to the picker) in place of a red "Pick locations". The Inbox's Reviews tab asks a brand connected to Google with no location to "Pick its Google location", not to connect. The open review's meta line shows the template's name only (the brand's name moves to the tooltip), and the outlet shows once, under the reviewer's name, with the time always in view. 2656 tests by count: 2274 pass and 368 are skipped without a Postgres server; one worker was killed for lack of memory, and its file (`google-calendar.test.ts`, 31) passes alone. Typecheck, lint and format:check pass; the web-next build cannot download Google Fonts here.
 - **2.96.0** — 2026-12-18 — `claude/gbp-multi-location`: a brand reads the Google reviews of several locations (its outlets), not one (pack 1.37.0, migration `0040_google_locations.sql`, additive). The location dialog lists checkboxes: the brand's locations start ticked, else every location named for the brand (Casa Vostra's four outlets); on All brands a row per brand opens the same list, and a brand's red "Pick locations" (and "Pick calendars") on Connections opens its picker. Each review keeps its outlet, the Inbox names it where a brand reads several, and Post reply goes to the review's own location, and a review whose location the brand no longer reads is refused (`GOOGLE_NOT_LINKED`, with `NO_LOCATION` as a guard behind it). A one-location body from an old tab is refused (`SEVERAL_LOCATIONS`) when the brand reads several. The dialog ticks at most 50 per brand and says so, and on All brands it names a brand with none ticked, which Save leaves as it is. Staging links one location per outlet of a brand's guide. A read-only production task `google-locations` lists each brand's locations by name. 2650 tests by count (2645 in the full run and 5 new after it): 2250 pass, 367 skipped without a Postgres server; three test workers crashed under load in the full run, and their two files (57 tests) pass alone.
 - **2.95.1** — 2026-12-18 — `fix/visual-polish`: a visual pass of every page on All brands, most of all the linking flows on Connections (Pinterest, Google Business Profile, Google Calendar, their Replace dialogs and pickers), at 1440, 1280 and 390 px, in the demo and on a local core in each state (none, part and all linked, a Google error, no location, a member who cannot pick). Four small fixes: the switcher's "Add brand" row lines up with the brands (28 px box, the same gap, radius and padding), the "All brands" logo stack sits centred in its 28 px box, the Replace dialog is as wide as the pickers in the same flow (440 px), and the Pinterest rows cut an account at 50% as the Google rows do. The location picker's native arrow and missing focus ring are left to `claude/gbp-multi-location`. No pack or server change. The web-next tests pass (1239, 156 files); typecheck, lint, format:check and the web-next build pass.
 - **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
@@ -188,6 +189,44 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.96.1 — 2026-12-18
+
+`claude/review-polish`. Old reviews come in as read, and five fixes the owner saw on production.
+
+- **Old reviews come in as read (pack 1.38.0).** Production showed 1,541 old reviews unread under
+  "To reply", some years old, and the badge said 99+. The first read of a location brings every
+  review Google lists. Now a review that a location's first good read adds (no `review_syncs` row
+  with `synced_at` for it yet) is read on arrival, for every person. A first read that failed part
+  way is still the first read. A later read adds a new review unread, as before. A change on Google
+  keeps the mark. "To reply" is unchanged: an old review with no reply stays in it.
+  - Migration `0041_reviews_read_on_arrival.sql`: `reviews.read_on_arrival`, additive. No row
+    records when a location was first read, so the backfill takes the earliest `synced_at` of the
+    brand and location as its first read, and marks every review written before it.
+  - `review.upsert` sets the mark on insert; `review.list` answers it as `read`.
+  - Web: `openKeys` (the badge, Mark all as read and its 1,000 limit) leaves such a review out, and
+    its Inbox row has no unread dot.
+  - Document: `docs/completions/reviews-read-on-arrival-phases-1-to-1.md`.
+- **Connections, one brand.** The Google Business Profile row's red status says "Pick locations",
+  as everywhere else (`connections-page.tsx`).
+- **Connections, All brands.** The Pinterest card's button says "Change" once any brand holds an
+  account, as the Google cards do, and "Connect" while none does (`all-connections.tsx`). A brand
+  whose Google account lists no location named for it shows "No location" in grey, still a button
+  that opens the picker; the card reads each such brand's list once (`google-all.tsx`).
+- **Inbox, Reviews.** A brand with a Google account and no location shows "Pick its Google
+  location" and "Its reviews show here once a location is ticked." with Open Connections, not
+  "Connect Google Business Profile" (`reviews-page.tsx`).
+- **Inbox, the open review.** The meta line shows "Draft ready · <template>"; the brand's name is
+  in its tooltip. The line under the name shows the outlet once, cut if it must be, and the time
+  always in full: no "· …" (`parts.tsx`).
+- **Release.** Run the `release` task for pack 1.38.0 (migrate 0041, then promote). The order with
+  the web deploy does not matter: a 1.37.0 server writes no mark, and the web on a 1.37.0 core gets
+  no `read` and counts as before. No server code changed.
+- **Checks.** Typecheck, lint and format:check pass. The full test run: 2274 pass, 368 skipped
+  without a Postgres server; one worker was killed for lack of memory, and its file
+  (`google-calendar.test.ts`, 31) passes alone. The web-next build could not run here: the sandbox
+  cannot download Google Fonts. Playwright, headless Chromium at 1440 and 1280 px on a local core
+  with stand-ins for Google: each fixed state before and after.
 
 ## 2.96.0 — 2026-12-18
 

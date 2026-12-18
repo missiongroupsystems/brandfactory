@@ -3,12 +3,13 @@
 import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
+import type { BrandId } from '@/data/brands'
 import { useBrand } from '@/features/schedule/posts-store'
 import { report } from '@/lib/remote'
 
 import { ReplaceDialog } from './all-connections'
 import { SourceMark } from './connect-sheet'
-import { connectGoogleAll, googleOn, useGoogleAccounts } from './google'
+import { connectGoogleAll, googleOn, googleSetup, suggestAll, useGoogleAccounts } from './google'
 import { LocationPicker } from './google-picker'
 import { NotAvailable, reasonOf } from './not-available'
 
@@ -26,6 +27,27 @@ export function GoogleAll() {
   const button = React.useRef<HTMLButtonElement>(null)
   const held = brands.filter((b) => accounts[b.id])
   const placed = held.filter((b) => accounts[b.id]?.location)
+  // The brands with an account and no location whose account lists no location named for them
+  // (a brand Google does not know by that name): a quiet "No location" in place of a red call.
+  const bare = held.filter((b) => !accounts[b.id]?.location)
+  const bareKey = JSON.stringify(bare.map((b) => [b.id, b.name]))
+  const [nothing, setNothing] = React.useState<ReadonlySet<string>>(new Set())
+  React.useEffect(() => {
+    let live = true
+    for (const [id, name] of JSON.parse(bareKey) as [BrandId, string][]) {
+      googleSetup(id).then(
+        (setup) => {
+          if (!live || !setup.canPick || suggestAll(name, setup.locations).length > 0) return
+          setNothing((was) => new Set(was).add(id))
+        },
+        // The list did not load: the row keeps its call to pick.
+        () => undefined,
+      )
+    }
+    return () => {
+      live = false
+    }
+  }, [bareKey])
   const summary =
     held.length === 0
       ? 'One sign-in for every brand'
@@ -100,9 +122,9 @@ export function GoogleAll() {
                     <button
                       type="button"
                       onClick={() => setPicking({ start: b.id })}
-                      className="max-w-[50%] truncate rounded-full text-[12.5px] text-fail-ink underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)]"
+                      className={`max-w-[50%] truncate rounded-full text-[12.5px] underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] ${nothing.has(b.id) ? 'text-ink-3' : 'text-fail-ink'}`}
                     >
-                      Pick locations
+                      {nothing.has(b.id) ? 'No location' : 'Pick locations'}
                     </button>
                   ) : (
                     <span

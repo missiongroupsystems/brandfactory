@@ -43,6 +43,12 @@ export interface Review {
    * link one location and so hold the same review.
    */
   googleId?: string
+  /**
+   * On the core (pack 1.38.0): it came on its location's first read, as one of the old reviews
+   * Google already listed. It is read for everyone: no unread dot, and the badge does not count it.
+   * It stays in To reply until a reply posts.
+   */
+  readOnArrival?: boolean
   /** On the core: the last Post reply, when it did not finish (failed: its reason code). */
   job?: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string }
 }

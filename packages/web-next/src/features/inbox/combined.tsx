@@ -382,7 +382,7 @@ export function Combined({
                   it.kind === 'message' ? `m:${it.m.id}` : `r:${it.r.googleId ?? it.r.id}`,
                 ) ?? false
               ) &&
-              !(it.kind === 'review' && answered(it.r, work[it.r.id]))
+              !(it.kind === 'review' && (answered(it.r, work[it.r.id]) || it.r.readOnArrival))
             }
             onOpen={() => {
               if (seq.current && seq.current.key !== it.key) stop()
@@ -494,6 +494,7 @@ export function Combined({
               loading={src.loading}
               failed={src.failed}
               unlinked={src.unlinked}
+              unpicked={src.unpicked}
               empty={reviews.length === 0}
             >
               {body}

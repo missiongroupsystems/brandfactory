@@ -4,6 +4,7 @@ import Link from 'next/link'
 import * as React from 'react'
 
 import type { Brand } from '@/data/brands'
+import { useGoogleAccounts } from '@/features/connections/google'
 import { remote } from '@/lib/remote'
 
 import { Star } from './parts'
@@ -44,7 +45,10 @@ export function useReviewsSource(all: boolean, brand: Brand, brands: Brand[]) {
   // On the core, a brand with no location: nothing to read until it is connected.
   const unlinked =
     remote && !loading && !failed && (all ? linked === 0 : own !== null && !own.linked)
-  return { work, reviews, own, loading, failed, unlinked }
+  // A brand that holds a Google account with no location ticked: one step left, in the picker.
+  const accounts = useGoogleAccounts()
+  const unpicked = shown.some((b) => accounts[b.id] && !accounts[b.id]?.location)
+  return { work, reviews, own, loading, failed, unlinked, unpicked }
 }
 
 /**
@@ -57,6 +61,7 @@ export function ReviewsBody({
   loading,
   failed,
   unlinked,
+  unpicked = false,
   empty,
   children,
 }: {
@@ -65,6 +70,8 @@ export function ReviewsBody({
   loading: boolean
   failed: boolean
   unlinked: boolean
+  /** Google is connected, but no location is ticked yet. */
+  unpicked?: boolean
   empty: boolean
   children: React.ReactNode
 }) {
@@ -83,7 +90,7 @@ export function ReviewsBody({
           The reviews did not load. Try again in a minute.
         </p>
       ) : unlinked ? (
-        <ConnectGoogle all={all} />
+        <ConnectGoogle all={all} unpicked={unpicked} />
       ) : empty ? (
         <div className="flex flex-col items-center gap-2 py-16 text-center">
           <p className="text-[14px] text-ink-3">
@@ -107,9 +114,10 @@ function useLinked(brands: Brand[]): number {
 
 /**
  * The page's empty state on the core when no location is linked: one clear step, to Connections,
- * where Google Business Profile connects. On All brands it opens Connections' All brands.
+ * where Google Business Profile connects. A brand connected to Google with no location ticked is
+ * asked to pick one there. On All brands it opens Connections' All brands.
  */
-function ConnectGoogle({ all }: { all: boolean }) {
+function ConnectGoogle({ all, unpicked }: { all: boolean; unpicked: boolean }) {
   return (
     <div className="flex flex-col items-center gap-4 py-16 text-center">
       <span className="flex size-14 items-center justify-center rounded-full bg-surface">
@@ -117,12 +125,20 @@ function ConnectGoogle({ all }: { all: boolean }) {
       </span>
       <div className="flex flex-col gap-1.5">
         <h2 className="font-display text-[26px] leading-none tracking-[-0.03em]">
-          Connect Google Business Profile
+          {unpicked
+            ? all
+              ? 'Pick each brand’s Google location'
+              : 'Pick its Google location'
+            : 'Connect Google Business Profile'}
         </h2>
         <p className="max-w-[360px] text-[14px] text-ink-3">
-          {all
-            ? 'Link each brand to its Google location, and its reviews show here.'
-            : 'Link the brand to its Google location, and its reviews show here.'}
+          {unpicked
+            ? all
+              ? 'Their reviews show here once a location is ticked.'
+              : 'Its reviews show here once a location is ticked.'
+            : all
+              ? 'Link each brand to its Google location, and its reviews show here.'
+              : 'Link the brand to its Google location, and its reviews show here.'}
         </p>
       </div>
       <Link

@@ -126,7 +126,7 @@ describe('Google Business Profile on Connections', () => {
     }
     page()
     linked('casa-vostra', { name: 'Tech Mission', locations: [] })
-    expect(within(row()).getByText('Pick a location')).toBeInTheDocument()
+    expect(within(row()).getByText('Pick locations', { selector: 'span' })).toBeInTheDocument()
     fireEvent.click(within(row()).getByRole('button', { name: 'Pick locations' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
     const orchard = await within(dialog).findByRole('checkbox', { name: /Casa Vostra Orchard/ })
@@ -436,6 +436,42 @@ describe('Google Business Profile on Connections', () => {
     fireEvent.click(within(rows).getByRole('button', { name: 'Pick locations' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
     expect(within(dialog).getByText('Temper’s reviews come from each one you tick.')).toBeTruthy()
+  })
+
+  it('on All brands, a brand its account lists no location for shows a quiet “No location” that opens the picker', async () => {
+    const setup = {
+      account: { name: 'Tech Mission' },
+      location: null,
+      picked: [],
+      locations: OUTLETS,
+      suggested: null,
+      canPick: true,
+    }
+    answers['GET https://core.test/brands/temper/google'] = { body: setup }
+    answers['GET https://core.test/brands/casa-vostra/google'] = { body: setup }
+    linked('temper', { name: 'Tech Mission', locations: [] })
+    linked('casa-vostra', { name: 'Tech Mission', locations: [] })
+    act(() => setAllBrands(true))
+    page()
+    const rows = screen.getByRole('list', { name: 'Each brand’s location' })
+    const temper = within(rows).getByText('Temper').closest('li')!
+    const casa = within(rows).getByText('Casa Vostra').closest('li')!
+    // No outlet holds Temper's name: the row says so, in grey.
+    const none = await within(temper).findByRole('button', { name: 'No location' })
+    expect(none).toHaveClass('text-ink-3')
+    expect(none).not.toHaveClass('text-fail-ink')
+    // Casa Vostra's outlets are listed: its row still asks, in red.
+    expect(within(casa).getByRole('button', { name: 'Pick locations' })).toHaveClass(
+      'text-fail-ink',
+    )
+    fireEvent.click(none)
+    const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s locations' })
+    // The picker opens on Temper's row.
+    const open = within(dialog)
+      .getAllByRole('button', { expanded: true })
+      .map((b) => b.textContent)
+    expect(open).toHaveLength(1)
+    expect(open[0]).toMatch(/^Temper/)
   })
 
   it('the return page sends Google’s code to the server and opens the picker on Connections', async () => {

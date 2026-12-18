@@ -17,7 +17,6 @@ import {
   notChanged,
   replaced,
   replaceLabel,
-  sharedAccount,
   startPinterestAll,
   summary,
   keepSkipped,
@@ -42,7 +41,8 @@ export function AllConnections() {
   const [signing, setSigning] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
   const button = React.useRef<HTMLButtonElement>(null)
-  const shared = sharedAccount(rows)
+  // Change once any brand holds an account, as on Google's card; Connect while none does.
+  const held = rows.some((r) => r.account)
   // The brands the last Connect skipped, shown until the page is left or Connect runs again.
   const [skipped, setSkipped] = React.useState(skippedLastTime)
   React.useEffect(() => () => keepSkipped([]), [])
@@ -72,7 +72,7 @@ export function AllConnections() {
         <div className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
           <div className="flex items-center gap-3.5 px-4 py-3.5 max-md:gap-3 max-md:px-3.5">
             <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface ${shared ? 'text-ink' : 'text-ink-4'}`}
+              className={`flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-surface ${held ? 'text-ink' : 'text-ink-4'}`}
             >
               <SourceMark source="pinterest" size={16} />
             </span>
@@ -90,13 +90,13 @@ export function AllConnections() {
                 aria-label={
                   leaving
                     ? 'Connecting…'
-                    : `${shared ? 'Change' : 'Connect'} Pinterest on every brand`
+                    : `${held ? 'Change' : 'Connect'} Pinterest on every brand`
                 }
                 disabled={leaving}
                 onClick={() => (replaced(rows).length > 0 ? setAsking(true) : start())}
                 className="bb-press h-8 shrink-0 rounded-full bg-surface px-3.5 text-[12.5px] font-medium text-ink transition-colors hover:bg-paper disabled:opacity-60"
               >
-                {leaving ? 'Connecting…' : shared ? 'Change' : 'Connect'}
+                {leaving ? 'Connecting…' : held ? 'Change' : 'Connect'}
               </button>
             )}
           </div>
