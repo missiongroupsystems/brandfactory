@@ -148,7 +148,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
             type="button"
             aria-expanded={editing}
             onClick={() => setEditing((e) => !e)}
-            className="font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3"
+            className="font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
           >
             {editing ? 'Done' : 'Edit details'}
           </button>
@@ -391,7 +391,7 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
             disabled={waiting === 0 || !linked}
             title={linked ? undefined : 'Link this brand to a Launchpad calendar first'}
             onClick={invite}
-            className="bb-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-page transition-opacity hover:opacity-85 disabled:bg-surface disabled:text-ink-3 disabled:hover:opacity-100"
+            className="bb-press flex h-9 shrink-0 items-center gap-1.5 rounded-full pointer-coarse:h-11 bg-ink px-4 text-[13px] font-medium text-page transition-opacity hover:opacity-85 disabled:bg-surface disabled:text-ink-3 disabled:hover:opacity-100"
           >
             {waiting === 0 && <CheckIcon size={10} strokeWidth={2.2} />}
             {waiting === 0

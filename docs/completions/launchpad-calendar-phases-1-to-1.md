@@ -90,7 +90,7 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
   `shoot.crew_email`.
 - Phone check (iPhone 17 Pro simulator, iOS 26.5, Safari, 2026-12-18): the page fits 393px with no
   sideways scroll, and the email keyboard keeps the field in sight. Three fixes followed. "Add
-  email" and "Edit details" grow to a 44px target on a touch screen without moving the rows. An
+  email" and "Edit details" grow to a 44px target, and "Send invites" to 44px tall, on a touch screen without moving the rows. An
   empty email field closes when it is left. The body keeps clear of the screen's sides
   (`safe-area-inset-left/right`), because with `viewport-fit=cover` the Dynamic Island covered the
   logo and the crew's initials in landscape.
