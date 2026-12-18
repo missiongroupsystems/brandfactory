@@ -218,14 +218,14 @@ export function suggest(brandName: string, locations: GoogleLocation[]): string 
   return best?.id ?? null
 }
 
+/** The most locations one brand reads, as the server keeps it (`MAX_LOCATIONS` in connect). */
+export const MAX_LOCATIONS = 50
+
 /**
  * Every location whose name holds as many of the brand's words as the closest one, in Google's
  * order: all of a brand's outlets when their names hold the brand's name ("Casa Vostra - Jem",
  * "Casa Vostra - Raffles City").
  */
-/** The most locations one brand reads, as the server keeps it (`MAX_LOCATIONS` in connect). */
-export const MAX_LOCATIONS = 50
-
 export function suggestAll(brandName: string, locations: GoogleLocation[]): string[] {
   const want = words(brandName)
   if (want.size === 0) return []
