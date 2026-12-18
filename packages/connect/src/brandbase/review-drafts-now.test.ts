@@ -76,6 +76,19 @@ describe('the one-off draft run', () => {
     expect(t.or!.fetch).not.toHaveBeenCalled()
   })
 
+  it('drafts a review older than 30 days, which the job leaves', async () => {
+    const t = await withReviews(0)
+    t.g.state.reviews = [
+      gReview('new', 'FOUR', '2026-10-05T10:00:00Z'),
+      gReview('old', 'FOUR', '2025-01-01T10:00:00Z'),
+    ]
+    await t.job(null).once()
+    // The job's drafts stay in their 30 days.
+    expect(await t.job().once()).toMatchObject({ drafted: 1 })
+    expect((await t.runNow()).data).toMatchObject({ drafted: 1, stopped: 'done' })
+    expect(await t.drafts()).toBe(2)
+  })
+
   it('stops at its cap, never past it, with requests at once', async () => {
     const t = await withReviews(40, { drafts: fakeOpenRouter('Thank you!', 0.02, 5) })
     const res = await t.runNow('?max_usd=0.1')

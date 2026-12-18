@@ -85,9 +85,16 @@ export type Move = (op: string, input: Record<string, unknown>) => Promise<unkno
 /** A review `review.draft_due` answers: what its draft is written from, with its brand and id. */
 export type DueReview = DraftInput & { brand: string; id: string }
 
-/** The reviews due a first draft, newest first, less the ones named in `skip` (brand/id). */
-export const draftDue = (move: Move, skip: string[], limit = 50) =>
-  move('review.draft_due', { limit, skip: skip.slice(0, 500) }) as Promise<DueReview[]>
+/**
+ * The reviews due a first draft, newest first, less the ones named in `skip` (brand/id): from the
+ * last 30 days, or of any age with `all` (the one-off run; pack 1.39.0).
+ */
+export const draftDue = (move: Move, skip: string[], all = false, limit = 50) =>
+  move('review.draft_due', {
+    limit,
+    skip: skip.slice(0, 500),
+    ...(all && { all: true }),
+  }) as Promise<DueReview[]>
 
 /**
  * What came of one review's draft: kept (`drafted`, or `free` for a template with no model), or

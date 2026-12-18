@@ -12,6 +12,8 @@ brand may spend at most half of the day's cap.
   starts one run on the server; `GET /reviews/drafts-now` reads the last one. Only a company's
   owner or admin starts it. It runs as the reviews job's principal (`REVIEWS_AS`) with the job's
   drafter, so it needs no new secret.
+- Pack 1.39.0: `review.draft_due` takes an optional `all`. With it, a review of any age is due;
+  the job keeps its 30 days. The run sends `all: true`.
 - The run reads `review.draft_due` in pages of 50 and drafts four reviews at a time until none is
   due. A review that is `busy` (the job or a person drafts it now) or failed goes on the skip list.
   It stops at its cap, on `down` or `lost` (OpenRouter or the ledger), past 500 skipped reviews
@@ -28,16 +30,15 @@ brand may spend at most half of the day's cap.
 
 **Run it.**
 
-1. Deploy the server (the `deploy` task).
-2. Dispatch `review-drafts` with `max_usd`.
+1. Release the pack 1.39.0 (the `release` task, `version` 1.39.0).
+2. Deploy the server (the `deploy` task).
+3. Dispatch `review-drafts` with `max_usd`.
 
 **Limits.**
 
-- `review.draft_due` gives only reviews from the last 30 days with no reply on Google. Older
-  reviews get no draft from this run.
 - The cap holds as long as no answer costs more than the dearest answer seen so far; the first
   four answers are held at `HOLD_USD` ($0.005). A DeepSeek answer costs about $0.0003.
 - A run that passes the day's cap (`REVIEWS_DAILY_USD`, $10 on production) leaves no paid draft
   for the job or Regenerate until the next UTC day.
 
-**Tests.** `review-drafts-now.test.ts` (9) and `google-reviews.test.ts` (29) pass.
+**Tests.** `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests (`packs.test.ts`, with a case for `all`) pass.

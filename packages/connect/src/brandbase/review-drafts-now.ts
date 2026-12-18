@@ -6,17 +6,17 @@ import { draftDue, draftOne, type DueReview, type Move } from './google-reviews'
 import { type ReviewDrafter } from './review-drafts'
 
 /**
- * One run that drafts every review due a first draft at once (docs/completions/
- * review-drafts-now-phases-1-to-1.md), for the owner's one-off ask: the reviews job drafts only 10
- * a run. The Production workflow's `review-drafts` task starts it (`POST /reviews/drafts-now`) as
+ * One run that drafts every review due a first draft at once, of any age (`review.draft_due` with
+ * `all`, pack 1.39.0; docs/completions/review-drafts-now-phases-1-to-1.md), for the owner's
+ * one-off ask: the reviews job drafts only 10 a run, from the last 30 days. The Production workflow's `review-drafts` task starts it (`POST /reviews/drafts-now`) as
  * the release person, who must own or run a company, and reads `GET /reviews/drafts-now` until it
  * ends.
  *
  * It runs in the server, as the reviews job's principal (`REVIEWS_AS`), with the job's own drafter:
  * the same DeepSeek model and key, the same lock on a review (a review the job or a person drafts
  * now is `busy`, and skipped) and the same day's count and ledger, so the job and Regenerate see
- * the run's spend after it. The run's cap (`max_usd`, at most `MAX_USD`) holds `HOLD_USD` per
- * request out, and neither the day's cap nor a brand's share stops it. It stops when no review is
+ * the run's spend after it. The run's cap (`max_usd`, at most `MAX_USD`) holds each request
+ * out at the dearest answer so far (at least `HOLD_USD`), and neither the day's cap nor a brand's share stops it. It stops when no review is
  * due, at its cap, or when OpenRouter or the ledger is down. The log and the answers hold counts
  * and dollars only: never a review's words, a name, a brand or an id.
  */
@@ -75,7 +75,9 @@ export async function draftAllDue(
       stop = 'skips'
       break
     }
-    const due = (await draftDue(move, [...skip])).filter((d) => !skip.has(`${d.brand}/${d.id}`))
+    const due = (await draftDue(move, [...skip], true)).filter(
+      (d) => !skip.has(`${d.brand}/${d.id}`),
+    )
     if (due.length === 0) {
       stop = 'done'
       break
