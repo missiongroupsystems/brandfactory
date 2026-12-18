@@ -148,7 +148,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
             type="button"
             aria-expanded={editing}
             onClick={() => setEditing((e) => !e)}
-            className="font-medium text-ink-3 transition-colors hover:text-ink"
+            className="font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3 pointer-coarse:py-3"
           >
             {editing ? 'Done' : 'Edit details'}
           </button>
@@ -554,7 +554,9 @@ function CrewEmail({
           setValue(email ?? '')
           setEditing(true)
         }}
-        className={`w-fit truncate text-left text-[12px] underline-offset-2 transition-[color,opacity] hover:text-ink hover:underline ${
+        // On a touch screen the line grows to a 44px target without moving the rows: 17px of text
+        // was a target a thumb missed (phone check, 2026-12-18).
+        className={`w-fit truncate text-left text-[12px] underline-offset-2 transition-[color,opacity] hover:text-ink hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5 pointer-coarse:pr-3 ${
           quiet
             ? 'text-ink-5 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/crew:opacity-100 focus-visible:opacity-100'
             : 'text-ink-4'
@@ -590,6 +592,9 @@ function CrewEmail({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+        // An empty field for someone with no email closes when it is left, so a second one opened
+        // does not leave the first standing open and empty (phone check, 2026-12-18).
+        onBlur={() => !email && value.trim() === '' && setEditing(false)}
         aria-label={`${name}'s email`}
         aria-invalid={!ok}
         placeholder="name@example.com"
