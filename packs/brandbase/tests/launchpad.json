@@ -1,0 +1,1037 @@
+{
+  "name": "launchpad",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "agents": {
+    "bot": "member"
+  },
+  "cases": [
+    {
+      "name": "finds an active person by email, here as a person, who reads only their own address (the agent's reach is in connect's route test)",
+      "steps": [
+        {
+          "call": "launchpad.person",
+          "input": {
+            "email": "MEMBER@example.com"
+          },
+          "expect": {
+            "result": {
+              "person": "member"
+            }
+          }
+        },
+        {
+          "call": "launchpad.person",
+          "input": {
+            "email": "owner@example.com"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.person",
+          "as": "gone",
+          "input": {
+            "email": "gone@example.com"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.person",
+          "input": {
+            "email": "not an email"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        }
+      ]
+    },
+    {
+      "name": "lists the brands a person reaches as calendars, with their zones and the three kinds of item",
+      "steps": [
+        {
+          "call": "launchpad.calendars",
+          "input": {},
+          "expect": {
+            "result": {
+              "calendars": [
+                {
+                  "id": "casa",
+                  "name": "Casa Vostra",
+                  "time_zone": "Asia/Singapore",
+                  "types": [
+                    {
+                      "key": "post",
+                      "name": "Posts"
+                    },
+                    {
+                      "key": "event",
+                      "name": "Team events"
+                    },
+                    {
+                      "key": "shoot",
+                      "name": "Shoots"
+                    }
+                  ]
+                },
+                {
+                  "id": "osteria",
+                  "name": "Osteria",
+                  "time_zone": "Asia/Singapore"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.calendars",
+          "as": "b-owner",
+          "input": {},
+          "expect": {
+            "result": {
+              "calendars": [
+                {
+                  "id": "temper"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.calendars",
+          "as": "stranger",
+          "input": {},
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.calendars",
+          "as": "gone",
+          "input": {},
+          "expect": {
+            "status": 403,
+            "code": "ACCOUNT_DEACTIVATED"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reads the window in key order, each kind in Launchpad's shape, and refuses a brand the person does not reach",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine night",
+            "day": "2026-10-09"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "Truffle shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"],
+            "crew": [
+              {
+                "id": "c1",
+                "name": "Giulia",
+                "role": "Videographer"
+              },
+              {
+                "id": "c2",
+                "name": "Marco",
+                "role": "Chef"
+              }
+            ]
+          }
+        },
+        {
+          "call": "shoot.edit",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "day": "2026-10-20",
+            "place": "Casa Vostra, Dempsey"
+          }
+        },
+        {
+          "call": "shoot.add_crew",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "crewId": "c3",
+            "name": "Ana",
+            "role": "Talent",
+            "email": " Ana@Example.com "
+          }
+        },
+        {
+          "call": "launchpad.window",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31"
+          },
+          "expect": {
+            "result": {
+              "more": false,
+              "seen": null,
+              "items": [
+                {
+                  "key": "event:ev1",
+                  "type": "event",
+                  "version": 1,
+                  "deleted": false,
+                  "title": "Wine night",
+                  "all_day": true,
+                  "day": "2026-10-09",
+                  "last_day": "2026-10-09",
+                  "start": null,
+                  "end": null,
+                  "path": "/?brand=casa",
+                  "people": []
+                },
+                {
+                  "key": "event:ev2",
+                  "all_day": false,
+                  "day": "2026-10-17",
+                  "last_day": "2026-10-18",
+                  "start": "18:00",
+                  "end": "23:00"
+                },
+                {
+                  "key": "post:p1",
+                  "type": "post",
+                  "title": "Truffle week",
+                  "detail": "Reel · Instagram, TikTok",
+                  "all_day": false,
+                  "day": "2026-10-10",
+                  "start": "18:30",
+                  "end": null,
+                  "path": "/post/p1?brand=casa"
+                },
+                {
+                  "key": "shoot:s1",
+                  "type": "shoot",
+                  "version": 2,
+                  "title": "Truffle shoot",
+                  "day": "2026-10-20",
+                  "last_day": "2026-10-20",
+                  "start": "12:00",
+                  "end": "17:00",
+                  "location": "Casa Vostra, Dempsey",
+                  "path": "/shoot/s1?brand=casa",
+                  "invited_by": null,
+                  "people": [
+                    {
+                      "id": "c1",
+                      "name": "Giulia",
+                      "role": "Videographer",
+                      "email": null,
+                      "invited_at": null,
+                      "reply": null
+                    },
+                    {
+                      "id": "c2",
+                      "name": "Marco"
+                    },
+                    {
+                      "id": "c3",
+                      "name": "Ana",
+                      "email": "ana@example.com"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.window",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31",
+            "after": "post:p1"
+          },
+          "expect": {
+            "result": {
+              "fingerprint": null,
+              "items": [
+                {
+                  "key": "shoot:s1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.window",
+          "input": {
+            "brand": "casa",
+            "from": "2026-10-18",
+            "to": "2026-10-19"
+          },
+          "expect": {
+            "result": {
+              "items": [
+                {
+                  "key": "event:ev2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.window",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.fingerprint",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "post:gone"
+          },
+          "expect": {
+            "result": {
+              "key": "post:gone",
+              "type": "post",
+              "version": 1,
+              "deleted": true
+            }
+          }
+        },
+        {
+          "call": "launchpad.seen",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "seen": "2026-10-06T04:00:00.000Z"
+            }
+          }
+        },
+        {
+          "call": "launchpad.seen",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.fingerprint",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31"
+          },
+          "expect": {
+            "result": {
+              "seen": "2026-10-06T04:00:00.000Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "takes an edit or a delete from Launchpad only against the version it saw, and a shoot only in hours it can hold",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine night",
+            "day": "2026-10-09"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "Truffle shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"],
+            "crew": [
+              {
+                "id": "c1",
+                "name": "Giulia",
+                "role": "Videographer"
+              },
+              {
+                "id": "c2",
+                "name": "Marco",
+                "role": "Chef"
+              }
+            ]
+          }
+        },
+        {
+          "call": "shoot.edit",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "day": "2026-10-20",
+            "place": "Casa Vostra, Dempsey"
+          }
+        },
+        {
+          "call": "launchpad.event_write",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 1,
+            "name": " Wine dinner ",
+            "day": "2026-10-11",
+            "lastDay": "2026-10-11",
+            "start": "19:00",
+            "end": "22:00"
+          },
+          "expect": {
+            "result": {
+              "key": "event:ev1",
+              "version": 2
+            }
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "event:ev1"
+          },
+          "expect": {
+            "result": {
+              "title": "Wine dinner",
+              "all_day": false,
+              "day": "2026-10-11",
+              "start": "19:00",
+              "end": "22:00",
+              "version": 2
+            }
+          }
+        },
+        {
+          "call": "launchpad.event_write",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 1,
+            "name": "Late",
+            "day": "2026-10-11",
+            "lastDay": "2026-10-11",
+            "start": null,
+            "end": null
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        },
+        {
+          "call": "event.edit",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine supper"
+          },
+          "expect": {
+            "result": {
+              "version": 3
+            }
+          }
+        },
+        {
+          "call": "launchpad.event_write",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 3,
+            "name": "All day",
+            "day": "2026-10-11",
+            "lastDay": "2026-10-12",
+            "start": null,
+            "end": "10:00"
+          },
+          "expect": {
+            "result": {
+              "version": 4
+            }
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "event:ev1"
+          },
+          "expect": {
+            "result": {
+              "all_day": true,
+              "start": null,
+              "end": null,
+              "last_day": "2026-10-12"
+            }
+          }
+        },
+        {
+          "call": "launchpad.event_write",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 4,
+            "name": "Too long",
+            "day": "2026-10-11",
+            "lastDay": "2027-10-13",
+            "start": null,
+            "end": null
+          },
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        },
+        {
+          "call": "launchpad.event_write",
+          "input": {
+            "brand": "casa",
+            "id": "nope",
+            "ifVersion": 1,
+            "name": "X",
+            "day": "2026-10-11",
+            "lastDay": "2026-10-11",
+            "start": null,
+            "end": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 2,
+            "title": "Late shoot",
+            "day": "2026-10-21",
+            "start": "20:00",
+            "end": "23:45",
+            "place": null
+          },
+          "expect": {
+            "status": 422,
+            "code": "SHAPE"
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 2,
+            "title": "Backwards",
+            "day": "2026-10-21",
+            "start": "20:00",
+            "end": "19:00",
+            "place": null
+          },
+          "expect": {
+            "status": 422,
+            "code": "SHAPE"
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 1,
+            "title": "Stale",
+            "day": "2026-10-21",
+            "start": "10:00",
+            "end": "12:00",
+            "place": null
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 2,
+            "title": "Truffle shoot",
+            "day": "2026-10-21",
+            "start": "10:00",
+            "end": "12:00",
+            "place": null
+          },
+          "expect": {
+            "result": {
+              "key": "shoot:s1",
+              "version": 3
+            }
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1"
+          },
+          "expect": {
+            "result": {
+              "day": "2026-10-21",
+              "start": "10:00",
+              "end": "12:00",
+              "location": null,
+              "version": 3
+            }
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "nope",
+            "ifVersion": 1,
+            "title": "X",
+            "day": "2026-10-21",
+            "start": "10:00",
+            "end": "12:00"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.shoot_drop",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 2
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        },
+        {
+          "call": "launchpad.shoot_drop",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 3
+          },
+          "expect": {
+            "result": {
+              "deleted": "shoot:s1"
+            }
+          }
+        },
+        {
+          "call": "launchpad.shoot_drop",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 3
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.event_drop",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 3
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        },
+        {
+          "call": "launchpad.event_drop",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 4
+          },
+          "expect": {
+            "result": {
+              "deleted": "event:ev1"
+            }
+          }
+        },
+        {
+          "call": "launchpad.event_drop",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "ifVersion": 4
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.window",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-12-31"
+          },
+          "expect": {
+            "result": {
+              "items": [
+                {
+                  "key": "event:ev2"
+                },
+                {
+                  "key": "post:p1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keeps an answer from Launchpad for the person on the shoot with that email, and sets an email on the crew",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine night",
+            "day": "2026-10-09"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "Truffle shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"],
+            "crew": [
+              {
+                "id": "c1",
+                "name": "Giulia",
+                "role": "Videographer"
+              },
+              {
+                "id": "c2",
+                "name": "Marco",
+                "role": "Chef"
+              }
+            ]
+          }
+        },
+        {
+          "call": "shoot.edit",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "day": "2026-10-20",
+            "place": "Casa Vostra, Dempsey"
+          }
+        },
+        {
+          "call": "shoot.crew_email",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "crewId": "c1",
+            "email": " Giulia@Example.com "
+          },
+          "expect": {
+            "result": {
+              "crew": [
+                {
+                  "id": "c1",
+                  "email": "giulia@example.com"
+                },
+                {
+                  "id": "c2",
+                  "email": null
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "shoot.crew_email",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "crewId": "c2",
+            "email": "marco"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "shoot.crew_email",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "crewId": "c9",
+            "email": "x@example.com"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.reply",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "email": "GIULIA@example.com",
+            "reply": "going"
+          },
+          "expect": {
+            "result": {
+              "answered": 1
+            }
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1"
+          },
+          "expect": {
+            "result": {
+              "people": [
+                {
+                  "id": "c1",
+                  "reply": "going"
+                },
+                {
+                  "id": "c2",
+                  "reply": null
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.reply",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "email": "marco@example.com",
+            "reply": "cant"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "launchpad.reply",
+          "input": {
+            "brand": "casa",
+            "id": "nope",
+            "email": "giulia@example.com",
+            "reply": "cant"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "shoot.crew_email",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "crewId": "c1",
+            "email": null
+          },
+          "expect": {
+            "result": {
+              "crew": [
+                {
+                  "id": "c1",
+                  "email": null
+                },
+                {
+                  "id": "c2",
+                  "email": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

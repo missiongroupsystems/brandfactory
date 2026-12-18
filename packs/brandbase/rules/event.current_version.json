@@ -1,0 +1,7 @@
+{
+  "id": "event.current_version",
+  "sql": "select :ifVersion::int is null or e.version = :ifVersion::int as ok from brandbase.team_events e where e.id = :id",
+  "status": 409,
+  "code": "STALE",
+  "message": "this changed since you opened it"
+}

@@ -1,0 +1,19 @@
+{
+  "name": "launchpad.seen",
+  "description": "Notes that Launchpad read the brand's calendar now: a brand read in the last day is linked, and Send invites opens on its shoots. Internal: the connect route runs it as the person Launchpad names, at most once an hour.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active", "brand.reachable"],
+  "returns": "one",
+  "sql": "update brandbase.brands b set launchpad_seen_at = :now::timestamptz where b.id = :brand\nreturning jsonb_build_object('seen', brandbase.iso(b.launchpad_seen_at)) as result"
+}

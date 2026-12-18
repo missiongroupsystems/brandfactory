@@ -1,0 +1,37 @@
+{
+  "name": "launchpad.reply",
+  "description": "An answer to a shoot's invite given in Launchpad or Google, for the person on the shoot with this email: going or can't. Internal: the connect route runs it as the person who made the meeting.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "email", "reply"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "email": {
+        "type": "string",
+        "maxLength": 320,
+        "pattern": "^[^\\s@]{1,64}@[^\\s@]{1,255}$"
+      },
+      "reply": {
+        "enum": ["going", "cant"]
+      }
+    }
+  },
+  "internal": true,
+  "before": [
+    "account.exists",
+    "account.active",
+    "brand.reachable",
+    "shoot.found",
+    "launchpad.crew_email_found"
+  ],
+  "returns": "one",
+  "sql": "with answered as (\n  update brandbase.crew c set reply = :reply where c.shoot_id = :id and c.email = lower(btrim(:email)) returning c.id\n)\nselect jsonb_build_object('answered', (select count(*) from answered)) as result"
+}

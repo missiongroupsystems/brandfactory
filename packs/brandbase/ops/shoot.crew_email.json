@@ -1,0 +1,31 @@
+{
+  "name": "shoot.crew_email",
+  "description": "Gives a person on a shoot's crew an email, or takes it away with null. Launchpad invites them by it when Send invites is pressed.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "crewId", "email"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "crewId": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "email": {
+        "type": ["string", "null"],
+        "maxLength": 320,
+        "pattern": "^\\s*[^\\s@]{1,64}@[^\\s@]{1,255}\\s*$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "shoot.found", "shoot.crew_found"],
+  "returns": "one",
+  "sql": "with changed as (update brandbase.crew c set email = lower(btrim(:email::text)) where c.id = :crewId and c.shoot_id = :id returning c.*)\nselect brandbase.shoot_json(to_jsonb(s), coalesce((select jsonb_agg(z.c) from (\n  select to_jsonb(c) as c from brandbase.crew c where c.shoot_id = s.id and c.id not in (select id from changed)\n  union all select to_jsonb(a) from changed a) z), '[]')) as result\nfrom brandbase.shoots s where s.id = :id and s.brand_id = :brand"
+}

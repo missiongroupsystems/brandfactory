@@ -1,0 +1,7 @@
+{
+  "id": "shoot.launchpad_linked",
+  "sql": "select exists (select 1 from brandbase.brands b where b.id = :brand and b.launchpad_seen_at > :now::timestamptz - interval '1 day') as ok",
+  "status": 409,
+  "code": "NOT_CONNECTED",
+  "message": "link this brand to a Launchpad calendar first"
+}
