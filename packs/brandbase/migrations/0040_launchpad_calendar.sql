@@ -20,6 +20,18 @@ ALTER TABLE brandbase.shoots ADD COLUMN invited_by text REFERENCES brandbase.use
 -- address is kept on the shoot for Launchpad, which names the meeting's organiser by it.
 ALTER TABLE brandbase.shoots ADD COLUMN invited_by_email text;
 
+-- A shoot as the screens read it leaves the inviter's address out: a person reads only their own
+-- users row, and the address kept on the shoot is for Launchpad alone (`launchpad_item`). As 0005's, but
+-- without `invited_by_email`; the screens' other read, brand.state, drops it the same way.
+CREATE OR REPLACE FUNCTION brandbase.shoot_json(s jsonb, people jsonb) RETURNS jsonb
+  LANGUAGE sql STABLE
+  RETURN brandbase.camel(s - 'invited_by_email') || jsonb_build_object(
+    'createdAt', brandbase.iso((s ->> 'created_at')::timestamptz),
+    'updatedAt', brandbase.iso((s ->> 'updated_at')::timestamptz),
+    'crew', coalesce((
+      SELECT jsonb_agg(brandbase.camel(c) ORDER BY (c ->> 'position')::integer)
+      FROM jsonb_array_elements(people) c), '[]'));
+
 -- When Launchpad last read the brand's calendar. A brand read in the last day is linked, and
 -- Send invites is open on its shoots.
 ALTER TABLE brandbase.brands ADD COLUMN launchpad_seen_at timestamp with time zone;
@@ -52,7 +64,7 @@ CREATE FUNCTION brandbase.launchpad_item(brand text, item text) RETURNS jsonb
             'reply', c.reply) ORDER BY c.position)
           FROM (SELECT * FROM brandbase.crew c WHERE c.shoot_id = s.id ORDER BY c.position LIMIT 60) c),
           '[]'),
-        'invited_by', lower(s.invited_by_email))
+        'invited_by', CASE WHEN s.invited_by IS NOT NULL THEN lower(s.invited_by_email) END)
       FROM brandbase.shoots s WHERE s.brand_id = brand AND s.id = substr(item, 7))
     WHEN 'event' THEN (
       SELECT jsonb_build_object('key', item, 'type', 'event', 'version', e.version, 'deleted', false,
