@@ -31,6 +31,10 @@ name: Production
 #            dialog reads, each brand with a linked Google account and the names of the locations
 #            it may read, a * before the ones it reads; names only, never a token, email or address
 #            (packs/brandbase/demo/google-locations.ts). Pick the outlets in the dialog itself
+#   review-drafts  as the release person (a company's owner or admin), starts one run on the
+#            server that drafts every Google review due a first AI draft, with the reviews job's
+#            drafter, at most `max_usd` dollars (default 10, at most 20), and waits for its end;
+#            prints one line of counts and dollars only (packages/connect/src/brandbase/review-drafts-now.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -59,6 +63,7 @@ on:
             pinterest,
             reviews,
             google-locations,
+            review-drafts,
             agent-loadout,
             roster-pictures,
             export-users,
@@ -77,6 +82,11 @@ on:
         required: false
         type: string
         default: '50'
+      max_usd:
+        description: The most the run may spend on AI drafts, in dollars (review-drafts only, above 0, at most 20)
+        required: false
+        type: string
+        default: '10'
 
 concurrency:
   group: production
@@ -89,7 +99,8 @@ jobs:
   production:
     name: ${{ inputs.task }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A review-drafts run may take longer: about 1,500 drafts, four at a time.
+    timeout-minutes: ${{ inputs.task == 'review-drafts' && 60 || 30 }}
     env:
       REF: qcxikcauwonrbftqiitp
       AUTH_PROVIDER: supabase
@@ -411,6 +422,45 @@ jobs:
           pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null || exit 1
           unset CORE_PASSWORD
           pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/google-locations.ts
+
+      # One run of every due review's AI draft on the server, as the release person, who must own or
+      # run a company. The server holds the cap (`max_usd`, at most $20) and the OpenRouter key; the
+      # log shows counts and dollars only.
+      - name: Review drafts
+        if: inputs.task == 'review-drafts'
+        working-directory: packages/core
+        env:
+          MAX_USD: ${{ inputs.max_usd }}
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          echo "::add-mask::$RELEASE_EMAIL"
+          set -euo pipefail
+          [[ "$MAX_USD" =~ ^[0-9]{1,3}(\.[0-9]{1,4})?$ ]] && node -e 'const n = Number(process.argv[1]); process.exit(n > 0 && n <= 20 ? 0 : 1)' "$MAX_USD" ||
+            { echo "max_usd is a dollar amount above 0, at most 20"; exit 1; }
+          pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null
+          unset CORE_PASSWORD
+          node -e '
+          const token = JSON.parse(require("fs").readFileSync(require("os").homedir() + "/.config/brandbase-core/session.json", "utf8")).token
+          const url = "https://brandfactory.fly.dev/reviews/drafts-now"
+          const headers = { authorization: "Bearer " + token }
+          const line = (r) => ["drafted", "free", "failed", "skipped"].map((k) => k + "=" + Number(r[k])).join(" ") +
+            " usd=" + Number(r.usd).toFixed(4) + " cap=" + Number(r.capUsd) + " stopped=" + String(r.stopped).replace(/[^a-z]/g, "")
+          ;(async () => {
+            const started = await fetch(url + "?max_usd=" + encodeURIComponent(process.env.MAX_USD), { method: "POST", headers })
+            if (started.status !== 202) throw new Error("the run did not start: " + started.status + " " + String((await started.json().catch(() => ({}))).code ?? "").replace(/[^A-Z_]/g, ""))
+            for (let i = 0; i < 320; i++) {
+              await new Promise((r) => setTimeout(r, 10_000))
+              const run = await (await fetch(url, { headers })).json()
+              if (!run.running) {
+                console.log(line(run))
+                if (run.stopped === "error" || run.stopped === "down") process.exit(1)
+                return
+              }
+              if (i % 6 === 5) console.log("running: " + line(run))
+            }
+            throw new Error("the run did not end in about 53 minutes: it goes on on the server")
+          })().catch((e) => { console.error(e.message); process.exit(1) })'
 
       - name: Deploy
         if: inputs.task == 'deploy'

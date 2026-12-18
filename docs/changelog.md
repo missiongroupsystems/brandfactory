@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.96.2** — 2026-12-18 — `claude/review-drafts-now`: a one-off run drafts every Google review that waits for a first AI draft, of any age, at once (pack 1.39.0, no migration: `review.draft_due` takes `all`, which drops the job's 30-day window), in place of the job's 10 a run. The production task `review-drafts` starts it on the server (`POST /reviews/drafts-now`, a company's owner or admin) with the reviews job's own drafter and principal: DeepSeek only, the same lock on a review (one the job or a person drafts now is skipped) and the same day's count and ledger, so the job and Regenerate see the run's spend after it. Four drafts at a time; the run's cap `max_usd` (default $10, at most $20) holds the dearest answer so far for each request out; neither the day's cap nor a brand's half stops it. It stops when no review is due, at its cap, or when OpenRouter or the ledger is down, and prints one line of counts and dollars. The job and the run share one step (`draftOne`). Release 1.39.0, deploy, then dispatch. 10 new tests and a pack case; `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests pass.
 - **2.96.1** — 2026-12-18 — `claude/review-polish`: old Google reviews come in as read, and five small fixes the owner saw on production. A review that a location's first good read adds is read on arrival for everyone: no unread dot, and the Inbox badge does not count it; a later read adds a new review unread, and "To reply" is unchanged (pack 1.38.0, migration `0041_reviews_read_on_arrival.sql`, additive, with a backfill that marks every review written before its location's first read). Connections: the Google row says "Pick locations" (not "Pick a location"); the All brands Pinterest card says "Change" once any brand holds an account, as the Google cards do; a brand whose Google account lists no location at all shows a grey "No location" (still a button to the picker) in place of a red "Pick locations"; an account that lists locations under other names keeps the red call. The Inbox's Reviews tab asks a brand connected to Google with no location to "Pick its Google location", not to connect (on All brands, only when every brand holds an account). The open review's meta line shows the template's name only (the brand's name moves to the tooltip), and the outlet shows once, under the reviewer's name, with the time always in view. 2660 tests by count: 2278 pass and 368 are skipped without a Postgres server; the other 14 are in `google-calendar.test.ts`, whose worker was killed for lack of memory part way, and that file passes alone (31, 17 of them counted in the 2278). Typecheck, lint and format:check pass; the web-next build cannot download Google Fonts here.
 - **2.96.0** — 2026-12-18 — `claude/gbp-multi-location`: a brand reads the Google reviews of several locations (its outlets), not one (pack 1.37.0, migration `0040_google_locations.sql`, additive). The location dialog lists checkboxes: the brand's locations start ticked, else every location named for the brand (Casa Vostra's four outlets); on All brands a row per brand opens the same list, and a brand's red "Pick locations" (and "Pick calendars") on Connections opens its picker. Each review keeps its outlet, the Inbox names it where a brand reads several, and Post reply goes to the review's own location, and a review whose location the brand no longer reads is refused (`GOOGLE_NOT_LINKED`, with `NO_LOCATION` as a guard behind it). A one-location body from an old tab is refused (`SEVERAL_LOCATIONS`) when the brand reads several. The dialog ticks at most 50 per brand and says so, and on All brands it names a brand with none ticked, which Save leaves as it is. Staging links one location per outlet of a brand's guide. A read-only production task `google-locations` lists each brand's locations by name. 2650 tests by count (2645 in the full run and 5 new after it): 2250 pass, 367 skipped without a Postgres server; three test workers crashed under load in the full run, and their two files (57 tests) pass alone.
 - **2.95.1** — 2026-12-18 — `fix/visual-polish`: a visual pass of every page on All brands, most of all the linking flows on Connections (Pinterest, Google Business Profile, Google Calendar, their Replace dialogs and pickers), at 1440, 1280 and 390 px, in the demo and on a local core in each state (none, part and all linked, a Google error, no location, a member who cannot pick). Four small fixes: the switcher's "Add brand" row lines up with the brands (28 px box, the same gap, radius and padding), the "All brands" logo stack sits centred in its 28 px box, the Replace dialog is as wide as the pickers in the same flow (440 px), and the Pinterest rows cut an account at 50% as the Google rows do. The location picker's native arrow and missing focus ring are left to `claude/gbp-multi-location`. No pack or server change. The web-next tests pass (1239, 156 files); typecheck, lint, format:check and the web-next build pass.
@@ -189,6 +190,38 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.96.2 — 2026-12-18
+
+- **Why.** The owner asked for AI reply drafts for every review on production that has none
+  (about 1,541), now. The reviews job drafts at most 10 a run, every 15 minutes, and a brand may
+  spend only half of the day's cap, so one brand with about 500 reviews would wait for days.
+- **Connect.** `review-drafts-now.ts`: `POST /reviews/drafts-now?max_usd=N` starts one run in the
+  background (202; 409 while one runs; 403 for a person who owns or runs no company; 400 for a cap
+  that is not above 0 and at most 20; 503 with no drafts), `GET` reads the last run. The run reads
+  `review.draft_due` pages of 50 until none is due and drafts four at a time as the job's
+  principal. `review-drafts.ts`: `drafter.capped(usd)` is a run's drafter that shares the model,
+  the lock, the day's count and the ledger, with its own cap in place of the day's cap and the
+  brand's share. `google-reviews.ts`: `draftDue` and `draftOne` are the job's own steps, now
+  shared with the run.
+- **Production task.** `review-drafts` (input `max_usd`, default 10) signs in as `RELEASE_EMAIL`,
+  starts the run and waits up to about 53 minutes (the job's time limit is 60 minutes for this
+  task), then prints `drafted, free, failed, skipped, usd, cap, stopped`. It fails on `down` or
+  `error`.
+- **Pack 1.39.0.** No migration. `review.draft_due` takes an optional `all` (default false):
+  with it, a review of any age is due, not only one from the last 30 days. Every other filter
+  stays (no reply on Google, no draft, no Post reply sent or on its way, a location the brand
+  links). The job does not send it; the run does.
+- **Release.** In order: `release` the pack 1.39.0, `deploy` the server, then dispatch
+  `review-drafts`.
+- **Tests.** 10 new in `review-drafts-now.test.ts`, and a pack case in `tests/reviews.json`
+  (`all` gives the review older than 30 days and never the replied one). The run drafts a review
+  older than 30 days that the job leaves; it drains 60 reviews over two pages past the
+  share and the day's cap and records the spend in the ledger and the job's count; it stops at its
+  cap and never passes it with requests at once; at most four at once; `busy` skips and `down`
+  stops; a failed draft counts and the run goes on; the starter, the cap and one run at a time; off
+  without drafts; the log and the answer hold no words, names, brands or ids; one lock with the
+  job. `google-reviews.test.ts` (29) passes unchanged.
 
 ## 2.96.1 — 2026-12-18
 
