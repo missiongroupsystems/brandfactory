@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.95.1** — 2026-12-18 — `fix/visual-polish`: a visual pass of every page on All brands, most of all the linking flows on Connections (Pinterest, Google Business Profile, Google Calendar, their Replace dialogs and pickers), at 1440, 1280 and 390 px, in the demo and on a local core in each state (none, part and all linked, a Google error, no location, a member who cannot pick). Four small fixes: the switcher's "Add brand" row lines up with the brands (28 px box, the same gap, radius and padding), the "All brands" logo stack sits centred in its 28 px box, the Replace dialog is as wide as the pickers in the same flow (440 px), and the Pinterest rows cut an account at 50% as the Google rows do. The location picker's native arrow and missing focus ring are left to `claude/gbp-multi-location`. No pack or server change. The web-next tests pass (1239, 156 files); typecheck, lint, format:check and the web-next build pass.
 - **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
 - **2.94.1** — 2026-12-08 — `fix/staging-warm`: the staging core keeps its one machine running (`auto_stop_machines = "off"`, `min_machines_running = 1`), so the first sign-in on staging no longer waits about 10 s for a cold start. Config only; no test change.
 - **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
@@ -186,6 +187,31 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.95.1 — 2026-12-18
+
+`fix/visual-polish` (branch `claude/visual-polish`). A visual pass of every page with the header's
+switcher on All brands, with the most attention on the linking flows on Connections. Playwright with
+headless Chrome at 1440, 1280 and 390 px, in the static demo and on a local core
+(`packs/brandbase/demo/web.sh`), where each state of the Google cards was shown: nothing linked,
+part linked, all linked, a Google error, an account with no location, a member who cannot pick, and
+the platforms off.
+
+- `components/brand-switcher.tsx`: the "Add brand" row has the brand rows' 28 px icon box, 12 px
+  gap, 10 px radius and padding, so its label starts where the brand names start (it was 6 px to
+  the left). The "All brands" logo stack is centred in its 28 px box (it stood 3 px out to the left,
+  in the menu and in the header's pill).
+- `features/connections/all-connections.tsx`: the Replace dialog (Pinterest, Google Business
+  Profile, Google Calendar) is 440 px wide, as the location and calendar pickers of the same flow
+  (it was 400 px). The Pinterest brand rows cut the account at 50% of the row, as the Google rows
+  do (it was 45%).
+
+Left to `claude/gbp-multi-location`, which changes the location picker: its `<select>` shows the
+browser's own arrow close to the right edge and has no focus ring (`outline-none` with nothing in its
+place), and the red "Pick a location" in a brand's row does nothing on a click.
+
+No pack or server change. The web-next tests pass (1239 tests, 156 files); typecheck, lint,
+format:check and the web-next build pass. Only web-next changed, so only its tests ran.
 
 ## 2.95.0 — 2026-12-08
 
