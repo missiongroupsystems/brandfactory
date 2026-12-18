@@ -37,13 +37,18 @@ export function fakeGoogle() {
     reviewsStatus: null as number | null,
     /** The page (its token) Google answers with 429 while set. */
     failPage: null as string | null,
+    /** The location whose reviews Google answers with 429 while set. */
+    limitLocation: null as string | null,
     replyStatus: null as number | null,
     replyHangs: false,
     noRefreshToken: false,
     /** The accounts list holds no PERSONAL account, only a shared location group. */
     noPersonal: false,
+    /** Location 9001's reviews. */
     reviews: [] as Json[],
-    replies: [] as { review: string; comment: string }[],
+    /** Location 9003's reviews (Casa Vostra Jem). */
+    jemReviews: [] as Json[],
+    replies: [] as { location: string; review: string; comment: string }[],
   }
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
@@ -54,6 +59,7 @@ export function fakeGoogle() {
         title: 'Casa Vostra Orchard',
         storefrontAddress: { addressLines: ['1 Orchard Rd'], locality: 'Singapore' },
       },
+      { name: 'locations/9003', title: 'Casa Vostra Jem', storefrontAddress: {} },
     ],
     '555': [
       { name: 'locations/9002', title: 'Temper Bar', storefrontAddress: {} },
@@ -117,10 +123,12 @@ export function fakeGoogle() {
       expect(url.searchParams.get('readMask')).toBe('name,title,storefrontAddress')
       return json({ locations: LOCATIONS[locs[1]!] ?? [] })
     }
-    const list = /^\/v4\/accounts\/111\/locations\/9001\/reviews$/.exec(url.pathname)
+    const list = /^\/v4\/accounts\/111\/locations\/(9001|9003)\/reviews$/.exec(url.pathname)
     if (url.host === 'mybusiness.googleapis.com' && list && method === 'GET') {
       if (state.reviewsStatus)
         return json({ error: { status: 'RESOURCE_EXHAUSTED' } }, state.reviewsStatus)
+      if (state.limitLocation === list[1])
+        return json({ error: { status: 'RESOURCE_EXHAUSTED' } }, 429)
       expect(url.searchParams.get('orderBy')).toBe('updateTime desc')
       if (state.failPage && url.searchParams.get('pageToken') === state.failPage) {
         return json({ error: { status: 'RESOURCE_EXHAUSTED' } }, 429)
@@ -128,7 +136,7 @@ export function fakeGoogle() {
       const size = Number(url.searchParams.get('pageSize'))
       expect(size).toBe(50)
       const from = Number(url.searchParams.get('pageToken') ?? 0)
-      const sorted = [...state.reviews].sort((a, b) =>
+      const sorted = [...(list[1] === '9003' ? state.jemReviews : state.reviews)].sort((a, b) =>
         String(b.updateTime).localeCompare(String(a.updateTime)),
       )
       const page = sorted.slice(from, from + size)
@@ -139,7 +147,7 @@ export function fakeGoogle() {
         ...(from + size < sorted.length && { nextPageToken: String(from + size) }),
       })
     }
-    const reply = /^\/v4\/accounts\/111\/locations\/9001\/reviews\/([^/]+)\/reply$/.exec(
+    const reply = /^\/v4\/accounts\/111\/locations\/(9001|9003)\/reviews\/([^/]+)\/reply$/.exec(
       url.pathname,
     )
     if (url.host === 'mybusiness.googleapis.com' && reply && method === 'PUT') {
@@ -150,7 +158,7 @@ export function fakeGoogle() {
           state.replyStatus,
         )
       const comment = (JSON.parse(String(init?.body)) as { comment: string }).comment
-      state.replies.push({ review: reply[1]!, comment })
+      state.replies.push({ location: reply[1]!, review: reply[2]!, comment })
       return json({ comment, updateTime: '2026-10-06T04:00:02Z', reviewReplyState: 'PENDING' })
     }
     throw new Error(`unexpected request ${method} ${url.href}`)

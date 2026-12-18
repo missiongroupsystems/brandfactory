@@ -6,8 +6,10 @@ import type * as Remote from '@/lib/remote'
 
 import { allBrands, setAllBrands } from '@/features/all-brands/all-brands'
 import { ConnectionsPage } from './connections-page'
-import { resetGoogle, takePickerNext } from './google'
+import { MAX_LOCATIONS, resetGoogle, suggestAll, takePickerNext } from './google'
+import { LocationPicker } from './google-picker'
 import { GoogleReturn } from './google-return'
+import { BRANDS } from '@/data/brands'
 
 // On the core, through the real `request()` and the web app's route table: only the network is a
 // stand-in, so a Google route `ACCOUNT_ROUTES` does not name fails here.
@@ -47,6 +49,15 @@ const LOCATIONS = [
   { account: '111', id: '9002', title: 'Temper Bar', address: '' },
   { account: '111', id: '9001', title: 'Casa Vostra Orchard', address: '1 Orchard Rd, Singapore' },
 ]
+/** The account behind the owner's report: several outlets of two brands. */
+const OUTLETS = [
+  { account: '111', id: '1', title: 'Carlitos Casa de Comidas', address: '' },
+  { account: '111', id: '2', title: 'Casa Vostra - Jem', address: '' },
+  { account: '111', id: '3', title: 'Casa Vostra - Raffles City', address: '' },
+  { account: '111', id: '4', title: 'Casa Vostra - Tampines Mall', address: '' },
+  { account: '111', id: '5', title: 'Casa Vostra - Wisma Atria', address: '' },
+  { account: '111', id: '6', title: 'Chin Mee Chin - NEX', address: '' },
+]
 
 beforeEach(() => {
   localStorage.setItem('brandbase.session', JSON.stringify({ access: 'member' }))
@@ -69,8 +80,10 @@ const page = () =>
     </BrandProvider>,
   )
 const row = () => screen.getByText('Google Business Profile', { selector: 'span' }).closest('li')!
-const linked = (brandId: string, google: { name: string; location: string | null } | null) =>
-  act(() => states.forEach((h) => h(brandId, { brand: { id: brandId }, google })))
+const linked = (
+  brandId: string,
+  google: { name: string; locations: { id: string; title: string }[] } | null,
+) => act(() => states.forEach((h) => h(brandId, { brand: { id: brandId }, google })))
 
 describe('Google Business Profile on Connections', () => {
   it('connects through Google’s sign-in, sent to the server', async () => {
@@ -109,16 +122,16 @@ describe('Google Business Profile on Connections', () => {
       },
     }
     answers['PUT https://core.test/brands/casa-vostra/google/location'] = {
-      body: { location: { account: '111', id: '9001', title: 'Casa Vostra Orchard' } },
+      body: { locations: [{ account: '111', id: '9001', title: 'Casa Vostra Orchard' }] },
     }
     page()
-    linked('casa-vostra', { name: 'Tech Mission', location: null })
+    linked('casa-vostra', { name: 'Tech Mission', locations: [] })
     expect(within(row()).getByText('Pick a location')).toBeInTheDocument()
-    fireEvent.click(within(row()).getByRole('button', { name: 'Pick location' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google location' })
-    const orchard = await within(dialog).findByRole('radio', { name: /Casa Vostra Orchard/ })
+    fireEvent.click(within(row()).getByRole('button', { name: 'Pick locations' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    const orchard = await within(dialog).findByRole('checkbox', { name: /Casa Vostra Orchard/ })
     expect(orchard).toHaveAttribute('aria-checked', 'true')
-    expect(within(dialog).getByRole('radio', { name: /Temper Bar/ })).toHaveAttribute(
+    expect(within(dialog).getByRole('checkbox', { name: /Temper Bar/ })).toHaveAttribute(
       'aria-checked',
       'false',
     )
@@ -127,9 +140,97 @@ describe('Google Business Profile on Connections', () => {
     expect(sent.at(-1)).toEqual({
       method: 'PUT',
       url: 'https://core.test/brands/casa-vostra/google/location',
-      body: { account: '111', id: '9001' },
+      body: { locations: [{ account: '111', id: '9001' }] },
     })
     expect(within(row()).getByText('Casa Vostra Orchard')).toBeInTheDocument()
+  })
+
+  it('picks several outlets: every one named for the brand starts ticked, and Save keeps the set', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: OUTLETS,
+        suggested: '2',
+        canPick: true,
+      },
+    }
+    answers['PUT https://core.test/brands/casa-vostra/google/location'] = {
+      body: { locations: OUTLETS.slice(1, 4).map(({ address: _, ...l }) => l) },
+    }
+    page()
+    linked('casa-vostra', { name: 'Tech Mission', locations: [] })
+    fireEvent.click(within(row()).getByRole('button', { name: 'Pick locations' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    await within(dialog).findByRole('checkbox', { name: /Casa Vostra - Jem/ })
+    const ticked = () =>
+      within(dialog)
+        .getAllByRole('checkbox')
+        .filter((c) => c.getAttribute('aria-checked') === 'true')
+        .map((c) => c.textContent)
+    expect(ticked()).toEqual([
+      'Casa Vostra - Jem',
+      'Casa Vostra - Raffles City',
+      'Casa Vostra - Tampines Mall',
+      'Casa Vostra - Wisma Atria',
+    ])
+    // Untick one; none left ticked turns Save off.
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Wisma Atria/ }))
+    expect(ticked()).toHaveLength(3)
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(sent.at(-1)).toEqual({
+      method: 'PUT',
+      url: 'https://core.test/brands/casa-vostra/google/location',
+      body: {
+        locations: [
+          { account: '111', id: '2' },
+          { account: '111', id: '3' },
+          { account: '111', id: '4' },
+        ],
+      },
+    })
+    expect(within(row()).getByText('Casa Vostra - Jem + 2 more')).toBeInTheDocument()
+  })
+
+  it('opens on the brand’s own locations, and Save is off with none ticked', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: { account: '111', id: '3', title: 'Casa Vostra - Raffles City' },
+        picked: [
+          { account: '111', id: '3', title: 'Casa Vostra - Raffles City' },
+          { account: '111', id: '6', title: 'Chin Mee Chin - NEX' },
+        ],
+        locations: OUTLETS,
+        suggested: '2',
+        canPick: true,
+      },
+    }
+    page()
+    linked('casa-vostra', {
+      name: 'Tech Mission',
+      locations: [
+        { id: '3', title: 'Casa Vostra - Raffles City' },
+        { id: '6', title: 'Chin Mee Chin - NEX' },
+      ],
+    })
+    expect(within(row()).getByText('Casa Vostra - Raffles City + 1 more')).toBeInTheDocument()
+    fireEvent.click(within(row()).getByRole('button', { name: 'More for Google Business Profile' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Change locations' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    const raffles = await within(dialog).findByRole('checkbox', { name: /Raffles City/ })
+    const nex = within(dialog).getByRole('checkbox', { name: /Chin Mee Chin - NEX/ })
+    expect(raffles).toHaveAttribute('aria-checked', 'true')
+    expect(nex).toHaveAttribute('aria-checked', 'true')
+    expect(within(dialog).getByRole('checkbox', { name: /Jem/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    fireEvent.click(raffles)
+    fireEvent.click(nex)
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('tells a member who may not pick the location who can, and offers no Save', async () => {
@@ -143,12 +244,12 @@ describe('Google Business Profile on Connections', () => {
       },
     }
     page()
-    linked('casa-vostra', { name: 'Tech Mission', location: null })
-    fireEvent.click(within(row()).getByRole('button', { name: 'Pick location' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google location' })
+    linked('casa-vostra', { name: 'Tech Mission', locations: [] })
+    fireEvent.click(within(row()).getByRole('button', { name: 'Pick locations' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
     expect(
       await within(dialog).findByText(
-        'Only the person who connected Google, or an owner or admin of the company, picks the location.',
+        'Only the person who connected Google, or an owner or admin of the company, picks the locations.',
       ),
     ).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
@@ -157,7 +258,10 @@ describe('Google Business Profile on Connections', () => {
   it('Disconnect forgets the brand’s account on the server', async () => {
     answers['DELETE https://core.test/brands/casa-vostra/google'] = { status: 200, body: null }
     page()
-    linked('casa-vostra', { name: 'Tech Mission', location: 'Casa Vostra Orchard' })
+    linked('casa-vostra', {
+      name: 'Tech Mission',
+      locations: [{ id: '9001', title: 'Casa Vostra Orchard' }],
+    })
     fireEvent.click(within(row()).getByRole('button', { name: 'More for Google Business Profile' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect' }))
     await waitFor(() =>
@@ -191,6 +295,147 @@ describe('Google Business Profile on Connections', () => {
       url: 'https://core.test/google/connect-all',
       body: { brands: ['casa-vostra', 'temper', 'carlitos'] },
     })
+  })
+
+  it('on All brands, each brand’s row opens its outlets; Save keeps each brand’s set', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: OUTLETS,
+        suggested: '2',
+        canPick: true,
+      },
+    }
+    for (const b of ['casa-vostra', 'temper', 'carlitos']) {
+      answers[`PUT https://core.test/brands/${b}/google/location`] = { body: { locations: [] } }
+    }
+    // Temper reads Chin Mee Chin - NEX already: its row starts on that one.
+    linked('temper', {
+      name: 'Tech Mission',
+      locations: [{ id: '6', title: 'Chin Mee Chin - NEX' }],
+    })
+    const onClose = vi.fn()
+    render(
+      <BrandProvider>
+        <LocationPicker brands={BRANDS.slice(0, 3)} onClose={onClose} />
+      </BrandProvider>,
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s locations' })
+    const casa = await within(dialog).findByRole('button', { name: /Casa Vostra/ })
+    expect(casa).toHaveTextContent('Casa Vostra - Jem + 3 more')
+    expect(within(dialog).getByRole('button', { name: /Temper/ })).toHaveTextContent(
+      'Chin Mee Chin - NEX',
+    )
+    expect(within(dialog).getByRole('button', { name: /Carlitos/ })).toHaveTextContent(
+      'Carlitos Casa de Comidas',
+    )
+    fireEvent.click(casa)
+    expect(casa).toHaveAttribute('aria-expanded', 'true')
+    const list = within(dialog).getByRole('group', { name: 'Casa Vostra’s locations' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Wisma Atria/ }))
+    expect(casa).toHaveTextContent('Casa Vostra - Jem + 2 more')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(
+      sent.filter((x) => x.method === 'PUT').map((x) => [x.url.split('/')[4], x.body]),
+    ).toEqual([
+      ['casa-vostra', { locations: ['2', '3', '4'].map((id) => ({ account: '111', id })) }],
+      ['temper', { locations: [{ account: '111', id: '6' }] }],
+      ['carlitos', { locations: [{ account: '111', id: '1' }] }],
+    ])
+  })
+
+  it('on All brands, a brand with none ticked is named, and Save leaves it as it is', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: OUTLETS,
+        suggested: '2',
+        canPick: true,
+      },
+    }
+    answers['PUT https://core.test/brands/casa-vostra/google/location'] = {
+      body: { locations: [] },
+    }
+    const onClose = vi.fn()
+    render(
+      <BrandProvider>
+        <LocationPicker brands={[BRANDS[0]!, BRANDS[2]!]} onClose={onClose} />
+      </BrandProvider>,
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s locations' })
+    const carlitos = await within(dialog).findByRole('button', { name: /^Carlitos/ })
+    expect(within(dialog).queryByText(/No location ticked/)).toBeNull()
+    fireEvent.click(carlitos)
+    const list = within(dialog).getByRole('group', { name: 'Carlitos’s locations' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Carlitos Casa de Comidas/ }))
+    expect(
+      within(dialog).getByText('No location ticked for Carlitos: Save leaves it as it is.'),
+    ).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(sent.filter((x) => x.method === 'PUT').map((x) => x.url.split('/')[4])).toEqual([
+      'casa-vostra',
+    ])
+  })
+
+  it('ticks at most 50 locations for a brand, and says so at the cap', async () => {
+    const many = Array.from({ length: MAX_LOCATIONS + 2 }, (_, i) => ({
+      account: '111',
+      id: String(100 + i),
+      title: `Casa Vostra - Outlet ${i + 1}`,
+      address: '',
+    }))
+    expect(suggestAll('Casa Vostra', many)).toHaveLength(MAX_LOCATIONS)
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: many,
+        suggested: '100',
+        canPick: true,
+      },
+    }
+    render(
+      <BrandProvider>
+        <LocationPicker brands={[BRANDS[0]!]} onClose={() => {}} />
+      </BrandProvider>,
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole('checkbox', { checked: true })).toHaveLength(
+        MAX_LOCATIONS,
+      ),
+    )
+    expect(within(dialog).getByText('A brand reads up to 50 locations.')).toBeTruthy()
+    const last = within(dialog).getByRole('checkbox', { name: /Outlet 52/ })
+    fireEvent.click(last)
+    expect(last).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('on All brands, a brand’s red “Pick locations” opens the picker on that brand', async () => {
+    answers['GET https://core.test/brands/temper/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: OUTLETS,
+        suggested: null,
+        canPick: true,
+      },
+    }
+    linked('temper', { name: 'Tech Mission', locations: [] })
+    act(() => setAllBrands(true))
+    page()
+    const rows = screen.getByRole('list', { name: 'Each brand’s location' })
+    fireEvent.click(within(rows).getByRole('button', { name: 'Pick locations' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    expect(within(dialog).getByText('Temper’s reviews come from each one you tick.')).toBeTruthy()
   })
 
   it('the return page sends Google’s code to the server and opens the picker on Connections', async () => {

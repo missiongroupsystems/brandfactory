@@ -43,7 +43,7 @@ describe('Google sign-in', () => {
       "select count(*)::int as n from packs.op_calls where input::text like '%refresh:111%' or input::text like '%access:111%'",
     )
     expect(logged[0]!.n).toBe(0)
-    expect((await t.stateOf('casa')).google).toEqual({ name: 'Tech Mission', location: null })
+    expect((await t.stateOf('casa')).google).toEqual({ name: 'Tech Mission', locations: [] })
   })
 
   it('a new sign-in renews every brand that holds the account, so none is left on a token Google may drop', async () => {
@@ -149,7 +149,9 @@ describe('the location a brand reads', () => {
     expect(res.data).toEqual({
       account: { name: 'Tech Mission' },
       location: null,
+      picked: [],
       locations: [
+        { account: '111', id: '9003', title: 'Casa Vostra Jem', address: '' },
         {
           account: '111',
           id: '9001',
@@ -158,7 +160,7 @@ describe('the location a brand reads', () => {
         },
         { account: '555', id: '9002', title: 'Temper Bar', address: '' },
       ],
-      suggested: '9001',
+      suggested: '9003',
       canPick: true,
     })
   })
@@ -169,6 +171,7 @@ describe('the location a brand reads', () => {
     expect(res.data).toEqual({
       account: null,
       location: null,
+      picked: [],
       locations: [],
       suggested: null,
       canPick: false,
@@ -190,16 +193,15 @@ describe('the location a brand reads', () => {
       status: 400,
     })
     const res = await t.pick()
-    expect(res.data).toEqual({
-      location: { account: '111', id: '9001', title: 'Casa Vostra Orchard' },
-    })
+    const orchard = { account: '111', id: '9001', title: 'Casa Vostra Orchard' }
+    expect(res.data).toEqual({ location: orchard, locations: [orchard] })
     expect((await t.stateOf('casa')).google).toEqual({
       name: 'Tech Mission',
-      location: 'Casa Vostra Orchard',
+      locations: [{ id: '9001', title: 'Casa Vostra Orchard' }],
     })
     expect(await t.list()).toMatchObject({
       linked: true,
-      location: 'Casa Vostra Orchard',
+      locations: ['Casa Vostra Orchard'],
       reviews: [],
     })
   })
@@ -214,6 +216,7 @@ describe('the location a brand reads', () => {
     expect(other.data).toEqual({
       account: { name: 'Tech Mission' },
       location: { account: '111', id: '9001', title: 'Casa Vostra Orchard' },
+      picked: [{ account: '111', id: '9001', title: 'Casa Vostra Orchard' }],
       locations: [],
       suggested: null,
       canPick: false,
@@ -224,11 +227,51 @@ describe('the location a brand reads', () => {
     expect(t.g.calls).toEqual([])
     // The company's owner may.
     const owner = await t.call('GET', '/brands/casa/google', undefined, 'owner')
-    expect(owner.data).toMatchObject({ canPick: true, locations: [{ id: '9001' }, { id: '9002' }] })
+    expect(owner.data).toMatchObject({
+      canPick: true,
+      locations: [{ id: '9003' }, { id: '9001' }, { id: '9002' }],
+    })
     expect(
       (await t.call('PUT', '/brands/casa/google/location', { account: '555', id: '9002' }, 'owner'))
         .status,
     ).toBe(200)
+  })
+
+  it('keeps several locations the account manages, in Google’s order, and refuses a bad list', async () => {
+    const t = await setup()
+    await t.connect()
+    const put = (body: unknown) => t.call('PUT', '/brands/casa/google/location', body)
+    const orchard = { account: '111', id: '9001' }
+    const jem = { account: '111', id: '9003' }
+    expect(await put({ locations: [] })).toMatchObject({ status: 400 })
+    expect(await put({ locations: [orchard, orchard] })).toMatchObject({ status: 400 })
+    expect(await put({ locations: [orchard, { account: '111', id: '4242' }] })).toMatchObject({
+      status: 404,
+    })
+    const res = await put({ locations: [orchard, jem] })
+    expect(res.data.locations).toEqual([
+      { account: '111', id: '9003', title: 'Casa Vostra Jem' },
+      { account: '111', id: '9001', title: 'Casa Vostra Orchard' },
+    ])
+    expect((await t.call('GET', '/brands/casa/google')).data.picked).toMatchObject([
+      { id: '9003' },
+      { id: '9001' },
+    ])
+    expect((await t.stateOf('casa')).google.locations).toEqual([
+      { id: '9003', title: 'Casa Vostra Jem' },
+      { id: '9001', title: 'Casa Vostra Orchard' },
+    ])
+    // A stale tab's one-location body never cuts several outlets to one.
+    expect(await put(orchard)).toMatchObject({
+      status: 409,
+      data: { code: 'SEVERAL_LOCATIONS' },
+    })
+    expect((await t.stateOf('casa')).google.locations).toHaveLength(2)
+    // Dropping one keeps the other.
+    expect((await put({ locations: [jem] })).status).toBe(200)
+    expect(await t.list()).toMatchObject({ linked: true, locations: ['Casa Vostra Jem'] })
+    // With one location left, the one-location body still works.
+    expect((await put(orchard)).status).toBe(200)
   })
 
   it('refuses a location before the brand has an account', async () => {

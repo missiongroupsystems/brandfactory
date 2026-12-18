@@ -271,6 +271,18 @@ describe('the calendar picker on All brands', () => {
     ])
   })
 
+  it('a brand’s red “Pick calendars” opens the picker', async () => {
+    linked('temper', { name: TEAM.id, calendars: [] })
+    answers['GET https://core.test/brands/temper/gcal'] = {
+      body: { account: { name: TEAM.id }, calendars: [TEAM], canPick: true },
+    }
+    act(() => setAllBrands(true))
+    page()
+    const rows = screen.getByRole('list', { name: 'Each brand’s calendars' })
+    fireEvent.click(within(rows).getByRole('button', { name: 'Pick calendars' }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
   it('a brand whose account fails says so, and the other brands still pick and save', async () => {
     linked('casa-vostra', { name: TEAM.id, calendars: [] })
     linked('temper', { name: TEAM.id, calendars: [] })

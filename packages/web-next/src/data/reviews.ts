@@ -36,6 +36,8 @@ export interface Review {
   templates?: Array<string | null>
   /** The brand's reply on Google, for a posted review. */
   reply?: { text: string; minutes: number }
+  /** The outlet (Google location) it came from, where the brand reads several; else none. */
+  outlet?: string
   /**
    * On the core: Google's own review id. `id` is then the brand and that id, since two brands may
    * link one location and so hold the same review.

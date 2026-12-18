@@ -3,8 +3,8 @@
 Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (repository
 `missiongroupsystems/launchpad`), with this repository's answers to its questions in
 `docs/executing/launchpad-calendar-answers.md` on `claude/clever-sagan-fyed6e`. Branch
-`launchpad-calendar-link`; web 2.96.0, pack 1.37.0, migration
-`0040_launchpad_calendar.sql` (additive).
+`launchpad-calendar-link`; web 2.97.0, pack 1.38.0, migration
+`0041_launchpad_calendar.sql` (additive).
 
 ## Phase 1
 
@@ -28,7 +28,7 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
   post's are. `crew.email` (one lower-case address, `crew_email`, refused as `BAD_EMAIL`).
   `shoots.invited_by` and `invited_by_email`, written by `shoot.invite`: the email is kept on the
   shoot because a reader of the shoot reads only their own `users` row. It is for Launchpad alone:
-  `shoot_json` (redefined in 0040) and `brand.state` leave it out, so no screen shows a colleague's
+  `shoot_json` (redefined in 0041) and `brand.state` leave it out, so no screen shows a colleague's
   address, and `launchpad_item` answers it only while `invited_by` still names someone (a deleted
   inviter's `ON DELETE SET NULL` takes it out of the answer, since the core allows no trigger to
   clear it).
@@ -99,7 +99,7 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
 
 ### Release
 
-1. Production `release` 1.37.0, then `deploy`. People's loadouts follow the release.
+1. Production `release` 1.38.0, then `deploy`. People's loadouts follow the release.
 2. Make a service person with no sign-in, and an agent of theirs for Launchpad. The `users`
    policy is scoped to a principal, not to a move, so the agent must not be one a real person can
    start a session for. Give it only `launchpad.person` (`agent-loadout`).

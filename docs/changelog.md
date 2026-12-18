@@ -6,7 +6,9 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.96.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.37.0, migration `0040_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
+- **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.38.0, migration `0041_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
+- **2.96.0** — 2026-12-18 — `claude/gbp-multi-location`: a brand reads the Google reviews of several locations (its outlets), not one (pack 1.37.0, migration `0040_google_locations.sql`, additive). The location dialog lists checkboxes: the brand's locations start ticked, else every location named for the brand (Casa Vostra's four outlets); on All brands a row per brand opens the same list, and a brand's red "Pick locations" (and "Pick calendars") on Connections opens its picker. Each review keeps its outlet, the Inbox names it where a brand reads several, and Post reply goes to the review's own location, and a review whose location the brand no longer reads is refused (`GOOGLE_NOT_LINKED`, with `NO_LOCATION` as a guard behind it). A one-location body from an old tab is refused (`SEVERAL_LOCATIONS`) when the brand reads several. The dialog ticks at most 50 per brand and says so, and on All brands it names a brand with none ticked, which Save leaves as it is. Staging links one location per outlet of a brand's guide. A read-only production task `google-locations` lists each brand's locations by name. 2650 tests by count (2645 in the full run and 5 new after it): 2250 pass, 367 skipped without a Postgres server; three test workers crashed under load in the full run, and their two files (57 tests) pass alone.
+- **2.95.1** — 2026-12-18 — `fix/visual-polish`: a visual pass of every page on All brands, most of all the linking flows on Connections (Pinterest, Google Business Profile, Google Calendar, their Replace dialogs and pickers), at 1440, 1280 and 390 px, in the demo and on a local core in each state (none, part and all linked, a Google error, no location, a member who cannot pick). Four small fixes: the switcher's "Add brand" row lines up with the brands (28 px box, the same gap, radius and padding), the "All brands" logo stack sits centred in its 28 px box, the Replace dialog is as wide as the pickers in the same flow (440 px), and the Pinterest rows cut an account at 50% as the Google rows do. The location picker's native arrow and missing focus ring are left to `claude/gbp-multi-location`. No pack or server change. The web-next tests pass (1239, 156 files); typecheck, lint, format:check and the web-next build pass.
 - **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
 - **2.94.1** — 2026-12-08 — `fix/staging-warm`: the staging core keeps its one machine running (`auto_stop_machines = "off"`, `min_machines_running = 1`), so the first sign-in on staging no longer waits about 10 s for a cold start. Config only; no test change.
 - **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
@@ -188,13 +190,13 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.96.0 — 2026-12-18
+## 2.97.0 — 2026-12-18
 
 - **Why.** Phil asked for the modules' calendars in Launchpad's shared calendars, so every team
   sees by brand and by department in one place, and opens an item in its own app. Chloe asked for
   shoot invites to the team and to freelancers; the owner chose Google, which Launchpad already
   links, over Lark. Record: `docs/completions/launchpad-calendar-phases-1-to-1.md`.
-- **Pack.** 1.37.0, migration `0040_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
+- **Pack.** 1.38.0, migration `0041_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
   `shoots.invited_by` and `invited_by_email` (for Launchpad only: `shoot_json` and `brand.state`
   leave it out), `brands.launchpad_seen_at`, the item, window and
   fingerprint functions, and `launchpad_readers` with its policy on `users`. Eleven internal
@@ -208,12 +210,79 @@ One line each — full write-ups are under the matching `##` heading further dow
   item is cut to Launchpad's caps by UTF-16 units, so one emoji cannot refuse a whole page.
 - **Web.** The shoot page takes an email per person, "Send invites" replaces "Send Lark invites",
   and "Connect Lark calendar" is gone. A link with `?brand=` opens that brand once.
-- **Release.** `release` 1.37.0, `deploy`, an agent of a service person with only
+- **Release.** `release` 1.38.0, `deploy`, an agent of a service person with only
   `launchpad.person`, its id in `brandbase.launchpad_readers`, and the three Fly secrets. Steps and
   what is still owed are in the completion record.
 - **Tests.** 2650 tests by count: connect 384, web 1239, the pack's own 58, core 937 (566 pass, 370
   skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`), bubbles 32. The
   pack's cases in `packs.test.ts` are 336 of core's.
+
+## 2.96.0 — 2026-12-18
+
+- **Why.** The owner links one Google account (the company's) to every brand, and Casa Vostra has
+  four outlets on it. The dialog "Pick the Google location" offered radio choices, so a brand kept
+  one location and the other outlets' reviews never came in. The limit was in every layer: the
+  dialog (`google-picker.tsx`), the route (`PUT /brands/:b/google/location` took one location),
+  the move (`account.google_location` wrote one `details.location`) and the schema
+  (`review_syncs` keyed by brand only). Plan and root cause:
+  `docs/completions/gbp-multi-location-plan.md`.
+- **Pack 1.37.0.** Migration `0040_google_locations.sql` copies `details.location` into
+  `details.locations` and keeps the old key until the next pick, so the old server's reads and
+  replies keep their location until the deploy; `review_syncs` gets the key
+  `(brand_id, location)`. No row is lost. Changed moves:
+  `account.google_location` (takes `locations`, 1 to 50), `account.google_list` (a row per
+  location), `review.list`, `review.synced`, `review.upsert`, `review.voice`,
+  `review.draft_due`, `review.reply_claim` (answers the location), `brand.state`
+  (`google.locations`) and the rule `review.linked`. No new move.
+- **Connect.** `google-routes.ts` takes `{ locations: [...] }` (one `{ account, id }` still
+  works), answers `picked`, and sends a reply to the review's own location. The reviews job counts
+  brands and locations.
+- **Web.** The dialog's checkboxes, the All brands rows that open each brand's list, "Pick
+  locations" and "Change locations", the connected row "Casa Vostra - Jem + 3 more", the outlet
+  before a review's text where a brand reads several, a focus ring on the dialog's rows, and the
+  All brands rows' red "Pick locations" and "Pick calendars" as buttons that open the picker.
+- **Staging.** `stagingLocations` links one made-up location per outlet of a brand's guide (or
+  every production location with reviews), and the seed spreads the demo reviews over them.
+  `REVIEWS_DEMO` is unchanged.
+- **Production task.** `google-locations` (read only) signs in as `RELEASE_EMAIL` and prints each
+  brand's name with its locations' titles and resource names; no email, address, token or account
+  id.
+- **Release.** `release` the pack (1.37.0), then `deploy` the server at once. The new key of
+  `review_syncs` breaks 1.36.0's `review.synced` (`on conflict (brand_id)`): it fails from the
+  migration until the promote, and a rollback to 1.36.0 after 0040 breaks it. The `release` task
+  in both workflows now reads the loadouts before the migration (it reads only the registry), so
+  migrate and promote run back to back. Between the promote and the deploy the old server cannot
+  save a pick. Run the staging `seed` after the staging release, so each staging brand gets its
+  outlets.
+- **Checks.** Typecheck, lint, format:check and the web-next build pass. Playwright, headless
+  Chromium at 1440 px on a local core with a stand-in for Google: the dialog, the All brands
+  picker, the Inbox with the reviews of four outlets each named, and another brand with its own
+  reviews only.
+
+## 2.95.1 — 2026-12-18
+
+`fix/visual-polish` (branch `claude/visual-polish`). A visual pass of every page with the header's
+switcher on All brands, with the most attention on the linking flows on Connections. Playwright with
+headless Chrome at 1440, 1280 and 390 px, in the static demo and on a local core
+(`packs/brandbase/demo/web.sh`), where each state of the Google cards was shown: nothing linked,
+part linked, all linked, a Google error, an account with no location, a member who cannot pick, and
+the platforms off.
+
+- `components/brand-switcher.tsx`: the "Add brand" row has the brand rows' 28 px icon box, 12 px
+  gap, 10 px radius and padding, so its label starts where the brand names start (it was 6 px to
+  the left). The "All brands" logo stack is centred in its 28 px box (it stood 2 px out to the left,
+  in the menu and in the header's pill).
+- `features/connections/all-connections.tsx`: the Replace dialog (Pinterest, Google Business
+  Profile, Google Calendar) is 440 px wide, as the location and calendar pickers of the same flow
+  (it was 400 px). The Pinterest brand rows cut the account at 50% of the row, as the Google rows
+  do (it was 45%).
+
+Left to `claude/gbp-multi-location`, which changes the location picker: its `<select>` shows the
+browser's own arrow close to the right edge and has no focus ring (`outline-none` with nothing in its
+place), and the red "Pick a location" in a brand's row does nothing on a click.
+
+No pack or server change. The web-next tests pass (1239 tests, 156 files); typecheck, lint,
+format:check and the web-next build pass. Only web-next changed, so only its tests ran.
 
 ## 2.95.0 — 2026-12-08
 

@@ -175,7 +175,7 @@ function Row({
   const make = makeOn(source)
   const linked = useMakeAccount(brand.id, source === 'fb' ? 'fb' : 'ig')
   // Google Business Profile on the core, once the server has the Google client: the account, and
-  // the location its reviews come from (none yet asks for one).
+  // the locations its reviews come from (none yet asks for one).
   const google = source === 'gbp' && googleOn()
   const gAccount = useGoogleAccount(brand.id)
   const status: ConnectionStatus = google
@@ -243,14 +243,14 @@ function Row({
           onClick={onPick}
           className="bb-press h-8 shrink-0 rounded-full bg-ink px-3.5 text-[12.5px] font-medium text-page hover:opacity-85"
         >
-          Pick location
+          Pick locations
         </button>
       ) : notAvailable(source) && !tiktok && !make && !google ? (
         <NotAvailable reason={reasonOf(info.name)} />
       ) : status === 'connected' ? (
         <RowMenu
           name={info.name}
-          reconnect={google ? 'Change location' : make && !metaOn() ? 'Change' : 'Reconnect'}
+          reconnect={google ? 'Change locations' : make && !metaOn() ? 'Change' : 'Reconnect'}
           onReconnect={google ? onPick : onConnect}
           onSignIn={google ? onConnect : undefined}
           onDisconnect={() =>

@@ -25,8 +25,8 @@
           "expect": {
             "result": {
               "linked": false,
-              "location": null,
-              "reviews": []
+              "reviews": [],
+              "locations": []
             }
           }
         },
@@ -35,20 +35,24 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "expect": {
             "result": [
               {
-                "location": {
-                  "account": "111",
-                  "id": "9001",
-                  "title": "Casa Vostra Orchard"
-                }
+                "locations": [
+                  {
+                    "account": "111",
+                    "id": "9001",
+                    "title": "Casa Vostra Orchard"
+                  }
+                ]
               }
             ]
           }
@@ -61,9 +65,9 @@
           "expect": {
             "result": {
               "linked": true,
-              "location": "Casa Vostra Orchard",
               "sync": null,
-              "reviews": []
+              "reviews": [],
+              "locations": ["Casa Vostra Orchard"]
             }
           }
         },
@@ -76,7 +80,11 @@
             "result": {
               "google": {
                 "name": "Tech Mission",
-                "location": "Casa Vostra Orchard"
+                "locations": [
+                  {
+                    "title": "Casa Vostra Orchard"
+                  }
+                ]
               }
             }
           }
@@ -160,11 +168,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -334,11 +344,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -403,11 +415,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -506,11 +520,13 @@
           "input": {
             "brand": "temper",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "as": "both"
         },
@@ -599,11 +615,13 @@
           "input": {
             "brand": "temper",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "expect": {
             "status": 404,
@@ -658,11 +676,13 @@
           "input": {
             "brand": "temper",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "as": "both"
         },
@@ -792,11 +812,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -836,11 +858,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9002",
-              "title": "Casa Vostra Tanjong Pagar"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9002",
+                "title": "Casa Vostra Tanjong Pagar"
+              }
+            ]
           }
         },
         {
@@ -870,8 +894,8 @@
           },
           "expect": {
             "result": {
-              "location": "Casa Vostra Tanjong Pagar",
-              "reviews": []
+              "reviews": [],
+              "locations": ["Casa Vostra Tanjong Pagar"]
             }
           }
         }
@@ -908,11 +932,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "as": "member",
           "expect": {
@@ -994,21 +1020,25 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           },
           "as": "member",
           "expect": {
             "result": [
               {
-                "location": {
-                  "account": "111",
-                  "id": "9001",
-                  "title": "Casa Vostra Orchard"
-                }
+                "locations": [
+                  {
+                    "account": "111",
+                    "id": "9001",
+                    "title": "Casa Vostra Orchard"
+                  }
+                ]
               }
             ]
           }
@@ -1034,11 +1064,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1117,11 +1149,13 @@
           "input": {
             "brand": "casa",
             "accountId": "222",
-            "location": {
-              "account": "222",
-              "id": "9001",
-              "title": "X"
-            }
+            "locations": [
+              {
+                "account": "222",
+                "id": "9001",
+                "title": "X"
+              }
+            ]
           },
           "expect": {
             "length": 0
@@ -1148,11 +1182,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1311,11 +1347,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1465,11 +1503,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1645,11 +1685,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1726,11 +1768,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1820,11 +1864,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1915,11 +1961,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -1980,11 +2028,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2217,11 +2267,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2284,11 +2336,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2349,11 +2403,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2506,11 +2562,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2632,11 +2690,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2682,11 +2742,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -2820,11 +2882,13 @@
           "input": {
             "brand": "casa",
             "accountId": "111",
-            "location": {
-              "account": "111",
-              "id": "9001",
-              "title": "Casa Vostra Orchard"
-            }
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
           }
         },
         {
@@ -3475,6 +3539,618 @@
           "expect": {
             "status": 400,
             "code": "VALIDATION"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a brand links several locations: the reviews of each are kept with the outlet's name, each location is read on its own, and another brand shows only its own",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "temper",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          },
+          "as": "both"
+        },
+        {
+          "call": "account.google_location",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra - Jem"
+              },
+              {
+                "account": "111",
+                "id": "9003",
+                "title": "Casa Vostra - Raffles City"
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "locations": [
+                  {
+                    "account": "111",
+                    "id": "9001",
+                    "title": "Casa Vostra - Jem"
+                  },
+                  {
+                    "account": "111",
+                    "id": "9003",
+                    "title": "Casa Vostra - Raffles City"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.google_location",
+          "as": "both",
+          "input": {
+            "brand": "temper",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9002",
+                "title": "Temper Bar"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "jem-1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "jem-1",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9003",
+            "items": [
+              {
+                "id": "raf-1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-02T10:00:00Z",
+                "updatedAt": "2026-10-02T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "raf-1",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "temper",
+            "location": "9002",
+            "items": [
+              {
+                "id": "tmp-1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-03T10:00:00Z",
+                "updatedAt": "2026-10-03T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "temper",
+            "location": "9001",
+            "items": [
+              {
+                "id": "tmp-x",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": []
+          }
+        },
+        {
+          "call": "review.synced",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 10,
+            "average": 4.5
+          }
+        },
+        {
+          "call": "review.synced",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9003",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          },
+          "expect": {
+            "result": [
+              {
+                "failures": 1
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select brand_id, location, failures, synced_at is not null as read from brandbase.review_syncs order by brand_id, location",
+          "expect": {
+            "rows": [
+              {
+                "brand_id": "casa",
+                "location": "9001",
+                "failures": 0,
+                "read": true
+              },
+              {
+                "brand_id": "casa",
+                "location": "9003",
+                "failures": 1,
+                "read": false
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "as": "both",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "linked": true,
+              "locations": ["Casa Vostra - Jem", "Casa Vostra - Raffles City"],
+              "sync": {
+                "at": "2026-10-06T04:00:00.000Z",
+                "error": "GOOGLE_LIMITED"
+              },
+              "reviews": [
+                {
+                  "id": "raf-1",
+                  "location": "Casa Vostra - Raffles City"
+                },
+                {
+                  "id": "jem-1",
+                  "location": "Casa Vostra - Jem"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.list",
+          "as": "both",
+          "input": {
+            "brand": "temper"
+          },
+          "expect": {
+            "result": {
+              "linked": true,
+              "locations": ["Temper Bar"],
+              "sync": null,
+              "reviews": [
+                {
+                  "id": "tmp-1",
+                  "location": "Temper Bar"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "account.google_list",
+          "as": "both",
+          "input": {},
+          "expect": {
+            "length": 3,
+            "result": [
+              {
+                "brand": "casa",
+                "location": {
+                  "account": "111",
+                  "id": "9001",
+                  "title": "Casa Vostra - Jem"
+                },
+                "failures": 0
+              },
+              {
+                "brand": "casa",
+                "location": {
+                  "account": "111",
+                  "id": "9003",
+                  "title": "Casa Vostra - Raffles City"
+                },
+                "failures": 1
+              },
+              {
+                "brand": "temper",
+                "location": {
+                  "account": "111",
+                  "id": "9002",
+                  "title": "Temper Bar"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "call": "brand.state",
+          "as": "both",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "google": {
+                "name": "Tech Mission",
+                "locations": [
+                  {
+                    "id": "9001",
+                    "title": "Casa Vostra - Jem"
+                  },
+                  {
+                    "id": "9003",
+                    "title": "Casa Vostra - Raffles City"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "call": "review.voice",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "id": "raf-1"
+          },
+          "expect": {
+            "result": {
+              "location": "9003",
+              "locationTitle": "Casa Vostra - Raffles City"
+            }
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "as": "both",
+          "input": {
+            "limit": 10,
+            "skip": []
+          },
+          "expect": {
+            "result": [
+              {
+                "brand": "temper",
+                "id": "tmp-1",
+                "locationTitle": "Temper Bar"
+              },
+              {
+                "brand": "casa",
+                "id": "raf-1",
+                "location": "9003",
+                "locationTitle": "Casa Vostra - Raffles City"
+              },
+              {
+                "brand": "casa",
+                "id": "jem-1",
+                "location": "9001",
+                "locationTitle": "Casa Vostra - Jem"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "id": "raf-1",
+            "text": "Thank you."
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "raf-1",
+                "location": "9003"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "dropping one of a brand's locations keeps the others' reviews and read state; the old one-location key goes on the next pick",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "sql": "update brandbase.accounts set details = jsonb_build_object('location', '{\"account\": \"111\", \"id\": \"9001\", \"title\": \"Casa Vostra - Jem\"}'::jsonb, 'locations', '[{\"account\": \"111\", \"id\": \"9001\", \"title\": \"Casa Vostra - Jem\"}]'::jsonb) where brand_id = 'casa' and platform = 'google'"
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra - Jem"
+              },
+              {
+                "account": "111",
+                "id": "9003",
+                "title": "Casa Vostra - Raffles City"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select details ? 'location' as old from brandbase.accounts where brand_id = 'casa' and platform = 'google'",
+          "expect": {
+            "rows": [
+              {
+                "old": false
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "jem-1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9003",
+            "items": [
+              {
+                "id": "raf-1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          }
+        },
+        {
+          "call": "review.synced",
+          "as": "both",
+          "input": {
+            "brand": "casa",
+            "location": "9003",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9003",
+                "title": "Casa Vostra - Raffles City"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select location from brandbase.review_syncs order by location",
+          "expect": {
+            "rows": [
+              {
+                "location": "9003"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "linked": true,
+              "locations": ["Casa Vostra - Raffles City"],
+              "reviews": [
+                {
+                  "id": "raf-1",
+                  "location": "Casa Vostra - Raffles City"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.reply_claim",
+          "input": {
+            "brand": "casa",
+            "id": "jem-1",
+            "text": "Hi"
+          },
+          "expect": {
+            "status": 404
+          }
+        },
+        {
+          "sql": "select status from brandbase.connections where brand_id = 'casa' and key = 'gbp'",
+          "expect": {
+            "rows": [
+              {
+                "status": "connected"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses an empty list of locations",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": []
+          },
+          "expect": {
+            "status": 400
           }
         }
       ]

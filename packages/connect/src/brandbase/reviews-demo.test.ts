@@ -79,7 +79,7 @@ describe('the staging reviews', () => {
     await t.db.query(
       `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by)
        values ('casa', 'google', 'staging-casa', 'Staging demo', 'none',
-         '{"location": {"account": "0", "id": "9100000000000000001", "title": "Casa Vostra (staging)"}}', 'staging-seed')`,
+         '{"locations": [{"account": "0", "id": "9100000000000000001", "title": "Casa Vostra (staging)"}]}', 'staging-seed')`,
     )
     await t.db.query(
       `insert into brandbase.reviews (brand_id, review_id, location, stars, author, text, created_at, updated_at)

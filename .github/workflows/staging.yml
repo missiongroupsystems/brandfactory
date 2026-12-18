@@ -297,7 +297,6 @@ jobs:
               .catch((e) => { console.error(e.message); process.exit(1) })' "$VERSION")
           if [ "$published" = 0 ]; then core publish ../../packs/brandbase; else echo "brandbase $VERSION is published already"; fi
           core test brandbase "$VERSION"
-          core migrate brandbase "$VERSION"
           # The first release has no live version to compare people's loadouts with.
           live=$(node -e '
             const { Client } = require("pg")
@@ -306,14 +305,19 @@ jobs:
               .then(() => c.query("select version from packs.live_version($1, $2)", ["staging", "brandbase"]))
               .then((r) => { process.stdout.write(r.rows[0]?.version ?? ""); return c.end() })
               .catch((e) => { console.error(e.message); process.exit(1) })')
+          # `before` reads only the registry, so it runs ahead of the migration: the live moves
+          # meet the new schema for as short a time as possible (0040 breaks 1.36.0's
+          # review.synced), with migrate and promote back to back.
           if [ -n "$live" ]; then
             echo "brandbase $live is live in staging"
             pnpm -s exec tsx scripts/loadouts.ts before brandbase > "$RUNNER_TEMP/before.json"
-            core promote brandbase "$VERSION" --env staging
-            pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
           else
             echo "nothing is live in staging yet"
-            core promote brandbase "$VERSION" --env staging
+          fi
+          core migrate brandbase "$VERSION"
+          core promote brandbase "$VERSION" --env staging
+          if [ -n "$live" ]; then
+            pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
           fi
 
       # Before any download: each run id is digits only, and names a run of this repository's

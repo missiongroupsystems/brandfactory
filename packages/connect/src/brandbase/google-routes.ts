@@ -44,13 +44,27 @@ export const WORDS = {
 /** What Post reply says on the staging core (`REVIEWS_DEMO=on`). */
 export const STAGING_NO_POST = 'Staging does not post to Google.'
 
-/** The account's location, as `account.google_location` keeps it in the account's details. */
-export const locationOf = (a: Account | null) => {
-  const l = a?.details.location as { account?: unknown; id?: unknown; title?: unknown } | undefined
+/** A location as the account's details keep it, or null for anything else. */
+function placeOf(v: unknown) {
+  const l = v as { account?: unknown; id?: unknown; title?: unknown } | null | undefined
   return l && typeof l.account === 'string' && typeof l.id === 'string'
     ? { account: l.account, id: l.id, title: typeof l.title === 'string' ? l.title : '' }
     : null
 }
+
+/**
+ * The account's locations, as `account.google_location` keeps them in the account's details
+ * (1.37.0). An account last picked on 1.36.0 or before has its one location under the old key.
+ */
+export const locationsOf = (a: Account | null) => {
+  const list = a?.details.locations
+  if (Array.isArray(list)) return list.flatMap((l) => placeOf(l) ?? [])
+  const one = placeOf(a?.details.location)
+  return one ? [one] : []
+}
+
+/** The most locations one brand reads. */
+export const MAX_LOCATIONS = 50
 
 /** A Google failure as the person reads it; the log keeps Google's status and word only. */
 export function refusalOf(err: unknown): Refused {
@@ -143,8 +157,8 @@ export function suggest(brandName: string, locations: GoogleLocation[]): string 
 }
 
 /**
- * Google Business Profile: the sign-in for one brand or for every brand at once, the location each
- * brand's reviews come from, forgetting the account, and the two things a person does to a review
+ * Google Business Profile: the sign-in for one brand or for every brand at once, the locations
+ * each brand's reviews come from, forgetting the account, and the two things a person does to a review
  * (Post reply and Regenerate). Every read and write of an account or a review is one of the pack's
  * internal moves, run as the person, so the pack's row rules decide which brands they reach.
  */
@@ -220,18 +234,49 @@ export function googleRoutes(
     }
   }
 
-  /** The brand's account and its location, or a refusal that says to connect first. */
+  /** The brand's account and its locations, or a refusal that says to connect first. */
   async function linked(c: Context, brand: string) {
     const account = await readAccount(core, who(c), brand, 'google')
-    const location = locationOf(account)
-    if (!account || !location) {
+    const locations = locationsOf(account)
+    if (!account || locations.length === 0) {
       throw new Refused(
         409,
         'GOOGLE_NOT_LINKED',
         'connect Google Business Profile for this brand first',
       )
     }
-    return { account, location }
+    return { account, locations }
+  }
+
+  /** The locations a pick names: `{ locations: [{ account, id }] }`, or one `{ account, id }`. */
+  async function picksOf(c: Context) {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const raw: unknown[] = Array.isArray(body?.locations) ? body.locations : body ? [body] : []
+    const want = raw.map((l) => l as { account?: unknown; id?: unknown })
+    if (
+      want.length === 0 ||
+      want.length > MAX_LOCATIONS ||
+      want.some(
+        (l) =>
+          typeof l?.account !== 'string' ||
+          typeof l.id !== 'string' ||
+          !DIGITS.test(l.account) ||
+          !DIGITS.test(l.id),
+      ) ||
+      new Set(want.map((l) => l.id)).size !== want.length
+    ) {
+      throw new Refused(
+        400,
+        'VALIDATION',
+        `send locations: 1 to ${MAX_LOCATIONS}, each an account and an id, each once`,
+      )
+    }
+    // One `{ account, id }` is the shape of a web app from before several locations: a stale tab
+    // must not cut a brand's outlets to one.
+    return {
+      want: want as { account: string; id: string }[],
+      single: !Array.isArray(body?.locations),
+    }
   }
 
   return (
@@ -318,9 +363,10 @@ export function googleRoutes(
         )
       })
 
-      // The brand's account and the location it reads. For the person who signed in, or an owner
-      // or admin of the brand's company, also every location the account manages, with the one
-      // whose name is closest to the brand's; anyone else sees the chosen location's name only.
+      // The brand's account and the locations it reads (`picked`; `location` is the first, for a web
+      // app from before 1.37.0). For the person who signed in, or an owner or admin of the brand's
+      // company, also every location the account manages, with the one whose name is closest to
+      // the brand's; anyone else sees the chosen locations' names only.
       .get('/brands/:brand/google', async (c) => {
         const g = appOf()
         const brand = c.req.param('brand')
@@ -329,6 +375,7 @@ export function googleRoutes(
           return c.json({
             account: null,
             location: null,
+            picked: [],
             locations: [],
             suggested: null,
             canPick: false,
@@ -336,7 +383,8 @@ export function googleRoutes(
         if (!(await manages(c, brand))) {
           return c.json({
             account: { name: account.username },
-            location: locationOf(account),
+            location: locationsOf(account)[0] ?? null,
+            picked: locationsOf(account),
             locations: [],
             suggested: null,
             canPick: false,
@@ -348,48 +396,50 @@ export function googleRoutes(
         const name = brands.find((b) => b.id === brand)?.name
         return c.json({
           account: { name: account.username },
-          location: locationOf(account),
+          location: locationsOf(account)[0] ?? null,
+          picked: locationsOf(account),
           locations,
           suggested: suggest(name ?? '', locations),
           canPick: true,
         })
       })
 
+      // The locations the brand's reviews come from: one or more, in place of the ones before.
       .put('/brands/:brand/google/location', async (c) => {
         const g = appOf()
         const brand = c.req.param('brand')
-        const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
-        const want = { account: body?.account, id: body?.id }
-        if (
-          typeof want.account !== 'string' ||
-          typeof want.id !== 'string' ||
-          !DIGITS.test(want.account) ||
-          !DIGITS.test(want.id)
-        ) {
-          throw new Refused(400, 'VALIDATION', 'send account and id')
-        }
+        const { want, single } = await picksOf(c)
         const account = await readAccount(core, who(c), brand, 'google')
         if (!account) {
           throw new Refused(409, 'GOOGLE_NO_ACCOUNT', 'connect Google Business Profile first')
         }
+        if (single && locationsOf(account).length > 1) {
+          throw new Refused(
+            409,
+            'SEVERAL_LOCATIONS',
+            'this brand reads several locations: reload the page and pick them again',
+          )
+        }
         // The person who signed in, or an owner or admin, before anything is read from Google.
         await move(c, 'account.google_manager', { brand })
-        // Only a location this sign-in manages, with its name as Google gives it.
+        // Only locations this sign-in manages, each with its name as Google gives it, in the
+        // order Google lists them.
         const token = await ask(() => access!(who(c), brand, account))
-        const found = (await ask(() => g.locations(token))).find(
-          (l) => l.account === want.account && l.id === want.id,
+        const managed = await ask(() => g.locations(token))
+        const found = managed.filter((l) =>
+          want.some((w) => w.account === l.account && w.id === l.id),
         )
-        if (!found) throw new Refused(404, 'NOT_FOUND', 'location not found')
-        const location = { account: found.account, id: found.id, title: found.title }
+        if (found.length !== want.length) throw new Refused(404, 'NOT_FOUND', 'location not found')
+        const locations = found.map((l) => ({ account: l.account, id: l.id, title: l.title }))
         const rows = (await move(c, 'account.google_location', {
           brand,
           accountId: account.accountId,
-          location,
+          locations,
         })) as unknown[]
         // Another sign-in replaced the account meanwhile.
         if (rows.length === 0)
           throw new Refused(409, 'GOOGLE_CHANGED', 'the Google account changed. Try again')
-        return c.json({ location })
+        return c.json({ location: locations[0], locations })
       })
 
       // Google's revoke ends the whole grant, for every brand of the sign-in: only our copy goes.
@@ -413,13 +463,18 @@ export function googleRoutes(
         if (Buffer.byteLength(text) > MAX_REPLY_BYTES) {
           throw new Refused(400, 'VALIDATION', 'Google takes a reply of up to 4096 bytes')
         }
-        const { account, location } = await linked(c, brand)
-        const claimed = (await move(c, 'review.reply_claim', { brand, id, text })) as unknown[]
+        const { account, locations } = await linked(c, brand)
+        const claimed = (await move(c, 'review.reply_claim', { brand, id, text })) as {
+          location?: string | null
+        }[]
         if (claimed.length === 0) {
           throw new Refused(409, 'SENDING', 'this reply is on its way already')
         }
         let reply
         try {
+          // The reply goes to the location the review came from.
+          const location = locations.find((l) => l.id === claimed[0]!.location)
+          if (!location) throw new GoogleError(404, 'NO_LOCATION', 'reply')
           const token = await access!(who(c), brand, account)
           reply = await g.reply(token, location, id, text)
         } catch (err) {

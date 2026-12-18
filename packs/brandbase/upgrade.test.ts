@@ -680,3 +680,74 @@ describe('migration 0033 on a 1.21.0 database', () => {
     }
   })
 })
+
+/**
+ * Migration 0040 on a 1.36.0 database: the one Google location a brand picked becomes its list of
+ * locations, its read state stays its own, and Google Business Profile stays connected; a brand
+ * with an account but no location stays off. A second location's read state can then be kept.
+ */
+describe('migration 0040 on a 1.36.0 database', () => {
+  it('moves the picked location into the list and keeps its reviews and read state', async () => {
+    const db = openPglite()
+    try {
+      await migrateCore(db)
+      await applyPackMigrations(
+        db,
+        'brandbase',
+        content.migrations.filter((m) => m.name < '0040'),
+      )
+      await db.exec(`
+        insert into brandbase.organizations (id, name) values ('co', 'Co');
+        insert into brandbase.brands (id, name, handle, org_id) values
+          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co');
+        insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values
+          ('one', 'google', '111', 'Tech', 'sealed', '{"location": {"account": "111", "id": "9001", "title": "One Jem"}}', 'u'),
+          ('two', 'google', '111', 'Tech', 'sealed', '{}', 'u');
+        insert into brandbase.reviews (brand_id, review_id, location, stars, author, created_at, updated_at)
+          values ('one', 'r1', '9001', 5, 'Wei', now(), now());
+        insert into brandbase.review_syncs (brand_id, location, failures) values ('one', '9001', 2);
+      `)
+      await applyPackMigrations(db, 'brandbase', content.migrations)
+      const one = { account: '111', id: '9001', title: 'One Jem' }
+      expect(
+        await db.query('select brand_id, details from brandbase.accounts order by brand_id'),
+      ).toEqual([
+        { brand_id: 'one', details: { location: one, locations: [one] } },
+        { brand_id: 'two', details: {} },
+      ])
+      expect(
+        await db.query(
+          `select a.brand_id, x.linked from brandbase.accounts a,
+             brandbase.account_connections(a.platform, a.details) x order by a.brand_id`,
+        ),
+      ).toEqual([
+        { brand_id: 'one', linked: true },
+        { brand_id: 'two', linked: false },
+      ])
+      expect(await db.query('select review_id from brandbase.reviews')).toEqual([
+        { review_id: 'r1' },
+      ])
+      // 1.36.0's review.synced writes `on conflict (brand_id)`: after 0040 no key matches, so
+      // that move fails until 1.37.0 is promoted, and a rollback to 1.36.0 breaks it.
+      await expect(
+        db.exec(`insert into brandbase.review_syncs (brand_id, location) values ('one', '9001')
+          on conflict (brand_id) do update set location = excluded.location`),
+      ).rejects.toThrow(/no unique or exclusion constraint/)
+      await db.exec(
+        `insert into brandbase.review_syncs (brand_id, location) values ('one', '9003')`,
+      )
+      expect(
+        await db.query(
+          'select location, failures from brandbase.review_syncs where brand_id = $1 order by location',
+          ['one'],
+        ),
+      ).toEqual([
+        { location: '9001', failures: 2 },
+        { location: '9003', failures: 0 },
+      ])
+      expect(await everyTableHasRowRules(db)).toEqual([])
+    } finally {
+      await db.close()
+    }
+  })
+})
