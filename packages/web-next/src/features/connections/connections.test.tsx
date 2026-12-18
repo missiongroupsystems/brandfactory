@@ -150,24 +150,25 @@ describe('first-time Google Drive', () => {
   })
 })
 
-describe('first-time Lark calendar', () => {
-  it('asks to connect Lark before the invites go out, then sends them', () => {
-    show(<ShootPage id="ca-shoot-joo-chiat" />, 'carlitos')
-    expect(screen.queryByText('Synced with Lark')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Connect Lark calendar' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Send Lark invites' }))
-    expect(screen.getByRole('dialog', { name: 'Connect Lark calendar' })).toBeInTheDocument()
-    allow()
-    expect(screen.getByText('Synced with Lark')).toBeInTheDocument()
+describe('the shoot invites, sent from Launchpad', () => {
+  it('sends them without asking for Lark, and offers an email for each person', () => {
+    show(<ShootPage id="cv-shoot-raffles" />)
+    expect(screen.getByText('On Launchpad’s calendar')).toBeInTheDocument()
+    expect(screen.queryByText(/Lark/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Send invites' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Invites sent' })).toBeDisabled()
   })
 
-  it('keeps the shoot flow as it was where Lark is linked', () => {
+  it('keeps an email typed for someone already on the crew', () => {
     show(<ShootPage id="cv-shoot-raffles" />)
-    expect(screen.getByText('Synced with Lark')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Send Lark invites' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Invites sent' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: "Add Nat Lim's email" }))
+    fireEvent.change(screen.getByRole('textbox', { name: "Nat Lim's email" }), {
+      target: { value: 'Nat@Example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: "Change Nat Lim's email" })).toHaveTextContent(
+      'nat@example.com',
+    )
   })
 })

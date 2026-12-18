@@ -40,6 +40,8 @@ interface State {
   shoots: Record<BrandId, Shoot[]>
   invited: Invited
   replies: Replies
+  /** The brands a Launchpad calendar read in the last day, by id. */
+  linked: Record<string, boolean>
 }
 
 function initial(): State {
@@ -49,7 +51,7 @@ function initial(): State {
         Object.keys(SHOOTS_BY_BRAND).map((id) => [id, [] as Shoot[]]),
       ) as State['shoots'])
     : { ...SHOOTS_BY_BRAND }
-  return { shoots, invited: {}, replies: {} }
+  return { shoots, invited: {}, replies: {}, linked: {} }
 }
 
 let state: State = initial()
@@ -84,7 +86,7 @@ const send = (brandId: BrandId, method: string, path: string, body?: unknown) =>
 function withIds(shootId: string, crew: CrewMember[]) {
   const ids = crew.map(() => newId())
   crewIds[shootId] = ids
-  return crew.map((c, i) => ({ id: ids[i]!, name: c.name, role: c.role }))
+  return crew.map((c, i) => ({ id: ids[i]!, name: c.name, role: c.role, email: c.email ?? null }))
 }
 
 interface ServerShoot {
@@ -96,7 +98,14 @@ interface ServerShoot {
   place: string
   origin: 'planned' | 'manual' | 'lark'
   ideaIds: string[]
-  crew: { id: string; name: string; role: string; invitedAt: string | null; reply: Reply | null }[]
+  crew: {
+    id: string
+    name: string
+    role: string
+    email?: string | null
+    invitedAt: string | null
+    reply: Reply | null
+  }[]
 }
 
 /** The guest share page: the shoots the link shows, as the server shows them to a guest. */
@@ -142,14 +151,26 @@ export function useShootOf(brandId: BrandId, ideaId: string): Shoot | undefined 
   return shootOfIdea(useShoots(brandId), ideaId)
 }
 
-/** The names a shoot's Lark invite went to. */
+/** How long a Launchpad read keeps a brand linked: the rule `shoot.launchpad_linked`'s day. */
+const LINKED_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Whether Send invites can go out: a Launchpad calendar read the brand in the last day. The demo
+ * has no Launchpad, and its invites go nowhere, so every brand there is linked.
+ */
+export function useLaunchpadLinked(brandId: BrandId): boolean {
+  const linked = useState().linked[brandId]
+  return remote ? linked === true : true
+}
+
+/** The names a shoot's invite went to. */
 export function useInvited(shootId: string): string[] {
   return useState().invited[shootId] ?? []
 }
 
 const NO_REPLIES: Record<string, Reply> = {}
 
-/** The answers to a shoot's Lark invite, by name. */
+/** The answers to a shoot's invite, by name. */
 export function useReplies(shootId: string): Record<string, Reply> {
   return useState().replies[shootId] ?? NO_REPLIES
 }
@@ -346,6 +367,20 @@ export function editShoot(brandId: BrandId, id: string, fields: ShootEdit) {
   update(brandId, (list) => list.map((s) => (s.id === id ? { ...s, ...fields } : s)))
 }
 
+/** Gives a person on the crew an email, or takes it away, by their place in the list. */
+export function setCrewEmail(brandId: BrandId, id: string, index: number, email: string | null) {
+  const crewId = crewIds[id]?.[index]
+  const clean = email?.trim().toLowerCase() || null
+  if (crewId) send(brandId, 'PUT', `/${id}/crew/${crewId}/email`, { email: clean })
+  update(brandId, (list) =>
+    list.map((s) =>
+      s.id === id
+        ? { ...s, crew: s.crew.map((c, i) => (i === index ? { ...c, email: clean } : c)) }
+        : s,
+    ),
+  )
+}
+
 export function addCrew(brandId: BrandId, id: string, person: CrewMember) {
   const crewId = newId()
   crewIds[id] = [...(crewIds[id] ?? []), crewId]
@@ -368,8 +403,10 @@ export function removeCrew(brandId: BrandId, id: string, index: number) {
 export const REPLY_DELAY = 1500
 
 /**
- * The Lark invite goes to everyone on the crew (simulated: nothing leaves the browser). The
- * answers come in a moment later, from `REPLY_OF`; whoever is not there stays at no reply.
+ * Send invites marks everyone on the crew invited, in the name of the person who pressed it.
+ * On the core, Launchpad reads the shoot within a minute and sends each person with an email a
+ * Google Calendar invite; their answers come back through Launchpad. In the demo nothing leaves
+ * the browser: the answers come in a moment later, from `REPLY_OF`.
  */
 export function sendInvites(brandId: BrandId, id: string) {
   const shoot = state.shoots[brandId].find((s) => s.id === id)
@@ -377,7 +414,7 @@ export function sendInvites(brandId: BrandId, id: string) {
   const names = shoot.crew.map((c) => c.name)
   set({ ...state, invited: { ...state.invited, [id]: names } })
   if (remote) {
-    // The answers come from Lark, read on the next load; nothing is invented here.
+    // The answers come from Launchpad, read on the next load; nothing is invented here.
     send(brandId, 'POST', `/${id}/invites`)
     return
   }
@@ -424,7 +461,11 @@ if (remote) {
                   start: sh.start,
                   end: sh.end,
                   place: sh.place,
-                  crew: sh.crew.map((c) => ({ name: c.name, role: c.role })),
+                  crew: sh.crew.map((c) => ({
+                    name: c.name,
+                    role: c.role,
+                    email: c.email ?? null,
+                  })),
                   ideaIds: sh.ideaIds,
                 },
               ]
@@ -433,6 +474,13 @@ if (remote) {
       },
       invited,
       replies,
+      linked: {
+        ...state.linked,
+        [brandId]: (() => {
+          const seen = (s.brand as { launchpadSeenAt?: unknown } | undefined)?.launchpadSeenAt
+          return typeof seen === 'string' && Date.now() - Date.parse(seen) < LINKED_MS
+        })(),
+      },
     })
   })
 }

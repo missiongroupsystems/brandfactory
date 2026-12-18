@@ -1,0 +1,33 @@
+{
+  "name": "launchpad.event_drop",
+  "description": "Removes one of the team's own events, deleted in Launchpad, if it is still the version Launchpad saw. Internal: the connect route runs it as the person who deleted it.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "ifVersion"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "ifVersion": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  },
+  "internal": true,
+  "before": [
+    "account.exists",
+    "account.active",
+    "brand.reachable",
+    "event.team_found",
+    "event.current_version"
+  ],
+  "returns": "one",
+  "sql": "delete from brandbase.team_events e where e.id = :id and e.brand_id = :brand returning jsonb_build_object('deleted', 'event:' || e.id) as result"
+}

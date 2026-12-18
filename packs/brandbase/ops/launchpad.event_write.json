@@ -1,0 +1,54 @@
+{
+  "name": "launchpad.event_write",
+  "description": "A change to one of the team's own events made in Launchpad: its name, its days and its times, all of them, against the version Launchpad saw. With no start the event is all day. Internal: the connect route runs it as the person who made the change.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "ifVersion", "name", "day", "lastDay", "start", "end"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "ifVersion": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 300,
+        "pattern": "\\S"
+      },
+      "day": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "lastDay": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "start": {
+        "type": ["string", "null"],
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      },
+      "end": {
+        "type": ["string", "null"],
+        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      }
+    }
+  },
+  "internal": true,
+  "before": [
+    "account.exists",
+    "account.active",
+    "brand.reachable",
+    "event.team_found",
+    "event.current_version"
+  ],
+  "returns": "one",
+  "sql": "update brandbase.team_events e set\n  name = btrim(:name), day = :day::date, last_day = :lastDay::date, start = :start::text,\n  \"end\" = case when :start::text is null then null else :end::text end,\n  version = e.version + 1, updated_at = now()\nwhere e.id = :id and e.brand_id = :brand\nreturning jsonb_build_object('key', 'event:' || e.id, 'version', e.version) as result"
+}

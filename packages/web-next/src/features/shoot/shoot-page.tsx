@@ -12,13 +12,11 @@ import { Combobox } from '@/components/suggest'
 import { usePhone } from '@/components/use-phone'
 import type { Day } from '@/data/demo'
 import { coverOf, type IdeaCard } from '@/data/ideas'
-import { OUTLETS, ROLES, type Reply, type Shoot } from '@/data/shoots'
+import { type CrewMember, OUTLETS, ROLES, type Reply, type Shoot } from '@/data/shoots'
 import { PAST_CREW, PAST_PLACES } from '@/data/suggestions'
 import { dayLabel } from '@/features/ideate/calendar-slot'
 import { DayPicker, type DayInfo } from '@/features/ideate/day-picker'
 import { EYEBROW, FormatIcon } from '@/features/ideate/idea-parts'
-import { ConnectSheet } from '@/features/connections/connect-sheet'
-import { useConnected } from '@/features/connections/connections-store'
 import { editIdea, useIdeas } from '@/features/ideate/ideas-store'
 import { useBrand } from '@/features/schedule/posts-store'
 import { Comments } from '@/features/share/comments'
@@ -33,9 +31,11 @@ import {
   removeIdeaFromShoot,
   removeCrew,
   sendInvites,
+  setCrewEmail,
   setIdeaOrder,
   shootOfIdea,
   useInvited,
+  useLaunchpadLinked,
   useReplies,
   useShoots,
 } from './shoots-store'
@@ -43,8 +43,8 @@ import { shotCount, ShotList } from './shot-list'
 
 /**
  * A shoot's own page (`/shoot/<id>`): the call sheet, one column in the order someone on the day
- * asks for it. The head says when and where; Who comes lists the crew and sends the Lark
- * invites; the storyboard says what to shoot, built from each idea's shots, and what the
+ * asks for it. The head says when and where; Who comes lists the crew and sends the invites,
+ * which Launchpad sends to each person's email from its calendar; the storyboard says what to shoot, built from each idea's shots, and what the
  * crew said on the share link sits beside it. Share gives the crew a link to the same sheet
  * without a login.
  *
@@ -114,10 +114,9 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
   const cards = shoot.ideaIds.flatMap((id) => ideas.find((i) => i.id === id) ?? [])
   const shots = shotCount(cards)
   const edit = (fields: Parameters<typeof editShoot>[2]) => editShoot(brand.id, shoot.id, fields)
-  // Without the brand's Lark calendar the invites have nowhere to go: they ask to connect first,
-  // then go out. `then` is what runs once it is connected.
-  const lark = useConnected(brand.id, 'lark')
-  const [linking, setLinking] = React.useState<{ then?: () => void } | null>(null)
+  // Launchpad sends the invites: until a Launchpad calendar reads this brand they have nowhere to
+  // go, and the line under the facts says how to link it.
+  const linked = useLaunchpadLinked(brand.id)
   // A new order of an idea's shots, from a drag or the keyboard, kept on the idea itself.
   const reorder = (ideaId: string, ids: string[]) =>
     editIdea(brand.id, ideaId, (c) => ({
@@ -143,7 +142,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
           {/* A shoot with no place yet says only its hours. */}
           {shoot.place && ` · ${shoot.place}`}
         </p>
-        {/* One quiet line under the facts: edit them, and where the Lark calendar stands. */}
+        {/* One quiet line under the facts: edit them, and where the Launchpad calendar stands. */}
         <div className="flex items-center gap-4 pt-1 text-[13px]">
           <button
             type="button"
@@ -153,20 +152,16 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
           >
             {editing ? 'Done' : 'Edit details'}
           </button>
-          {lark ? (
+          {linked ? (
             <span className="flex items-center gap-1.5 text-[12px] text-ink-4">
               <span className="size-1.5 rounded-full bg-(--live)" />
-              Synced with Lark
+              On Launchpad&rsquo;s calendar
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={() => setLinking({})}
-              className="flex items-center gap-1.5 text-[12px] text-ink-3 underline-offset-2 transition-colors hover:text-ink hover:underline"
-            >
+            <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
               <span className="size-1.5 rounded-full shadow-[inset_0_0_0_1px_var(--ink-4)]" />
-              Connect Lark calendar
-            </button>
+              Link this brand to a Launchpad calendar to send invites
+            </span>
           )}
         </div>
         <Fold open={editing}>
@@ -174,27 +169,9 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
         </Fold>
       </header>
 
-      {linking && (
-        <ConnectSheet
-          source="lark"
-          onClose={() => setLinking(null)}
-          onConnected={() => {
-            setLinking(null)
-            linking.then?.()
-          }}
-        />
-      )}
-
       {/* Who comes, with what the crew said on the link as a note in the margin beside it. */}
       <div className="grid max-w-[1044px] grid-cols-[minmax(0,680px)_300px] items-start gap-x-16 max-lg:grid-cols-1 max-lg:gap-y-10 max-md:gap-y-7">
-        <Crew
-          shoot={shoot}
-          invite={() => {
-            const send = () => sendInvites(brand.id, shoot.id)
-            if (lark) send()
-            else setLinking({ then: send })
-          }}
-        />
+        <Crew shoot={shoot} linked={linked} invite={() => sendInvites(brand.id, shoot.id)} />
         <aside>
           <Comments
             kind="shoot"
@@ -344,11 +321,12 @@ const STATUS: Record<Reply | 'waiting' | 'none', { text: string; className: stri
 const OTHER = 'other'
 
 /**
- * Who comes: each person with their role and their answer to the Lark invite, the answers
- * counted in the header beside the invite button, then one more person, in a listed role or one
- * the team types.
+ * Who comes: each person with their role, their email and their answer to the invite, the
+ * answers counted in the header beside the invite button, then one more person, in a listed role
+ * or one the team types, with their email if the team has it. Launchpad invites by email: a
+ * person with none is named on the meeting and not invited, and their line says so.
  */
-function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
+function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; linked: boolean }) {
   const { brand } = useBrand()
   const invited = useInvited(shoot.id)
   const replies = useReplies(shoot.id)
@@ -357,6 +335,8 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
   const [name, setName] = React.useState('')
   const [role, setRole] = React.useState<string>(ROLES[0])
   const [typed, setTyped] = React.useState('')
+  const [email, setEmail] = React.useState('')
+  const emailOk = email.trim() === '' || EMAIL.test(email.trim())
   const [editingCrew, setEditingCrew] = React.useState(false)
   const typedField = React.useRef<HTMLInputElement>(null)
   const chosen = role === OTHER ? typed.trim() : role
@@ -374,10 +354,15 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
     meta: c.shoots ? shootsMeta(c.shoots) : 'Past shoot',
     initials: initials(c.name),
   }))
-  function add(person = { name: name.trim(), role: chosen }) {
-    if (!person.name || !person.role) return
-    addCrew(brand.id, shoot.id, person)
+  function add(person: CrewMember = { name: name.trim(), role: chosen }) {
+    if (!person.name || !person.role || !emailOk) return
+    const typedEmail = email.trim().toLowerCase()
+    addCrew(brand.id, shoot.id, {
+      ...person,
+      email: typedEmail || (person.email ?? null),
+    })
     setName('')
+    setEmail('')
   }
   return (
     <section aria-label="Who comes" className={`${COLUMN} flex flex-col gap-4`}>
@@ -403,7 +388,8 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
         {shoot.crew.length > 0 && (
           <button
             type="button"
-            disabled={waiting === 0}
+            disabled={waiting === 0 || !linked}
+            title={linked ? undefined : 'Link this brand to a Launchpad calendar first'}
             onClick={invite}
             className="bb-press flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium text-page transition-opacity hover:opacity-85 disabled:bg-surface disabled:text-ink-3 disabled:hover:opacity-100"
           >
@@ -412,7 +398,7 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
               ? 'Invites sent'
               : asked.length > 0
                 ? `Invite ${waiting} more`
-                : 'Send Lark invites'}
+                : 'Send invites'}
           </button>
         )}
       </div>
@@ -431,9 +417,16 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
               >
                 {initials(c.name)}
               </span>
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="truncate text-[14px] font-medium">{c.name}</span>
-                <span className="truncate text-[12.5px] text-ink-4">{c.role}</span>
+              <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-[14px] font-medium">{c.name}</span>
+                  <span className="truncate text-[12.5px] text-ink-4">{c.role}</span>
+                </span>
+                <CrewEmail
+                  email={c.email ?? null}
+                  name={c.name}
+                  onSave={(next) => setCrewEmail(brand.id, shoot.id, i, next)}
+                />
               </span>
               <span className="flex items-center gap-2">
                 {status.text && (
@@ -465,9 +458,10 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
           onChange={setName}
           options={options}
           create={(typed) => typed.trim()}
-          onPick={(picked) =>
-            add({ name: picked, role: known.find((c) => c.name === picked)?.role ?? chosen })
-          }
+          onPick={(picked) => {
+            const before = known.find((c) => c.name === picked)
+            add({ name: picked, role: before?.role ?? chosen, email: before?.email ?? null })
+          }}
           aria-label="Name of the person"
           placeholder="Add someone"
           className={`${INPUT} min-w-0 md:min-w-[200px] md:flex-1`}
@@ -493,16 +487,96 @@ function Crew({ shoot, invite }: { shoot: Shoot; invite: () => void }) {
             className="h-8 rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:order-last max-md:col-span-3 md:w-[136px]"
           />
         )}
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-label="Their email"
+          aria-invalid={!emailOk}
+          placeholder="Email, for the invite"
+          className={`h-8 rounded-full bg-surface px-3.5 text-[13px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] max-md:order-last max-md:col-span-3 md:w-[184px] ${emailOk ? '' : 'shadow-[0_0_0_1px_var(--fail-ink)]'}`}
+        />
         <button
           type="submit"
           aria-label="Add"
-          disabled={!name.trim() || !chosen}
+          disabled={!name.trim() || !chosen || !emailOk}
           className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-page transition-opacity hover:opacity-85 disabled:opacity-25"
         >
           <PlusIcon size={11} />
         </button>
       </form>
     </section>
+  )
+}
+
+/** One address, as the pack's `crew_email` check takes it. */
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}$/
+
+/**
+ * A crew member's email under their name: the address, or "No email: not invited" when there
+ * is none, and a press on it opens a field to change it. An empty field takes it away.
+ */
+function CrewEmail({
+  email,
+  name,
+  onSave,
+}: {
+  email: string | null
+  name: string
+  onSave: (email: string | null) => void
+}) {
+  const [editing, setEditing] = React.useState(false)
+  const [value, setValue] = React.useState(email ?? '')
+  const field = React.useRef<HTMLInputElement>(null)
+  // The field takes the focus when the press opens it, as the role field does.
+  React.useEffect(() => {
+    if (editing) field.current?.focus()
+  }, [editing])
+  const ok = value.trim() === '' || EMAIL.test(value.trim())
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        aria-label={email ? `Change ${name}'s email` : `Add ${name}'s email`}
+        onClick={() => {
+          setValue(email ?? '')
+          setEditing(true)
+        }}
+        className="w-fit truncate text-left text-[12px] text-ink-4 underline-offset-2 transition-colors hover:text-ink hover:underline"
+      >
+        {email ?? 'No email: not invited'}
+      </button>
+    )
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!ok) return
+        onSave(value.trim() || null)
+        setEditing(false)
+      }}
+      className="flex items-center gap-2 pt-1"
+    >
+      <input
+        ref={field}
+        type="email"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+        aria-label={`${name}'s email`}
+        aria-invalid={!ok}
+        placeholder="name@example.com"
+        className={`h-7 w-[220px] rounded-full bg-surface px-3 text-[12.5px] outline-none placeholder:text-ink-5 focus-visible:shadow-[0_0_0_2px_var(--ink)] ${ok ? '' : 'shadow-[0_0_0_1px_var(--fail-ink)]'}`}
+      />
+      <button
+        type="submit"
+        disabled={!ok}
+        className="text-[12px] font-medium text-ink-3 transition-colors hover:text-ink disabled:opacity-40"
+      >
+        Save
+      </button>
+    </form>
   )
 }
 

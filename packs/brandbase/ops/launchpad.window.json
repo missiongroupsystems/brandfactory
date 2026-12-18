@@ -1,0 +1,31 @@
+{
+  "name": "launchpad.window",
+  "description": "A page of every item on the brand's calendar between two days, in key order after `after`: the posts with a day, the team's own events and the shoots, 500 at most. The first page (no `after`) also carries the window's fingerprint, Launchpad's place for its next read, and when Launchpad last read the brand. Internal: the connect route runs it as the person Launchpad names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "from", "to"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "from": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "to": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "after": {
+        "type": ["string", "null"],
+        "pattern": "^(post|event|shoot):[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active", "brand.reachable"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('items', x.w, 'more', jsonb_array_length(x.w) = 500,\n  'fingerprint', case when :after::text is null then brandbase.launchpad_fingerprint(:brand, :from::date, :to::date) end,\n  'seen', (select brandbase.iso(b.launchpad_seen_at) from brandbase.brands b where b.id = :brand)) as result\nfrom (select brandbase.launchpad_window(:brand, :from::date, :to::date, :after::text, 500) as w) x"
+}

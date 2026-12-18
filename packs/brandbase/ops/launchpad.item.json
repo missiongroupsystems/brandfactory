@@ -1,0 +1,23 @@
+{
+  "name": "launchpad.item",
+  "description": "One item of the brand's calendar as Launchpad reads it, or its key marked deleted. Internal: the connect route reads an item back after a write from Launchpad, and with a refusal for a stale version.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "key"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^(post|event|shoot):[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active", "brand.reachable"],
+  "returns": "one",
+  "sql": "select brandbase.launchpad_item(:brand, :key) as result"
+}

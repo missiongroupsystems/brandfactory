@@ -260,13 +260,22 @@ const ROUTES: Route[] = [
   ],
   [
     'PUT',
+    /^\/brands\/([^/]+)\/shoots\/([^/]+)\/crew\/([^/]+)\/email$/,
+    ([b, id, crewId], body) => ({
+      op: 'shoot.crew_email',
+      input: { ...body, brand: b, id, crewId },
+    }),
+  ],
+  [
+    'PUT',
     /^\/brands\/([^/]+)\/shoots\/([^/]+)\/crew\/([^/]+)\/reply$/,
     ([b, id, crewId], body) => ({ op: 'shoot.reply', input: { ...body, brand: b, id, crewId } }),
   ],
   [
     'POST',
     /^\/brands\/([^/]+)\/shoots\/([^/]+)\/invites$/,
-    ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id }, approveFirst: true }),
+    // A write since pack 1.37.0: Launchpad sends the invites, so the press needs no yes of its own.
+    ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id } }),
   ],
   // The person's own read marks in the Inbox, and Mark all as read for one brand (pack 1.35.0).
   ['GET', /^\/inbox\/seen$/, () => ({ op: 'inbox.seen', input: {} })],

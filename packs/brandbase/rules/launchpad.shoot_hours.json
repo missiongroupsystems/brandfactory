@@ -1,0 +1,7 @@
+{
+  "id": "launchpad.shoot_hours",
+  "sql": "select :start::text < :end::text and :end::text <= '23:30' as ok",
+  "status": 422,
+  "code": "SHAPE",
+  "message": "a shoot ends after it starts, by 23:30"
+}

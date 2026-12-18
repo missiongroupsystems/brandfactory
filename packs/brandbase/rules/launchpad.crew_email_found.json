@@ -1,0 +1,7 @@
+{
+  "id": "launchpad.crew_email_found",
+  "sql": "select exists (select 1 from brandbase.crew c where c.shoot_id = :id and c.email = lower(btrim(:email))) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "nobody on this shoot has this email"
+}
