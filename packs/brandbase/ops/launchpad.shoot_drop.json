@@ -29,5 +29,10 @@
     "shoot.current_version"
   ],
   "returns": "one",
-  "sql": "delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand returning jsonb_build_object('deleted', 'shoot:' || s.id) as result"
+  "empty": {
+    "status": 409,
+    "code": "STALE",
+    "message": "this changed since you opened it"
+  },
+  "sql": "delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand and s.version = :ifVersion::int returning jsonb_build_object('deleted', 'shoot:' || s.id) as result"
 }

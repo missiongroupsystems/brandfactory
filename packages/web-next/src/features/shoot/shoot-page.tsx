@@ -528,16 +528,20 @@ function CrewEmail({
   const [editing, setEditing] = React.useState(false)
   const [value, setValue] = React.useState(email ?? '')
   const field = React.useRef<HTMLInputElement>(null)
-  // The field takes the focus when the press opens it, as the role field does.
+  const opener = React.useRef<HTMLButtonElement>(null)
+  // The focus goes to the field when the press opens it, and back to the line when it closes.
+  const opened = React.useRef(false)
   React.useEffect(() => {
     if (editing) field.current?.focus()
+    else if (opened.current) opener.current?.focus()
+    opened.current = editing
   }, [editing])
   const ok = value.trim() === '' || EMAIL.test(value.trim())
   if (!editing) {
     return (
       <button
+        ref={opener}
         type="button"
-        aria-label={email ? `Change ${name}'s email` : `Add ${name}'s email`}
         onClick={() => {
           setValue(email ?? '')
           setEditing(true)
@@ -545,6 +549,9 @@ function CrewEmail({
         className="w-fit truncate text-left text-[12px] text-ink-4 underline-offset-2 transition-colors hover:text-ink hover:underline"
       >
         {email ?? 'No email: not invited'}
+        <span className="sr-only">
+          {email ? `, change ${name}'s email` : `, add ${name}'s email`}
+        </span>
       </button>
     )
   }

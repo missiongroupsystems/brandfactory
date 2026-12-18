@@ -73,11 +73,68 @@ const FINGERPRINT_CURSOR = /^f~([0-9a-f]{32})$/
 /** Launchpad reads every minute; the brand's "linked" mark needs no more than one write an hour. */
 const SEEN_EVERY_MS = 60 * 60 * 1000
 
+interface Person {
+  id: string
+  name: string | null
+  role: string | null
+  email: string | null
+  invited_at: string | null
+  reply: string | null
+}
+
 interface Item {
   key: string
+  type: 'post' | 'event' | 'shoot'
   deleted: boolean
+  title?: string
+  detail?: string
+  location?: string | null
   path?: string
   open_url?: string
+  people?: Person[]
+}
+
+/** A real calendar day, as Launchpad's `isDay` reads one: `2026-13-45` is not. */
+export function isDay(value: string): boolean {
+  if (!DAY.test(value)) return false
+  const at = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === value
+}
+
+/**
+ * Text cut to `max` as JavaScript counts it (UTF-16 units, Launchpad's caps), never inside a
+ * surrogate pair: Postgres counts characters, and one emoji is two units here.
+ */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const last = cut.charCodeAt(cut.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut
+}
+
+const FALLBACK = { post: 'Post', event: 'Team event', shoot: 'Shoot' } as const
+
+/**
+ * An item cut to the caps Launchpad's parser holds it to: one item past them would refuse the
+ * whole page. Trimmed as JavaScript trims, so a title of only new lines or no-break spaces takes
+ * its kind's word instead. An email Launchpad would not read is left out.
+ */
+export function fitted(item: Item): Item {
+  if (item.deleted) return item
+  const title = clip((item.title ?? '').trim(), 300).trim() || FALLBACK[item.type]
+  const location = item.location ? clip(item.location.trim(), 500).trim() || null : null
+  return {
+    ...item,
+    title,
+    detail: clip(item.detail ?? '', 300),
+    location,
+    people: (item.people ?? []).map((p) => ({
+      ...p,
+      name: clip(p.name ?? '', 200),
+      role: clip(p.role ?? '', 200),
+      email: p.email && EMAIL.test(p.email) && p.email.length <= 320 ? p.email : null,
+    })),
+  }
 }
 
 /** A refusal in Launchpad's words: its client reads the status and `code`. */
@@ -94,8 +151,11 @@ export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar |
   const move = (as: string, op: string, input: Record<string, unknown>) =>
     call(core, { authorization: undefined, as, internal: true, pack: PACK, op, input })
 
-  const withUrl = (item: Item): Item =>
-    item.deleted || !item.path ? item : { ...item, open_url: `${cfg!.web}${item.path}` }
+  /** An item as Launchpad reads it: within its caps, and with its address on the web app. */
+  const withUrl = (raw: Item): Item => {
+    const item = fitted(raw)
+    return item.deleted || !item.path ? item : { ...item, open_url: `${cfg!.web}${item.path}` }
+  }
 
   /** The key, the email and the person it names; any failure is an `Answer`. */
   async function personOf(c: Context): Promise<string> {
@@ -136,8 +196,12 @@ export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar |
   ): Promise<never> {
     if (!(err instanceof Refused)) throw err
     if (err.code === 'STALE' && key) {
-      const item = withUrl((await move(person, 'launchpad.item', { brand, key })) as Item)
-      throw new Answer(409, { code: 'stale', message: err.message, item })
+      // With the item as it now is, if it reads; without it Launchpad reads the window again.
+      const item = await move(person, 'launchpad.item', { brand, key }).then(
+        (raw) => withUrl(raw as Item),
+        () => undefined,
+      )
+      throw new Answer(409, { code: 'stale', message: err.message, ...(item && { item }) })
     }
     if (err.rule === 'brand.reachable') {
       throw new Answer(404, {
@@ -215,7 +279,7 @@ export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar |
           const person = await personOf(c)
           const brand = brandOf(c)
           const [from, to] = [c.req.query('from') ?? '', c.req.query('to') ?? '']
-          if (!DAY.test(from) || !DAY.test(to) || to < from) {
+          if (!isDay(from) || !isDay(to) || to < from) {
             throw new Answer(400, { code: 'validation', message: 'from and to: days in order' })
           }
           const cursor = c.req.query('cursor') ?? ''
@@ -273,14 +337,27 @@ export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar |
           const [, type, id] = key
           const shape = () =>
             new Answer(422, { code: 'shape', message: `this ${type} cannot be held as sent` })
-          const title = typeof w.title === 'string' ? w.title.trim() : ''
-          const day = typeof w.day === 'string' && DAY.test(w.day) ? w.day : null
-          const lastDay = typeof w.last_day === 'string' && DAY.test(w.last_day) ? w.last_day : null
+          let title = typeof w.title === 'string' ? w.title.trim() : ''
+          const day = typeof w.day === 'string' && isDay(w.day) ? w.day : null
+          const lastDay = typeof w.last_day === 'string' && isDay(w.last_day) ? w.last_day : null
           const clock = (v: unknown) => (typeof v === 'string' && CLOCK.test(v) ? v : null)
           const allDay = w.all_day === true
           const [start, end] = allDay ? [null, null] : [clock(w.start), clock(w.end)]
           const location = typeof w.location === 'string' ? w.location : null
           if (type === 'post' || !title || !day || !lastDay) throw shape()
+          // A title longer than Launchpad holds went there cut: the same cut coming back is no
+          // change of title, and the whole one stays.
+          const stored = (await move(person, 'launchpad.item', { brand, key: key[0] }).catch(
+            (err: unknown) => asAnswer(err, person, brand),
+          )) as Item
+          if (
+            !stored.deleted &&
+            stored.title &&
+            stored.title !== title &&
+            fitted(stored).title === title
+          ) {
+            title = stored.title
+          }
           let op: string
           let input: Record<string, unknown>
           if (type === 'event') {

@@ -325,6 +325,73 @@ describe("Launchpad's calendar routes", () => {
   })
 })
 
+describe('text past what Launchpad holds', () => {
+  it('cuts each item to Launchpad’s caps by UTF-16 units, never inside an emoji, and keeps the whole title on a write back', async () => {
+    const t = await setUp()
+    // 300 characters for Postgres, 450 units for JavaScript: one emoji is two units.
+    const hook = '🍝a'.repeat(150)
+    const long = `Truffle ${'shoot '.repeat(80)}`.trim()
+    await t.db.exec(`
+      update brandbase.posts set hook = '${hook}' where id = 'p1';
+      update brandbase.team_events set name = E'\\n\\u00a0' where id = 'ev1';
+      update brandbase.shoots set title = '${long}' where id = 's1';
+      update brandbase.crew set name = '${'🎬'.repeat(150)}' where id = 'c1';
+    `)
+    const read = await t.items()
+    expect(read.status).toBe(200)
+    const [ev, post, shoot] = read.data.items
+    expect(ev.title).toBe('Team event')
+    expect(post.title.length).toBeLessThanOrEqual(300)
+    expect(post.title).toBe(hook.slice(0, 300))
+    expect(shoot.title.length).toBe(300)
+    expect(shoot.people[0].name.length).toBe(200)
+    // No half of a surrogate pair at the cut.
+    expect(/[\uD800-\uDBFF]$/.test(shoot.people[0].name)).toBe(false)
+
+    // Launchpad moves the shoot and sends the cut title back: the whole title stays.
+    const moved = await t.send('POST', '/launchpad/items?user=member@example.com&calendar=casa', {
+      key: 'shoot:s1',
+      version: 1,
+      title: shoot.title,
+      all_day: false,
+      day: '2026-10-22',
+      last_day: '2026-10-22',
+      start: '10:00',
+      end: '12:00',
+      location: null,
+    })
+    expect(moved.status).toBe(200)
+    const rows = await t.db.query<{ title: string }>(
+      `select title from brandbase.shoots where id = 's1'`,
+    )
+    expect(rows[0]!.title).toBe(long)
+  })
+
+  it('refuses a day that is not on the calendar, and answers a stale edit whose item will not read without a 500', async () => {
+    const t = await setUp()
+    expect(
+      (
+        await t.send(
+          'GET',
+          '/launchpad/items?user=member@example.com&calendar=casa&from=2026-13-45&to=2026-12-31',
+        )
+      ).status,
+    ).toBe(400)
+    const bad = await t.send('POST', '/launchpad/items?user=member@example.com&calendar=casa', {
+      key: 'event:ev1',
+      version: 1,
+      title: 'X',
+      all_day: true,
+      day: '2026-02-30',
+      last_day: '2026-02-30',
+      start: null,
+      end: null,
+      location: null,
+    })
+    expect(bad).toMatchObject({ status: 422, data: { code: 'shape' } })
+  })
+})
+
 describe('launchpadFromEnv', () => {
   it('takes all three or none, a long key and an https origin', () => {
     expect(launchpadFromEnv({})).toBeUndefined()

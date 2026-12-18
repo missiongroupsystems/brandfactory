@@ -162,13 +162,14 @@ describe('the shoot invites, sent from Launchpad', () => {
 
   it('keeps an email typed for someone already on the crew', () => {
     show(<ShootPage id="cv-shoot-raffles" />)
-    fireEvent.click(screen.getByRole('button', { name: "Add Nat Lim's email" }))
+    fireEvent.click(screen.getByRole('button', { name: /add Nat Lim's email/ }))
     fireEvent.change(screen.getByRole('textbox', { name: "Nat Lim's email" }), {
       target: { value: 'Nat@Example.com' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(screen.getByRole('button', { name: "Change Nat Lim's email" })).toHaveTextContent(
-      'nat@example.com',
-    )
+    const line = screen.getByRole('button', { name: /change Nat Lim's email/ })
+    expect(line).toHaveTextContent('nat@example.com')
+    // The focus comes back to the line the press opened the field from.
+    expect(line).toHaveFocus()
   })
 })

@@ -1032,6 +1032,131 @@
           }
         }
       ]
+    },
+    {
+      "name": "names the person who pressed Send invites to every reader of the shoot, not only to them",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine night",
+            "day": "2026-10-09"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "Truffle shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"],
+            "crew": [
+              {
+                "id": "c1",
+                "name": "Giulia",
+                "role": "Videographer"
+              },
+              {
+                "id": "c2",
+                "name": "Marco",
+                "role": "Chef"
+              }
+            ]
+          }
+        },
+        {
+          "call": "shoot.edit",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "day": "2026-10-20",
+            "place": "Casa Vostra, Dempsey"
+          }
+        },
+        {
+          "call": "launchpad.seen",
+          "input": {
+            "brand": "casa"
+          }
+        },
+        {
+          "call": "shoot.invite",
+          "input": {
+            "brand": "casa",
+            "id": "s1"
+          },
+          "expect": {
+            "result": {
+              "invitedBy": "member",
+              "invitedByEmail": "member@example.com"
+            }
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "as": "owner",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1"
+          },
+          "expect": {
+            "result": {
+              "invited_by": "member@example.com"
+            }
+          }
+        },
+        {
+          "call": "launchpad.shoot_write",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 1,
+            "title": "Truffle shoot",
+            "day": "2026-10-21",
+            "start": "10:00",
+            "end": "12:00"
+          },
+          "expect": {
+            "status": 409,
+            "code": "STALE"
+          }
+        }
+      ]
     }
   ]
 }

@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.96.0** — 2026-12-18 — `claude/launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.37.0, migration `0040_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
 - **2.94.1** — 2026-12-08 — `fix/staging-warm`: the staging core keeps its one machine running (`auto_stop_machines = "off"`, `min_machines_running = 1`), so the first sign-in on staging no longer waits about 10 s for a cold start. Config only; no test change.
 - **2.94.0** — 2026-12-07 — `feat/voice-in-template-drafts`: a brand with a guide for review replies now sends its Brand Kit voice to the model with the templates. The template stays the backbone; the voice's explicit rules (a sign-off, a phrase to always write, a word never to use, a word to use in place of another) apply on top, and nothing else is reworded for the voice (the owner's option A). The rules on placeholders, emails, invented facts and offers stay above the voice. The free template for a rating with no words still asks no model. Production's `fly.toml` sets `REVIEWS_DAILY_USD = "10"` (the owner's $10 a day, the OpenRouter key's own limit); staging stays at $1. Only DeepSeek models: `REVIEWS_MODEL`, `TAGS_MODEL` and `BUBBLES_MODEL` must be `deepseek/<id>` in lower case with no `:suffix` or the server does not start (Bubbles too, at boot), and Bubbles' gateway sends OpenRouter only its own DeepSeek model, never the runtime's model, a `models` list or `route`. No pack change. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server.
@@ -186,6 +187,32 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.96.0 — 2026-12-18
+
+- **Why.** Phil asked for the modules' calendars in Launchpad's shared calendars, so every team
+  sees by brand and by department in one place, and opens an item in its own app. Chloe asked for
+  shoot invites to the team and to freelancers; the owner chose Google, which Launchpad already
+  links, over Lark. Record: `docs/completions/launchpad-calendar-phases-1-to-1.md`.
+- **Pack.** 1.37.0, migration `0040_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
+  `shoots.invited_by` and `invited_by_email`, `brands.launchpad_seen_at`, the item, window and
+  fingerprint functions, and `launchpad_readers` with its policy on `users`. Eleven internal
+  `launchpad.*` moves; `shoot.crew_email`; `shoot.add_crew` takes an email; `event.edit` bumps the
+  version. `shoot.invite` is a write that needs a Launchpad read in the last day
+  (`shoot.launchpad_linked`), not a Lark effect; `shoot.lark_linked` is gone. Writes from Launchpad
+  check the version in their rule and in their own `WHERE`.
+- **Routes.** `packages/connect/src/brandbase/launchpad-calendar.ts`, mounted in `host.ts`, behind
+  `LAUNCHPAD_SECRET`, `LAUNCHPAD_AS` and `LAUNCHPAD_WEB_URL` (all three or none). Launchpad's place
+  between reads is a fingerprint of the window: the core allows no trigger, so no change log. Each
+  item is cut to Launchpad's caps by UTF-16 units, so one emoji cannot refuse a whole page.
+- **Web.** The shoot page takes an email per person, "Send invites" replaces "Send Lark invites",
+  and "Connect Lark calendar" is gone. A link with `?brand=` opens that brand once.
+- **Release.** `release` 1.37.0, `deploy`, an agent of a service person with only
+  `launchpad.person`, its id in `brandbase.launchpad_readers`, and the three Fly secrets. Steps and
+  what is still owed are in the completion record.
+- **Tests.** 2650 tests by count: connect 384, web 1239, the pack's own 58, core 937 (566 pass, 370
+  skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`), bubbles 32. The
+  pack's cases in `packs.test.ts` are 336 of core's.
 
 ## 2.95.0 — 2026-12-08
 

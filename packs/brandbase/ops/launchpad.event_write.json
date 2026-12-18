@@ -50,5 +50,10 @@
     "event.current_version"
   ],
   "returns": "one",
-  "sql": "update brandbase.team_events e set\n  name = btrim(:name), day = :day::date, last_day = :lastDay::date, start = :start::text,\n  \"end\" = case when :start::text is null then null else :end::text end,\n  version = e.version + 1, updated_at = now()\nwhere e.id = :id and e.brand_id = :brand\nreturning jsonb_build_object('key', 'event:' || e.id, 'version', e.version) as result"
+  "empty": {
+    "status": 409,
+    "code": "STALE",
+    "message": "this changed since you opened it"
+  },
+  "sql": "update brandbase.team_events e set\n  name = btrim(:name), day = :day::date, last_day = :lastDay::date, start = :start::text,\n  \"end\" = case when :start::text is null then null else :end::text end,\n  version = e.version + 1, updated_at = now()\nwhere e.id = :id and e.brand_id = :brand and e.version = :ifVersion::int\nreturning jsonb_build_object('key', 'event:' || e.id, 'version', e.version) as result"
 }

@@ -16,6 +16,9 @@ ALTER TABLE brandbase.crew ADD CONSTRAINT crew_email
 
 -- Who last pressed Send invites on a shoot: Launchpad makes the meeting in their name.
 ALTER TABLE brandbase.shoots ADD COLUMN invited_by text REFERENCES brandbase.users (id) ON DELETE SET NULL;
+-- Their email as it was then: a reader of the shoot reads only their own users row, so the
+-- address is kept on the shoot for Launchpad, which names the meeting's organiser by it.
+ALTER TABLE brandbase.shoots ADD COLUMN invited_by_email text;
 
 -- When Launchpad last read the brand's calendar. A brand read in the last day is linked, and
 -- Send invites is open on its shoots.
@@ -30,7 +33,8 @@ CREATE FUNCTION brandbase.channel_name(c text) RETURNS text
 
 -- One item of a brand's calendar in the shape Launchpad reads (`ModuleItem` in Launchpad's
 -- packages/shared/src/module-calendars.ts), without `open_url`, which the connect route adds from
--- the web app's address. A key that names nothing, or a post with no day, is a deleted item.
+-- the web app's address. Text comes whole: the route cuts it to Launchpad's caps, which count
+-- JavaScript's UTF-16 units, not Postgres's characters, and keeps the whole title for a write. A key that names nothing, or a post with no day, is a deleted item.
 -- Read under the caller's row rules.
 CREATE FUNCTION brandbase.launchpad_item(brand text, item text) RETURNS jsonb
   LANGUAGE sql STABLE
@@ -38,27 +42,27 @@ CREATE FUNCTION brandbase.launchpad_item(brand text, item text) RETURNS jsonb
     CASE split_part(item, ':', 1)
     WHEN 'shoot' THEN (
       SELECT jsonb_build_object('key', item, 'type', 'shoot', 'version', s.version, 'deleted', false,
-        'title', left(coalesce(nullif(btrim(s.title), ''), 'Shoot'), 300), 'detail', '',
+        'title', coalesce(nullif(btrim(s.title), ''), 'Shoot'), 'detail', '',
         'all_day', false, 'day', s.day, 'last_day', s.day, 'start', s.start, 'end', s."end",
-        'location', nullif(left(btrim(s.place), 500), ''),
+        'location', nullif(btrim(s.place), ''),
         'path', '/shoot/' || s.id || '?brand=' || s.brand_id,
         'people', coalesce((
-          SELECT jsonb_agg(jsonb_build_object('id', c.id, 'name', left(c.name, 200),
-            'role', left(c.role, 200), 'email', c.email, 'invited_at', brandbase.iso(c.invited_at),
+          SELECT jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name,
+            'role', c.role, 'email', c.email, 'invited_at', brandbase.iso(c.invited_at),
             'reply', c.reply) ORDER BY c.position)
           FROM (SELECT * FROM brandbase.crew c WHERE c.shoot_id = s.id ORDER BY c.position LIMIT 60) c),
           '[]'),
-        'invited_by', (SELECT u.email FROM brandbase.users u WHERE u.id = s.invited_by))
+        'invited_by', lower(s.invited_by_email))
       FROM brandbase.shoots s WHERE s.brand_id = brand AND s.id = substr(item, 7))
     WHEN 'event' THEN (
       SELECT jsonb_build_object('key', item, 'type', 'event', 'version', e.version, 'deleted', false,
-        'title', left(e.name, 300), 'detail', '', 'all_day', e.start IS NULL, 'day', e.day,
+        'title', e.name, 'detail', '', 'all_day', e.start IS NULL, 'day', e.day,
         'last_day', e.last_day, 'start', e.start, 'end', CASE WHEN e.start IS NOT NULL THEN e."end" END,
         'location', null, 'path', '/?brand=' || e.brand_id, 'people', '[]'::jsonb, 'invited_by', null)
       FROM brandbase.team_events e WHERE e.brand_id = brand AND e.id = substr(item, 7))
     WHEN 'post' THEN (
       SELECT jsonb_build_object('key', item, 'type', 'post', 'version', p.version, 'deleted', false,
-        'title', left(coalesce(nullif(btrim(p.hook), ''), initcap(p.format)), 300),
+        'title', coalesce(nullif(btrim(p.hook), ''), initcap(p.format)),
         'detail', left(initcap(p.format) || coalesce(' · ' || nullif(array_to_string(array(
           SELECT brandbase.channel_name(c) FROM unnest(p.channels) c), ', '), ''), ''), 300),
         'all_day', p.time IS NULL OR p.time !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$', 'day', p.day, 'last_day', p.day,
