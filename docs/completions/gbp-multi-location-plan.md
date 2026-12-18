@@ -26,10 +26,13 @@ The limit was in every layer (pack 1.36.0, before this change):
 
 1. **Pack 1.37.0, migration `0040_google_locations.sql`.** The account keeps
    `details.locations`, a list. The migration copies a picked `details.location` into a list of
-   one and keeps the old key until the next pick (as 0019 did for Pinterest's boards), so a
-   server still on 1.36.0 code works until the deploy. `account_keys` counts either key.
-   `review_syncs` gets the primary key `(brand_id, location)`: each location waits on its own
-   after a failure. No row is lost.
+   one and keeps the old key until the next pick (as 0019 did for Pinterest's boards), so the
+   old server's reads and replies keep their location until the deploy. `account_keys` counts
+   either key. `review_syncs` gets the primary key `(brand_id, location)`: each location waits on
+   its own after a failure. No row is lost. This key breaks 1.36.0's `review.synced` (`on
+   conflict (brand_id)`): it fails from the migration until the promote, and a rollback to 1.36.0
+   after 0040 breaks it. The `release` task runs migrate and promote back to back, and the deploy
+   follows at once.
 2. **Moves.** `account.google_location` takes `locations` (1 to 50) and removes the old key; the
    reviews and read state of a location no longer picked go. `account.google_list` answers one
    row per location, so the reviews job reads each location as before. `review.list` answers

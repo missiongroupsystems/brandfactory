@@ -66,6 +66,24 @@ describe('google-locations list', () => {
     }
   })
 
+  it('names a brand that fails with its status and code only, and lists the others', async () => {
+    const { call } = server()
+    const failing: Call = async (method, path, body) => {
+      if (path === '/brands/cv/google')
+        return { status: 502, body: { code: 'GOOGLE_5XX', message: 'tech@example.com Secret Rd' } }
+      if (path === '/brands/carlitos/google') throw new Error('connect ECONNREFUSED 10.0.0.1')
+      return call(method, path, body)
+    }
+    const lines = await listLocations(failing)
+    expect(lines).toEqual([
+      'Casa Vostra',
+      '  (not read: the server answered 502 GOOGLE_5XX)',
+      'Carlitos',
+      '  (not read: no answer from the server)',
+    ])
+    expect(lines.join('\n')).not.toMatch(/tech@|Secret|10\.0/)
+  })
+
   it('says when the release person may not list a brand’s locations', async () => {
     const lines = await listLocations(server({ canPick: false }).call)
     expect(lines.slice(0, 3)).toEqual([

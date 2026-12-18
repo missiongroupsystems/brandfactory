@@ -12,6 +12,7 @@ import {
   type GoogleLocation,
   googleSetup,
   locationsLabel,
+  MAX_LOCATIONS,
   pickedIds,
   pickLocations,
   suggestAll,
@@ -116,8 +117,14 @@ export function LocationPicker({
   const toggle = (brandId: string, id: string) =>
     setPicked((p) => {
       const was = p[brandId] ?? []
-      return { ...p, [brandId]: was.includes(id) ? was.filter((x) => x !== id) : [...was, id] }
+      if (was.includes(id)) return { ...p, [brandId]: was.filter((x) => x !== id) }
+      if (was.length >= MAX_LOCATIONS) return p
+      return { ...p, [brandId]: [...was, id] }
     })
+  const ready = locations !== null && locations.length > 0 && !error && !locked
+  // On All brands a brand with none ticked is left as it is; the note says so.
+  const none = one ? [] : brands.filter((b) => (picked[b.id]?.length ?? 0) === 0)
+  const full = brands.filter((b) => (picked[b.id]?.length ?? 0) >= MAX_LOCATIONS)
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0">
       <button
@@ -210,6 +217,23 @@ export function LocationPicker({
               )
             })}
           </ul>
+        )}
+
+        {ready && (full.length > 0 || none.length > 0) && (
+          <div className="flex flex-col gap-1 text-[13px] text-ink-3">
+            {full.length > 0 && (
+              <p>
+                {one ? 'A brand' : full.map((b) => b.name).join(', ')} reads up to {MAX_LOCATIONS}{' '}
+                locations.
+              </p>
+            )}
+            {none.length > 0 && (
+              <p>
+                No location ticked for {none.map((b) => b.name).join(', ')}: Save leaves{' '}
+                {none.length === 1 ? 'it' : 'them'} as {none.length === 1 ? 'it is' : 'they are'}.
+              </p>
+            )}
+          </div>
         )}
 
         <div className="flex items-center justify-end gap-1 max-md:flex-col-reverse max-md:items-stretch max-md:gap-2">

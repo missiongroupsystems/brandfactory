@@ -727,6 +727,12 @@ describe('migration 0040 on a 1.36.0 database', () => {
       expect(await db.query('select review_id from brandbase.reviews')).toEqual([
         { review_id: 'r1' },
       ])
+      // 1.36.0's review.synced writes `on conflict (brand_id)`: after 0040 no key matches, so
+      // that move fails until 1.37.0 is promoted, and a rollback to 1.36.0 breaks it.
+      await expect(
+        db.exec(`insert into brandbase.review_syncs (brand_id, location) values ('one', '9001')
+          on conflict (brand_id) do update set location = excluded.location`),
+      ).rejects.toThrow(/no unique or exclusion constraint/)
       await db.exec(
         `insert into brandbase.review_syncs (brand_id, location) values ('one', '9003')`,
       )

@@ -199,8 +199,11 @@ jobs:
           unset CORE_PASSWORD
           core publish ../../packs/brandbase
           core test brandbase "$VERSION"
-          core migrate brandbase "$VERSION"
+          # `before` reads only the registry, so it runs ahead of the migration: the live moves
+          # meet the new schema for as short a time as possible (0040 breaks 1.36.0's
+          # review.synced), with migrate and promote back to back.
           pnpm -s exec tsx scripts/loadouts.ts before brandbase > "$RUNNER_TEMP/before.json"
+          core migrate brandbase "$VERSION"
           core promote brandbase "$VERSION"
           pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
 

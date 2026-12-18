@@ -33,5 +33,6 @@ Plan: `docs/completions/gbp-multi-location-plan.md`.
   opens the calendar picker. The dialog has no native select.
 - **Production task.** `google-locations` (`demo/google-locations.ts`, read only) lists each
   brand's locations by title and resource name, so the owner checks the picks made in the dialog.
-- **Tests.** 2647 by count. The affected files pass: the pack cases, the 0040 upgrade, connect's
+- **Tests.** 2650 by count. The affected files pass: the pack cases, the 0040 upgrade, connect's
   Google route and reviews job, the staging seed, the dialog, the Inbox and the task.
+- **Release window.** 0040 changes the key of `review_syncs`, so 1.36.0's `review.synced` (`on conflict (brand_id)`) fails from the migration until the promote, and a rollback to 1.36.0 after 0040 breaks it (the reviews job then records no read). The `release` task runs migrate and promote back to back. Between the promote and the deploy, the old server cannot save a pick (1.37.0's move takes `locations`); its reads and replies use the old key, which stays until a pick. Deploy right after the release.

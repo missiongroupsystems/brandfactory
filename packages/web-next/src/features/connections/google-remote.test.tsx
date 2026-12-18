@@ -6,7 +6,7 @@ import type * as Remote from '@/lib/remote'
 
 import { allBrands, setAllBrands } from '@/features/all-brands/all-brands'
 import { ConnectionsPage } from './connections-page'
-import { resetGoogle, takePickerNext } from './google'
+import { MAX_LOCATIONS, resetGoogle, suggestAll, takePickerNext } from './google'
 import { LocationPicker } from './google-picker'
 import { GoogleReturn } from './google-return'
 import { BRANDS } from '@/data/brands'
@@ -345,6 +345,77 @@ describe('Google Business Profile on Connections', () => {
       ['temper', { locations: [{ account: '111', id: '6' }] }],
       ['carlitos', { locations: [{ account: '111', id: '1' }] }],
     ])
+  })
+
+  it('on All brands, a brand with none ticked is named, and Save leaves it as it is', async () => {
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: OUTLETS,
+        suggested: '2',
+        canPick: true,
+      },
+    }
+    answers['PUT https://core.test/brands/casa-vostra/google/location'] = {
+      body: { locations: [] },
+    }
+    const onClose = vi.fn()
+    render(
+      <BrandProvider>
+        <LocationPicker brands={[BRANDS[0]!, BRANDS[2]!]} onClose={onClose} />
+      </BrandProvider>,
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s locations' })
+    const carlitos = await within(dialog).findByRole('button', { name: /^Carlitos/ })
+    expect(within(dialog).queryByText(/No location ticked/)).toBeNull()
+    fireEvent.click(carlitos)
+    const list = within(dialog).getByRole('group', { name: 'Carlitos’s locations' })
+    fireEvent.click(within(list).getByRole('checkbox', { name: /Carlitos Casa de Comidas/ }))
+    expect(
+      within(dialog).getByText('No location ticked for Carlitos: Save leaves it as it is.'),
+    ).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(sent.filter((x) => x.method === 'PUT').map((x) => x.url.split('/')[4])).toEqual([
+      'casa-vostra',
+    ])
+  })
+
+  it('ticks at most 50 locations for a brand, and says so at the cap', async () => {
+    const many = Array.from({ length: MAX_LOCATIONS + 2 }, (_, i) => ({
+      account: '111',
+      id: String(100 + i),
+      title: `Casa Vostra - Outlet ${i + 1}`,
+      address: '',
+    }))
+    expect(suggestAll('Casa Vostra', many)).toHaveLength(MAX_LOCATIONS)
+    answers['GET https://core.test/brands/casa-vostra/google'] = {
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations: many,
+        suggested: '100',
+        canPick: true,
+      },
+    }
+    render(
+      <BrandProvider>
+        <LocationPicker brands={[BRANDS[0]!]} onClose={() => {}} />
+      </BrandProvider>,
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Pick the Google locations' })
+    await waitFor(() =>
+      expect(within(dialog).getAllByRole('checkbox', { checked: true })).toHaveLength(
+        MAX_LOCATIONS,
+      ),
+    )
+    expect(within(dialog).getByText('A brand reads up to 50 locations.')).toBeTruthy()
+    const last = within(dialog).getByRole('checkbox', { name: /Outlet 52/ })
+    fireEvent.click(last)
+    expect(last).toHaveAttribute('aria-checked', 'false')
   })
 
   it('on All brands, a brand’s red “Pick locations” opens the picker on that brand', async () => {

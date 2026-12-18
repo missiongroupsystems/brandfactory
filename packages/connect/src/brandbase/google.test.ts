@@ -261,9 +261,17 @@ describe('the location a brand reads', () => {
       { id: '9003', title: 'Casa Vostra Jem' },
       { id: '9001', title: 'Casa Vostra Orchard' },
     ])
+    // A stale tab's one-location body never cuts several outlets to one.
+    expect(await put(orchard)).toMatchObject({
+      status: 409,
+      data: { code: 'SEVERAL_LOCATIONS' },
+    })
+    expect((await t.stateOf('casa')).google.locations).toHaveLength(2)
     // Dropping one keeps the other.
     expect((await put({ locations: [jem] })).status).toBe(200)
     expect(await t.list()).toMatchObject({ linked: true, locations: ['Casa Vostra Jem'] })
+    // With one location left, the one-location body still works.
+    expect((await put(orchard)).status).toBe(200)
   })
 
   it('refuses a location before the brand has an account', async () => {

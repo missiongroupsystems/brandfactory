@@ -271,7 +271,12 @@ export function googleRoutes(
         `send locations: 1 to ${MAX_LOCATIONS}, each an account and an id, each once`,
       )
     }
-    return want as { account: string; id: string }[]
+    // One `{ account, id }` is the shape of a web app from before several locations: a stale tab
+    // must not cut a brand's outlets to one.
+    return {
+      want: want as { account: string; id: string }[],
+      single: !Array.isArray(body?.locations),
+    }
   }
 
   return (
@@ -403,10 +408,17 @@ export function googleRoutes(
       .put('/brands/:brand/google/location', async (c) => {
         const g = appOf()
         const brand = c.req.param('brand')
-        const want = await picksOf(c)
+        const { want, single } = await picksOf(c)
         const account = await readAccount(core, who(c), brand, 'google')
         if (!account) {
           throw new Refused(409, 'GOOGLE_NO_ACCOUNT', 'connect Google Business Profile first')
+        }
+        if (single && locationsOf(account).length > 1) {
+          throw new Refused(
+            409,
+            'SEVERAL_LOCATIONS',
+            'this brand reads several locations: reload the page and pick them again',
+          )
         }
         // The person who signed in, or an owner or admin, before anything is read from Google.
         await move(c, 'account.google_manager', { brand })
@@ -461,9 +473,7 @@ export function googleRoutes(
         let reply
         try {
           // The reply goes to the location the review came from.
-          const location =
-            locations.find((l) => l.id === claimed[0]!.location) ??
-            (locations.length === 1 ? locations[0] : undefined)
+          const location = locations.find((l) => l.id === claimed[0]!.location)
           if (!location) throw new GoogleError(404, 'NO_LOCATION', 'reply')
           const token = await access!(who(c), brand, account)
           reply = await g.reply(token, location, id, text)

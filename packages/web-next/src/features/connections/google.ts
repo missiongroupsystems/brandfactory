@@ -223,6 +223,9 @@ export function suggest(brandName: string, locations: GoogleLocation[]): string 
  * order: all of a brand's outlets when their names hold the brand's name ("Casa Vostra - Jem",
  * "Casa Vostra - Raffles City").
  */
+/** The most locations one brand reads, as the server keeps it (`MAX_LOCATIONS` in connect). */
+export const MAX_LOCATIONS = 50
+
 export function suggestAll(brandName: string, locations: GoogleLocation[]): string[] {
   const want = words(brandName)
   if (want.size === 0) return []
@@ -232,7 +235,10 @@ export function suggestAll(brandName: string, locations: GoogleLocation[]): stri
   })
   const top = Math.max(0, ...scored.map((x) => x.n))
   if (top / want.size < 0.5) return []
-  return scored.filter((x) => x.n === top).map((x) => x.id)
+  return scored
+    .filter((x) => x.n === top)
+    .map((x) => x.id)
+    .slice(0, MAX_LOCATIONS)
 }
 
 /**

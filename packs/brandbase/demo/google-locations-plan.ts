@@ -4,8 +4,9 @@
  * Connections reads them. Read only: the outlets are picked in that dialog, in a browser.
  *
  * The logs are public: `list` prints brand names and location names only (with Google's resource
- * name, `locations/<id>`), never a token, an email, an address or an account id. A failure names
- * the brand, the HTTP status and the server's code, never the server's message.
+ * name, `locations/<id>`), never a token, an email, an address or an account id. A brand that
+ * fails is named with the HTTP status and the server's code, never the server's message, and the
+ * other brands are still listed.
  */
 
 /** One call to the server, as the release person: its status and its JSON body. */
@@ -34,9 +35,12 @@ interface Setup {
 
 /** A refusal in fixed words, the status and the server's code only. */
 function refused(what: string, status: number, body: unknown) {
+  return new Error(`${what} answered ${statusOf(status, body)}`)
+}
+function statusOf(status: number, body: unknown) {
   const code = (body as { code?: unknown } | null)?.code
   const safe = typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? ` ${code}` : ''
-  return new Error(`${what} answered ${status}${safe}`)
+  return `${status}${safe}`
 }
 
 async function brandsOf(call: Call): Promise<Brand[]> {
@@ -46,10 +50,17 @@ async function brandsOf(call: Call): Promise<Brand[]> {
   return (res.body as Brand[]).map((b) => ({ id: String(b.id), name: String(b.name) }))
 }
 
-async function setupOf(call: Call, brand: Brand): Promise<Setup> {
-  const res = await call('GET', `/brands/${encodeURIComponent(brand.id)}/google`)
-  if (res.status !== 200) throw refused(`${brand.name}: the Google setup`, res.status, res.body)
-  return res.body as Setup
+/** The brand's setup, or a line that says, in fixed words, why it was not read. */
+async function setupOf(call: Call, brand: Brand): Promise<Setup | string> {
+  try {
+    const res = await call('GET', `/brands/${encodeURIComponent(brand.id)}/google`)
+    if (res.status !== 200)
+      return `  (not read: the server answered ${statusOf(res.status, res.body)})`
+    return res.body as Setup
+  } catch {
+    // A network error's message may hold an address: it is not printed.
+    return '  (not read: no answer from the server)'
+  }
 }
 
 const pickedOf = (s: Setup) => s.picked ?? (s.location ? [s.location] : [])
@@ -61,7 +72,12 @@ const pickedOf = (s: Setup) => s.picked ?? (s.location ? [s.location] : [])
 export async function listLocations(call: Call): Promise<string[]> {
   const lines: string[] = []
   for (const brand of await brandsOf(call)) {
+    // One brand that fails is named, and the others are still read.
     const setup = await setupOf(call, brand)
+    if (typeof setup === 'string') {
+      lines.push(brand.name, setup)
+      continue
+    }
     if (!setup.account) continue
     lines.push(brand.name)
     if (!setup.canPick) {

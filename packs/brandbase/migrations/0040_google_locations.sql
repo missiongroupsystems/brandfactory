@@ -3,6 +3,10 @@
 -- locations its reviews come from, details.locations, in place of 0036's one details.location.
 -- Google Business Profile is connected while the list is not empty. The reading of each location
 -- has its own row in `review_syncs`. Additive: no row is lost.
+--
+-- The new key of review_syncs breaks 1.36.0's review.synced (on conflict (brand_id)): it fails
+-- from this migration until 1.37.0 is promoted, and a rollback to 1.36.0 breaks it. The release
+-- task runs migrate and promote back to back.
 
 -- The old key still counts: between this migration and the promote, 1.36.0's
 -- account.google_location is live and writes only that key. 1.37.0's account.google_location
