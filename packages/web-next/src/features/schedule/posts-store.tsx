@@ -238,11 +238,18 @@ function remembered(): string | null {
 }
 /**
  * The brand a link names in `?brand=`: Launchpad's calendar opens a post or a shoot this way, so
- * the page shows it in its own brand whatever brand this browser had open.
+ * the page shows it in its own brand whatever brand this browser had open. Taken once: the
+ * parameter leaves the address as it is read, so a later reload of the account, or a brand
+ * picked after, is not pulled back to it.
  */
 function linkedBrand(): string | null {
   try {
-    return new URLSearchParams(window.location.search).get('brand')
+    const url = new URL(window.location.href)
+    const brand = url.searchParams.get('brand')
+    if (brand === null) return null
+    url.searchParams.delete('brand')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    return brand
   } catch {
     return null
   }

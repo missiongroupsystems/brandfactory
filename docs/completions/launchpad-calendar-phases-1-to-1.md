@@ -1,0 +1,110 @@
+# A brand's calendar in Launchpad: phases 1 to 1
+
+Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (repository
+`missiongroupsystems/launchpad`), with this repository's answers to its questions in
+`docs/executing/launchpad-calendar-answers.md` on `claude/clever-sagan-fyed6e`. Branch
+`claude/launchpad-calendar-link`; web 2.96.0, pack 1.37.0, migration
+`0040_launchpad_calendar.sql` (additive).
+
+## Phase 1
+
+### What Launchpad sees and changes
+
+- A Launchpad shared calendar links one brand. Launchpad's server reads the brand's posts with a
+  day (one way), the team's own events and the shoots (both ways), as the person who linked it,
+  under that person's row rules. Mission Events' events and the Google Calendar copies stay in
+  BrandBase.
+- The contract is Launchpad's `packages/shared/src/module-calendars.ts`; the answers here are its
+  shapes, in its snake case. Times cross on the brand's wall clock (`brands.timezone`): a day, a
+  last day and `HH:MM`, never an instant.
+- An item's `path` is `/post/<id>?brand=<brand>`, `/shoot/<id>?brand=<brand>` or
+  `/?brand=<brand>` for an event, and `open_url` is `LAUNCHPAD_WEB_URL` and the path. The web
+  app takes `?brand=` once, opens that brand if the account reaches it, and takes the parameter
+  out of the address (`posts-store.tsx`, `linkedBrand`).
+
+### The pack
+
+- `team_events.version`, bumped by `event.edit` and by Launchpad's writes, as a shoot's and a
+  post's are. `crew.email` (one lower-case address, `crew_email`, refused as `BAD_EMAIL`).
+  `shoots.invited_by` and `invited_by_email`, written by `shoot.invite`: the email is kept on the
+  shoot because a reader of the shoot reads only their own `users` row.
+  `brands.launchpad_seen_at`, when Launchpad last read the brand.
+- `brandbase.launchpad_item(brand, key)` is one item in Launchpad's shape, or the key marked
+  deleted; `launchpad_window` is a page of a window in key order; `launchpad_fingerprint` is the
+  md5 of every item of a window. All are plain invoker functions under the caller's row rules.
+- No trigger keeps a change log: the core allows none (`noCodeRunsOnWrite`). Launchpad's place
+  between reads is the fingerprint instead. The same fingerprint answers an empty page; another
+  answers 410 `cursor_expired`, and Launchpad reads the window again, which also finds what was
+  deleted. A quiet minute costs one read of the window inside the database and no transfer.
+- Internal moves: `launchpad.person` (the active person with an email), `launchpad.calendars`,
+  `launchpad.window`, `launchpad.fingerprint`, `launchpad.item`, `launchpad.seen`,
+  `launchpad.event_write`, `launchpad.shoot_write`, `launchpad.event_drop`,
+  `launchpad.shoot_drop` and `launchpad.reply`. Each write checks the version Launchpad saw twice:
+  in its rule (`event.current_version`, `shoot.current_version`) and in its own `WHERE`, so two
+  writes at one version cannot both pass under READ COMMITTED; the second answers `STALE`.
+  `launchpad.shoot_hours` refuses a shoot that does not end after it starts, by 23:30 (422
+  `SHAPE`). `launchpad.reply` keeps an answer for the people on the shoot with that email.
+- `launchpad.person` reads `users` past the `self` policy only for an agent listed in
+  `brandbase.launchpad_readers` (the `launchpad` policy on `users`).
+- `shoot.invite` is a write, no longer a Lark effect: it marks the crew not invited yet as
+  invited and the caller as the one who sent them, and needs `shoot.launchpad_linked` (a
+  Launchpad read in the last day). Launchpad then makes a meeting in the inviter's name and sends
+  each person with an email a Google Calendar invite; answers come back through
+  `launchpad.reply`. `shoot.lark_linked` is gone. `shoot.add_crew` takes an optional email, and
+  `shoot.crew_email` sets or clears one.
+
+### The connect routes
+
+- `packages/connect/src/brandbase/launchpad-calendar.ts`, mounted in `host.ts`:
+  `GET /launchpad/calendars`, `GET /launchpad/items`, `POST /launchpad/items`,
+  `POST /launchpad/items/remove`, `POST /launchpad/replies`. The key is `x-launchpad-secret`,
+  compared with `sameKey`; the person is `?user=<email>`. 503 unset, 401 for a wrong key, 403 for
+  an email no active person has.
+- A refusal is in Launchpad's words: `brand.reachable` is 404 `calendar_gone`, a missing item 404
+  `not_found`, a stale version 409 `stale` with the item as it now is (without it if that read
+  fails), a shape BrandBase cannot hold 422 `shape`. Days are checked as real dates.
+- The cursor is `w~<fingerprint>~<last key>` while a full read pages, then `f~<fingerprint>`.
+- Every item is cut to Launchpad's caps by UTF-16 units before it goes (`fitted`): titles and
+  details 300, names and roles 200, places 500, never inside a surrogate pair, trimmed as
+  JavaScript trims, with the kind's word for a title left empty. Postgres counts characters, so
+  one emoji past a cap would have refused Launchpad's whole page. A title Launchpad holds cut,
+  sent back unchanged, keeps the whole title here.
+- `launchpad.seen` is written at most once an hour, so a read every minute does not wake every
+  open screen.
+
+### The shoot screen
+
+- Who comes takes an email per person (an email field beside the role, and a line under each name
+  that adds or changes one). A person with none reads "No email: not invited".
+- "Send invites" replaces "Send Lark invites", and "Connect Lark calendar" is gone. Without a
+  Launchpad read in the last day, the line under the facts says to link the brand, and the button
+  waits. The demo, with no Launchpad, counts every brand as linked.
+- `core-routes.ts`: the invite no longer approves first; `PUT .../crew/<id>/email` is
+  `shoot.crew_email`.
+
+### Release
+
+1. Production `release` 1.37.0, then `deploy`. People's loadouts follow the release.
+2. Make a service person with no sign-in, and an agent of theirs for Launchpad. The `users`
+   policy is scoped to a principal, not to a move, so the agent must not be one a real person can
+   start a session for. Give it only `launchpad.person` (`agent-loadout`).
+3. Insert the agent's id into `brandbase.launchpad_readers`.
+4. Fly secrets on `brandfactory`: `LAUNCHPAD_SECRET` (32 characters or more, the same value as
+   Launchpad's `BRANDBASE_CALENDAR_SECRET`), `LAUNCHPAD_AS` (the agent's id), `LAUNCHPAD_WEB_URL`
+   (the web app's https origin). All three or none: none leaves the routes at 503.
+5. Staging the same on `brandfactory-staging`, with staging's own key.
+
+### What is still owed
+
+- People whose Launchpad address is the other group domain (`@ebbflowgroup.com` for
+  `@missiongroup.com`) are not found; the lookup matches one address.
+- `users` has no index on `lower(email)`; the lookup scans, and two rows that differ only by case
+  resolve by id.
+- Launchpad may move a shoot into the past; `shoot.edit` refuses that here (`post.day_not_past`).
+- A time zone Postgres takes and JavaScript's `Intl` does not (`posix/...`) would refuse
+  Launchpad's list of calendars.
+- Launchpad's writes are logged as the person; nothing marks them as from Launchpad.
+- BrandBase's own Google Calendar read is not yet turned off for a linked brand, so a brand whose
+  Launchpad calendar also links that Google calendar can show an item twice.
+- A web edit of a team event sends no version, so it still overwrites a Launchpad edit made just
+  before it.

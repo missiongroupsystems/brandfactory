@@ -29,5 +29,10 @@
     "event.current_version"
   ],
   "returns": "one",
-  "sql": "delete from brandbase.team_events e where e.id = :id and e.brand_id = :brand returning jsonb_build_object('deleted', 'event:' || e.id) as result"
+  "empty": {
+    "status": 409,
+    "code": "STALE",
+    "message": "this changed since you opened it"
+  },
+  "sql": "delete from brandbase.team_events e where e.id = :id and e.brand_id = :brand and e.version = :ifVersion::int returning jsonb_build_object('deleted', 'event:' || e.id) as result"
 }

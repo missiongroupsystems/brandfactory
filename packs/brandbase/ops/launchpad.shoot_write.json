@@ -51,5 +51,10 @@
     "launchpad.shoot_hours"
   ],
   "returns": "one",
-  "sql": "update brandbase.shoots s set\n  title = btrim(:title), day = :day::date, start = :start, \"end\" = :end, place = coalesce(btrim(:place::text), ''),\n  version = s.version + 1, updated_at = now()\nwhere s.id = :id and s.brand_id = :brand\nreturning jsonb_build_object('key', 'shoot:' || s.id, 'version', s.version) as result"
+  "empty": {
+    "status": 409,
+    "code": "STALE",
+    "message": "this changed since you opened it"
+  },
+  "sql": "update brandbase.shoots s set\n  title = btrim(:title), day = :day::date, start = :start, \"end\" = :end, place = coalesce(btrim(:place::text), ''),\n  version = s.version + 1, updated_at = now()\nwhere s.id = :id and s.brand_id = :brand and s.version = :ifVersion::int\nreturning jsonb_build_object('key', 'shoot:' || s.id, 'version', s.version) as result"
 }
