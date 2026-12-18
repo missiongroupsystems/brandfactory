@@ -11,6 +11,7 @@ import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
 import { reviewDrafter, type Spent } from './review-drafts'
+import { draftsNowRoutes } from './review-drafts-now'
 import { reviewsSetup } from './reviews-setup'
 import { accountRoutes } from './routes'
 import { call } from '@brandfactory/core/src/run'
@@ -100,6 +101,8 @@ await serveCore((core) => {
       app.route('/', accountRoutes(core, platforms, meta))
       // Each person's calendar feed, which Google Calendar and Lark read with no sign-in.
       app.route('/', calendarFeedRoutes(core))
+      // The owner's one-off run of every due review's draft, with the job's drafter and principal.
+      app.route('/', draftsNowRoutes(core, { as: reviews?.as, drafter: platforms.drafts }))
     },
   }
 })

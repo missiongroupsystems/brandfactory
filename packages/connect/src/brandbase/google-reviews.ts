@@ -2,7 +2,13 @@ import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, PACK } from './accounts'
 import { type GoogleApp, GoogleError, type GoogleReview } from './google'
 import { codeOf, googleAccess } from './google-routes'
-import { type DraftInput, freeDraft, HOLD_USD, type ReviewDrafter } from './review-drafts'
+import {
+  type DraftInput,
+  type DraftOutcome,
+  freeDraft,
+  HOLD_USD,
+  type ReviewDrafter,
+} from './review-drafts'
 
 /**
  * The Google reviews job (docs/completions/google-reviews-plan.md, phase 2). Every 15 minutes it
@@ -71,6 +77,52 @@ export interface ReviewsRun {
   drafted: number
   /** What stopped some drafts in the run: a cap, or OpenRouter or the ledger down. */
   stopped: 'budget' | 'down' | null
+}
+
+/** An internal move of the pack, as the job's principal. */
+export type Move = (op: string, input: Record<string, unknown>) => Promise<unknown>
+
+/** A review `review.draft_due` answers: what its draft is written from, with its brand and id. */
+export type DueReview = DraftInput & { brand: string; id: string }
+
+/** The reviews due a first draft, newest first, less the ones named in `skip` (brand/id). */
+export const draftDue = (move: Move, skip: string[], limit = 50) =>
+  move('review.draft_due', { limit, skip: skip.slice(0, 500) }) as Promise<DueReview[]>
+
+/**
+ * What came of one review's draft: kept (`drafted`, or `free` for a template with no model), or
+ * the drafter's own answer (`busy`, `down`, `budget`), or `failed` (no reply in the answer, a brand
+ * the ledger does not reach, or a draft that was not kept).
+ */
+export type DraftStep = 'drafted' | 'free' | 'busy' | 'down' | 'budget' | 'failed'
+
+/**
+ * One review's draft: the drafter writes it (`write`: the job's drafter or a one-off run's) and
+ * `review.draft_add` keeps it. The job and the one-off run (`review-drafts-now.ts`) share it.
+ */
+export async function draftOne(
+  move: Move,
+  write: (d: DraftInput, brand: string, id: string) => Promise<DraftOutcome>,
+  d: DueReview,
+): Promise<DraftStep> {
+  const out = await write(d, d.brand, d.id)
+  if (out === 'busy' || out === 'budget') return out
+  if (out === 'down' || out === 'lost') return 'down'
+  if (out === 'malformed' || out === 'unreached') return 'failed'
+  try {
+    await move('review.draft_add', {
+      brand: d.brand,
+      id: d.id,
+      text: out.text,
+      cost: out.cost,
+      template: out.template ?? null,
+      free: out.free === true,
+    })
+    return out.free === true ? 'free' : 'drafted'
+  } catch (err) {
+    console.error('google reviews: a draft was not kept', (err as Error).message)
+    return 'failed'
+  }
 }
 
 export interface ReviewsOptions {
@@ -171,14 +223,7 @@ export function reviewsJob(
     // Reviews whose draft failed a moment ago are left out, so they cannot fill the list.
     // A wait that is over is forgotten: the review is due again, or gone (a reply, a new location).
     for (const [key, until] of tried) if (until <= now) tried.delete(key)
-    const skip = [...tried.keys()]
-    const due = (await move('review.draft_due', {
-      limit: 50,
-      skip: skip.slice(0, 500),
-    })) as (DraftInput & {
-      brand: string
-      id: string
-    })[]
+    const due = await draftDue(move, [...tried.keys()])
     let asked = 0
     /** The brands this run found at their share of the day's cap. */
     const spent = new Set<string>()
@@ -191,41 +236,28 @@ export function reviewsJob(
       const key = `${d.brand}/${d.id}`
       if ((tried.get(key) ?? 0) > now) continue
       asked++
-      const out = await drafter.write(d, d.brand, d.id)
+      const step = await draftOne(move, (x, brand, id) => drafter.write(x, brand, id), d)
       // A person's press is drafting this review now: it gets its draft from that.
-      if (out === 'busy') continue
+      if (step === 'busy') continue
       // The day is down: no other ask can go. A brand at its share (or the day at its cap) leaves
       // the other brands their turn: a rating with no words drafted by its template costs nothing.
-      if (out === 'down' || out === 'lost') {
+      if (step === 'down') {
         counts.stopped = 'down'
         break
       }
-      if (out === 'budget') {
-        counts.stopped = out
+      if (step === 'budget') {
+        counts.stopped = step
         spent.add(d.brand)
         const today = await drafter.spentToday()
         dayOver = today === null || today + HOLD_USD > drafter.dailyUsd
         continue
       }
-      if (out === 'malformed' || out === 'unreached') {
+      if (step === 'failed') {
         tried.set(key, now + RETRY_DRAFT_MS)
         continue
       }
-      try {
-        await move('review.draft_add', {
-          brand: d.brand,
-          id: d.id,
-          text: out.text,
-          cost: out.cost,
-          template: out.template ?? null,
-          free: out.free === true,
-        })
-        counts.drafted++
-        tried.delete(key)
-      } catch (err) {
-        tried.set(key, now + RETRY_DRAFT_MS)
-        console.error('google reviews: a draft was not kept', (err as Error).message)
-      }
+      counts.drafted++
+      tried.delete(key)
     }
   }
 

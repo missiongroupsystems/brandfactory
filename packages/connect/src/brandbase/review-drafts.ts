@@ -445,6 +445,17 @@ export interface Spent {
   brands: Record<string, number>
 }
 
+/**
+ * A one-off run's count: what its answers cost, its requests out, the dearest answer so far (at
+ * least `HOLD_USD`, the hold of each request out) and its cap, in dollars.
+ */
+interface Run {
+  spent: number
+  out: number
+  worst: number
+  cap: number
+}
+
 export interface DrafterOptions {
   /** What the ledger holds for today (`review.spend_today`), read once a day and after a restart. */
   spentToday: () => Promise<Spent>
@@ -495,6 +506,14 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     spend.brands.set(brand, Math.max(0, (spend.brands.get(brand) ?? 0) + usd))
   }
 
+  /** Ends one of a run's requests: its hold goes, and what it cost counts. */
+  function settle(run: Run | undefined, usd: number) {
+    if (!run) return
+    run.out--
+    run.spent += usd
+    run.worst = Math.max(run.worst, usd)
+  }
+
   /**
    * Keeps one paid call in the ledger, and answers whether it was kept. A failure is logged; the
    * count in memory still holds, and the caller keeps no draft.
@@ -543,19 +562,47 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     },
 
     /** One draft of a review's reply; `busy` while another draft of that review is in flight. */
-    async write(input: DraftInput, brand: string, reviewId: string): Promise<DraftOutcome> {
-      const key = `${brand}/${reviewId}`
-      if (inFlight.has(key)) return 'busy'
-      inFlight.add(key)
-      try {
-        return await writeOne(input, brand)
-      } finally {
-        inFlight.delete(key)
+    write: (input: DraftInput, brand: string, reviewId: string) =>
+      writeLocked(input, brand, reviewId),
+
+    /**
+     * A one-off run's drafter (`review-drafts-now.ts`): the same model, lock and ledger, and its
+     * spend counts in the day's total, so the job and Regenerate see it after the run. Its own cap
+     * is `capUsd`, with each request out held at the dearest answer of the run so far (at least
+     * `HOLD_USD`): the day's cap and a brand's share do not stop it, as the owner asked for every
+     * due draft at once.
+     */
+    capped(capUsd: number) {
+      const run: Run = { spent: 0, out: 0, worst: HOLD_USD, cap: capUsd }
+      return {
+        capUsd,
+        /** The run's spend in dollars, its requests out held at the dearest answer so far. */
+        get spentUsd() {
+          return run.spent + run.out * run.worst
+        },
+        write: (input: DraftInput, brand: string, reviewId: string) =>
+          writeLocked(input, brand, reviewId, run),
       }
     },
   }
 
-  async function writeOne(input: DraftInput, brand: string): Promise<DraftOutcome> {
+  async function writeLocked(
+    input: DraftInput,
+    brand: string,
+    reviewId: string,
+    run?: Run,
+  ): Promise<DraftOutcome> {
+    const key = `${brand}/${reviewId}`
+    if (inFlight.has(key)) return 'busy'
+    inFlight.add(key)
+    try {
+      return await writeOne(input, brand, run)
+    } finally {
+      inFlight.delete(key)
+    }
+  }
+
+  async function writeOne(input: DraftInput, brand: string, run?: Run): Promise<DraftOutcome> {
     const free = freeDraft(input)
     if (free) return free
     let guide = guideOf(input.guide)
@@ -608,7 +655,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       : null
     let spent = 0
     for (let attempt = 1; ; attempt++) {
-      const out = await ask(brand, messages, guide ? GUIDED_TOKENS : MAX_TOKENS)
+      const out = await ask(brand, messages, guide ? GUIDED_TOKENS : MAX_TOKENS, run)
       // A second ask that finds no room or no answer: the first was paid for and gave no draft,
       // so the press still counts against the review's asks.
       if (typeof out === 'string') {
@@ -646,17 +693,24 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
     brand: string,
     messages: { role: string; content: string }[],
     maxTokens: number,
+    run?: Run,
   ): Promise<{ content: unknown; cost: number } | 'budget' | 'down' | 'malformed'> {
     const t = await today()
     // The ledger did not read: no draft until it does, and the person reads "try again".
     if (!t) return 'down'
+    // A one-off run has its own cap: each request out is held at the dearest answer of the run so
+    // far (at least `HOLD_USD`). No await comes between this check and the hold, so requests at
+    // once cannot pass the cap together.
     if (
-      t.usd + HOLD_USD > config.dailyUsd ||
-      (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
+      run
+        ? run.spent + (run.out + 1) * run.worst > run.cap
+        : t.usd + HOLD_USD > config.dailyUsd ||
+          (t.brands.get(brand) ?? 0) + HOLD_USD > config.dailyUsd * BRAND_SHARE
     ) {
       return 'budget'
     }
     charge(brand, HOLD_USD)
+    if (run) run.out++
     let res: Response
     try {
       res = await send(`${config.upstream}/chat/completions`, {
@@ -680,12 +734,14 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
       })
     } catch {
       // No answer in time: it may still be paid for, so the hold stays, in the ledger too.
+      settle(run, HOLD_USD)
       await keep(brand, HOLD_USD)
       return 'down'
     }
     if (!res.ok) {
       // OpenRouter charges only for an answer.
       charge(brand, -HOLD_USD)
+      settle(run, 0)
       void res.body?.cancel().catch(() => undefined)
       // 404: no host of the model takes this request now (OpenRouter's "no endpoints"), for any
       // review: try later, and say so in the log.
@@ -703,6 +759,7 @@ export function reviewDrafter(config: DraftsConfig, opts: DrafterOptions) {
         : HOLD_USD
     // The hold becomes the answer's cost; the ledger keeps the call, a draft or not.
     charge(brand, cost - HOLD_USD)
+    settle(run, cost)
     // A spend the ledger did not keep would go uncounted after a restart: no draft is kept.
     if (!(await keep(brand, cost))) return 'down'
     return { content: body?.choices?.[0]?.message?.content, cost }
