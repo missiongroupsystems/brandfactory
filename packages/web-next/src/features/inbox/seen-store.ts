@@ -102,12 +102,16 @@ export function useSeen(): Seen {
   return React.useSyncExternalStore(subscribe, current, () => EMPTY)
 }
 
-/** The Inbox's open items of one brand: messages to reply to, then reviews to reply to. */
+/**
+ * The Inbox's open items of one brand that can be unread: messages to reply to, then reviews to
+ * reply to, less the reviews that came in as read.
+ */
 export function openKeys(brandId: string, work: Work): string[] {
   const { done } = inboxStateOf(brandId)
   const messages = queue(messagesOf(brandId as BrandId), done).open.map((m) => `m:${m.id}`)
   const reviews = reviewsOf(brandId)
-    .filter((r) => !answered(r, work[r.id]))
+    // A review that came in as read (its location's first read) needs no mark: it is never unread.
+    .filter((r) => !answered(r, work[r.id]) && !r.readOnArrival)
     .map((r) => `r:${r.googleId ?? r.id}`)
   return [...messages, ...reviews]
 }

@@ -115,7 +115,9 @@ describe('Connections on All brands, in the demo', () => {
       </BrandProvider>,
     )
     expect(screen.getByText(/^On 1 of \d+ brands$/)).toBeVisible()
-    const opener = screen.getByRole('button', { name: 'Connect Pinterest on every brand' })
+    // One brand holds an account: the button says Change, as Google's card does.
+    expect(screen.queryByRole('button', { name: 'Connect Pinterest on every brand' })).toBeNull()
+    const opener = screen.getByRole('button', { name: 'Change Pinterest on every brand' })
     opener.focus()
     fireEvent.click(opener)
     const dialog = screen.getByRole('alertdialog', { name: 'Replace Pinterest?' })
@@ -132,16 +134,16 @@ describe('Connections on All brands, in the demo', () => {
     expect(confirm).toHaveFocus()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
-    // The focus goes back to Connect.
+    // The focus goes back to Change.
     expect(opener).toHaveFocus()
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change Pinterest on every brand' }))
     fireEvent.click(screen.getByRole('button', { name: 'Replace on 1 brand' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     allow()
     expect(screen.getByText(`${PINTEREST_ACCOUNT} on every brand`)).toBeVisible()
-    // After the sign-in, the focus is back on the button, now Change.
+    // After the sign-in, the focus is back on Change.
     act(() => {
       vi.runOnlyPendingTimers()
     })

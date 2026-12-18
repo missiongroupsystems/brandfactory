@@ -85,9 +85,34 @@ function subscribe(listener: () => void) {
   }
 }
 
+/**
+ * Per brand and Google account, for the page session: whether the account lists no location at all
+ * (Google knows no outlet on it). Asked once: each ask reads Google live, on the reviews job's
+ * quota. A failed ask is forgotten, so a later look asks again.
+ */
+const listsNone = new Map<string, Promise<boolean>>()
+const noneKey = (brandId: string, accountName: string) => `${brandId}\n${accountName}`
+
+export function accountListsNone(brandId: BrandId, accountName: string): Promise<boolean> {
+  const key = noneKey(brandId, accountName)
+  let got = listsNone.get(key)
+  if (!got) {
+    got = googleSetup(brandId).then((setup) => setup.canPick && setup.locations.length === 0)
+    got.catch(() => listsNone.delete(key))
+    listsNone.set(key, got)
+  }
+  return got
+}
+
+function forgetListsNone(brandId: string) {
+  for (const key of listsNone.keys()) if (key.startsWith(`${brandId}\n`)) listsNone.delete(key)
+}
+
 if (remote) {
   onState((brandId, s) => {
     const account = accountOf(s.google)
+    // Another account (or none): what the old one listed no longer holds.
+    if (accounts[brandId as BrandId]?.name !== account?.name) forgetListsNone(brandId)
     const { [brandId as BrandId]: _, ...others } = accounts
     accounts = account ? { ...others, [brandId]: account } : others
     changed()
@@ -259,6 +284,7 @@ export function takePickerNext() {
 /** For tests. */
 export function resetGoogle() {
   accounts = {}
+  listsNone.clear()
   pickNext = null
   changed()
 }

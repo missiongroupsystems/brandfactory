@@ -134,10 +134,17 @@ export function ReviewHead({
         </span>
         <span className="flex min-w-0 items-center gap-2 text-[12.5px] leading-tight text-ink-4">
           <Stars n={r.stars} size={size === 'sm' ? 11 : 12} />
-          <span className="truncate">
-            {all ? `${r.author} · ` : ''}
-            {r.outlet ? `${r.outlet} · ` : ''}
-            {googleAgo(r.minutes)}
+          {/* The outlet (and the author on All brands) gives way; the time always shows. */}
+          <span className="flex min-w-0">
+            {(all || r.outlet) && (
+              <span className="min-w-0 truncate">
+                {[all ? r.author : null, r.outlet].filter(Boolean).join(' · ')}
+              </span>
+            )}
+            <span className="shrink-0 whitespace-pre">
+              {all || r.outlet ? ' · ' : ''}
+              {googleAgo(r.minutes)}
+            </span>
           </span>
         </span>
       </div>
@@ -188,6 +195,7 @@ export function StatusMark({
   if (s === 'drafted' && compact) return null
   if (s === 'drafted') {
     const template = brand && !compact ? templateOf(r, w) : null
+    // The template's name alone shows; the brand's name is in the tooltip, not beside the outlet.
     const from = template && `${template} · ${brand!.name} template`
     return (
       <span
@@ -196,7 +204,7 @@ export function StatusMark({
       >
         <SparkIcon size={compact ? 10 : 9} />
         {words('Draft ready')}
-        {from && <span className="max-w-[360px] truncate text-ink-4">· {from}</span>}
+        {template && <span className="max-w-[220px] truncate text-ink-4">· {template}</span>}
       </span>
     )
   }

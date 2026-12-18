@@ -61,6 +61,8 @@ interface CoreReview {
   stars: number
   text: string
   createdAt: string
+  /** It came on its location's first read, so it is read on arrival (a core from 1.38.0). */
+  read?: boolean
   reply: { text: string; at: string | null; state: string | null } | null
   draft: { text: string; n: number; template?: string | null; free?: boolean } | null
   job: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string } | null
@@ -100,6 +102,7 @@ function reviewOf(brandId: string, r: CoreReview, now: number, several: boolean)
     templates: r.draft ? [r.draft.template ?? null] : [],
     reply: r.reply ? { text: r.reply.text, minutes: minutesSince(r.reply.at, now) } : undefined,
     job: r.job ?? undefined,
+    readOnArrival: r.read === true ? true : undefined,
   }
 }
 

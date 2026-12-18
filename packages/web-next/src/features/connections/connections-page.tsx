@@ -231,7 +231,7 @@ function Row({
                     : info.brings
               : status === 'attention'
                 ? google
-                  ? 'Pick a location'
+                  ? 'Pick locations'
                   : 'Signed out · sign in again'
                 : (name ?? info.account(brand))}
           </span>
