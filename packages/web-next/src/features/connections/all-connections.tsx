@@ -106,7 +106,7 @@ export function AllConnections() {
                 <BrandMark brandId={r.id} size={22} />
                 <span className="min-w-0 flex-1 truncate text-[13.5px]">{r.name}</span>
                 <span
-                  className={`max-w-[45%] truncate text-[12.5px] ${r.account ? 'text-ink-3' : 'text-ink-5'}`}
+                  className={`max-w-[50%] truncate text-[12.5px] ${r.account ? 'text-ink-3' : 'text-ink-5'}`}
                 >
                   {r.account ?? 'Not connected'}
                 </span>
@@ -211,7 +211,7 @@ export function ReplaceDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={title}
-        className="bb-rise max-md:bb-sheet-up relative flex max-h-[min(640px,calc(100svh-48px))] w-[400px] flex-col gap-5 rounded-[22px] bg-page p-7 shadow-sheet max-md:max-h-[85svh] max-md:w-full max-md:rounded-b-none max-md:px-5 max-md:pt-6 max-md:pb-[calc(20px+env(safe-area-inset-bottom))]"
+        className="bb-rise max-md:bb-sheet-up relative flex max-h-[min(640px,calc(100svh-48px))] w-[440px] flex-col gap-5 rounded-[22px] bg-page p-7 shadow-sheet max-md:max-h-[85svh] max-md:w-full max-md:rounded-b-none max-md:px-5 max-md:pt-6 max-md:pb-[calc(20px+env(safe-area-inset-bottom))]"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={title} className="text-[19px] font-medium tracking-[-0.02em]">
@@ -225,7 +225,7 @@ export function ReplaceDialog({
               <BrandMark brandId={b.id} size={28} />
               <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{b.name}</span>
               {b.account && (
-                <span className="max-w-[45%] truncate text-[12.5px] text-ink-4">{b.account}</span>
+                <span className="max-w-[50%] truncate text-[12.5px] text-ink-4">{b.account}</span>
               )}
             </li>
           ))}
