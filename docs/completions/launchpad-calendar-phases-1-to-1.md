@@ -3,7 +3,7 @@
 Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (repository
 `missiongroupsystems/launchpad`), with this repository's answers to its questions in
 `docs/executing/launchpad-calendar-answers.md` on `claude/clever-sagan-fyed6e`. Branch
-`claude/launchpad-calendar-link`; web 2.96.0, pack 1.37.0, migration
+`launchpad-calendar-link`; web 2.96.0, pack 1.37.0, migration
 `0040_launchpad_calendar.sql` (additive).
 
 ## Phase 1
