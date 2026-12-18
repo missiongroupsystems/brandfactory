@@ -27,3 +27,11 @@ Plan: `docs/completions/gbp-multi-location-plan.md`.
   row, the Inbox with the six reviews of the four outlets each named, an open review, the dialog
   again on the saved set, Carlitos with its one location's review and no outlet name, and Temper
   with none. A reply to a Raffles City review went to that location only.
+- **Visual review fixes.** On All brands the nested list no longer scrolls on its own, so every
+  brand's row shows. Each row and checkbox in the dialog has a focus ring. On Connections with All
+  brands, a brand's red "Pick locations" opens the picker on that brand, and "Pick calendars"
+  opens the calendar picker. The dialog has no native select.
+- **Production task.** `google-locations` (`demo/google-locations.ts`, read only) lists each
+  brand's locations by title and resource name, so the owner checks the picks made in the dialog.
+- **Tests.** 2647 by count. The affected files pass: the pack cases, the 0040 upgrade, connect's
+  Google route and reviews job, the staging seed, the dialog, the Inbox and the task.
