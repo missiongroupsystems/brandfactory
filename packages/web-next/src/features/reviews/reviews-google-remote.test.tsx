@@ -1,14 +1,24 @@
 import * as React from 'react'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BrandProvider } from '@/features/schedule/posts-store'
 import { onProblem } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
+import { setAllBrands } from '@/features/all-brands/all-brands'
 import { resetGoogle } from '@/features/connections/google'
 import { InboxPage } from '@/features/inbox/inbox-page'
-import { openKeys, unread } from '@/features/inbox/seen-store'
+import { openKeys, unread, useOverLimit } from '@/features/inbox/seen-store'
 import {
   allReviews,
   autoDraft,
@@ -148,6 +158,56 @@ describe('Reviews on the core', () => {
     expect(screen.getByRole('heading', { name: 'Pick its Google location' })).toBeInTheDocument()
     expect(screen.getByText('Its reviews show here once a location is ticked.')).toBeInTheDocument()
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
+  })
+
+  it('on All brands, asks to connect while any brand has no Google account, and to pick once all have one', async () => {
+    answers[LIST] = { status: 200, body: { linked: false, locations: [], sync: null, reviews: [] } }
+    const google = (brandId: string) =>
+      googleStates.forEach((h) =>
+        h(brandId, {
+          brand: { id: brandId },
+          google: { name: 'Tech Mission', locations: [] },
+        } as unknown as Remote.BrandState),
+      )
+    act(() => google('casa-vostra'))
+    act(() => setAllBrands(true))
+    try {
+      const view = page()
+      expect(
+        await screen.findByRole('heading', { name: 'Connect Google Business Profile' }),
+      ).toBeInTheDocument()
+      view.unmount()
+      act(() => {
+        google('temper')
+        google('carlitos')
+      })
+      page()
+      expect(
+        await screen.findByRole('heading', { name: 'Pick each brand’s Google location' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Their reviews show here once a location is ticked.')).toBeVisible()
+    } finally {
+      act(() => setAllBrands(false))
+    }
+  })
+
+  it('leaves the reviews that came in as read out of the 1,000 that Mark all as read saves', async () => {
+    const old = Array.from({ length: 1200 }, (_, i) =>
+      review(`old${i}`, { read: true, createdAt: '2021-03-01T10:00:00Z' }),
+    )
+    answers[LIST] = [
+      list([review('new'), ...old]),
+      list([review('new'), ...old.map((r) => ({ ...r, read: false }))]),
+    ]
+    await act(() => loadReviews('casa-vostra'))
+    const over = renderHook(() => useOverLimit(['casa-vostra']))
+    expect(over.result.current).toBe(false)
+    expect(openKeys('casa-vostra', {})).toEqual(['r:new'])
+    over.unmount()
+    // The same reviews from a core before 1.38.0: no mark, so they pass the limit.
+    resetReviews()
+    await act(() => loadReviews('casa-vostra'))
+    expect(renderHook(() => useOverLimit(['casa-vostra'])).result.current).toBe(true)
   })
 
   it('counts on the badge only the reviews that came in unread; the old ones stay in To reply', async () => {

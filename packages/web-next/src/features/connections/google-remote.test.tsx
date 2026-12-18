@@ -438,40 +438,82 @@ describe('Google Business Profile on Connections', () => {
     expect(within(dialog).getByText('Temper’s reviews come from each one you tick.')).toBeTruthy()
   })
 
-  it('on All brands, a brand its account lists no location for shows a quiet “No location” that opens the picker', async () => {
-    const setup = {
-      account: { name: 'Tech Mission' },
-      location: null,
-      picked: [],
-      locations: OUTLETS,
-      suggested: null,
-      canPick: true,
-    }
-    answers['GET https://core.test/brands/temper/google'] = { body: setup }
-    answers['GET https://core.test/brands/casa-vostra/google'] = { body: setup }
+  it('on All brands, “No location” shows in grey only when the account lists no location at all', async () => {
+    const setup = (locations: unknown[]) => ({
+      body: {
+        account: { name: 'Tech Mission' },
+        location: null,
+        picked: [],
+        locations,
+        suggested: null,
+        canPick: true,
+      },
+    })
+    // Carlitos's account lists nothing. Temper's lists outlets, none with Temper's name (as "Fat
+    // Cow" beside "FatCow Japanese Wagyu"): the person may still tick one, so it stays red.
+    answers['GET https://core.test/brands/carlitos/google'] = setup([])
+    answers['GET https://core.test/brands/temper/google'] = setup(OUTLETS)
+    linked('carlitos', { name: 'Tech Mission', locations: [] })
     linked('temper', { name: 'Tech Mission', locations: [] })
-    linked('casa-vostra', { name: 'Tech Mission', locations: [] })
     act(() => setAllBrands(true))
-    page()
-    const rows = screen.getByRole('list', { name: 'Each brand’s location' })
-    const temper = within(rows).getByText('Temper').closest('li')!
-    const casa = within(rows).getByText('Casa Vostra').closest('li')!
-    // No outlet holds Temper's name: the row says so, in grey.
-    const none = await within(temper).findByRole('button', { name: 'No location' })
+    const view = page()
+    const rows = () => screen.getByRole('list', { name: 'Each brand’s location' })
+    const rowOf = (name: string) => within(rows()).getByText(name).closest('li')!
+    const none = await within(rowOf('Carlitos')).findByRole('button', { name: 'No location' })
     expect(none).toHaveClass('text-ink-3')
     expect(none).not.toHaveClass('text-fail-ink')
-    // Casa Vostra's outlets are listed: its row still asks, in red.
-    expect(within(casa).getByRole('button', { name: 'Pick locations' })).toHaveClass(
+    expect(within(rowOf('Temper')).getByRole('button', { name: 'Pick locations' })).toHaveClass(
       'text-fail-ink',
     )
-    fireEvent.click(none)
+    const gets = () => sent.filter((x) => x.method === 'GET').length
+    expect(gets()).toBe(2)
+    // A remount reads no list again: each account's list is read once in the page session.
+    view.unmount()
+    page()
+    expect(
+      await within(rowOf('Carlitos')).findByRole('button', { name: 'No location' }),
+    ).toBeVisible()
+    expect(gets()).toBe(2)
+    // The grey row still opens the picker, on that brand.
+    fireEvent.click(within(rowOf('Carlitos')).getByRole('button', { name: 'No location' }))
     const dialog = await screen.findByRole('dialog', { name: 'Pick each brand’s locations' })
-    // The picker opens on Temper's row.
     const open = within(dialog)
       .getAllByRole('button', { expanded: true })
       .map((b) => b.textContent)
     expect(open).toHaveLength(1)
-    expect(open[0]).toMatch(/^Temper/)
+    expect(open[0]).toMatch(/^Carlitos/)
+  })
+
+  it('on All brands, a sign-in to another Google account clears the grey “No location”', async () => {
+    const setup = (name: string, locations: unknown[]) => ({
+      body: {
+        account: { name },
+        location: null,
+        picked: [],
+        locations,
+        suggested: null,
+        canPick: true,
+      },
+    })
+    answers['GET https://core.test/brands/carlitos/google'] = setup('Tech Mission', [])
+    linked('carlitos', { name: 'Tech Mission', locations: [] })
+    act(() => setAllBrands(true))
+    page()
+    const rowOf = () =>
+      within(screen.getByRole('list', { name: 'Each brand’s location' }))
+        .getByText('Carlitos')
+        .closest('li')!
+    await within(rowOf()).findByRole('button', { name: 'No location' })
+    // Another account, which lists Carlitos's outlet: the row asks to pick again.
+    answers['GET https://core.test/brands/carlitos/google'] = setup('Carlitos Group', OUTLETS)
+    linked('carlitos', { name: 'Carlitos Group', locations: [] })
+    expect(within(rowOf()).getByRole('button', { name: 'Pick locations' })).toHaveClass(
+      'text-fail-ink',
+    )
+    await waitFor(() =>
+      expect(sent.filter((x) => x.url.endsWith('/brands/carlitos/google'))).toHaveLength(2),
+    )
+    expect(within(rowOf()).getByRole('button', { name: 'Pick locations' })).toBeVisible()
   })
 
   it('the return page sends Google’s code to the server and opens the picker on Connections', async () => {

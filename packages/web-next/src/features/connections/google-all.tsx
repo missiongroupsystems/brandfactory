@@ -9,7 +9,7 @@ import { report } from '@/lib/remote'
 
 import { ReplaceDialog } from './all-connections'
 import { SourceMark } from './connect-sheet'
-import { connectGoogleAll, googleOn, googleSetup, suggestAll, useGoogleAccounts } from './google'
+import { accountListsNone, connectGoogleAll, googleOn, useGoogleAccounts } from './google'
 import { LocationPicker } from './google-picker'
 import { NotAvailable, reasonOf } from './not-available'
 
@@ -27,18 +27,18 @@ export function GoogleAll() {
   const button = React.useRef<HTMLButtonElement>(null)
   const held = brands.filter((b) => accounts[b.id])
   const placed = held.filter((b) => accounts[b.id]?.location)
-  // The brands with an account and no location whose account lists no location named for them
-  // (a brand Google does not know by that name): a quiet "No location" in place of a red call.
+  // A brand with an account and no location, whose account lists no location at all: a quiet
+  // "No location" in place of a red call to pick. Kept per brand and account, so another sign-in
+  // asks again. Each account's list is read once in the page session (`accountListsNone`).
   const bare = held.filter((b) => !accounts[b.id]?.location)
-  const bareKey = JSON.stringify(bare.map((b) => [b.id, b.name]))
+  const bareKey = JSON.stringify(bare.map((b) => [b.id, accounts[b.id]?.name ?? '']))
   const [nothing, setNothing] = React.useState<ReadonlySet<string>>(new Set())
   React.useEffect(() => {
     let live = true
     for (const [id, name] of JSON.parse(bareKey) as [BrandId, string][]) {
-      googleSetup(id).then(
-        (setup) => {
-          if (!live || !setup.canPick || suggestAll(name, setup.locations).length > 0) return
-          setNothing((was) => new Set(was).add(id))
+      accountListsNone(id, name).then(
+        (none) => {
+          if (live && none) setNothing((was) => new Set(was).add(`${id}\n${name}`))
         },
         // The list did not load: the row keeps its call to pick.
         () => undefined,
@@ -114,6 +114,7 @@ export function GoogleAll() {
           >
             {brands.map((b) => {
               const a = accounts[b.id]
+              const none = !!a && nothing.has(`${b.id}\n${a.name}`)
               return (
                 <li key={b.id} className="flex min-w-0 items-center gap-3 py-2">
                   <BrandMark brandId={b.id} size={22} />
@@ -122,9 +123,9 @@ export function GoogleAll() {
                     <button
                       type="button"
                       onClick={() => setPicking({ start: b.id })}
-                      className={`max-w-[50%] truncate rounded-full text-[12.5px] underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] ${nothing.has(b.id) ? 'text-ink-3' : 'text-fail-ink'}`}
+                      className={`max-w-[50%] truncate rounded-full text-[12.5px] underline-offset-2 hover:underline outline-none focus-visible:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] ${none ? 'text-ink-3' : 'text-fail-ink'}`}
                     >
-                      {nothing.has(b.id) ? 'No location' : 'Pick locations'}
+                      {none ? 'No location' : 'Pick locations'}
                     </button>
                   ) : (
                     <span

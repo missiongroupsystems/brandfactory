@@ -45,9 +45,10 @@ export function useReviewsSource(all: boolean, brand: Brand, brands: Brand[]) {
   // On the core, a brand with no location: nothing to read until it is connected.
   const unlinked =
     remote && !loading && !failed && (all ? linked === 0 : own !== null && !own.linked)
-  // A brand that holds a Google account with no location ticked: one step left, in the picker.
+  // Every brand shown holds a Google account, and none has a location ticked (`unlinked`): one step
+  // left, in the picker. A brand with no account at all still needs to connect, so it asks that.
   const accounts = useGoogleAccounts()
-  const unpicked = shown.some((b) => accounts[b.id] && !accounts[b.id]?.location)
+  const unpicked = shown.length > 0 && shown.every((b) => accounts[b.id])
   return { work, reviews, own, loading, failed, unlinked, unpicked }
 }
 

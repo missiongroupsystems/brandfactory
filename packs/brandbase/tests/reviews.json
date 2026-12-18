@@ -4156,7 +4156,7 @@
       ]
     },
     {
-      "name": "the reviews a location's first read brings come in as read, also when that read failed part way; a later read adds a new review unread, and a change keeps the mark",
+      "name": "the reviews a location's first read brings come in as read, also when that read failed part way; a later read adds a new review unread, and a change keeps the mark, read or unread",
       "steps": [
         {
           "call": "account.link",
@@ -4343,6 +4343,35 @@
           }
         },
         {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r3",
+                "stars": 2,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta, and slow.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T12:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r3",
+                "new": false
+              }
+            ]
+          }
+        },
+        {
           "sql": "select review_id, read_on_arrival from brandbase.reviews where brand_id = 'casa' order by review_id",
           "expect": {
             "rows": [
@@ -4376,7 +4405,8 @@
                 {
                   "id": "r3",
                   "read": false,
-                  "reply": null
+                  "reply": null,
+                  "text": "Cold pasta, and slow."
                 },
                 {
                   "id": "r2",
