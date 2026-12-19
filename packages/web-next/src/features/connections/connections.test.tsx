@@ -150,24 +150,33 @@ describe('first-time Google Drive', () => {
   })
 })
 
-describe('first-time Lark calendar', () => {
-  it('asks to connect Lark before the invites go out, then sends them', () => {
-    show(<ShootPage id="ca-shoot-joo-chiat" />, 'carlitos')
-    expect(screen.queryByText('Synced with Lark')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Connect Lark calendar' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Send Lark invites' }))
-    expect(screen.getByRole('dialog', { name: 'Connect Lark calendar' })).toBeInTheDocument()
-    allow()
-    expect(screen.getByText('Synced with Lark')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Invites sent' })).toBeDisabled()
-  })
-
-  it('keeps the shoot flow as it was where Lark is linked', () => {
+describe('the shoot invites, sent from Launchpad', () => {
+  it('sends them without asking for Lark, and offers an email for each person', () => {
     show(<ShootPage id="cv-shoot-raffles" />)
-    expect(screen.getByText('Synced with Lark')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Send Lark invites' }))
+    expect(screen.getByText('On Launchpad’s calendar')).toBeInTheDocument()
+    expect(screen.queryByText(/Lark/)).toBeNull()
+    // Before the invites, a person with no email is offered one, quietly; nobody is called out.
+    expect(screen.getByRole('button', { name: 'Add email for Nat Lim' })).toBeInTheDocument()
+    expect(screen.queryByText('Not invited: no email')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Send invites' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'Invites sent' })).toBeDisabled()
+    // After them, each person left out for want of an email says so.
+    expect(
+      screen.getByRole('button', { name: "Not invited: no email, add Nat Lim's email" }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps an email typed for someone already on the crew', () => {
+    show(<ShootPage id="cv-shoot-raffles" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add email for Nat Lim' }))
+    fireEvent.change(screen.getByRole('textbox', { name: "Nat Lim's email" }), {
+      target: { value: 'Nat@Example.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const line = screen.getByRole('button', { name: /change Nat Lim's email/ })
+    expect(line).toHaveTextContent('nat@example.com')
+    // The focus comes back to the line the press opened the field from.
+    expect(line).toHaveFocus()
   })
 })

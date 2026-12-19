@@ -87,7 +87,7 @@ describe('the routes on the core', () => {
     )
   })
 
-  it('sends the shoot routes to their moves, a leave from the query and an invite after a yes', () => {
+  it('sends the shoot routes to their moves, a leave from the query and an invite', () => {
     expect(coreCall('DELETE', '/brands/casa/shoots/s1/ideas/i1?leave=1', undefined)).toEqual({
       op: 'shoot.remove_idea',
       input: { brand: 'casa', id: 's1', ideaId: 'i1', leave: true },
@@ -109,7 +109,12 @@ describe('the routes on the core', () => {
     expect(coreCall('POST', '/brands/casa/shoots/s1/invites', undefined)).toEqual({
       op: 'shoot.invite',
       input: { brand: 'casa', id: 's1' },
-      approveFirst: true,
+    })
+    expect(
+      coreCall('PUT', '/brands/casa/shoots/s1/crew/c1/email', { email: 'marco@example.com' }),
+    ).toEqual({
+      op: 'shoot.crew_email',
+      input: { brand: 'casa', id: 's1', crewId: 'c1', email: 'marco@example.com' },
     })
   })
 

@@ -1,0 +1,27 @@
+{
+  "name": "launchpad.fingerprint",
+  "description": "The fingerprint of every item on the brand's calendar between two days, and when Launchpad last read the brand. Launchpad's read after the first: the same fingerprint means nothing changed; another means it reads the window again. Internal: the connect route runs it as the person Launchpad names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "from", "to"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "from": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "to": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      }
+    }
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active", "brand.reachable"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('fingerprint', brandbase.launchpad_fingerprint(:brand, :from::date, :to::date),\n  'seen', (select brandbase.iso(b.launchpad_seen_at) from brandbase.brands b where b.id = :brand)) as result"
+}

@@ -1,6 +1,7 @@
 import { Refused } from '@brandfactory/core/src/errors'
 import { serveCore } from '@brandfactory/core/src/server'
 import { calendarFeedRoutes } from './calendar-feed'
+import { launchpadCalendarRoutes, launchpadFromEnv } from './launchpad-calendar'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
@@ -41,6 +42,9 @@ const { demo, reviews, drafts, job: reviewsJobOn } = reviewsSetup(platforms)
 platforms.reviewsDemo = demo
 // Google Calendar: the job's principal (off without one, or with GOOGLE_CALENDAR=off).
 const calendar = platforms.gcal ? calendarFromEnv() : undefined
+// Launchpad's shared calendars: LAUNCHPAD_SECRET, LAUNCHPAD_AS and LAUNCHPAD_WEB_URL, all three
+// or none; with none, the routes answer 503 (launchpad-calendar.ts).
+const launchpad = launchpadFromEnv()
 
 await serveCore((core) => {
   const signedReadUrl =
@@ -101,6 +105,9 @@ await serveCore((core) => {
       app.route('/', accountRoutes(core, platforms, meta))
       // Each person's calendar feed, which Google Calendar and Lark read with no sign-in.
       app.route('/', calendarFeedRoutes(core))
+      // Each brand's calendar in Launchpad's shared calendars, read and changed by Launchpad's
+      // server with its own key, as the person it names.
+      app.route('/', launchpadCalendarRoutes(core, launchpad))
       // The owner's one-off run of every due review's draft, with the job's drafter and principal.
       app.route('/', draftsNowRoutes(core, { as: reviews?.as, drafter: platforms.drafts }))
     },

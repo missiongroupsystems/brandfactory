@@ -930,7 +930,7 @@
       ]
     },
     {
-      "name": "invites only the people not invited yet, each once a person approves",
+      "name": "invites only the people not invited yet, each once, in the name of whoever pressed Send invites",
       "steps": [
         {
           "call": "idea.create",
@@ -982,21 +982,9 @@
           }
         },
         {
-          "call": "shoot.invite",
+          "call": "launchpad.seen",
           "input": {
-            "brand": "casa",
-            "id": "s1"
-          },
-          "expect": {
-            "status": 403,
-            "code": "NEEDS_APPROVAL"
-          }
-        },
-        {
-          "approve": "shoot.invite",
-          "input": {
-            "brand": "casa",
-            "id": "s1"
+            "brand": "casa"
           }
         },
         {
@@ -1007,7 +995,17 @@
           },
           "expect": {
             "result": {
-              "invited": ["Giulia", "Marco"]
+              "invited": ["Giulia", "Marco"],
+              "invitedBy": "member",
+              "crew": [
+                {
+                  "name": "Giulia",
+                  "invitedAt": "2026-10-06T04:00:00+00:00"
+                },
+                {
+                  "name": "Marco"
+                }
+              ]
             }
           }
         },
@@ -1022,10 +1020,17 @@
           }
         },
         {
-          "approve": "shoot.invite",
+          "call": "shoot.invite",
+          "as": "owner",
           "input": {
             "brand": "casa",
             "id": "s1"
+          },
+          "expect": {
+            "result": {
+              "invited": ["Ana"],
+              "invitedBy": "owner"
+            }
           }
         },
         {
@@ -1036,24 +1041,15 @@
           },
           "expect": {
             "result": {
-              "invited": ["Ana"]
+              "invited": [],
+              "invitedBy": "owner"
             }
-          }
-        },
-        {
-          "approve": "shoot.invite",
-          "input": {
-            "brand": "casa",
-            "id": "s1"
-          },
-          "expect": {
-            "status": 404
           }
         }
       ]
     },
     {
-      "name": "tries the same people again when Lark fails, under a new yes",
+      "name": "asks for a Launchpad link read in the last day before any invite goes out",
       "steps": [
         {
           "call": "idea.create",
@@ -1100,23 +1096,18 @@
           }
         },
         {
-          "approve": "shoot.invite",
-          "input": {
-            "brand": "casa",
-            "id": "s1"
-          }
-        },
-        {
           "call": "shoot.invite",
-          "connector": "fails",
           "input": {
             "brand": "casa",
             "id": "s1"
           },
           "expect": {
-            "status": 502,
-            "code": "SEND_FAILED"
+            "status": 409,
+            "code": "NOT_CONNECTED"
           }
+        },
+        {
+          "sql": "update brandbase.brands set launchpad_seen_at = '2026-10-05T03:59:00Z' where id = 'casa'"
         },
         {
           "call": "shoot.invite",
@@ -1125,15 +1116,12 @@
             "id": "s1"
           },
           "expect": {
-            "code": "NEEDS_APPROVAL"
+            "status": 409,
+            "code": "NOT_CONNECTED"
           }
         },
         {
-          "approve": "shoot.invite",
-          "input": {
-            "brand": "casa",
-            "id": "s1"
-          }
+          "sql": "update brandbase.brands set launchpad_seen_at = '2026-10-05T04:01:00Z' where id = 'casa'"
         },
         {
           "call": "shoot.invite",
@@ -1150,7 +1138,7 @@
       ]
     },
     {
-      "name": "asks for Lark before any invite goes out",
+      "name": "asks for a Launchpad link before any invite goes out",
       "steps": [
         {
           "call": "idea.create",
@@ -1181,7 +1169,7 @@
           }
         },
         {
-          "approve": "shoot.invite",
+          "call": "shoot.invite",
           "as": "both",
           "input": {
             "brand": "temper",
@@ -1434,7 +1422,7 @@
       ]
     },
     {
-      "name": "moves a shoot to another day, and asks for Lark switched on before an invite",
+      "name": "moves a shoot to another day, and asks for a Launchpad link before an invite",
       "steps": [
         {
           "call": "idea.create",
@@ -1494,21 +1482,24 @@
           }
         },
         {
-          "call": "connection.set",
-          "input": {
-            "brand": "casa",
-            "key": "lark",
-            "status": "off"
-          }
-        },
-        {
-          "approve": "shoot.invite",
+          "call": "shoot.invite",
           "input": {
             "brand": "casa",
             "id": "s1"
           },
           "expect": {
             "code": "NOT_CONNECTED"
+          }
+        },
+        {
+          "call": "shoot.invite",
+          "input": {
+            "brand": "casa",
+            "id": "nope"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
           }
         }
       ]

@@ -32,7 +32,9 @@ export const metadata: Metadata = {
     'A social media workspace for brands and their marketing teams: plan, make and post on one calendar.',
 }
 
-// The page runs under a phone's home bar; the tab bar pads itself clear of it.
+// The page runs under a phone's home bar; the tab bar pads itself clear of it. With `cover`, Safari
+// adds no inset of its own, so the body keeps clear of the sides: a phone on its side put the
+// Dynamic Island over the logo and the crew's initials (phone check, 2026-12-18).
 export const viewport: Viewport = { viewportFit: 'cover' }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
@@ -46,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
       </head>
-      <body className="min-h-svh font-sans text-sm leading-[1.45]">
+      <body className="min-h-svh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] font-sans text-sm leading-[1.45]">
         <NoImageDrag />
         <BrandProvider>
           <RemoteSync>

@@ -1,0 +1,38 @@
+{
+  "name": "launchpad.shoot_drop",
+  "description": "Deletes a shoot and its crew, deleted in Launchpad, if it is still the version Launchpad saw. Internal: the connect route runs it as the person who deleted it.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id", "ifVersion"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "ifVersion": {
+        "type": "integer",
+        "minimum": 1
+      }
+    }
+  },
+  "internal": true,
+  "before": [
+    "account.exists",
+    "account.active",
+    "brand.reachable",
+    "shoot.found",
+    "shoot.current_version"
+  ],
+  "returns": "one",
+  "empty": {
+    "status": 409,
+    "code": "STALE",
+    "message": "this changed since you opened it"
+  },
+  "sql": "delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand and s.version = :ifVersion::int returning jsonb_build_object('deleted', 'shoot:' || s.id) as result"
+}

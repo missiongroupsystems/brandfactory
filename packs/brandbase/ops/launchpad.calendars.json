@@ -1,0 +1,14 @@
+{
+  "name": "launchpad.calendars",
+  "description": "The brands the caller reaches, as calendars Launchpad may link: each brand's id, name and time zone, and the three kinds of item it sends. Internal: the connect route runs it as the person Launchpad names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active"],
+  "returns": "one",
+  "sql": "select jsonb_build_object('calendars', coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'time_zone', b.timezone,\n  'types', '[{\"key\": \"post\", \"name\": \"Posts\"}, {\"key\": \"event\", \"name\": \"Team events\"}, {\"key\": \"shoot\", \"name\": \"Shoots\"}]'::jsonb)\n  order by b.position, b.name), '[]')) as result\nfrom brandbase.brands b"
+}

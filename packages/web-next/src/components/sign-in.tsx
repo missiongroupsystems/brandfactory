@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import * as React from 'react'
 
+import { takeAfterSignIn } from '@/lib/after-sign-in'
 import { passwordSignIn, signIn } from '@/lib/remote'
 
 /** One screen, one action: an email and a password, then the app. */
@@ -18,8 +19,9 @@ export function SignIn() {
     setError(null)
     try {
       await signIn(email, password)
-      // A full page load: nothing of an earlier account stays in memory.
-      window.location.assign('/')
+      // A full page load: nothing of an earlier account stays in memory. Back to where they were
+      // going, if the app sent them here from a page (`after-sign-in.ts`).
+      window.location.assign(takeAfterSignIn())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That did not work.')
       setBusy(false)

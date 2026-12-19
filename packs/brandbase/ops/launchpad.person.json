@@ -1,0 +1,24 @@
+{
+  "name": "launchpad.person",
+  "description": "The active person with this email, for Launchpad, which names people by email. Internal: the connect route runs it as the principal LAUNCHPAD_AS names, an agent listed in launchpad_readers, before it runs the calendar's moves as the person found.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["email"],
+    "properties": {
+      "email": {
+        "type": "string",
+        "maxLength": 320,
+        "pattern": "^[^\\s@]{1,64}@[^\\s@]{1,255}$"
+      }
+    }
+  },
+  "internal": true,
+  "returns": "one",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "no active person in Brand Base has this email"
+  },
+  "sql": "select jsonb_build_object('person', u.id) as result from brandbase.users u where lower(u.email) = lower(btrim(:email)) and u.deactivated_at is null order by u.id limit 1"
+}

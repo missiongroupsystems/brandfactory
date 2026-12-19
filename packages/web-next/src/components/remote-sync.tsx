@@ -7,6 +7,7 @@ import { allBrands } from '@/features/all-brands/all-brands'
 import { useAllBrandsRoutes } from '@/features/all-brands/routes'
 import { pageKind } from '@/features/all-brands/pages'
 import { loadSeen } from '@/features/inbox/seen-store'
+import { rememberAfterSignIn } from '@/lib/after-sign-in'
 import { watchChanges } from '@/lib/live'
 import {
   accountEmpty,
@@ -78,7 +79,10 @@ export function RemoteSync({ children }: { children: React.ReactNode }) {
     if (open || state !== 'loading') return
     if (!signedIn()) {
       // The app's address shows the public home page instead (`home`).
-      if (pathname !== '/') router.replace('/sign-in')
+      if (pathname !== '/') {
+        rememberAfterSignIn(`${pathname}${window.location.search}`)
+        router.replace('/sign-in')
+      }
       return
     }
     // A first sign-in sets a password first. Loaded: the app, or the waiting page for an

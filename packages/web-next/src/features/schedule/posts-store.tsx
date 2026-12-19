@@ -236,6 +236,24 @@ function remembered(): string | null {
     return null
   }
 }
+/**
+ * The brand a link names in `?brand=`: Launchpad's calendar opens a post or a shoot this way, so
+ * the page shows it in its own brand whatever brand this browser had open. Taken once: the
+ * parameter leaves the address as it is read, so a later reload of the account, or a brand
+ * picked after, is not pulled back to it.
+ */
+function linkedBrand(): string | null {
+  try {
+    const url = new URL(window.location.href)
+    const brand = url.searchParams.get('brand')
+    if (brand === null) return null
+    url.searchParams.delete('brand')
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    return brand
+  } catch {
+    return null
+  }
+}
 
 export function BrandProvider({ children }: { children: React.ReactNode }) {
   const [brandId, setBrandIdNow] = React.useState<BrandId>(DEFAULT_BRAND_ID)
@@ -272,16 +290,19 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     return onAccount((account) => {
       setBrands(account.brands.map(asBrand))
       setCompanies(managed(account.companies))
-      // The brand last open in this browser, if the account still reaches it; else the one open
-      // now, if it does; else the account's first.
+      // The brand a link names, if the account reaches it; else the brand last open in this
+      // browser, if it still does; else the one open now, if it does; else the account's first.
       const reach = (id: string | null) => id !== null && account.brands.some((b) => b.id === id)
       const last = remembered()
+      const named = linkedBrand()
       setBrandIdNow((id) =>
-        reach(last)
-          ? (last as BrandId)
-          : reach(id)
-            ? id
-            : ((account.brands[0]?.id ?? id) as BrandId),
+        reach(named)
+          ? (named as BrandId)
+          : reach(last)
+            ? (last as BrandId)
+            : reach(id)
+              ? id
+              : ((account.brands[0]?.id ?? id) as BrandId),
       )
     })
   }, [])

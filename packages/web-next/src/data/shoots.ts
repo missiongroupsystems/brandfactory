@@ -12,6 +12,8 @@ import type { BrandId } from './brands'
 export interface CrewMember {
   name: string
   role: string
+  /** Where Launchpad sends their invite; with none they are named on the meeting, not invited. */
+  email?: string | null
 }
 
 export interface Shoot {

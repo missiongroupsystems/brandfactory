@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.40.0, migration `0042_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.96.2** — 2026-12-18 — `claude/review-drafts-now`: a one-off run drafts every Google review that waits for a first AI draft, of any age, at once (pack 1.39.0, no migration: `review.draft_due` takes `all`, which drops the job's 30-day window), in place of the job's 10 a run. The production task `review-drafts` starts it on the server (`POST /reviews/drafts-now`, a company's owner or admin) with the reviews job's own drafter and principal: DeepSeek only, the same lock on a review (one the job or a person drafts now is skipped) and the same day's count and ledger, so the job and Regenerate see the run's spend after it. Four drafts at a time; the run's cap `max_usd` (default $10, at most $20) holds the dearest answer so far for each request out; neither the day's cap nor a brand's half stops it. It stops when no review is due, at its cap, or when OpenRouter or the ledger is down, and prints one line of counts and dollars. The job and the run share one step (`draftOne`). Release 1.39.0, deploy, then dispatch. 10 new tests and a pack case; `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests pass.
 - **2.96.1** — 2026-12-18 — `claude/review-polish`: old Google reviews come in as read, and five small fixes the owner saw on production. A review that a location's first good read adds is read on arrival for everyone: no unread dot, and the Inbox badge does not count it; a later read adds a new review unread, and "To reply" is unchanged (pack 1.38.0, migration `0041_reviews_read_on_arrival.sql`, additive, with a backfill that marks every review written before its location's first read). Connections: the Google row says "Pick locations" (not "Pick a location"); the All brands Pinterest card says "Change" once any brand holds an account, as the Google cards do; a brand whose Google account lists no location at all shows a grey "No location" (still a button to the picker) in place of a red "Pick locations"; an account that lists locations under other names keeps the red call. The Inbox's Reviews tab asks a brand connected to Google with no location to "Pick its Google location", not to connect (on All brands, only when every brand holds an account). The open review's meta line shows the template's name only (the brand's name moves to the tooltip), and the outlet shows once, under the reviewer's name, with the time always in view. 2660 tests by count: 2278 pass and 368 are skipped without a Postgres server; the other 14 are in `google-calendar.test.ts`, whose worker was killed for lack of memory part way, and that file passes alone (31, 17 of them counted in the 2278). Typecheck, lint and format:check pass; the web-next build cannot download Google Fonts here.
 - **2.96.0** — 2026-12-18 — `claude/gbp-multi-location`: a brand reads the Google reviews of several locations (its outlets), not one (pack 1.37.0, migration `0040_google_locations.sql`, additive). The location dialog lists checkboxes: the brand's locations start ticked, else every location named for the brand (Casa Vostra's four outlets); on All brands a row per brand opens the same list, and a brand's red "Pick locations" (and "Pick calendars") on Connections opens its picker. Each review keeps its outlet, the Inbox names it where a brand reads several, and Post reply goes to the review's own location, and a review whose location the brand no longer reads is refused (`GOOGLE_NOT_LINKED`, with `NO_LOCATION` as a guard behind it). A one-location body from an old tab is refused (`SEVERAL_LOCATIONS`) when the brand reads several. The dialog ticks at most 50 per brand and says so, and on All brands it names a brand with none ticked, which Save leaves as it is. Staging links one location per outlet of a brand's guide. A read-only production task `google-locations` lists each brand's locations by name. 2650 tests by count (2645 in the full run and 5 new after it): 2250 pass, 367 skipped without a Postgres server; three test workers crashed under load in the full run, and their two files (57 tests) pass alone.
@@ -191,6 +192,32 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.97.0 — 2026-12-18
+
+- **Why.** Phil asked for the modules' calendars in Launchpad's shared calendars, so every team
+  sees by brand and by department in one place, and opens an item in its own app. Chloe asked for
+  shoot invites to the team and to freelancers; the owner chose Google, which Launchpad already
+  links, over Lark. Record: `docs/completions/launchpad-calendar-phases-1-to-1.md`.
+- **Pack.** 1.40.0, migration `0042_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
+  `shoots.invited_by` and `invited_by_email` (for Launchpad only: `shoot_json` and `brand.state`
+  leave it out), `brands.launchpad_seen_at`, the item, window and
+  fingerprint functions, and `launchpad_readers` with its policy on `users`. Eleven internal
+  `launchpad.*` moves; `shoot.crew_email`; `shoot.add_crew` takes an email; `event.edit` bumps the
+  version. `shoot.invite` is a write that needs a Launchpad read in the last day
+  (`shoot.launchpad_linked`), not a Lark effect; `shoot.lark_linked` is gone. Writes from Launchpad
+  check the version in their rule and in their own `WHERE`.
+- **Routes.** `packages/connect/src/brandbase/launchpad-calendar.ts`, mounted in `host.ts`, behind
+  `LAUNCHPAD_SECRET`, `LAUNCHPAD_AS` and `LAUNCHPAD_WEB_URL` (all three or none). Launchpad's place
+  between reads is a fingerprint of the window: the core allows no trigger, so no change log. Each
+  item is cut to Launchpad's caps by UTF-16 units, so one emoji cannot refuse a whole page.
+- **Web.** The shoot page takes an email per person, "Send invites" replaces "Send Lark invites",
+  and "Connect Lark calendar" is gone. A link with `?brand=` opens that brand once.
+- **Release.** `release` 1.40.0, `deploy`, an agent of a service person with only
+  `launchpad.person`, its id in `brandbase.launchpad_readers`, and the three Fly secrets. Steps and
+  what is still owed are in the completion record.
+- **Tests.** 2650 tests by count: connect 384, web 1239, the pack's own 58, core 937 (566 pass, 370
+  skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`), bubbles 32. The
+  pack's cases in `packs.test.ts` are 336 of core's.
 ## 2.96.2 — 2026-12-18
 
 - **Why.** The owner asked for AI reply drafts for every review on production that has none
