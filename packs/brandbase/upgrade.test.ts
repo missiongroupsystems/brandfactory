@@ -751,3 +751,53 @@ describe('migration 0040 on a 1.36.0 database', () => {
     }
   })
 })
+
+/**
+ * Migration 0041 on a 1.37.0 database: the reviews a location's first read brought are marked read
+ * on arrival. The first read is the earliest time a review of that location was kept; a review
+ * written after it came on a later read and stays unread. Each location counts on its own.
+ */
+describe('migration 0041 on a 1.37.0 database', () => {
+  it('marks as read the reviews written before their location’s first read, and no others', async () => {
+    const db = openPglite()
+    try {
+      await migrateCore(db)
+      await applyPackMigrations(
+        db,
+        'brandbase',
+        content.migrations.filter((m) => m.name < '0041'),
+      )
+      await db.exec(`
+        insert into brandbase.organizations (id, name) values ('co', 'Co');
+        insert into brandbase.brands (id, name, handle, org_id) values
+          ('one', 'One', '@one', 'co'), ('two', 'Two', '@two', 'co');
+        insert into brandbase.reviews (brand_id, review_id, location, stars, author, created_at, updated_at, synced_at) values
+          -- One's location 9001: first read on 1 December; r3 came later, r2 changed since.
+          ('one', 'r1', '9001', 5, 'Wei', '2019-01-01', '2019-01-01', '2026-12-01 04:00'),
+          ('one', 'r2', '9001', 2, 'Wei', '2024-06-01', '2026-12-10', '2026-12-10 04:00'),
+          ('one', 'r3', '9001', 1, 'Wei', '2026-12-05', '2026-12-05', '2026-12-05 04:15'),
+          -- Its second location 9002, first read on 12 December.
+          ('one', 'r4', '9002', 4, 'Wei', '2026-12-08', '2026-12-08', '2026-12-12 04:00'),
+          ('one', 'r5', '9002', 4, 'Wei', '2026-12-13', '2026-12-13', '2026-12-13 04:00'),
+          -- Another brand on the same location, read first on 6 December.
+          ('two', 'r3', '9001', 1, 'Wei', '2026-12-05', '2026-12-05', '2026-12-06 04:00');
+      `)
+      await applyPackMigrations(db, 'brandbase', content.migrations)
+      expect(
+        await db.query(
+          'select brand_id, review_id, read_on_arrival from brandbase.reviews order by brand_id, review_id',
+        ),
+      ).toEqual([
+        { brand_id: 'one', review_id: 'r1', read_on_arrival: true },
+        { brand_id: 'one', review_id: 'r2', read_on_arrival: true },
+        { brand_id: 'one', review_id: 'r3', read_on_arrival: false },
+        { brand_id: 'one', review_id: 'r4', read_on_arrival: true },
+        { brand_id: 'one', review_id: 'r5', read_on_arrival: false },
+        { brand_id: 'two', review_id: 'r3', read_on_arrival: true },
+      ])
+      expect(await everyTableHasRowRules(db)).toEqual([])
+    } finally {
+      await db.close()
+    }
+  })
+})

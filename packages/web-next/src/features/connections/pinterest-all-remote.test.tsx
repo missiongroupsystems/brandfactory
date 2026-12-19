@@ -82,7 +82,7 @@ describe('Connections on All brands, on the core', () => {
         <Page />
       </BrandProvider>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Pinterest on every brand' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change Pinterest on every brand' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Replace Pinterest?' })
     const rows = within(dialog)
       .getAllByRole('listitem')

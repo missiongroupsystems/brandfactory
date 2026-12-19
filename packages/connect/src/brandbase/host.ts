@@ -12,6 +12,7 @@ import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
 import { reviewDrafter, type Spent } from './review-drafts'
+import { draftsNowRoutes } from './review-drafts-now'
 import { reviewsSetup } from './reviews-setup'
 import { accountRoutes } from './routes'
 import { call } from '@brandfactory/core/src/run'
@@ -107,6 +108,8 @@ await serveCore((core) => {
       // Each brand's calendar in Launchpad's shared calendars, read and changed by Launchpad's
       // server with its own key, as the person it names.
       app.route('/', launchpadCalendarRoutes(core, launchpad))
+      // The owner's one-off run of every due review's draft, with the job's drafter and principal.
+      app.route('/', draftsNowRoutes(core, { as: reviews?.as, drafter: platforms.drafts }))
     },
   }
 })

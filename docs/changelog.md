@@ -6,7 +6,9 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.38.0, migration `0041_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
+- **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.40.0, migration `0042_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
+- **2.96.2** — 2026-12-18 — `claude/review-drafts-now`: a one-off run drafts every Google review that waits for a first AI draft, of any age, at once (pack 1.39.0, no migration: `review.draft_due` takes `all`, which drops the job's 30-day window), in place of the job's 10 a run. The production task `review-drafts` starts it on the server (`POST /reviews/drafts-now`, a company's owner or admin) with the reviews job's own drafter and principal: DeepSeek only, the same lock on a review (one the job or a person drafts now is skipped) and the same day's count and ledger, so the job and Regenerate see the run's spend after it. Four drafts at a time; the run's cap `max_usd` (default $10, at most $20) holds the dearest answer so far for each request out; neither the day's cap nor a brand's half stops it. It stops when no review is due, at its cap, or when OpenRouter or the ledger is down, and prints one line of counts and dollars. The job and the run share one step (`draftOne`). Release 1.39.0, deploy, then dispatch. 10 new tests and a pack case; `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests pass.
+- **2.96.1** — 2026-12-18 — `claude/review-polish`: old Google reviews come in as read, and five small fixes the owner saw on production. A review that a location's first good read adds is read on arrival for everyone: no unread dot, and the Inbox badge does not count it; a later read adds a new review unread, and "To reply" is unchanged (pack 1.38.0, migration `0041_reviews_read_on_arrival.sql`, additive, with a backfill that marks every review written before its location's first read). Connections: the Google row says "Pick locations" (not "Pick a location"); the All brands Pinterest card says "Change" once any brand holds an account, as the Google cards do; a brand whose Google account lists no location at all shows a grey "No location" (still a button to the picker) in place of a red "Pick locations"; an account that lists locations under other names keeps the red call. The Inbox's Reviews tab asks a brand connected to Google with no location to "Pick its Google location", not to connect (on All brands, only when every brand holds an account). The open review's meta line shows the template's name only (the brand's name moves to the tooltip), and the outlet shows once, under the reviewer's name, with the time always in view. 2660 tests by count: 2278 pass and 368 are skipped without a Postgres server; the other 14 are in `google-calendar.test.ts`, whose worker was killed for lack of memory part way, and that file passes alone (31, 17 of them counted in the 2278). Typecheck, lint and format:check pass; the web-next build cannot download Google Fonts here.
 - **2.96.0** — 2026-12-18 — `claude/gbp-multi-location`: a brand reads the Google reviews of several locations (its outlets), not one (pack 1.37.0, migration `0040_google_locations.sql`, additive). The location dialog lists checkboxes: the brand's locations start ticked, else every location named for the brand (Casa Vostra's four outlets); on All brands a row per brand opens the same list, and a brand's red "Pick locations" (and "Pick calendars") on Connections opens its picker. Each review keeps its outlet, the Inbox names it where a brand reads several, and Post reply goes to the review's own location, and a review whose location the brand no longer reads is refused (`GOOGLE_NOT_LINKED`, with `NO_LOCATION` as a guard behind it). A one-location body from an old tab is refused (`SEVERAL_LOCATIONS`) when the brand reads several. The dialog ticks at most 50 per brand and says so, and on All brands it names a brand with none ticked, which Save leaves as it is. Staging links one location per outlet of a brand's guide. A read-only production task `google-locations` lists each brand's locations by name. 2650 tests by count (2645 in the full run and 5 new after it): 2250 pass, 367 skipped without a Postgres server; three test workers crashed under load in the full run, and their two files (57 tests) pass alone.
 - **2.95.1** — 2026-12-18 — `fix/visual-polish`: a visual pass of every page on All brands, most of all the linking flows on Connections (Pinterest, Google Business Profile, Google Calendar, their Replace dialogs and pickers), at 1440, 1280 and 390 px, in the demo and on a local core in each state (none, part and all linked, a Google error, no location, a member who cannot pick). Four small fixes: the switcher's "Add brand" row lines up with the brands (28 px box, the same gap, radius and padding), the "All brands" logo stack sits centred in its 28 px box, the Replace dialog is as wide as the pickers in the same flow (440 px), and the Pinterest rows cut an account at 50% as the Google rows do. The location picker's native arrow and missing focus ring are left to `claude/gbp-multi-location`. No pack or server change. The web-next tests pass (1239, 156 files); typecheck, lint, format:check and the web-next build pass.
 - **2.95.0** — 2026-12-08 — `feat/staging-prod-brands`: staging can show production's brands and their setup, so the team tries the review drafts on the real brand kits. A read-only production task `export-brands` reads, as each active person reads under the row rules, the companies, the people's places, the brands, their kits (voice and its versions, colours, logo addresses) and their guides for review replies with every template and outlet email (the Google Doc) and their versions, and the Google reviews with their drafts; never an account, token, sign-in, connection, feed, post, idea, file or spend. It seals the file as `export-users` does (artifact `production-brands`, one day, counts only in the log). The staging `seed` takes `brands_run`: it upserts by id, maps the people by the ids of `users_run`, removes the demo brands production does not have, fills a guide from the repository's copy of the doc for a brand with none, and links each brand to a staging-only Google account with no tokens, named for an outlet of its guide so the outlet's email is used. A demo brand whose id production has is cleared and written afresh. A failed script prints only an error's code, table, column and constraint; each export has its own seal keys; the seed checks each run id is a successful Production run of the right task on main. No pack change. 2615 tests by count (2604 and 11 new); only the affected files ran here: `staging-brands.test.ts` (11) and `staging.test.ts` (14) pass.
@@ -196,7 +198,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   sees by brand and by department in one place, and opens an item in its own app. Chloe asked for
   shoot invites to the team and to freelancers; the owner chose Google, which Launchpad already
   links, over Lark. Record: `docs/completions/launchpad-calendar-phases-1-to-1.md`.
-- **Pack.** 1.38.0, migration `0041_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
+- **Pack.** 1.40.0, migration `0042_launchpad_calendar.sql`: `team_events.version`, `crew.email`,
   `shoots.invited_by` and `invited_by_email` (for Launchpad only: `shoot_json` and `brand.state`
   leave it out), `brands.launchpad_seen_at`, the item, window and
   fingerprint functions, and `launchpad_readers` with its policy on `users`. Eleven internal
@@ -210,12 +212,91 @@ One line each — full write-ups are under the matching `##` heading further dow
   item is cut to Launchpad's caps by UTF-16 units, so one emoji cannot refuse a whole page.
 - **Web.** The shoot page takes an email per person, "Send invites" replaces "Send Lark invites",
   and "Connect Lark calendar" is gone. A link with `?brand=` opens that brand once.
-- **Release.** `release` 1.38.0, `deploy`, an agent of a service person with only
+- **Release.** `release` 1.40.0, `deploy`, an agent of a service person with only
   `launchpad.person`, its id in `brandbase.launchpad_readers`, and the three Fly secrets. Steps and
   what is still owed are in the completion record.
 - **Tests.** 2650 tests by count: connect 384, web 1239, the pack's own 58, core 937 (566 pass, 370
   skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`), bubbles 32. The
   pack's cases in `packs.test.ts` are 336 of core's.
+## 2.96.2 — 2026-12-18
+
+- **Why.** The owner asked for AI reply drafts for every review on production that has none
+  (about 1,541), now. The reviews job drafts at most 10 a run, every 15 minutes, and a brand may
+  spend only half of the day's cap, so one brand with about 500 reviews would wait for days.
+- **Connect.** `review-drafts-now.ts`: `POST /reviews/drafts-now?max_usd=N` starts one run in the
+  background (202; 409 while one runs; 403 for a person who owns or runs no company; 400 for a cap
+  that is not above 0 and at most 20; 503 with no drafts), `GET` reads the last run. The run reads
+  `review.draft_due` pages of 50 until none is due and drafts four at a time as the job's
+  principal. `review-drafts.ts`: `drafter.capped(usd)` is a run's drafter that shares the model,
+  the lock, the day's count and the ledger, with its own cap in place of the day's cap and the
+  brand's share. `google-reviews.ts`: `draftDue` and `draftOne` are the job's own steps, now
+  shared with the run.
+- **Production task.** `review-drafts` (input `max_usd`, default 10) signs in as `RELEASE_EMAIL`,
+  starts the run and waits up to about 53 minutes (the job's time limit is 60 minutes for this
+  task), then prints `drafted, free, failed, skipped, usd, cap, stopped`. It fails on `down` or
+  `error`.
+- **Pack 1.39.0.** No migration. `review.draft_due` takes an optional `all` (default false):
+  with it, a review of any age is due, not only one from the last 30 days. Every other filter
+  stays (no reply on Google, no draft, no Post reply sent or on its way, a location the brand
+  links). The job does not send it; the run does.
+- **Release.** In order: `release` the pack 1.39.0, `deploy` the server, then dispatch
+  `review-drafts`.
+- **Tests.** 10 new in `review-drafts-now.test.ts`, and a pack case in `tests/reviews.json`
+  (`all` gives the review older than 30 days and never the replied one). The run drafts a review
+  older than 30 days that the job leaves; it drains 60 reviews over two pages past the
+  share and the day's cap and records the spend in the ledger and the job's count; it stops at its
+  cap and never passes it with requests at once; at most four at once; `busy` skips and `down`
+  stops; a failed draft counts and the run goes on; the starter, the cap and one run at a time; off
+  without drafts; the log and the answer hold no words, names, brands or ids; one lock with the
+  job. `google-reviews.test.ts` (29) passes unchanged.
+
+## 2.96.1 — 2026-12-18
+
+`claude/review-polish`. Old reviews come in as read, and five fixes the owner saw on production.
+
+- **Old reviews come in as read (pack 1.38.0).** Production showed 1,541 old reviews unread under
+  "To reply", some years old, and the badge said 99+. The first read of a location brings every
+  review Google lists. Now a review that a location's first good read adds (no `review_syncs` row
+  with `synced_at` for it yet) is read on arrival, for every person. A first read that failed part
+  way is still the first read. A later read adds a new review unread, as before. A change on Google
+  keeps the mark. "To reply" is unchanged: an old review with no reply stays in it.
+  - Migration `0041_reviews_read_on_arrival.sql`: `reviews.read_on_arrival`, additive. No row
+    records when a location was first read, so the backfill takes the earliest `synced_at` of the
+    brand and location as its first read, and marks every review written before it.
+  - `review.upsert` sets the mark on insert; `review.list` answers it as `read`.
+  - Web: `openKeys` (the badge, Mark all as read and its 1,000 limit) leaves such a review out, and
+    its Inbox row has no unread dot.
+  - The backfill's limit: a review written before the first read but added by a later read (shown
+    late by Google) is marked read by the backfill, though the live rule would add it unread.
+  - Documents: `docs/completions/reviews-read-on-arrival-plan.md` and
+    `docs/completions/reviews-read-on-arrival-phases-1-to-1.md`.
+- **Connections, one brand.** The Google Business Profile row's red status says "Pick locations",
+  as everywhere else (`connections-page.tsx`).
+- **Connections, All brands.** The Pinterest card's button says "Change" once any brand holds an
+  account, as the Google cards do, and "Connect" while none does (`all-connections.tsx`). A brand
+  whose Google account lists no location at all shows "No location" in grey, still a button that
+  opens the picker; an account that lists other names keeps the red "Pick locations", since the
+  person may tick one. The card reads the list of each such brand's account once in the page
+  session (`accountListsNone` in `google.ts`), and another account on the brand reads it again
+  (`google-all.tsx`).
+- **Inbox, Reviews.** A brand with a Google account and no location shows "Pick its Google
+  location" and "Its reviews show here once a location is ticked." with Open Connections, not
+  "Connect Google Business Profile" (`reviews-page.tsx`). On All brands it asks to pick only when
+  every brand holds an account; else it asks to connect.
+- **Inbox, the open review.** The meta line shows "Draft ready · <template>"; the brand's name is
+  in its tooltip. The line under the name shows the outlet once, cut if it must be, and the time
+  always in full: no "· …" (`parts.tsx`).
+- **Release.** Run the `release` task for pack 1.38.0 (migrate 0041, then promote). The order with
+  the web deploy does not matter: a 1.37.0 server writes no mark, and the web on a 1.37.0 core gets
+  no `read` and counts as before. No server code changed. A rollback to 1.37.0 has a cost: Mark
+  all as read on 1.38.0 drops the stored marks of reviews that came in as read, so after a
+  rollback they are unread again for each person who pressed it, until they press it once more.
+- **Checks.** Typecheck, lint and format:check pass. 2660 tests by count: 2278 pass and 368 are
+  skipped without a Postgres server; the other 14 are in `google-calendar.test.ts`, whose worker
+  was killed for lack of memory part way, and that file passes alone (31, 17 of them counted in
+  the 2278). The web-next build could not run here: the sandbox
+  cannot download Google Fonts. Playwright, headless Chromium at 1440 and 1280 px on a local core
+  with stand-ins for Google: each fixed state before and after.
 
 ## 2.96.0 — 2026-12-18
 

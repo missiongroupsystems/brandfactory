@@ -18,6 +18,8 @@ const server = vi.hoisted(() => ({
   failGet: false,
   /** What every later read of the marks answers, when a test sets it. */
   stored: null as string[] | null,
+  /** The brand's reviews, when a test hands them over; else they never arrive. */
+  reviews: null as unknown,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
@@ -46,6 +48,7 @@ vi.mock('@/lib/remote', async (original) => ({
       return Promise.resolve({ brands: { 'casa-vostra': server.stored ?? ['m:m1', 'r:g1'] } })
     if (method === 'PUT' && server.refusePut) return Promise.reject(new Error('Not saved'))
     if (method === 'PUT' && server.put) return server.put
+    if (path.endsWith('/reviews') && server.reviews) return Promise.resolve(server.reviews)
     // No review is read for the brand yet.
     if (path.endsWith('/reviews')) return new Promise(() => undefined)
     return Promise.resolve({})
@@ -74,6 +77,7 @@ if (!window.matchMedia) {
 
 const { AppHeader } = await import('@/components/app-header')
 const { loadSeen, markAllRead, resetSeen } = await import('./seen-store')
+const { InboxPage } = await import('./inbox-page')
 
 const load = (ids: string[]) =>
   act(() =>
@@ -269,5 +273,58 @@ describe('the read marks on the core', () => {
       await loading
     })
     expect(inbox()).toHaveAccessibleName('Inbox')
+  })
+
+  it('shows no unread dot on a review that came in as read, and the badge counts only the other', async () => {
+    resetSeen()
+    server.stored = []
+    const review = (id: string, author: string, extra: object = {}) => ({
+      id,
+      author,
+      anonymous: false,
+      stars: 2,
+      text: 'Cold pasta.',
+      createdAt: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+      updatedAt: new Date().toISOString(),
+      reply: null,
+      draft: null,
+      job: null,
+      ...extra,
+    })
+    server.reviews = {
+      linked: true,
+      locations: ['Casa Vostra Orchard'],
+      sync: null,
+      reviews: [
+        review('g-new', 'Wei Ling Ong'),
+        review('g-old', 'Marcus Tan', { read: true, createdAt: '2021-03-01T10:00:00Z' }),
+      ],
+    }
+    try {
+      render(
+        // The page has the app's header, with its badge.
+        <BrandProvider>
+          <InboxPage view="reviews" />
+        </BrandProvider>,
+      )
+      load([])
+      await act(async () => {
+        accounts.forEach((l) => l())
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      // The list's row (the open review beside it names the author too).
+      const row = (author: string) =>
+        screen
+          .getAllByText(author)
+          .map((el) => el.closest('li'))
+          .find((li) => li !== null)!
+      // Both stay to reply to; only the new one is unread.
+      expect(within(row('Wei Ling Ong')).getByText('Unread')).toBeInTheDocument()
+      expect(within(row('Marcus Tan')).queryByText('Unread')).toBeNull()
+      expect(inbox()).toHaveAccessibleName('Inbox, 1 unread')
+    } finally {
+      server.reviews = null
+      server.stored = null
+    }
   })
 })

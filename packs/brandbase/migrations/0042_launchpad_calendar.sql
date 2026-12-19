@@ -1,4 +1,4 @@
--- brandbase 1.38.0: a brand's calendar in Launchpad's shared calendars
+-- brandbase 1.40.0: a brand's calendar in Launchpad's shared calendars
 -- (docs/completions/launchpad-calendar-phases-1-to-1.md). Launchpad reads each linked brand's
 -- posts, team events and shoots through the connect routes (`launchpad-calendar.ts`), as the
 -- person who linked it, under that person's row rules, and sends edits of team events and shoots

@@ -274,7 +274,7 @@ const ROUTES: Route[] = [
   [
     'POST',
     /^\/brands\/([^/]+)\/shoots\/([^/]+)\/invites$/,
-    // A write since pack 1.38.0: Launchpad sends the invites, so the press needs no yes of its own.
+    // A write since pack 1.40.0: Launchpad sends the invites, so the press needs no yes of its own.
     ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id } }),
   ],
   // The person's own read marks in the Inbox, and Mark all as read for one brand (pack 1.35.0).

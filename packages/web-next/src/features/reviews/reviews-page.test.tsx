@@ -104,9 +104,11 @@ describe('the Inbox’s reviews', () => {
     expect(box().value).toMatch(/^Thank you for taking the time to share your detailed feedback/)
     expect(box().value).toContain('raffles@casavostra.sg')
     expect(r.getByRole('button', { name: 'Post reply' })).toBeEnabled()
-    // The template it followed, quietly beside "Draft ready"; no "In … voice" line.
+    // The template it followed, quietly beside "Draft ready"; no "In … voice" line. The brand's
+    // name is only in the tooltip, so the meta line stays short.
+    expect(r.getByText('· Exceptionally negative review')).toBeInTheDocument()
     expect(
-      r.getByText('· Exceptionally negative review · Casa Vostra template'),
+      r.getByTitle('Draft ready · Exceptionally negative review · Casa Vostra template'),
     ).toBeInTheDocument()
     expect(r.queryByText('In Casa Vostra’s voice')).not.toBeInTheDocument()
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
@@ -114,10 +116,11 @@ describe('the Inbox’s reviews', () => {
     expect(box().value).toMatch(
       /^Thank you for taking the time to share your feedback with us, Wei/,
     )
-    expect(r.getByText('· Poor service · Casa Vostra template')).toBeInTheDocument()
+    expect(r.getByText('· Poor service')).toBeInTheDocument()
     // The team's own edit follows no template: the name goes.
     fireEvent.change(box(), { target: { value: 'Wei, sorry.' } })
-    expect(r.queryByText(/Casa Vostra template/)).not.toBeInTheDocument()
+    expect(r.queryByText('· Poor service')).not.toBeInTheDocument()
+    expect(r.queryByTitle(/Casa Vostra template/)).not.toBeInTheDocument()
     fireEvent.change(box(), { target: { value: 'Wei Ling, sorry. Come back on us.' } })
     await post()
     expect(r.getByText('Posted on Google')).toBeInTheDocument()
@@ -134,7 +137,7 @@ describe('the Inbox’s reviews', () => {
     const r = within(pane())
     const box = r.getByRole('textbox', { name: 'Reply to Hafiz Rahman' }) as HTMLTextAreaElement
     expect(box.value).toMatch(/^Thank you for visiting, Hafiz,/)
-    expect(r.getByText('· Rating without review · Casa Vostra template')).toBeInTheDocument()
+    expect(r.getByText('· Rating without review')).toBeInTheDocument()
     // The demo fills the same template again: the same words.
     fireEvent.click(r.getByRole('button', { name: /Regenerate/ }))
     wait()

@@ -2010,7 +2010,7 @@
       ]
     },
     {
-      "name": "AI drafts: numbered, the latest on the page, counted in the voice read and in the day's spend; a drafted review is no longer due",
+      "name": "AI drafts: numbered, the latest on the page, counted in the voice read and in the day's spend; a drafted review is no longer due; `all` also gives reviews older than 30 days, never a replied one",
       "steps": [
         {
           "call": "account.link",
@@ -2114,6 +2114,41 @@
           },
           "expect": {
             "length": 0
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": [],
+            "all": true
+          },
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "id": "r1"
+              },
+              {
+                "brand": "casa",
+                "id": "old"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.draft_due",
+          "input": {
+            "limit": 10,
+            "skip": [],
+            "all": false
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1"
+              }
+            ]
           }
         },
         {
@@ -4151,6 +4186,279 @@
           },
           "expect": {
             "status": 400
+          }
+        }
+      ]
+    },
+    {
+      "name": "the reviews a location's first read brings come in as read, also when that read failed part way; a later read adds a new review unread, and a change keeps the mark, read or unread",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra - Jem"
+              },
+              {
+                "account": "111",
+                "id": "9002",
+                "title": "Casa Vostra - Raffles City"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 3,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Old words.",
+                "createdAt": "2020-01-01T10:00:00Z",
+                "updatedAt": "2020-01-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": false,
+            "error": "GOOGLE_LIMITED",
+            "total": null,
+            "average": null
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r2",
+                "stars": 3,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Old words.",
+                "createdAt": "2021-05-01T10:00:00Z",
+                "updatedAt": "2021-05-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r2",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 3,
+            "average": 4
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r3",
+                "stars": 3,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              },
+              {
+                "id": "r1",
+                "stars": 3,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Old words, changed.",
+                "createdAt": "2020-01-01T10:00:00Z",
+                "updatedAt": "2026-10-05T11:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r3",
+                "new": true
+              },
+              {
+                "id": "r1",
+                "new": false
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9002",
+            "items": [
+              {
+                "id": "r4",
+                "stars": 3,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Old words.",
+                "createdAt": "2019-03-01T10:00:00Z",
+                "updatedAt": "2019-03-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r4",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r3",
+                "stars": 2,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta, and slow.",
+                "createdAt": "2026-10-05T10:00:00Z",
+                "updatedAt": "2026-10-05T12:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r3",
+                "new": false
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select review_id, read_on_arrival from brandbase.reviews where brand_id = 'casa' order by review_id",
+          "expect": {
+            "rows": [
+              {
+                "review_id": "r1",
+                "read_on_arrival": true
+              },
+              {
+                "review_id": "r2",
+                "read_on_arrival": true
+              },
+              {
+                "review_id": "r3",
+                "read_on_arrival": false
+              },
+              {
+                "review_id": "r4",
+                "read_on_arrival": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r3",
+                  "read": false,
+                  "reply": null,
+                  "text": "Cold pasta, and slow."
+                },
+                {
+                  "id": "r2",
+                  "read": true
+                },
+                {
+                  "id": "r1",
+                  "read": true,
+                  "text": "Old words, changed."
+                },
+                {
+                  "id": "r4",
+                  "read": true,
+                  "location": "Casa Vostra - Raffles City"
+                }
+              ]
+            }
           }
         }
       ]

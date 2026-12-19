@@ -431,6 +431,12 @@ describe('the reviews job', () => {
     const list = await t.list()
     expect(list.reviews).toHaveLength(121)
     expect(list.reviews[0]).toMatchObject({ id: 'new', stars: 1 })
+    // The first read's reviews came in as read; the one a later read added is unread. A change on
+    // Google keeps the mark.
+    expect(
+      list.reviews.filter((r: { read: boolean }) => !r.read).map((r: { id: string }) => r.id),
+    ).toEqual(['new'])
+    expect(list.reviews.find((r: { id: string }) => r.id === 'r5').read).toBe(true)
     expect(list.reviews.find((r: { id: string }) => r.id === 'r5').reply).toMatchObject({
       text: 'Thanks',
       state: 'APPROVED',
@@ -454,7 +460,10 @@ describe('the reviews job', () => {
     t.g.state.failPage = null
     t.setNow(new Date(NOW.getTime() + 16 * 60_000))
     expect(await t.job().once()).toMatchObject({ read: 1, added: 70, failed: 0 })
-    expect((await t.list()).reviews).toHaveLength(120)
+    const { reviews } = await t.list()
+    expect(reviews).toHaveLength(120)
+    // Both runs were the first good read: every review came in as read.
+    expect(reviews.every((r: { read: boolean }) => r.read)).toBe(true)
   })
 
   it('backs off a location Google limits, and reads it again once the wait is over', async () => {
