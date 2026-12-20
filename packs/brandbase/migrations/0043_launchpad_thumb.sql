@@ -7,6 +7,7 @@
 -- of the items, so every linked calendar reads its window once again, and nothing else changes.
 
 -- The storage key and kind of the first of a post's files that is one of the brand's files on the core, else null.
+-- Only a picture or a film the browser draws: a key the core made for an svg or a pdf is never a cover.
 CREATE FUNCTION brandbase.launchpad_thumb(brand text, media jsonb) RETURNS text
   LANGUAGE sql STABLE
   RETURN (
@@ -15,7 +16,7 @@ CREATE FUNCTION brandbase.launchpad_thumb(brand text, media jsonb) RETURNS text
       WITH ORDINALITY AS e (item, n)
     JOIN brandbase.media m ON m.brand_id = brand AND m.kind IN ('photo', 'video')
       AND m.storage_key = substring(e.item ->> 'src'
-        FROM '^https://[^/?#\s]+/files/[A-Za-z0-9_-]{43}/(brandbase/[0-9a-f-]{36}\.[a-z0-9]{1,5})(?:#video|#photo)?$')
+        FROM '^https://[^/?#\s]+/files/[A-Za-z0-9_-]{43}/(brandbase/[0-9a-f-]{36}\.(?:jpg|png|webp|gif|mp4|mov|webm))(?:#video|#photo)?$')
     WHERE length(e.item ->> 'src') <= 2048
     ORDER BY e.n LIMIT 1);
 

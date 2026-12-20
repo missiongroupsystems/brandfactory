@@ -118,7 +118,7 @@ export function clip(text: string, max: number): string {
 const FALLBACK = { post: 'Post', event: 'Team event', shoot: 'Shoot' } as const
 
 /** A cover as the pack names it: one of the brand's files on the core, and its kind. */
-const THUMB = /^brandbase\/[0-9a-f-]{36}\.[a-z0-9]{1,5}#(?:photo|video)$/
+const THUMB = /^brandbase\/[0-9a-f-]{36}\.(?:jpg|png|webp|gif|mp4|mov|webm)#(?:photo|video)$/
 
 /**
  * An item cut to the caps Launchpad's parser holds it to: one item past them would refuse the

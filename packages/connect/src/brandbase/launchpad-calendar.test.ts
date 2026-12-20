@@ -28,8 +28,12 @@ const WINDOW = 'from=2026-09-01&to=2026-12-31'
  * it needs and listed as a reader, and on casa a team event, a post and a shoot with two people,
  * one with an email.
  */
-async function setUp(cfg: LaunchpadCalendar | null = CFG, reader = true) {
-  const t = await testCore()
+async function setUp(
+  cfg: LaunchpadCalendar | null = CFG,
+  reader = true,
+  files?: Parameters<typeof testCore>[1],
+) {
+  const t = await testCore(undefined, files)
   const app = createCore(t.core)
   app.route('/', launchpadCalendarRoutes(t.core, cfg ?? undefined))
   await addPrincipal(t.db, AGENT, 'owner')
@@ -187,6 +191,23 @@ describe("Launchpad's calendar routes", () => {
       status: 404,
       data: { code: 'calendar_gone' },
     })
+  })
+
+  it("sends a post's cover as the core's own signed address, never the key or the host the post names", async () => {
+    const files = { publicUrl: 'https://core.example', secret: 's'.repeat(32) } as never
+    const t = await setUp(CFG, true, files)
+    const key = 'brandbase/00000000-0000-4000-8000-0000000000a1.jpg'
+    await t.db.exec(`insert into brandbase.media (id, brand_id, storage_key, kind, mime, bytes)
+      values ('m1', 'casa', '${key}', 'photo', 'image/jpeg', 10)`)
+    await t.db.exec(
+      `update brandbase.posts set media = '[{"src": "https://elsewhere.example/files/${'A'.repeat(43)}/${key}#photo", "kind": "photo", "mediaId": "m1"}]'::jsonb where id = 'p1'`,
+    )
+    const read = await t.items()
+    expect(read.status).toBe(200)
+    const post = read.data.items.find((i: { key: string }) => i.key === 'post:p1')
+    expect(post.thumb).toMatch(
+      /^https:\/\/core\.example\/files\/[A-Za-z0-9_-]{43}\/brandbase\/0{8}-0{4}-4000-8000-0{10}a1\.jpg#photo$/,
+    )
   })
 
   it('reads a long window in pages of 500, the place carrying the first page fingerprint', async () => {

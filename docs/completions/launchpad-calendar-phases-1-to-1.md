@@ -148,4 +148,9 @@ and that Launchpad get the post's picture.
 - **Still owed.** The address is the file's lasting address, as on BrandBase's own screens: a
   reader of the Launchpad calendar can keep it after their access ends. Mission chose to keep
   covers on 20 December, knowing this.
+- **Review.** Only a picture or a film the browser draws is a cover (`jpg`, `png`, `webp`, `gif`,
+  `mp4`, `mov`, `webm`), in the pack and in connect. A route test now reads a post with a file and
+  sees the core's own signed address, not the host the post names. The fingerprint hashes the key,
+  not the address, so a change of `PUBLIC_URL` or `FILES_SECRET` leaves Launchpad with the old
+  addresses until each post changes: after either change, relink the calendars or touch the posts.
 
