@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.98.0** — 2026-12-20 — `launchpad-post-covers`: a post carries its cover to Launchpad, which draws posts as the All brands month page does, a line led by the picture (pack 1.41.0, migration `0043_launchpad_thumb.sql`, additive). The pack names the key of the post's first file on the core; connect signs the address with the core's own origin. 2699 tests by count (2323 pass, 375 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.40.0, migration `0042_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.96.2** — 2026-12-18 — `claude/review-drafts-now`: a one-off run drafts every Google review that waits for a first AI draft, of any age, at once (pack 1.39.0, no migration: `review.draft_due` takes `all`, which drops the job's 30-day window), in place of the job's 10 a run. The production task `review-drafts` starts it on the server (`POST /reviews/drafts-now`, a company's owner or admin) with the reviews job's own drafter and principal: DeepSeek only, the same lock on a review (one the job or a person drafts now is skipped) and the same day's count and ledger, so the job and Regenerate see the run's spend after it. Four drafts at a time; the run's cap `max_usd` (default $10, at most $20) holds the dearest answer so far for each request out; neither the day's cap nor a brand's half stops it. It stops when no review is due, at its cap, or when OpenRouter or the ledger is down, and prints one line of counts and dollars. The job and the run share one step (`draftOne`). Release 1.39.0, deploy, then dispatch. 10 new tests and a pack case; `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests pass.
 - **2.96.1** — 2026-12-18 — `claude/review-polish`: old Google reviews come in as read, and five small fixes the owner saw on production. A review that a location's first good read adds is read on arrival for everyone: no unread dot, and the Inbox badge does not count it; a later read adds a new review unread, and "To reply" is unchanged (pack 1.38.0, migration `0041_reviews_read_on_arrival.sql`, additive, with a backfill that marks every review written before its location's first read). Connections: the Google row says "Pick locations" (not "Pick a location"); the All brands Pinterest card says "Change" once any brand holds an account, as the Google cards do; a brand whose Google account lists no location at all shows a grey "No location" (still a button to the picker) in place of a red "Pick locations"; an account that lists locations under other names keeps the red call. The Inbox's Reviews tab asks a brand connected to Google with no location to "Pick its Google location", not to connect (on All brands, only when every brand holds an account). The open review's meta line shows the template's name only (the brand's name moves to the tooltip), and the outlet shows once, under the reviewer's name, with the time always in view. 2660 tests by count: 2278 pass and 368 are skipped without a Postgres server; the other 14 are in `google-calendar.test.ts`, whose worker was killed for lack of memory part way, and that file passes alone (31, 17 of them counted in the 2278). Typecheck, lint and format:check pass; the web-next build cannot download Google Fonts here.
@@ -191,6 +192,25 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.98.0 — 2026-12-20
+
+- **Why.** Mission asked that posts on Launchpad's calendars look like the All brands month page,
+  not like an event box, with the post's picture. Record:
+  `docs/completions/launchpad-calendar-phases-1-to-1.md`, Phase 2.
+- **Pack.** 1.41.0, migration `0043_launchpad_thumb.sql`: `brandbase.launchpad_thumb(brand, media)`
+  answers the storage key and kind (`brandbase/<uuid>.jpg#photo`, or `#video`) of the post's first
+  file that is one of the brand's own files on the core, else null. `launchpad_item` is replaced
+  with the same body plus `thumb` on a post. A demo path, a blob or another brand's file gives null.
+- **Routes.** `fitted()` keeps a thumb only in that key shape, and `coverOf` signs it with
+  `fileSrc`, so the address always names this core, whatever host a post's `src` was edited to
+  name. A core with no files sends no cover. Adding the field changes every window's fingerprint,
+  so each linked calendar reads its window once more.
+- **Release.** `release` 1.41.0 after 1.40.0, then `deploy`. Launchpad's side is migration
+  `0359` on PR 257; an older Launchpad ignores the field.
+- **Tests.** 2699 tests by count (2323 pass, 375 skipped without a Postgres server, 1 fails only on
+  Node 22: `text.test.ts`). New: one pack case (the key, the kind, another brand's file, a demo
+  path), one connect case (`fitted` and `coverOf`).
 
 ## 2.97.0 — 2026-12-18
 
