@@ -127,3 +127,25 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
   Launchpad calendar also links that Google calendar can show an item twice.
 - A web edit of a team event sends no version, so it still overwrites a Launchpad edit made just
   before it.
+
+## Phase 2 — post covers (2.98.0, pack 1.41.0)
+
+Mission asked on 20 December that a post on Launchpad's calendar look like a post on the All
+brands month page (a line with the brand's mark, the time and the title), not like an event box,
+and that Launchpad get the post's picture.
+
+- **What the pack sends.** `thumb` on a post: the storage key and kind of its first file that
+  joins `brandbase.media` for the same brand. It is the key, not the address, on purpose: `src` is
+  written by the post editor and its host is not checked, so an address taken from it could send
+  every Launchpad reader's browser to any host. Connect signs the key with the core's own origin
+  (`coverOf`).
+- **What Launchpad does.** It keeps the address in `module_thumb` (its migration `0359`) and draws
+  the post as a 22 px line led by the cover on the week board, a cover beside the title on the
+  phone list, and a 4:5 cover in the Details card. A video's cover is its first frame.
+- **Rejected.** A downscaled or expiring thumbnail. The core has no resize step, and an address that
+  expires would change the fingerprint on every read, which is a full read of every window each
+  minute.
+- **Still owed.** The address is the file's lasting address, as on BrandBase's own screens: a
+  reader of the Launchpad calendar can keep it after their access ends. Mission chose to keep
+  covers on 20 December, knowing this.
+

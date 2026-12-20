@@ -1182,6 +1182,86 @@
           }
         }
       ]
+    },
+    {
+      "name": "sends the key of a post's first file on the core as its thumb, and nothing for a file that is not the brand's own on the core (1.41.0)",
+      "steps": [
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1"
+          },
+          "expect": {
+            "result": {
+              "key": "post:p1",
+              "thumb": null
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.media (id, brand_id, storage_key, kind, mime, bytes) values ('m1', 'casa', 'brandbase/00000000-0000-4000-8000-0000000000a1.jpg', 'photo', 'image/jpeg', 10), ('m2', 'casa', 'brandbase/00000000-0000-4000-8000-0000000000a2.mp4', 'video', 'video/mp4', 10), ('m3', 'temper', 'brandbase/00000000-0000-4000-8000-0000000000a3.jpg', 'photo', 'image/jpeg', 10)"
+        },
+        {
+          "sql": "update brandbase.posts set media = '[{\"src\": \"/demo/x.jpg\", \"kind\": \"photo\"}, {\"src\": \"https://core.example/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/brandbase/00000000-0000-4000-8000-0000000000a1.jpg#photo\", \"kind\": \"photo\", \"mediaId\": \"m1\"}]'::jsonb where id = 'p1'"
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1"
+          },
+          "expect": {
+            "result": {
+              "key": "post:p1",
+              "thumb": "brandbase/00000000-0000-4000-8000-0000000000a1.jpg#photo"
+            }
+          }
+        },
+        {
+          "sql": "update brandbase.posts set media = '[{\"src\": \"https://core.example/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/brandbase/00000000-0000-4000-8000-0000000000a2.mp4#video\", \"kind\": \"video\", \"mediaId\": \"m2\"}, {\"src\": \"https://core.example/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/brandbase/00000000-0000-4000-8000-0000000000a1.jpg#photo\", \"kind\": \"photo\", \"mediaId\": \"m1\"}]'::jsonb where id = 'p1'"
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1"
+          },
+          "expect": {
+            "result": {
+              "key": "post:p1",
+              "thumb": "brandbase/00000000-0000-4000-8000-0000000000a2.mp4#video"
+            }
+          }
+        },
+        {
+          "sql": "update brandbase.posts set media = '[{\"src\": \"https://core.example/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/brandbase/00000000-0000-4000-8000-0000000000a3.jpg#photo\", \"kind\": \"photo\", \"mediaId\": \"m3\"}, {\"src\": \"http://core.example/files/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/brandbase/00000000-0000-4000-8000-0000000000a1.jpg#photo\", \"kind\": \"photo\"}]'::jsonb where id = 'p1'"
+        },
+        {
+          "call": "launchpad.item",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1"
+          },
+          "expect": {
+            "result": {
+              "key": "post:p1",
+              "thumb": null
+            }
+          }
+        }
+      ]
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { Refused } from '@brandfactory/core/src/errors'
+import { fileSrc } from '@brandfactory/core/src/files'
 import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -92,6 +93,8 @@ interface Item {
   path?: string
   open_url?: string
   people?: Person[]
+  /** A post's cover: the stable address of its first file on the core (`launchpad_thumb`). */
+  thumb?: string | null
 }
 
 /** A real calendar day, as Launchpad's `isDay` reads one: `2026-13-45` is not. */
@@ -114,6 +117,9 @@ export function clip(text: string, max: number): string {
 
 const FALLBACK = { post: 'Post', event: 'Team event', shoot: 'Shoot' } as const
 
+/** A cover as the pack names it: one of the brand's files on the core, and its kind. */
+const THUMB = /^brandbase\/[0-9a-f-]{36}\.[a-z0-9]{1,5}#(?:photo|video)$/
+
 /**
  * An item cut to the caps Launchpad's parser holds it to: one item past them would refuse the
  * whole page. Trimmed as JavaScript trims, so a title of only new lines or no-break spaces takes
@@ -123,11 +129,15 @@ export function fitted(item: Item): Item {
   if (item.deleted) return item
   const title = clip((item.title ?? '').trim(), 300).trim() || FALLBACK[item.type]
   const location = item.location ? clip(item.location.trim(), 500).trim() || null : null
+  const { thumb, ...rest } = item
   return {
-    ...item,
+    ...rest,
     title,
     detail: clip(item.detail ?? '', 300),
     location,
+    ...(item.type === 'post' && {
+      thumb: typeof thumb === 'string' && THUMB.test(thumb) ? thumb : null,
+    }),
     people: (item.people ?? []).map((p) => ({
       ...p,
       name: clip(p.name ?? '', 200),
@@ -147,13 +157,26 @@ class Answer extends Error {
   }
 }
 
+/** A cover's address: the key signed on this core, and its kind on the end, as a post's media writes it. */
+export function coverOf(files: CoreDeps['files'], thumb: string): string | null {
+  const at = thumb.lastIndexOf('#')
+  return files && at > 0 ? `${fileSrc(files, thumb.slice(0, at))}${thumb.slice(at)}` : null
+}
+
 export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar | undefined) {
   const move = (as: string, op: string, input: Record<string, unknown>) =>
     call(core, { authorization: undefined, as, internal: true, pack: PACK, op, input })
 
-  /** An item as Launchpad reads it: within its caps, and with its address on the web app. */
+  /**
+   * An item as Launchpad reads it: within its caps, with its address on the web app, and a post's
+   * cover as the file's stable address on this core. The address is signed here, with the core's
+   * own origin, from the key the pack found among the brand's files, so a host an edited `src`
+   * names never reaches Launchpad's readers. A core that keeps no files sends no cover.
+   */
   const withUrl = (raw: Item): Item => {
-    const item = fitted(raw)
+    const fit = fitted(raw)
+    const item =
+      typeof fit.thumb === 'string' ? { ...fit, thumb: coverOf(core.files, fit.thumb) } : fit
     return item.deleted || !item.path ? item : { ...item, open_url: `${cfg!.web}${item.path}` }
   }
 

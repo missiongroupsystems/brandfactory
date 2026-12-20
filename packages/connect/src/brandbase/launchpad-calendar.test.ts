@@ -2,7 +2,9 @@ import { createCore } from '@brandfactory/core/src/app'
 import { addPrincipal, setLoadout } from '@brandfactory/core/src/registry'
 import { describe, expect, it } from 'vitest'
 import {
+  coverOf,
   type LaunchpadCalendar,
+  fitted,
   launchpadCalendarRoutes,
   launchpadFromEnv,
 } from './launchpad-calendar'
@@ -156,6 +158,7 @@ describe("Launchpad's calendar routes", () => {
       detail: 'Reel · Instagram, TikTok',
       start: '18:30',
       end: null,
+      thumb: null,
     })
     // The first read marks the brand linked; the next read in the hour writes nothing.
     const seen = async () =>
@@ -326,6 +329,36 @@ describe("Launchpad's calendar routes", () => {
 })
 
 describe('text past what Launchpad holds', () => {
+  it('sends a post’s cover signed on this core, never a host from the post, and none elsewhere', () => {
+    const post = { key: 'post:p1', type: 'post' as const, deleted: false, title: 'Reel' }
+    const key = 'brandbase/00000000-0000-4000-8000-0000000000a1.jpg'
+    expect(fitted({ ...post, thumb: `${key}#photo` }).thumb).toBe(`${key}#photo`)
+    expect(fitted({ ...post, thumb: `${key}#video` }).thumb).toBe(`${key}#video`)
+    expect(
+      fitted({ ...post, thumb: `https://tracker.example/files/${'A'.repeat(43)}/${key}#photo` })
+        .thumb,
+    ).toBeNull()
+    expect(fitted({ ...post, thumb: 'javascript:alert(1)' }).thumb).toBeNull()
+    expect(fitted({ ...post, thumb: `${key}#photo x` }).thumb).toBeNull()
+    expect(fitted(post).thumb).toBeNull()
+    // A shoot or a team event carries no cover at all.
+    expect(
+      'thumb' in
+        fitted({
+          key: 'shoot:s1',
+          type: 'shoot',
+          deleted: false,
+          title: 'S',
+          thumb: `${key}#photo`,
+        }),
+    ).toBe(false)
+    const files = { publicUrl: 'https://core.example', secret: 's'.repeat(32) } as never
+    expect(coverOf(files, `${key}#video`)).toMatch(
+      /^https:\/\/core\.example\/files\/[A-Za-z0-9_-]{43}\/brandbase\/0{8}-0{4}-4000-8000-0{10}a1\.jpg#video$/,
+    )
+    expect(coverOf(undefined, `${key}#photo`)).toBeNull()
+  })
+
   it('cuts each item to Launchpad’s caps by UTF-16 units, never inside an emoji, and keeps the whole title on a write back', async () => {
     const t = await setUp()
     // 300 characters for Postgres, 450 units for JavaScript: one emoji is two units.
