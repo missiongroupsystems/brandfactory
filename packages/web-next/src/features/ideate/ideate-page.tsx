@@ -35,6 +35,7 @@ import { allBrands, onAllBrands } from '@/features/all-brands/all-brands'
 import { useClaimBrand, useShowAll } from '@/features/all-brands/hooks'
 import { BrandFilter, BrandTag } from '@/features/all-brands/parts'
 import { BrandLogo } from '@/features/brand/brand-logo'
+import { useAccountName } from '@/features/connections/connections-store'
 import { dayOf } from '@/features/schedule/move-post'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 import { planShoot } from '@/features/shoot/shoots-store'
@@ -57,6 +58,7 @@ import {
   removeBoard,
   saveBoards,
   ideasIn,
+  ideasLoaded,
   pasteLink,
   skipSuggestion,
   suggest,
@@ -292,7 +294,10 @@ function Ideas({
   onNew: () => void
 }) {
   const { brand, weeks, byId, addIdeaToCalendar } = useBrand()
-  const { ideas, suggesting, target } = useIdeas(brand.id)
+  const ideasState = useIdeas(brand.id)
+  const { ideas, suggesting, target } = ideasState
+  // On the core, "No ideas yet" waits for the brand's state: until then the list is not known.
+  const loaded = ideasLoaded(ideasState)
   const router = useRouter()
   const claim = useClaimBrand()
   const plan = usePlanIdea(onToast)
@@ -386,7 +391,7 @@ function Ideas({
             </span>
           </div>
         )}
-        {slots.length === 0 ? (
+        {slots.length === 0 && loaded ? (
           <NoIdeas ideas line={NEW_IDEA_LINE} action="New idea" onAction={onNew} />
         ) : (
           <ul className={GRID}>
@@ -831,7 +836,12 @@ const SOURCE_LOGO: Record<MoodSource, 'pinterest' | 'ig' | 'tt'> = {
  */
 function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   const { brand } = useBrand()
-  const { sources } = useIdeas(brand.id)
+  const ideasState = useIdeas(brand.id)
+  const { sources } = ideasState
+  const loaded = ideasLoaded(ideasState)
+  // On the core, the brand's Pinterest account is signed in (`@handle`), with or without a board
+  // picked: the server calls the connection "connected" only once a board is picked.
+  const pinterestAccount = useAccountName(brand.id, 'pinterest')
   const { references } = moodboardOf(brand.id)
   const boards = boardsOf(brand.id)
   const [filter, setFilter] = React.useState<string>('all')
@@ -890,8 +900,11 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   // On the core, once Pinterest reads a board, the "+" picks the boards: the other sources cannot
   // connect there yet.
   const livePinterest = remote && sources.pinterest && !notAvailable('pinterest')
+  // The next step is picking boards: Pinterest reads a board, or its account is signed in with none.
+  const pickBoards =
+    livePinterest || (remote && pinterestAccount !== null && !notAvailable('pinterest'))
   // The live app offers only the sources it can connect (Shared is always on there).
-  const choices: MoodSource[] = livePinterest
+  const choices: MoodSource[] = pickBoards
     ? ['pinterest']
     : missing.filter((m) => !remote || MOOD_SOURCES_ON_CORE.includes(m))
   const chips = [
@@ -1012,11 +1025,11 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
               <button
                 ref={plus}
                 type="button"
-                aria-label={livePinterest ? 'Pinterest boards' : 'Add a source'}
+                aria-label={pickBoards ? 'Pinterest boards' : 'Add a source'}
                 aria-expanded={adding}
                 // The boards start loading on the way to a click, once per page load.
-                onPointerEnter={() => livePinterest && prefetchSetup(brand.id)}
-                onFocus={() => livePinterest && prefetchSetup(brand.id)}
+                onPointerEnter={() => pickBoards && prefetchSetup(brand.id)}
+                onFocus={() => pickBoards && prefetchSetup(brand.id)}
                 onClick={() => showAdding(!adding)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-3 shadow-[inset_0_0_0_1px_var(--cal-ghost)] transition-colors hover:text-ink"
               >
@@ -1049,10 +1062,10 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
       pinsLoading(brand.id) ? (
         // Pinterest's pins take a few seconds.
         <LoadingDots label="Loading the moodboard" className="py-24" />
-      ) : all.length === 0 ? (
-        // Nothing on the board at all. With Pinterest linked, the next step is the board picker
+      ) : all.length === 0 && !loaded ? null : all.length === 0 ? (
+        // Nothing on the board at all. With Pinterest signed in, the next step is the board picker
         // (the "+" chip's); connecting a source is ConnectSources' job, so otherwise one line only.
-        livePinterest ? (
+        pickBoards ? (
           <NoIdeas
             line="Pick Pinterest boards, and their pins show here."
             action="Pick boards"

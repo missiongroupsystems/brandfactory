@@ -302,20 +302,39 @@ describe('the moodboard’s Pinterest boards on the core', () => {
     expect(screen.queryByRole('group', { name: 'Boards' })).toBeNull()
   })
 
-  it('says "No ideas yet" with Pinterest linked and no board, and "Pick boards" opens the picker', async () => {
-    // Willow on production: Pinterest linked, no board picked, nothing on the board.
-    answers['/brands/casa-vostra/pinterest/pins'] = { boards: [] }
+  it('says "No ideas yet" with a Pinterest account signed in and no board, and "Pick boards" opens the picker', async () => {
+    // Willow on production: the account is signed in but no board is picked, so the server sends
+    // the connection as "off", with the account beside it.
     answers['/brands/casa-vostra/pinterest'] = {
       account: { username: 'brand.pins' },
       boards: [{ id: '1', name: 'Tacos', pinCount: 9, cover: null, url: TACOS.url, picked: false }],
     }
-    // The boards an earlier test read stay for the page load: this one starts afresh.
     forgetLiveBoard('casa-vostra')
-    openMoodboard()
+    render(
+      <BrandProvider>
+        <IdeatePage />
+      </BrandProvider>,
+    )
+    act(() =>
+      hydrate.fn('casa-vostra', {
+        ...current,
+        connections: [{ key: 'pinterest', status: 'off' }],
+      }),
+    )
     expect(await screen.findByRole('heading', { name: 'No ideas yet' })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull()
+    // The "+" picks the boards too.
+    expect(screen.getByRole('button', { name: 'Pinterest boards' })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Pick boards' }))
     expect(screen.getByRole('button', { name: 'Pinterest boards', expanded: true })).toBeVisible()
     expect(await screen.findByRole('group', { name: 'Boards' })).toBeVisible()
+  })
+
+  it('says "No ideas yet" with "Pick boards" when the boards picked have no pins', async () => {
+    answers['/brands/casa-vostra/pinterest/pins'] = { boards: [{ ...TACOS, pins: [] }] }
+    forgetLiveBoard('casa-vostra')
+    openMoodboard()
+    expect(await screen.findByRole('heading', { name: 'No ideas yet' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pick boards' })).toBeVisible()
   })
 })

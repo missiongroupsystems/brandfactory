@@ -43,6 +43,8 @@ vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   // The server says Google is set up, and its AI drafts when the test says so.
   platformOn: (p: string) => p === 'gbp' || (p === 'reviewDrafts' && server.drafts),
+  // The brands' states are in, as `loadBrand` would have kept them.
+  loadedBrands: () => ['casa-vostra', 'temper', 'carlitos'],
   onState: (h: (brandId: string, state: Remote.BrandState) => void) => {
     if (new Error().stack?.includes('connections/google.ts')) googleStates.push(h)
     return () => undefined

@@ -3,6 +3,7 @@
 import * as React from 'react'
 
 import { CloseIcon, PlusIcon } from '@/components/icons'
+import { LoadingDots } from '@/components/loading-dots'
 import type { BrandId } from '@/data/brands'
 import { boardsOf, moodboardOf, pastedReferences, type Reference } from '@/data/ideas'
 import { BrandPicker, BrandTag } from '@/features/all-brands/parts'
@@ -11,7 +12,14 @@ import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 import { slotsOf, type Slot } from './idea-parts'
 import { dealt, foldersOf, IdeaView, Masonry, NEW_IDEA_LINE, usePlanIdea } from './ideate-page'
 import { NoIdeas } from './no-ideas'
-import { addIdeaFromPosts, ideasIn, readBoardsOf, useAllIdeas } from './ideas-store'
+import {
+  addIdeaFromPosts,
+  ideasIn,
+  ideasLoaded,
+  pinsLoading,
+  readBoardsOf,
+  useAllIdeas,
+} from './ideas-store'
 
 /**
  * The ideas page on All brands. Each brand's items are drawn in its own `BrandScope`, so a card's
@@ -36,6 +44,8 @@ export function AllIdeas({
   const { brands, weeksOf, byId } = useBrand()
   const everyone = useAllIdeas()
   const [asking, setAsking] = React.useState(false)
+  // On the core, "No ideas yet" waits for every brand's state: until then the list is not known.
+  const ready = brands.every((b) => ideasLoaded(ideasIn(everyone, b.id)))
   const slots = React.useMemo(
     () =>
       brands
@@ -51,7 +61,7 @@ export function AllIdeas({
   )
   return (
     <section aria-label="Ideas" className="flex flex-col gap-6">
-      {slots.length === 0 ? (
+      {slots.length === 0 && ready ? (
         <NoIdeas ideas line={NEW_IDEA_LINE} action="New idea" onAction={() => setAsking(true)} />
       ) : (
         <ul className={GRID}>
@@ -163,6 +173,11 @@ export function AllBoard({
     onPlanned(id, brandPicked)
   }
 
+  // Pinterest's pins of some brand still on their way, or a brand's state not in yet: no verdict.
+  if (pins.length === 0 && ids.some((b) => pinsLoading(b))) {
+    return <LoadingDots label="Loading the moodboard" className="py-24" />
+  }
+  if (pins.length === 0 && !ids.every((b) => ideasLoaded(ideasIn(everyone, b)))) return null
   if (pins.length === 0) {
     return (
       <>
