@@ -68,6 +68,7 @@ import { AllBoard, AllIdeas } from './all-ideas'
 import { IDEAS_HREF } from './idea-page'
 import { readPostLink } from './post-link'
 import { FanArt } from './fan-art'
+import { NoIdeas, NothingIn } from './no-ideas'
 import {
   knownSetup,
   MAX_BOARDS,
@@ -169,7 +170,7 @@ export function IdeatePage({ view: initial }: { view?: View }) {
           view === 'ideas' ? (
             <AllIdeas onToast={setToast} onNew={startFor} />
           ) : (
-            <AllBoard onPlanned={planned} />
+            <AllBoard onPlanned={planned} onPick={setOnly} />
           )
         ) : (
           // Every read and write below is this brand's, whatever brand the header names.
@@ -273,6 +274,8 @@ const GRID =
   'grid grid-cols-4 gap-x-6 gap-y-10 max-xl:grid-cols-3 max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-7'
 const HOOK = 'font-display text-[20px] leading-[1.15] tracking-[-0.01em] max-md:text-[16px]'
 const ACT = 'text-[13px] font-medium transition-colors'
+/** The empty state's line on Current ideas: where an idea starts. */
+export const NEW_IDEA_LINE = 'An idea starts from posts on the moodboard.'
 
 /**
  * Every idea at once, each with the posts it grew from. Under them, the moments ahead not used
@@ -383,28 +386,32 @@ function Ideas({
             </span>
           </div>
         )}
-        <ul className={GRID}>
-          {slots.map((slot) => (
-            <li key={slot.card.id}>
-              <IdeaView
-                slot={slot}
-                onPlan={() => plan(slot.card)}
-                picked={picking?.includes(slot.card.id) ?? null}
-                onPick={() => togglePick(slot.card.id)}
-              />
+        {slots.length === 0 ? (
+          <NoIdeas ideas line={NEW_IDEA_LINE} action="New idea" onAction={onNew} />
+        ) : (
+          <ul className={GRID}>
+            {slots.map((slot) => (
+              <li key={slot.card.id}>
+                <IdeaView
+                  slot={slot}
+                  onPlan={() => plan(slot.card)}
+                  picked={picking?.includes(slot.card.id) ?? null}
+                  onPick={() => togglePick(slot.card.id)}
+                />
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={onNew}
+                className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
+              >
+                <PlusIcon size={14} />
+                <span className="text-[13px] font-medium">New idea</span>
+              </button>
             </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              onClick={onNew}
-              className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
-            >
-              <PlusIcon size={14} />
-              <span className="text-[13px] font-medium">New idea</span>
-            </button>
-          </li>
-        </ul>
+          </ul>
+        )}
       </section>
 
       {moments.length > 0 && (
@@ -843,6 +850,8 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   // Where the chip that opened the setup starts, so on a wide screen the setup opens under it.
   const [anchor, setAnchor] = React.useState(0)
   const [removing, setRemoving] = React.useState(false)
+  // The "+" chip: the empty board's button opens the same setup, anchored under the chip.
+  const plus = React.useRef<HTMLButtonElement>(null)
   // On the core, what is shared by DM lands under Shared while the page is open.
   useSharedRefresh(brand.id, sources.dm)
 
@@ -904,6 +913,13 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
     const id = addIdeaFromPosts(brand.id, picked)
     clear()
     onPlanned(id)
+  }
+
+  /** Opens (or, from the chip, closes) the "+" chip's setup, under the chip. */
+  function showAdding(open: boolean) {
+    // Kept on screen: a chip near the right edge opens the setup leftwards.
+    if (plus.current) anchorAt(plus.current, 360)
+    setAdding(open)
   }
 
   /** Where a popover opens: under the chip `el`, kept on screen near the right edge. */
@@ -994,17 +1010,14 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
             </ChipRow>
             {choices.length > 0 && (
               <button
+                ref={plus}
                 type="button"
                 aria-label={livePinterest ? 'Pinterest boards' : 'Add a source'}
                 aria-expanded={adding}
                 // The boards start loading on the way to a click, once per page load.
                 onPointerEnter={() => livePinterest && prefetchSetup(brand.id)}
                 onFocus={() => livePinterest && prefetchSetup(brand.id)}
-                onClick={(e) => {
-                  // Kept on screen: a chip near the right edge opens the setup leftwards.
-                  anchorAt(e.currentTarget, 360)
-                  setAdding(!adding)
-                }}
+                onClick={() => showAdding(!adding)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-3 shadow-[inset_0_0_0_1px_var(--cal-ghost)] transition-colors hover:text-ink"
               >
                 <PlusIcon size={12} />
@@ -1036,6 +1049,36 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
       pinsLoading(brand.id) ? (
         // Pinterest's pins take a few seconds.
         <LoadingDots label="Loading the moodboard" className="py-24" />
+      ) : all.length === 0 ? (
+        // Nothing on the board at all: the next step is the "+" chip's (with Pinterest linked and
+        // no board picked, the board picker), or, with every source on, a pasted link.
+        choices.length > 0 ? (
+          <NoIdeas
+            line={
+              livePinterest
+                ? 'Pick a Pinterest board, and its pins show here.'
+                : choices.length === 1
+                  ? `Connect ${SOURCE_NAME[choices[0]!]}, and its posts show here.`
+                  : 'Connect a source, and the posts it saves show here.'
+            }
+            action={
+              livePinterest
+                ? 'Pick boards'
+                : choices.length === 1
+                  ? `Connect ${SOURCE_NAME[choices[0]!]}`
+                  : 'Connect a source'
+            }
+            onAction={() => showAdding(true)}
+          />
+        ) : (
+          <NoIdeas
+            line="Paste a link under Shared, and it shows here."
+            action={filter === 'dm' || !sources.dm ? undefined : 'Paste a link'}
+            onAction={() => setFilter('dm')}
+          />
+        )
+      ) : shown.length === 0 && current ? (
+        <NothingIn folder={current.label} onShowAll={() => setFilter('all')} />
       ) : (
         <Masonry key={filter} pins={shown} selected={selected} onToggle={toggle} />
       )}

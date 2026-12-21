@@ -242,6 +242,50 @@ export function PhotosIcon({ size = 12 }: { size?: number }) {
   )
 }
 
+/** A moodboard: tiles of two heights in two columns, as pins sit on a board. */
+export function MoodboardIcon({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect
+        x="3.5"
+        y="3.5"
+        width="7.5"
+        height="10"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <rect
+        x="3.5"
+        y="16"
+        width="7.5"
+        height="4.5"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <rect
+        x="13"
+        y="3.5"
+        width="7.5"
+        height="4.5"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <rect
+        x="13"
+        y="10.5"
+        width="7.5"
+        height="10"
+        rx="2"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  )
+}
+
 export function LogoMark() {
   return (
     <svg width="22" height="22" viewBox="0 0 26 26" fill="none" aria-hidden="true">
