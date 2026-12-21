@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
 - **2.98.0** — 2026-12-20 — `launchpad-post-covers`: a post carries its cover to Launchpad, which draws posts as the All brands month page does, a line led by the picture (pack 1.41.0, migration `0043_launchpad_thumb.sql`, additive). The pack names the key of the post's first file on the core; connect signs the address with the core's own origin. 2699 tests by count (2323 pass, 375 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.97.0** — 2026-12-18 — `launchpad-calendar-link`: a brand's calendar in Launchpad's shared calendars (pack 1.40.0, migration `0042_launchpad_calendar.sql`, additive). Launchpad reads a linked brand's posts one way and its team events and shoots both ways, as the person who linked it, through new connect routes (`/launchpad/*`, its own key); Send invites on a shoot now goes out from Launchpad to Google by each person's email, and Lark is no longer asked. 2650 tests by count (2279 pass, 370 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
 - **2.96.2** — 2026-12-18 — `claude/review-drafts-now`: a one-off run drafts every Google review that waits for a first AI draft, of any age, at once (pack 1.39.0, no migration: `review.draft_due` takes `all`, which drops the job's 30-day window), in place of the job's 10 a run. The production task `review-drafts` starts it on the server (`POST /reviews/drafts-now`, a company's owner or admin) with the reviews job's own drafter and principal: DeepSeek only, the same lock on a review (one the job or a person drafts now is skipped) and the same day's count and ledger, so the job and Regenerate see the run's spend after it. Four drafts at a time; the run's cap `max_usd` (default $10, at most $20) holds the dearest answer so far for each request out; neither the day's cap nor a brand's half stops it. It stops when no review is due, at its cap, or when OpenRouter or the ledger is down, and prints one line of counts and dollars. The job and the run share one step (`draftOne`). Release 1.39.0, deploy, then dispatch. 10 new tests and a pack case; `review-drafts-now.test.ts` (10), `google-reviews.test.ts` (29) and the pack tests pass.
@@ -192,6 +193,30 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.99.0 — 2026-12-21
+
+- **Why.** The owner looked at the Inbox's Reviews tab on production (Casa Vostra) and asked for a
+  way to see a review on Google, for the reviewers' photos, and for no small tags in the open
+  review's head. Record: `docs/completions/review-google-link-phases-1-to-1.md`.
+- **The link.** Google's API names no page for one review. Business Information gives each
+  location's `placeId` and `mapsUri` (`readMask=metadata`); the link opens the place's reviews
+  (`search.google.com/local/reviews?placeid=…`), else its Maps page, else no link shows. The job
+  asks it once per location and keeps it in `review_syncs.link`; `review.list` gives it with each
+  review. The page shows Google's logo beside the reviewer's name (`aria-label` "Open on Google",
+  a new tab, `noopener noreferrer`); with the pointer over the review or the link focused, the
+  logo lifts (motion-safe) and an up-right arrow shows.
+- **The photo.** `reviews.reviewer_photo` keeps `reviewer.profilePhotoUrl` (https on a
+  googleusercontent.com host only; none for an anonymous reviewer). The rows and the open review
+  show it round, with no referrer, and the initials when there is none or it fails to load.
+- **Backfill.** `review.upsert` sets a new photo on a review stored unchanged, and only the photo,
+  without answering it, so the job still stops there. A location with no `review_syncs.full_read_at`
+  (each one kept before 1.42.0) is read as on its first read (up to 10 pages) once.
+- **The head.** "Draft ready", the template's name, "Needs reply" and "Posted" no longer show in
+  the open review's head (`StatusMark` and `templateOf` deleted). The list rows had no such tag.
+- **Release.** `release` 1.42.0 after 1.41.0, then `deploy`. No workflow to dispatch.
+- **Tests.** 2711 tests by count (2333 pass, 378 skipped without a Postgres server). New: 3 pack cases, 5 connect tests, 2 web tests; two web tests changed for
+  the head.
 
 ## 2.98.0 — 2026-12-20
 

@@ -21,7 +21,7 @@ import {
   type Rating,
   type Show,
 } from '@/features/reviews/model'
-import { Clear, FullScreen as ReviewScreen, Initials, Stars } from '@/features/reviews/parts'
+import { Clear, Face, FullScreen as ReviewScreen, Stars } from '@/features/reviews/parts'
 import { ReviewsBody, useReviewsSource } from '@/features/reviews/reviews-page'
 import { sendReply as postReview } from '@/features/reviews/reviews-store'
 import { demoOf, remote } from '@/lib/remote'
@@ -790,7 +790,11 @@ function ItemRow({
           aria-current={current ? 'true' : undefined}
           className={`flex w-full gap-3 rounded-[14px] px-3 py-3 text-left transition-[background-color] duration-[350ms] ease-[cubic-bezier(0.2,0,0,1)] ${current ? 'bg-surface' : 'hover:bg-surface-2'}`}
         >
-          {it.kind === 'message' ? <Avatar m={it.m} /> : <Initials name={it.r.author} size={36} />}
+          {it.kind === 'message' ? (
+            <Avatar m={it.m} />
+          ) : (
+            <Face name={it.r.author} photo={it.r.photo} size={36} />
+          )}
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-center gap-2">
               <span className="truncate text-[14px] font-medium">{name}</span>

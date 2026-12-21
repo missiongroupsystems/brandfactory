@@ -60,6 +60,8 @@ export interface GoogleReview {
   replyText: string | null
   replyAt: string | null
   replyState: 'PENDING' | 'REJECTED' | 'APPROVED' | null
+  /** The reviewer's profile photo: an https address on a googleusercontent.com host, else null. */
+  photo: string | null
 }
 
 export interface ReviewPage {
@@ -109,6 +111,31 @@ const REPLY_STATES = new Set(['PENDING', 'REJECTED', 'APPROVED'])
 /** As the pack's review id. */
 const REVIEW_ID = /^[A-Za-z0-9_=.-]{1,400}$/
 const DIGITS = /^[0-9]{1,40}$/
+/** A reviewer's photo the page may show: https, on one of Google's image hosts, no odd characters. */
+const PHOTO = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[^\s"'<>\\]+$/
+/** A Maps link from Google: https on google.com or one of its subdomains. */
+const MAPS = /^https:\/\/([a-z0-9-]+\.)*google\.com\/[^\s"'<>\\]*$/
+const PLACE_ID = /^[A-Za-z0-9_-]{1,300}$/
+const MAX_URL = 2048
+
+/** A reviewer's photo as the pack keeps it, or null. */
+export function photoOf(v: unknown): string | null {
+  const url = str(v)
+  return url.length <= MAX_URL && PHOTO.test(url) ? url : null
+}
+
+/**
+ * Where a location's reviews open on Google, from its Business Information metadata: the reviews
+ * of its place id (the page Google Search opens on the Reviews tab), else its Maps link, else ''.
+ * The API names no page for one review.
+ */
+export function linkOf(metadata: unknown): string {
+  const m = obj(metadata)
+  const place = str(m.placeId)
+  if (PLACE_ID.test(place)) return `https://search.google.com/local/reviews?placeid=${place}`
+  const maps = str(m.mapsUri)
+  return maps.length <= MAX_URL && MAPS.test(maps) ? maps : ''
+}
 
 type Json = Record<string, unknown>
 const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {})
@@ -155,6 +182,8 @@ export function reviewOf(r: unknown): GoogleReview | null {
     replyText: reply ? plain(str(reply.comment)).slice(0, 10000) : null,
     replyAt: reply ? stamp(reply.updateTime) : null,
     replyState: REPLY_STATES.has(state) ? (state as GoogleReview['replyState']) : null,
+    // An anonymous reviewer's photo is Google's stand-in, not theirs.
+    photo: anonymous ? null : photoOf(reviewer.profilePhotoUrl),
   }
 }
 
@@ -374,6 +403,17 @@ export function googleApp(config: GoogleConfig) {
         }
       }
       return [...seen.values()].sort((x, y) => x.title.localeCompare(y.title))
+    },
+
+    /** Where the location's reviews open on Google (`linkOf`): one Business Information call. */
+    async link(access: string, location: { id: string }): Promise<string> {
+      const q = new URLSearchParams({ readMask: 'metadata' })
+      const body = await call<Json>(
+        access,
+        `${INFORMATION}/locations/${location.id}?${q}`,
+        'location',
+      )
+      return linkOf(body.metadata)
     },
 
     /** One page of a location's reviews, the latest change first. */

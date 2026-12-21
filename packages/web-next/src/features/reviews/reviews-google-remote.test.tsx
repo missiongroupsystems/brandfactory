@@ -287,7 +287,7 @@ describe('Reviews on the core', () => {
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
   })
 
-  it('names the template a draft followed, and a new draft in the voice names none, with no voice line', async () => {
+  it('shows no tag in the open review’s head for a template’s draft, nor after Regenerate, with no voice line', async () => {
     answers[LIST] = list([
       review('r1', { draft: { text: 'Thank you, Wei.', n: 1, template: 'Serious complaint' } }),
     ])
@@ -296,13 +296,72 @@ describe('Reviews on the core', () => {
     }
     page()
     const pane = await screen.findByRole('article')
-    expect(within(pane).getByText('· Serious complaint')).toBeInTheDocument()
+    expect(within(pane).getByRole('textbox')).toHaveValue('Thank you, Wei.')
+    expect(within(pane).queryByText(/Serious complaint|Draft ready/)).not.toBeInTheDocument()
     fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
     await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Grazie, Wei.'))
-    expect(within(pane).queryByText('· Serious complaint')).not.toBeInTheDocument()
-    expect(within(pane).queryByTitle(/Casa Vostra template/)).not.toBeInTheDocument()
+    expect(within(pane).queryByText(/Serious complaint|Draft ready/)).not.toBeInTheDocument()
     // No voice line beside Regenerate: the owner took it out.
     expect(within(pane).queryByText(/’s voice$/)).not.toBeInTheDocument()
+  })
+
+  it('shows the reviewer’s photo, and their initials when there is none or it does not load', async () => {
+    const photo = 'https://lh3.googleusercontent.com/a/wei=s120-c-rp-mo-br100'
+    answers[LIST] = list([
+      review('r1', { photo }),
+      review('r2', { author: 'Daniel Koh', photo: null }),
+      review('r3', { author: 'Priya Nair', photo: 'https://evil.example/a.png' }),
+      review('r4', { author: 'Hafiz Rahman', photo: 'https://lh3.googleusercontent.com/a/gone' }),
+    ])
+    const { container } = page()
+    const pane = await screen.findByRole('article')
+    const imgs = () => [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))
+    // The row and the open review each show Wei Ling's photo, sent no referrer.
+    await waitFor(() => expect(imgs().filter((s) => s === photo)).toHaveLength(2))
+    expect(pane.querySelector('img')).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(imgs()).not.toContain('https://evil.example/a.png')
+    // No photo, or one not on Google's image host: initials.
+    expect(screen.getByText('DK')).toBeInTheDocument()
+    expect(screen.getByText('PN')).toBeInTheDocument()
+    // A photo that does not load gives way to the initials.
+    const gone = container.querySelector('img[src="https://lh3.googleusercontent.com/a/gone"]')!
+    expect(screen.queryByText('HR')).not.toBeInTheDocument()
+    fireEvent.error(gone)
+    expect(screen.getByText('HR')).toBeInTheDocument()
+    expect(imgs()).not.toContain('https://lh3.googleusercontent.com/a/gone')
+  })
+
+  it('links the open review to Google beside the name, in a new tab, and shows no link when none is known', async () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    answers[LIST] = list([
+      review('r1', { link: href }),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
+        link: null,
+      }),
+      review('r3', {
+        author: 'Priya Nair',
+        createdAt: new Date(Date.now() - 6 * 60 * 60_000).toISOString(),
+        link: 'https://evil.example/',
+      }),
+    ])
+    page()
+    const pane = await screen.findByRole('article')
+    const open = within(pane).getByRole('link', { name: 'Open on Google' })
+    expect(open).toHaveAttribute('href', href)
+    expect(open).toHaveAttribute('target', '_blank')
+    expect(open).toHaveAttribute('rel', 'noopener noreferrer')
+    // Beside the reviewer's name, on its line.
+    expect(open.parentElement).toHaveTextContent(/^Wei Ling Ong$/)
+    // Only the open review links: the list's rows do not.
+    expect(screen.getAllByRole('link', { name: 'Open on Google' })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
+    await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/))
+    expect(screen.queryByRole('link', { name: 'Open on Google' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Priya Nair/ }))
+    await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Priya Nair/))
+    expect(screen.queryByRole('link', { name: 'Open on Google' })).not.toBeInTheDocument()
   })
 
   it('posts a reply through the server and shows it as Google has it', async () => {
