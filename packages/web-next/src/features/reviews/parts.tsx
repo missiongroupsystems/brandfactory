@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 
 import { BrandMark } from '@/components/brand-mark'
 import { ArrowUpRightIcon, CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
-import { PlatformLogo } from '@/components/platform-logos'
+import { GoogleG } from '@/components/platform-logos'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
@@ -129,7 +129,7 @@ export function Face({ name, photo, size = 32 }: { name: string; photo?: string;
 }
 
 /**
- * The review on Google: Google's logo beside the reviewer's name. When the pointer is over the
+ * The review on Google: Google's four-colour "G" beside the reviewer's name. When the pointer is over the
  * review (`group/review`) or the link has the keyboard's focus, the logo lifts a little and an
  * arrow shows, so the person sees that it opens Google. Google names no page for one review: the
  * link opens the reviews of its location.
@@ -146,7 +146,7 @@ function OnGoogle({ href }: { href: string }) {
       className="group/link -my-1.5 ml-0.5 flex min-h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-ink-4 outline-none transition-colors hover:text-ink focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-ink/20"
     >
       <span className="flex transition-transform duration-150 ease-out motion-safe:group-hover/review:-translate-y-0.5 motion-safe:group-focus-visible/link:-translate-y-0.5">
-        <PlatformLogo platform="google" size={12} />
+        <GoogleG size={12} />
       </span>
       <span className="flex opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/review:opacity-100 group-focus-visible/link:opacity-100 motion-safe:-translate-x-0.5 motion-safe:group-hover/review:translate-x-0 motion-safe:group-focus-visible/link:translate-x-0">
         <ArrowUpRightIcon size={10} />
