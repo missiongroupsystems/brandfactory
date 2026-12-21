@@ -49,6 +49,10 @@ export interface Review {
    * It stays in To reply until a reply posts.
    */
   readOnArrival?: boolean
+  /** On the core (pack 1.42.0): the reviewer's profile photo on Google, when they have one. */
+  photo?: string
+  /** On the core (pack 1.42.0): where the review's location shows its reviews on Google. */
+  link?: string
   /** On the core: the last Post reply, when it did not finish (failed: its reason code). */
   job?: { status: 'sending' | 'sent' | 'failed'; reason: string | null; text: string }
 }

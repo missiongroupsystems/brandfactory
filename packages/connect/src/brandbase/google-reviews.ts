@@ -22,6 +22,13 @@ import {
  * A location Google answers with 429 or a server error waits 15 minutes, doubled each time, at
  * most 6 hours (`review.synced`); the 15-minute loop spreads the retries.
  *
+ * From pack 1.42.0 (docs/completions/review-google-link-phases-1-to-1.md) a location is also read
+ * in full once more, as on its first read (at most 10 pages, not stopping at a review stored
+ * unchanged), so each review it keeps gets its reviewer's photo; and once, the location's link on
+ * Google is asked of Business Information (one call, its own quota). A location kept before 1.42.0
+ * does both on its next run; after that a run is as before. That run reads at most 10 pages a
+ * location, 1 second apart: 30 locations make at most 300 calls in about 5 minutes.
+ *
  * It runs as one principal (`REVIEWS_AS`, else `META_WEBHOOK_AS`), so the pack's walls decide
  * whom it reaches. The log holds counts only: never a review's words, a name or a token.
  */
@@ -59,6 +66,10 @@ interface Linked {
   syncedAt: string | null
   nextAt: string | null
   failures: number
+  /** Where its reviews open on Google ('' when Google gives none); null before it is asked. */
+  link?: string | null
+  /** When it was last read in full; null before (pack 1.42.0). */
+  fullAt?: string | null
 }
 
 /** What one run did, in counts. */
@@ -132,6 +143,17 @@ export async function draftOne(
   }
 }
 
+/**
+ * A page of reviews as `review.upsert` takes them: with each reviewer's photo on pack 1.42.0 and
+ * after (`newer`), without it before, whose schema refuses any key it does not name.
+ */
+export function itemsFor(
+  reviews: GoogleReview[],
+  newer: boolean,
+): Array<Omit<GoogleReview, 'photo'>> {
+  return newer ? reviews : reviews.map(({ photo: _photo, ...rest }) => rest)
+}
+
 export interface ReviewsOptions {
   sleep?: (ms: number) => Promise<void>
   gapMs?: number
@@ -173,13 +195,21 @@ export function reviewsJob(
       details: { locations: [row.location] },
     }
     const base = { brand: row.brand, location: row.location.id }
+    // A pack before 1.42.0 gives no `fullAt` and refuses a review's `photo` (and a link, a full read).
+    const newer = row.fullAt !== undefined
+    let link: string | undefined
     try {
       // The job runs as its own principal: `access` keeps a refresh through `account.retoken`.
       const token = await access(who, row.brand, account)
+      if (row.link === null) link = await linkOne(token, row)
       let page: string | null = null
       let total: number | null = null
       let average: number | null = null
-      const most = row.syncedAt ? LATER_PAGES : FIRST_PAGES
+      // A first read, or a location not yet read in full (one kept before pack 1.42.0): every page
+      // up to the first read's limit, so each review it keeps gets its photo. A pack before 1.42.0
+      // gives no `fullAt`: then only a first read is full.
+      const full = !row.syncedAt || row.fullAt === null
+      const most = full ? FIRST_PAGES : LATER_PAGES
       for (let i = 0; i < most; i++) {
         const got = await paced(() => google.reviews(token, row.location, page))
         if (i === 0) {
@@ -190,7 +220,7 @@ export function reviewsJob(
         const kept = got.reviews.length
           ? ((await move('review.upsert', {
               ...base,
-              items: got.reviews satisfies GoogleReview[],
+              items: itemsFor(got.reviews, newer),
             })) as {
               new: boolean
             }[])
@@ -200,11 +230,19 @@ export function reviewsJob(
           else counts.changed++
         }
         // A review stored unchanged on this page: every older review is stored too. Not on a
-        // first read, which may have stopped part way before: it goes on to its last page.
-        if ((row.syncedAt && kept.length < got.reviews.length) || !got.next) break
+        // full read (a first read may have stopped part way before): it goes on to its last page.
+        if ((!full && kept.length < got.reviews.length) || !got.next) break
         page = got.next
       }
-      await move('review.synced', { ...base, ok: true, error: null, total, average })
+      await move('review.synced', {
+        ...base,
+        ok: true,
+        error: null,
+        total,
+        average,
+        ...(link !== undefined && { link }),
+        ...(newer && { full }),
+      })
       counts.read++
     } catch (err) {
       counts.failed++
@@ -220,7 +258,25 @@ export function reviewsJob(
         error: code,
         total: null,
         average: null,
+        // A link asked before the failure is kept, so it is not asked again.
+        ...(link !== undefined && { link }),
       }).catch((e: unknown) => console.error('google reviews: not recorded', (e as Error).message))
+    }
+  }
+
+  /**
+   * The location's link on Google, asked once. A location Google does not find (404) keeps ''
+   * (never asked again), as does an answer with no place id or Maps link; any other failure (a
+   * refusal, a limit, a server error, no answer) keeps it unasked (undefined), for the next run.
+   * A failure here never stops the read of the reviews.
+   */
+  async function linkOne(token: string, row: Linked): Promise<string | undefined> {
+    try {
+      return await paced(() => google.link(token, row.location))
+    } catch (err) {
+      const status = err instanceof GoogleError ? err.status : 0
+      console.error('google reviews: no link for a location', codeOf(err), status || '')
+      return status === 404 ? '' : undefined
     }
   }
 

@@ -58,6 +58,10 @@ interface CoreReview {
   location?: string | null
   author: string
   anonymous: boolean
+  /** The reviewer's photo, or null (a core from 1.42.0). */
+  photo?: string | null
+  /** Where the review's location shows its reviews on Google, or null (a core from 1.42.0). */
+  link?: string | null
   stars: number
   text: string
   createdAt: string
@@ -103,7 +107,29 @@ function reviewOf(brandId: string, r: CoreReview, now: number, several: boolean)
     reply: r.reply ? { text: r.reply.text, minutes: minutesSince(r.reply.at, now) } : undefined,
     job: r.job ?? undefined,
     readOnArrival: r.read === true ? true : undefined,
+    photo: photoOf(r.photo),
+    link: linkOf(r.link),
   }
+}
+
+/** A reviewer's photo the page may load: https on one of Google's image hosts, else none. */
+export function photoOf(v: unknown): string | undefined {
+  return typeof v === 'string' && /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\//.test(v)
+    ? v
+    : undefined
+}
+
+/**
+ * A link to Google the page may open: a place's reviews, or its Maps page (maps.google.com,
+ * www.google.com/maps or maps.app.goo.gl), else none.
+ */
+export function linkOf(v: unknown): string | undefined {
+  return typeof v === 'string' &&
+    /^https:\/\/(search\.google\.com\/local\/reviews\?placeid=|maps\.google\.com\/|www\.google\.com\/maps([/?]|$)|maps\.app\.goo\.gl\/)/.test(
+      v,
+    )
+    ? v
+    : undefined
 }
 
 /** The brands whose last load failed: the page says so, not that nothing is linked. */

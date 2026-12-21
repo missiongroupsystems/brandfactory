@@ -4462,6 +4462,631 @@
           }
         }
       ]
+    },
+    {
+      "name": "keeps the reviewer's photo; a review stored unchanged takes a new photo and only the photo, and is not answered",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": null
+              },
+              {
+                "id": "r2",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100"
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "new": true
+              },
+              {
+                "id": "r2",
+                "new": true
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select review_id, reviewer_photo, author, synced_at = '2026-10-06T04:00:00Z'::timestamptz as first from brandbase.reviews where brand_id = 'casa' order by review_id",
+          "expect": {
+            "rows": [
+              {
+                "review_id": "r1",
+                "reviewer_photo": null,
+                "author": "Wei Ling Ong",
+                "first": true
+              },
+              {
+                "review_id": "r2",
+                "reviewer_photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100",
+                "author": "Wei Ling Ong",
+                "first": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling O.",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com/a/ACg8ocK2=s120-c-rp-mo-br100"
+              },
+              {
+                "id": "r2",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Cold pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100"
+              }
+            ]
+          },
+          "expect": {
+            "length": 0
+          },
+          "now": "2026-10-06T04:15:00Z"
+        },
+        {
+          "sql": "select review_id, reviewer_photo, author, synced_at = '2026-10-06T04:00:00Z'::timestamptz as first from brandbase.reviews where brand_id = 'casa' order by review_id",
+          "expect": {
+            "rows": [
+              {
+                "review_id": "r1",
+                "reviewer_photo": "https://lh3.googleusercontent.com/a/ACg8ocK2=s120-c-rp-mo-br100",
+                "author": "Wei Ling Ong",
+                "first": true
+              },
+              {
+                "review_id": "r2",
+                "reviewer_photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100",
+                "author": "Wei Ling Ong",
+                "first": true
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta, again.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-04T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com/a/ACg8ocK2=s120-c-rp-mo-br100"
+              }
+            ]
+          },
+          "expect": {
+            "result": [
+              {
+                "id": "r1",
+                "new": false
+              }
+            ]
+          },
+          "now": "2026-10-06T04:20:00Z"
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "photo": "https://lh3.googleusercontent.com/a/ACg8ocK2=s120-c-rp-mo-br100",
+                  "link": null,
+                  "text": "Lovely pasta, again."
+                },
+                {
+                  "id": "r2",
+                  "photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100",
+                  "link": null
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a photo that is not https on a googleusercontent.com host",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "x",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "http://lh3.googleusercontent.com/a/x"
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "x",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://evil.example/googleusercontent.com/a"
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "x",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com.evil.example/a"
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "x",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "javascript:alert(1)"
+              }
+            ]
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a read keeps the location's link on Google and its full read; a read without them keeps the ones before, the list gives the link with each review, and a link is only a place's reviews or its Maps page",
+      "steps": [
+        {
+          "call": "account.link",
+          "input": {
+            "brand": "casa",
+            "platform": "google",
+            "accountId": "111",
+            "username": "Tech Mission",
+            "tokens": "sealed-g-1",
+            "details": {}
+          }
+        },
+        {
+          "call": "account.google_location",
+          "input": {
+            "brand": "casa",
+            "accountId": "111",
+            "locations": [
+              {
+                "account": "111",
+                "id": "9001",
+                "title": "Casa Vostra Orchard"
+              }
+            ]
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "link": null,
+                "fullAt": null
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://search.google.com/local/reviews?placeid=ChIJabc",
+            "full": true
+          }
+        },
+        {
+          "call": "review.upsert",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "items": [
+              {
+                "id": "r1",
+                "stars": 4,
+                "author": "Wei Ling Ong",
+                "anonymous": false,
+                "text": "Lovely pasta.",
+                "createdAt": "2026-10-01T10:00:00Z",
+                "updatedAt": "2026-10-01T10:00:00Z",
+                "replyText": null,
+                "replyAt": null,
+                "replyState": null,
+                "photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100"
+              }
+            ]
+          },
+          "expect": {
+            "length": 1
+          }
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "brand": "casa",
+                "link": "https://search.google.com/local/reviews?placeid=ChIJabc",
+                "fullAt": "2026-10-06T04:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4
+          },
+          "now": "2026-10-06T04:15:00Z"
+        },
+        {
+          "call": "account.google_list",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "link": "https://search.google.com/local/reviews?placeid=ChIJabc",
+                "fullAt": "2026-10-06T04:00:00.000Z"
+              }
+            ]
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "photo": "https://lh3.googleusercontent.com/a-/ALV-UjW1=s120-c-rp-mo-br100",
+                  "link": "https://search.google.com/local/reviews?placeid=ChIJabc"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": ""
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "link": null
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://evil.example/"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://www.google.com/search?q=casa"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://search.google.com/local/writereview?placeid=x"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://maps.app.goo.gl.evil.example/x"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://maps.app.goo.gl/AbC123"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "link": "https://maps.app.goo.gl/AbC123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://www.google.com/maps?cid=9001"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "link": "https://www.google.com/maps?cid=9001"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

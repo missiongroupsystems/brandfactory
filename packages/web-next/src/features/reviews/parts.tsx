@@ -4,7 +4,8 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 
 import { BrandMark } from '@/components/brand-mark'
-import { CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
+import { ArrowUpRightIcon, CheckIcon, ChevronIcon, SparkIcon } from '@/components/icons'
+import { PlatformLogo } from '@/components/platform-logos'
 import type { Brand } from '@/data/brands'
 import type { Review } from '@/data/reviews'
 import { useBrandKit } from '@/features/brand/brand-store'
@@ -19,7 +20,6 @@ import {
   repliedMinutes,
   replyOf,
   statusOf,
-  templateOf,
   type Rating,
   type ReviewWork,
   type Show,
@@ -106,6 +106,56 @@ export function Initials({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 /**
+ * The reviewer's photo on Google, round, or their initials when there is none or it does not load.
+ * The photo is sent no referrer, so Google's image host is not told which page shows it.
+ */
+export function Face({ name, photo, size = 32 }: { name: string; photo?: string; size?: number }) {
+  const [failed, setFailed] = React.useState<string | null>(null)
+  if (!photo || failed === photo) return <Initials name={name} size={size} />
+  return (
+    // A plain img: Google's image host, not the image optimiser's.
+    <img
+      src={photo}
+      alt=""
+      width={size}
+      height={size}
+      referrerPolicy="no-referrer"
+      loading="lazy"
+      onError={() => setFailed(photo)}
+      className="shrink-0 rounded-full bg-tile object-cover"
+      style={{ width: size, height: size }}
+    />
+  )
+}
+
+/**
+ * The review on Google: Google's logo beside the reviewer's name. When the pointer is over the
+ * review (`group/review`) or the link has the keyboard's focus, the logo lifts a little and an
+ * arrow shows, so the person sees that it opens Google. Google names no page for one review: the
+ * link opens the reviews of its location.
+ */
+function OnGoogle({ href }: { href: string }) {
+  // The target is 24 px at least; the negative margin keeps the 12 px logo's line as it was.
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Open on Google (opens in a new tab)"
+      title="Open on Google"
+      className="group/link -my-1.5 ml-0.5 flex min-h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-ink-4 outline-none transition-colors hover:text-ink focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-ink/20"
+    >
+      <span className="flex transition-transform duration-150 ease-out motion-safe:group-hover/review:-translate-y-0.5 motion-safe:group-focus-visible/link:-translate-y-0.5">
+        <PlatformLogo platform="google" size={12} />
+      </span>
+      <span className="flex opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover/review:opacity-100 group-focus-visible/link:opacity-100 motion-safe:-translate-x-0.5 motion-safe:group-hover/review:translate-x-0 motion-safe:group-focus-visible/link:translate-x-0">
+        <ArrowUpRightIcon size={10} />
+      </span>
+    </a>
+  )
+}
+
+/**
  * The review's head. On one brand: the reviewer, their stars and the age. On All brands the brand
  * leads, its coin and name above the reviewer, so which brand a review is for reads first.
  */
@@ -114,31 +164,43 @@ export function ReviewHead({
   brand,
   all,
   size = 'md',
+  link = false,
 }: {
   r: Review
   brand: Brand
   all: boolean
   size?: 'sm' | 'md'
+  /** The open review: Google's logo beside the name opens the review's location on Google. */
+  link?: boolean
 }) {
   const coin = size === 'sm' ? 32 : 36
+  const google = link && r.link ? <OnGoogle href={r.link} /> : null
   return (
     <div className="flex min-w-0 items-center gap-3">
       {all ? (
         <BrandMark brandId={brand.id} size={coin} />
       ) : (
-        <Initials name={r.author} size={coin} />
+        <Face name={r.author} photo={r.photo} size={coin} />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-[14px] leading-tight font-medium text-ink">
-          {all ? brand.name : r.author}
+        <span className="flex min-w-0 items-center">
+          <span className="truncate text-[14px] leading-tight font-medium text-ink">
+            {all ? brand.name : r.author}
+          </span>
+          {/* Google's logo goes beside the reviewer's name: here on one brand. */}
+          {!all && google}
         </span>
         <span className="flex min-w-0 items-center gap-2 text-[12.5px] leading-tight text-ink-4">
           <Stars n={r.stars} size={size === 'sm' ? 11 : 12} />
           {/* The outlet (and the author on All brands) gives way; the time always shows. */}
-          <span className="flex min-w-0">
-            {(all || r.outlet) && (
-              <span className="min-w-0 truncate">
-                {[all ? r.author : null, r.outlet].filter(Boolean).join(' · ')}
+          <span className="flex min-w-0 items-center">
+            {all && <span className="min-w-0 truncate">{r.author}</span>}
+            {/* On All brands the reviewer's name is on this line: the logo follows it. */}
+            {all && google}
+            {r.outlet && (
+              <span className="min-w-0 truncate whitespace-pre">
+                {all ? ' · ' : ''}
+                {r.outlet}
               </span>
             )}
             <span className="shrink-0 whitespace-pre">
@@ -161,61 +223,6 @@ export function ReviewText({ r, clamp = false }: { r: Review; clamp?: boolean })
     >
       {r.text}
     </p>
-  )
-}
-
-/** Where the reply stands, in one or two words: a dot to reply, a spark for a draft, a tick. */
-export function StatusMark({
-  r,
-  w,
-  brand,
-  compact = false,
-}: {
-  r: Review
-  w?: ReviewWork
-  /** With the brand, a draft by its guide names its template, quietly: "Food · Petra template". */
-  brand?: Brand
-  /** The mark alone, its words for a screen reader and the tooltip: a narrow list's rows. */
-  compact?: boolean
-}) {
-  const s = statusOf(r, w)
-  const words = (label: string) =>
-    compact ? <span className="sr-only">{label}</span> : <span>{label}</span>
-  if (s === 'posted')
-    return (
-      <span
-        title="Posted"
-        className="flex shrink-0 items-center whitespace-nowrap gap-1 text-[12px] text-live"
-      >
-        <CheckIcon size={compact ? 12 : 10} strokeWidth={2} />
-        {words('Posted')}
-      </span>
-    )
-  // A draft shows in the open review; a list row carries no mark for it.
-  if (s === 'drafted' && compact) return null
-  if (s === 'drafted') {
-    const template = brand && !compact ? templateOf(r, w) : null
-    // The template's name alone shows; the brand's name is in the tooltip, not beside the outlet.
-    const from = template && `${template} · ${brand!.name} template`
-    return (
-      <span
-        title={from ? `Draft ready · ${from}` : 'Draft ready'}
-        className={`flex items-center whitespace-nowrap gap-1 text-[12px] text-ink-3 ${from ? 'min-w-0' : 'shrink-0'}`}
-      >
-        <SparkIcon size={compact ? 10 : 9} />
-        {words('Draft ready')}
-        {template && <span className="max-w-[220px] truncate text-ink-4">· {template}</span>}
-      </span>
-    )
-  }
-  return (
-    <span
-      title="Needs reply"
-      className="flex shrink-0 items-center whitespace-nowrap gap-1.5 text-[12px] font-medium text-ink"
-    >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-fail" />
-      {words('Needs reply')}
-    </span>
   )
 }
 

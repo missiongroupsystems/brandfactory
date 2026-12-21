@@ -14,7 +14,11 @@ export function gReview(id: string, stars: string, at: string, extra: Json = {})
   return {
     name: `accounts/111/locations/9001/reviews/${id}`,
     reviewId: id,
-    reviewer: { displayName: 'Wei Ling Ong', isAnonymous: false },
+    reviewer: {
+      displayName: 'Wei Ling Ong',
+      profilePhotoUrl: `https://lh3.googleusercontent.com/a/photo-${id}=s120-c-rp-mo-br100`,
+      isAnonymous: false,
+    },
     starRating: stars,
     comment: `Words of ${id}`,
     createTime: at,
@@ -49,6 +53,13 @@ export function fakeGoogle() {
     /** Location 9003's reviews (Casa Vostra Jem). */
     jemReviews: [] as Json[],
     replies: [] as { location: string; review: string; comment: string }[],
+    /** Each location's Business Information metadata (`readMask=metadata`). */
+    metadata: {
+      '9001': { placeId: 'ChIJcasaOrchard', mapsUri: 'https://maps.google.com/maps?cid=9001' },
+      '9003': { mapsUri: 'https://maps.google.com/maps?cid=9003' },
+    } as Record<string, Json>,
+    /** Google's answer to a location's metadata while set: a status. */
+    linkStatus: null as number | null,
   }
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
@@ -122,6 +133,13 @@ export function fakeGoogle() {
     if (url.host === 'mybusinessbusinessinformation.googleapis.com' && locs) {
       expect(url.searchParams.get('readMask')).toBe('name,title,storefrontAddress')
       return json({ locations: LOCATIONS[locs[1]!] ?? [] })
+    }
+    const one = /^\/v1\/locations\/(\d+)$/.exec(url.pathname)
+    if (url.host === 'mybusinessbusinessinformation.googleapis.com' && one && method === 'GET') {
+      expect(url.searchParams.get('readMask')).toBe('metadata')
+      if (state.linkStatus)
+        return json({ error: { status: 'PERMISSION_DENIED' } }, state.linkStatus)
+      return json({ name: `locations/${one[1]}`, metadata: state.metadata[one[1]!] ?? {} })
     }
     const list = /^\/v4\/accounts\/111\/locations\/(9001|9003)\/reviews$/.exec(url.pathname)
     if (url.host === 'mybusiness.googleapis.com' && list && method === 'GET') {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bound } from './accounts'
-import { reviewOf, type Tokens } from './google'
+import { linkOf, photoOf, reviewOf, type Tokens } from './google'
 import { gReview, HOUR, setup } from './google-fakes'
 import { REFRESH_MARGIN_MS, suggest } from './google-routes'
 import { NOW, serve } from './test-core'
@@ -356,7 +356,11 @@ describe('helpers', () => {
     expect(
       reviewOf({
         reviewId: 'abc_-=',
-        reviewer: { isAnonymous: true, displayName: 'A Google user' },
+        reviewer: {
+          isAnonymous: true,
+          displayName: 'A Google user',
+          profilePhotoUrl: 'https://lh3.googleusercontent.com/a/stand-in',
+        },
         starRating: 'THREE',
         createTime: '2026-10-05T10:00:00.123456Z',
         reviewReply: {
@@ -376,10 +380,52 @@ describe('helpers', () => {
       replyText: 'Thanks',
       replyAt: null,
       replyState: null,
+      // An anonymous reviewer's photo is Google's stand-in: none.
+      photo: null,
     })
     expect(
       reviewOf({ reviewId: 'a/b', starRating: 'FIVE', createTime: '2026-10-05T10:00:00Z' }),
     ).toBe(null)
+  })
+
+  it('keeps a reviewer photo only over https on a googleusercontent.com host', () => {
+    const ok = 'https://lh3.googleusercontent.com/a-/ALV-UjW=s120-c-rp-mo-br100'
+    expect(photoOf(ok)).toBe(ok)
+    for (const bad of [
+      'http://lh3.googleusercontent.com/a/x',
+      'https://googleusercontent.com.evil.example/a',
+      'https://evil.example/lh3.googleusercontent.com/a',
+      'https://lh3.googleusercontent.com/a/"onerror=x',
+      'javascript:alert(1)',
+      `https://lh3.googleusercontent.com/${'a'.repeat(2048)}`,
+      42,
+      undefined,
+    ])
+      expect(photoOf(bad)).toBe(null)
+  })
+
+  it('links a location to its reviews by its place id, else to its Maps page, else to nothing', () => {
+    expect(
+      linkOf({ placeId: 'ChIJN1t_tDeuEmsRUsoyG83frY4', mapsUri: 'https://maps.google.com/x' }),
+    ).toBe('https://search.google.com/local/reviews?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4')
+    expect(linkOf({ placeId: 'bad id&x=1', mapsUri: 'https://maps.google.com/maps?cid=1' })).toBe(
+      'https://maps.google.com/maps?cid=1',
+    )
+    for (const ok of [
+      'https://www.google.com/maps?cid=1',
+      'https://www.google.com/maps/place/Casa+Vostra',
+      'https://maps.app.goo.gl/AbC123',
+    ])
+      expect(linkOf({ mapsUri: ok })).toBe(ok)
+    for (const bad of [
+      'https://maps.evil.example/maps?cid=1',
+      'https://www.google.com/search?q=x',
+      'https://evil.google.com/maps',
+      'https://maps.app.goo.gl.evil.example/x',
+    ])
+      expect(linkOf({ mapsUri: bad })).toBe('')
+    expect(linkOf({ mapsUri: 'http://maps.google.com/maps?cid=1' })).toBe('')
+    expect(linkOf(undefined)).toBe('')
   })
 
   it('suggests the location whose name holds most of the brand’s words', () => {

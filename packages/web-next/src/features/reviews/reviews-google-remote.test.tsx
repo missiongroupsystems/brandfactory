@@ -19,6 +19,7 @@ import { setAllBrands } from '@/features/all-brands/all-brands'
 import { resetGoogle } from '@/features/connections/google'
 import { InboxPage } from '@/features/inbox/inbox-page'
 import { openKeys, unread, useOverLimit } from '@/features/inbox/seen-store'
+import { OPEN_DELAY_MS } from './list-and-pane'
 import {
   allReviews,
   autoDraft,
@@ -287,7 +288,7 @@ describe('Reviews on the core', () => {
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
   })
 
-  it('names the template a draft followed, and a new draft in the voice names none, with no voice line', async () => {
+  it('shows no tag in the open review’s head for a template’s draft, nor after Regenerate, with no voice line', async () => {
     answers[LIST] = list([
       review('r1', { draft: { text: 'Thank you, Wei.', n: 1, template: 'Serious complaint' } }),
     ])
@@ -296,13 +297,206 @@ describe('Reviews on the core', () => {
     }
     page()
     const pane = await screen.findByRole('article')
-    expect(within(pane).getByText('· Serious complaint')).toBeInTheDocument()
+    expect(within(pane).getByRole('textbox')).toHaveValue('Thank you, Wei.')
+    expect(within(pane).queryByText(/Serious complaint|Draft ready/)).not.toBeInTheDocument()
     fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
     await waitFor(() => expect(within(pane).getByRole('textbox')).toHaveValue('Grazie, Wei.'))
-    expect(within(pane).queryByText('· Serious complaint')).not.toBeInTheDocument()
-    expect(within(pane).queryByTitle(/Casa Vostra template/)).not.toBeInTheDocument()
+    expect(within(pane).queryByText(/Serious complaint|Draft ready/)).not.toBeInTheDocument()
     // No voice line beside Regenerate: the owner took it out.
     expect(within(pane).queryByText(/’s voice$/)).not.toBeInTheDocument()
+  })
+
+  it('shows the reviewer’s photo, and their initials when there is none or it does not load', async () => {
+    const photo = 'https://lh3.googleusercontent.com/a/wei=s120-c-rp-mo-br100'
+    answers[LIST] = list([
+      review('r1', { photo }),
+      review('r2', { author: 'Daniel Koh', photo: null }),
+      review('r3', { author: 'Priya Nair', photo: 'https://evil.example/a.png' }),
+      review('r4', { author: 'Hafiz Rahman', photo: 'https://lh3.googleusercontent.com/a/gone' }),
+    ])
+    const { container } = page()
+    const pane = await screen.findByRole('article')
+    const imgs = () => [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))
+    // The row and the open review each show Wei Ling's photo, sent no referrer.
+    await waitFor(() => expect(imgs().filter((s) => s === photo)).toHaveLength(2))
+    expect(pane.querySelector('img')).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(imgs()).not.toContain('https://evil.example/a.png')
+    // No photo, or one not on Google's image host: initials.
+    expect(screen.getByText('DK')).toBeInTheDocument()
+    expect(screen.getByText('PN')).toBeInTheDocument()
+    // A photo that does not load gives way to the initials.
+    const gone = container.querySelector('img[src="https://lh3.googleusercontent.com/a/gone"]')!
+    expect(screen.queryByText('HR')).not.toBeInTheDocument()
+    fireEvent.error(gone)
+    expect(screen.getByText('HR')).toBeInTheDocument()
+    expect(imgs()).not.toContain('https://lh3.googleusercontent.com/a/gone')
+  })
+
+  it('links the open review to Google beside the name, in a new tab, and shows no link when none is known', async () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    answers[LIST] = list([
+      review('r1', { link: href }),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
+        link: null,
+      }),
+      review('r3', {
+        author: 'Priya Nair',
+        createdAt: new Date(Date.now() - 6 * 60 * 60_000).toISOString(),
+        link: 'https://evil.example/',
+      }),
+    ])
+    page()
+    const pane = await screen.findByRole('article')
+    const open = within(pane).getByRole('link', { name: 'Open on Google (opens in a new tab)' })
+    expect(open).toHaveAttribute('href', href)
+    expect(open).toHaveAttribute('target', '_blank')
+    expect(open).toHaveAttribute('rel', 'noopener noreferrer')
+    // Beside the reviewer's name, on its line.
+    expect(open.parentElement).toHaveTextContent(/^Wei Ling Ong$/)
+    // Only the open review links: the list's rows do not.
+    expect(
+      screen.getAllByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
+    await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/))
+    expect(
+      screen.queryByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Priya Nair/ }))
+    await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Priya Nair/))
+    expect(
+      screen.queryByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).not.toBeInTheDocument()
+  })
+  describe('a click on the review', () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    const spyOpen = () => vi.spyOn(window, 'open').mockImplementation(() => null)
+    let opened: ReturnType<typeof spyOpen>
+    /** The review open, its words, and fake timers from here on. */
+    async function opening() {
+      answers[LIST] = list([
+        review('r1', { link: href, draft: { text: 'Sorry, Wei.', n: 1 } }),
+        review('r2', {
+          author: 'Daniel Koh',
+          createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
+          link: null,
+        }),
+      ])
+      window.getSelection()!.removeAllRanges()
+      opened = spyOpen()
+      page()
+      const pane = await screen.findByRole('article')
+      vi.useFakeTimers()
+      return { pane, words: within(pane).getByText('Cold pasta on a Friday.') }
+    }
+    const wait = () => act(() => void vi.advanceTimersByTime(OPEN_DELAY_MS))
+    afterEach(() => {
+      vi.useRealTimers()
+      opened.mockRestore()
+    })
+
+    it('a single click with a mouse opens Google in a new tab after a short wait', async () => {
+      const { pane, words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'mouse' })
+      fireEvent.click(words, { detail: 1 })
+      expect(opened).not.toHaveBeenCalled()
+      wait()
+      expect(opened).toHaveBeenCalledWith(href, '_blank', 'noopener,noreferrer')
+      fireEvent.click(within(pane).getByText('Wei Ling Ong'), { detail: 1 })
+      wait()
+      expect(opened).toHaveBeenCalledTimes(2)
+      expect(words.closest('.cursor-pointer')).not.toBe(null)
+    })
+
+    it('a double or a triple click, which selects words, opens nothing', async () => {
+      const { words } = await opening()
+      fireEvent.click(words, { detail: 1 })
+      fireEvent.click(words, { detail: 2 })
+      wait()
+      fireEvent.click(words, { detail: 1 })
+      fireEvent.click(words, { detail: 2 })
+      fireEvent.click(words, { detail: 3 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a click that ends a selection, or a selection made while it waits, opens nothing', async () => {
+      const { words } = await opening()
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      window.getSelection()!.addRange(range)
+      fireEvent.click(words, { detail: 1 })
+      wait()
+      window.getSelection()!.removeAllRanges()
+      fireEvent.click(words, { detail: 1 })
+      window.getSelection()!.addRange(range)
+      wait()
+      window.getSelection()!.removeAllRanges()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a tap opens nothing: on touch only Google’s logo is the link', async () => {
+      const { words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'touch' })
+      fireEvent.click(words, { detail: 1 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a middle click, or a click with Ctrl, Cmd or Shift, opens it at once, as a link', async () => {
+      const { words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'mouse' })
+      fireEvent(words, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+      expect(opened).toHaveBeenCalledTimes(1)
+      fireEvent.click(words, { detail: 1, ctrlKey: true })
+      fireEvent.click(words, { detail: 1, metaKey: true })
+      fireEvent.click(words, { detail: 1, shiftKey: true })
+      expect(opened).toHaveBeenCalledTimes(4)
+      wait()
+      expect(opened).toHaveBeenCalledTimes(4)
+    })
+
+    it('opens nothing from the reply box, a button or the logo, nor for a review with no link', async () => {
+      const { pane, words } = await opening()
+      fireEvent.click(within(pane).getByRole('textbox'), { detail: 1 })
+      fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }), { detail: 1 })
+      // The logo is a link of its own: its click is the browser's, not a second open.
+      const logo = within(pane).getByRole('link', { name: 'Open on Google (opens in a new tab)' })
+      logo.addEventListener('click', (e) => e.preventDefault())
+      fireEvent.click(logo, { detail: 1 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+      // A click waiting when another review opens opens nothing.
+      fireEvent.click(words, { detail: 1 })
+      fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
+      wait()
+      expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/)
+      expect(opened).not.toHaveBeenCalled()
+      const other = within(screen.getByRole('article')).getByText('Cold pasta on a Friday.')
+      expect(other.closest('.cursor-pointer')).toBe(null)
+      fireEvent.click(other, { detail: 1 })
+      fireEvent(other, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
+  })
+
+  it('on All brands, puts Google’s logo beside the reviewer’s name, not the brand’s', async () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    answers[LIST] = [list([review('r1', { link: href })]), list([]), list([])]
+    act(() => setAllBrands(true))
+    try {
+      page()
+      const pane = await screen.findByRole('article')
+      const logo = await within(pane).findByRole('link', {
+        name: 'Open on Google (opens in a new tab)',
+      })
+      expect(logo.previousElementSibling).toHaveTextContent(/^Wei Ling Ong$/)
+    } finally {
+      act(() => setAllBrands(false))
+    }
   })
 
   it('posts a reply through the server and shows it as Google has it', async () => {

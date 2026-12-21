@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { bound } from './accounts'
+import { readFileSync } from 'node:fs'
+import type { Op } from '@brandfactory/core/src/pack'
+import type { LiveVersion } from '@brandfactory/core/src/registry'
+import { validate } from '@brandfactory/core/src/run'
+import { reviewOf } from './google'
 import { fakeOpenRouter, gReview, HOUR, setup, type Json } from './google-fakes'
+import { itemsFor } from './google-reviews'
 import { NOW } from './test-core'
 
 describe('Post reply', () => {
@@ -444,6 +450,130 @@ describe('the reviews job', () => {
     expect(list.sync.error).toBe(null)
     const [sync] = await t.db.query<{ total: number }>('select total from brandbase.review_syncs')
     expect(sync!.total).toBe(121)
+  })
+
+  it('keeps each reviewer’s photo, and asks the location’s link on Google once', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [
+      gReview('r1', 'FOUR', '2026-10-05T10:00:00Z'),
+      gReview('r2', 'TWO', '2026-10-04T10:00:00Z', {
+        reviewer: {
+          displayName: 'Anon',
+          isAnonymous: true,
+          profilePhotoUrl: 'https://lh3.googleusercontent.com/a/x',
+        },
+      }),
+      gReview('r3', 'FIVE', '2026-10-03T10:00:00Z', {
+        reviewer: { displayName: 'Evil', profilePhotoUrl: 'https://evil.example/a.png' },
+      }),
+    ]
+    await t.job().once()
+    expect(t.g.calls.filter((c) => c.endsWith('/v1/locations/9001'))).toHaveLength(1)
+    const link = 'https://search.google.com/local/reviews?placeid=ChIJcasaOrchard'
+    expect((await t.list()).reviews).toMatchObject([
+      { id: 'r1', photo: 'https://lh3.googleusercontent.com/a/photo-r1=s120-c-rp-mo-br100', link },
+      { id: 'r2', photo: null, link },
+      { id: 'r3', photo: null, link },
+    ])
+    t.g.calls.length = 0
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    await t.job().once()
+    expect(t.g.calls.filter((c) => c.includes('/v1/locations/'))).toEqual([])
+  })
+
+  it('reads a location kept before 1.42.0 in full once, so old reviews get their photos, and counts no change', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = Array.from({ length: 120 }, (_, i) =>
+      gReview(`r${i}`, 'FOUR', new Date(Date.UTC(2026, 8, 1) + i * HOUR).toISOString()),
+    )
+    await t.job().once()
+    // As a location read on 1.41.0 stands after the migration: no photos, no full read, no link.
+    await t.db.query('update brandbase.review_syncs set full_read_at = null, link = null')
+    await t.db.query('update brandbase.reviews set reviewer_photo = null')
+    t.g.calls.length = 0
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, added: 0, changed: 0, failed: 0 })
+    expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(3)
+    const { reviews } = await t.list()
+    expect(
+      reviews.every((r: { photo: string | null }) => r.photo?.startsWith('https://lh3.')),
+    ).toBe(true)
+    // The next run is as before: one page, stopped at a review stored unchanged.
+    t.g.calls.length = 0
+    t.setNow(new Date(NOW.getTime() + 32 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, added: 0, changed: 0 })
+    expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(1)
+  })
+
+  it('a location Google does not find keeps no link; a refusal or a limit is asked again; neither stops the reviews', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviews = [gReview('r1', 'FOUR', '2026-10-05T10:00:00Z')]
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const asked = () => t.g.calls.filter((c) => c.endsWith('/v1/locations/9001')).length
+    const stored = async () =>
+      (await t.db.query<{ link: string | null }>('select link from brandbase.review_syncs'))[0]!
+        .link
+    t.g.state.linkStatus = 429
+    expect(await t.job().once()).toMatchObject({ read: 1, added: 1, failed: 0 })
+    expect(await stored()).toBe(null)
+    t.g.state.linkStatus = 403
+    t.setNow(new Date(NOW.getTime() + 16 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, failed: 0 })
+    expect(await stored()).toBe(null)
+    t.g.state.linkStatus = 404
+    t.setNow(new Date(NOW.getTime() + 32 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, failed: 0 })
+    vi.restoreAllMocks()
+    expect(asked()).toBe(3)
+    expect(await stored()).toBe('')
+    expect((await t.list()).reviews[0].link).toBe(null)
+    t.g.state.linkStatus = null
+    t.setNow(new Date(NOW.getTime() + 48 * 60_000))
+    await t.job().once()
+    expect(asked()).toBe(3)
+  })
+
+  it('keeps a link it got when the reviews then fail to read', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviewsStatus = 429
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await t.job().once()).toMatchObject({ read: 0, failed: 1 })
+    vi.restoreAllMocks()
+    const [sync] = await t.db.query<{ link: string }>('select link from brandbase.review_syncs')
+    expect(sync!.link).toBe('https://search.google.com/local/reviews?placeid=ChIJcasaOrchard')
+  })
+
+  it('sends no photo to a pack before 1.42.0, whose review.upsert refuses any key it does not name', () => {
+    const op = JSON.parse(
+      readFileSync(
+        new URL('../../../../packs/brandbase/ops/review.upsert.json', import.meta.url),
+        'utf8',
+      ),
+    ) as Op
+    // 1.41.0's schema is this one without `photo`.
+    const old = structuredClone(op)
+    const item = (old.input as { properties: { items: { items: { properties: Json } } } })
+      .properties.items.items
+    delete item.properties.photo
+    const reviews = [reviewOf(gReview('r1', 'FOUR', '2026-10-05T10:00:00Z'))!]
+    expect(reviews[0]!.photo).toMatch(/^https:\/\/lh3\.googleusercontent\.com\//)
+    const input = (newer: boolean) => ({
+      brand: 'casa',
+      location: '9001',
+      items: itemsFor(reviews, newer),
+    })
+    const live = (hash: string) => ({ hash }) as LiveVersion
+    expect(() => validate(live('old-1'), old, input(false))).not.toThrow()
+    expect(() => validate(live('old-2'), old, input(true))).toThrow('validation failed')
+    expect(() => validate(live('new'), op, input(true))).not.toThrow()
   })
 
   it('finishes a first read that stopped part way, on the next run', async () => {
