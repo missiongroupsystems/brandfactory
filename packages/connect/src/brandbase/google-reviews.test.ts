@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { bound } from './accounts'
+import { readFileSync } from 'node:fs'
+import type { Op } from '@brandfactory/core/src/pack'
+import type { LiveVersion } from '@brandfactory/core/src/registry'
+import { validate } from '@brandfactory/core/src/run'
+import { reviewOf } from './google'
 import { fakeOpenRouter, gReview, HOUR, setup, type Json } from './google-fakes'
+import { itemsFor } from './google-reviews'
 import { NOW } from './test-core'
 
 describe('Post reply', () => {
@@ -503,27 +509,71 @@ describe('the reviews job', () => {
     expect(t.g.calls.filter((c) => c.endsWith('/reviews'))).toHaveLength(1)
   })
 
-  it('a refused link is kept as none, a limited one is asked again; neither stops the reviews', async () => {
+  it('a location Google does not find keeps no link; a refusal or a limit is asked again; neither stops the reviews', async () => {
     const t = await setup({ drafts: null })
     await t.connect()
     await t.pick()
     t.g.state.reviews = [gReview('r1', 'FOUR', '2026-10-05T10:00:00Z')]
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const asked = () => t.g.calls.filter((c) => c.endsWith('/v1/locations/9001')).length
+    const stored = async () =>
+      (await t.db.query<{ link: string | null }>('select link from brandbase.review_syncs'))[0]!
+        .link
     t.g.state.linkStatus = 429
     expect(await t.job().once()).toMatchObject({ read: 1, added: 1, failed: 0 })
-    expect((await t.list()).reviews[0].link).toBe(null)
+    expect(await stored()).toBe(null)
     t.g.state.linkStatus = 403
     t.setNow(new Date(NOW.getTime() + 16 * 60_000))
     expect(await t.job().once()).toMatchObject({ read: 1, failed: 0 })
+    expect(await stored()).toBe(null)
+    t.g.state.linkStatus = 404
+    t.setNow(new Date(NOW.getTime() + 32 * 60_000))
+    expect(await t.job().once()).toMatchObject({ read: 1, failed: 0 })
     vi.restoreAllMocks()
-    expect(t.g.calls.filter((c) => c.endsWith('/v1/locations/9001'))).toHaveLength(2)
-    const [sync] = await t.db.query<{ link: string }>('select link from brandbase.review_syncs')
-    expect(sync!.link).toBe('')
+    expect(asked()).toBe(3)
+    expect(await stored()).toBe('')
     expect((await t.list()).reviews[0].link).toBe(null)
     t.g.state.linkStatus = null
-    t.setNow(new Date(NOW.getTime() + 32 * 60_000))
+    t.setNow(new Date(NOW.getTime() + 48 * 60_000))
     await t.job().once()
-    expect(t.g.calls.filter((c) => c.endsWith('/v1/locations/9001'))).toHaveLength(2)
+    expect(asked()).toBe(3)
+  })
+
+  it('keeps a link it got when the reviews then fail to read', async () => {
+    const t = await setup({ drafts: null })
+    await t.connect()
+    await t.pick()
+    t.g.state.reviewsStatus = 429
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await t.job().once()).toMatchObject({ read: 0, failed: 1 })
+    vi.restoreAllMocks()
+    const [sync] = await t.db.query<{ link: string }>('select link from brandbase.review_syncs')
+    expect(sync!.link).toBe('https://search.google.com/local/reviews?placeid=ChIJcasaOrchard')
+  })
+
+  it('sends no photo to a pack before 1.42.0, whose review.upsert refuses any key it does not name', () => {
+    const op = JSON.parse(
+      readFileSync(
+        new URL('../../../../packs/brandbase/ops/review.upsert.json', import.meta.url),
+        'utf8',
+      ),
+    ) as Op
+    // 1.41.0's schema is this one without `photo`.
+    const old = structuredClone(op)
+    const item = (old.input as { properties: { items: { items: { properties: Json } } } })
+      .properties.items.items
+    delete item.properties.photo
+    const reviews = [reviewOf(gReview('r1', 'FOUR', '2026-10-05T10:00:00Z'))!]
+    expect(reviews[0]!.photo).toMatch(/^https:\/\/lh3\.googleusercontent\.com\//)
+    const input = (newer: boolean) => ({
+      brand: 'casa',
+      location: '9001',
+      items: itemsFor(reviews, newer),
+    })
+    const live = (hash: string) => ({ hash }) as LiveVersion
+    expect(() => validate(live('old-1'), old, input(false))).not.toThrow()
+    expect(() => validate(live('old-2'), old, input(true))).toThrow('validation failed')
+    expect(() => validate(live('new'), op, input(true))).not.toThrow()
   })
 
   it('finishes a first read that stopped part way, on the next run', async () => {

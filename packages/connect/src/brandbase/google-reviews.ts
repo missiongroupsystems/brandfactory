@@ -143,6 +143,17 @@ export async function draftOne(
   }
 }
 
+/**
+ * A page of reviews as `review.upsert` takes them: with each reviewer's photo on pack 1.42.0 and
+ * after (`newer`), without it before, whose schema refuses any key it does not name.
+ */
+export function itemsFor(
+  reviews: GoogleReview[],
+  newer: boolean,
+): Array<Omit<GoogleReview, 'photo'>> {
+  return newer ? reviews : reviews.map(({ photo: _photo, ...rest }) => rest)
+}
+
 export interface ReviewsOptions {
   sleep?: (ms: number) => Promise<void>
   gapMs?: number
@@ -184,10 +195,13 @@ export function reviewsJob(
       details: { locations: [row.location] },
     }
     const base = { brand: row.brand, location: row.location.id }
+    // A pack before 1.42.0 gives no `fullAt` and refuses a review's `photo` (and a link, a full read).
+    const newer = row.fullAt !== undefined
+    let link: string | undefined
     try {
       // The job runs as its own principal: `access` keeps a refresh through `account.retoken`.
       const token = await access(who, row.brand, account)
-      const link = row.link === null ? await linkOne(token, row) : undefined
+      if (row.link === null) link = await linkOne(token, row)
       let page: string | null = null
       let total: number | null = null
       let average: number | null = null
@@ -206,7 +220,7 @@ export function reviewsJob(
         const kept = got.reviews.length
           ? ((await move('review.upsert', {
               ...base,
-              items: got.reviews satisfies GoogleReview[],
+              items: itemsFor(got.reviews, newer),
             })) as {
               new: boolean
             }[])
@@ -227,7 +241,7 @@ export function reviewsJob(
         total,
         average,
         ...(link !== undefined && { link }),
-        ...(row.fullAt !== undefined && { full }),
+        ...(newer && { full }),
       })
       counts.read++
     } catch (err) {
@@ -244,13 +258,16 @@ export function reviewsJob(
         error: code,
         total: null,
         average: null,
+        // A link asked before the failure is kept, so it is not asked again.
+        ...(link !== undefined && { link }),
       }).catch((e: unknown) => console.error('google reviews: not recorded', (e as Error).message))
     }
   }
 
   /**
-   * The location's link on Google, asked once. Google's refusal or a location it does not find
-   * keeps '' (never asked again); any other failure keeps it unasked (undefined), for the next run.
+   * The location's link on Google, asked once. A location Google does not find (404) keeps ''
+   * (never asked again), as does an answer with no place id or Maps link; any other failure (a
+   * refusal, a limit, a server error, no answer) keeps it unasked (undefined), for the next run.
    * A failure here never stops the read of the reviews.
    */
   async function linkOne(token: string, row: Linked): Promise<string | undefined> {
@@ -259,7 +276,7 @@ export function reviewsJob(
     } catch (err) {
       const status = err instanceof GoogleError ? err.status : 0
       console.error('google reviews: no link for a location', codeOf(err), status || '')
-      return status === 403 || status === 404 ? '' : undefined
+      return status === 404 ? '' : undefined
     }
   }
 

@@ -113,8 +113,9 @@ const REVIEW_ID = /^[A-Za-z0-9_=.-]{1,400}$/
 const DIGITS = /^[0-9]{1,40}$/
 /** A reviewer's photo the page may show: https, on one of Google's image hosts, no odd characters. */
 const PHOTO = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[^\s"'<>\\]+$/
-/** A Maps link from Google: https on google.com or one of its subdomains. */
-const MAPS = /^https:\/\/([a-z0-9-]+\.)*google\.com\/[^\s"'<>\\]*$/
+/** A Maps link from Google: maps.google.com, www.google.com/maps, or Google's short maps.app.goo.gl. */
+const MAPS =
+  /^https:\/\/(maps\.google\.com\/[^\s"'<>\\]*|www\.google\.com\/maps([/?][^\s"'<>\\]*)?|maps\.app\.goo\.gl\/[^\s"'<>\\]+)$/
 const PLACE_ID = /^[A-Za-z0-9_-]{1,300}$/
 const MAX_URL = 2048
 

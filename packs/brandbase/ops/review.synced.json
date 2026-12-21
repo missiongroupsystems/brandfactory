@@ -33,7 +33,7 @@
       "link": {
         "type": ["string", "null"],
         "maxLength": 2048,
-        "pattern": "^(|https://([a-z0-9-]+\\.)*google\\.com/[^\\s\"'<>\\\\]*)$"
+        "pattern": "^$|^https://(search\\.google\\.com/local/reviews\\?placeid=[A-Za-z0-9_-]{1,300}|maps\\.google\\.com/[^\\s\"'<>\\\\]*|www\\.google\\.com/maps([/?][^\\s\"'<>\\\\]*)?|maps\\.app\\.goo\\.gl/[^\\s\"'<>\\\\]+)$"
       },
       "full": {
         "type": "boolean"

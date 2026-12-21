@@ -205,7 +205,12 @@ One line each — full write-ups are under the matching `##` heading further dow
   asks it once per location and keeps it in `review_syncs.link`; `review.list` gives it with each
   review. The page shows Google's logo beside the reviewer's name (`aria-label` "Open on Google",
   a new tab, `noopener noreferrer`); with the pointer over the review or the link focused, the
-  logo lifts (motion-safe) and an up-right arrow shows.
+  logo lifts (motion-safe) and an up-right arrow shows. With a link known, a click anywhere on the
+  review's head or words opens it too (not a click that ends a selection, nor one on a control or
+  in the reply box); the logo stays the real link for the keyboard. On All brands the logo follows
+  the reviewer's name. Links are kept only to a place's reviews or its Maps page
+  (maps.google.com, www.google.com/maps, maps.app.goo.gl). A 404 keeps no link; a 403 or a limit is
+  asked again. A connect deployed before 1.42.0 sends no photo, which 1.41.0 refuses.
 - **The photo.** `reviews.reviewer_photo` keeps `reviewer.profilePhotoUrl` (https on a
   googleusercontent.com host only; none for an anonymous reviewer). The rows and the open review
   show it round, with no referrer, and the initials when there is none or it fails to load.
@@ -215,7 +220,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **The head.** "Draft ready", the template's name, "Needs reply" and "Posted" no longer show in
   the open review's head (`StatusMark` and `templateOf` deleted). The list rows had no such tag.
 - **Release.** `release` 1.42.0 after 1.41.0, then `deploy`. No workflow to dispatch.
-- **Tests.** 2711 tests by count (2333 pass, 378 skipped without a Postgres server). New: 3 pack cases, 5 connect tests, 2 web tests; two web tests changed for
+- **Tests.** 2711 tests by count (2333 pass, 378 skipped without a Postgres server). New: 3 pack cases, 7 connect tests, 4 web tests; two web tests changed for
   the head.
 
 ## 2.98.0 — 2026-12-20

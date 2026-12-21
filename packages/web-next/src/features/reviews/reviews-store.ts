@@ -119,9 +119,17 @@ export function photoOf(v: unknown): string | undefined {
     : undefined
 }
 
-/** A link to Google the page may open: https on google.com or a subdomain of it, else none. */
+/**
+ * A link to Google the page may open: a place's reviews, or its Maps page (maps.google.com,
+ * www.google.com/maps or maps.app.goo.gl), else none.
+ */
 export function linkOf(v: unknown): string | undefined {
-  return typeof v === 'string' && /^https:\/\/([a-z0-9-]+\.)*google\.com\//.test(v) ? v : undefined
+  return typeof v === 'string' &&
+    /^https:\/\/(search\.google\.com\/local\/reviews\?placeid=|maps\.google\.com\/|www\.google\.com\/maps([/?]|$)|maps\.app\.goo\.gl\/)/.test(
+      v,
+    )
+    ? v
+    : undefined
 }
 
 /** The brands whose last load failed: the page says so, not that nothing is linked. */

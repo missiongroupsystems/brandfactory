@@ -135,14 +135,15 @@ export function Face({ name, photo, size = 32 }: { name: string; photo?: string;
  * link opens the reviews of its location.
  */
 function OnGoogle({ href }: { href: string }) {
+  // The target is 24 px at least; the negative margin keeps the 12 px logo's line as it was.
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Open on Google"
+      aria-label="Open on Google (opens in a new tab)"
       title="Open on Google"
-      className="group/link ml-0.5 flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.5 text-ink-4 outline-none transition-colors hover:text-ink focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-ink/20"
+      className="group/link -my-1.5 ml-0.5 flex min-h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-full px-1.5 py-1.5 text-ink-4 outline-none transition-colors hover:text-ink focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-ink/20"
     >
       <span className="flex transition-transform duration-150 ease-out motion-safe:group-hover/review:-translate-y-0.5 motion-safe:group-focus-visible/link:-translate-y-0.5">
         <PlatformLogo platform="google" size={12} />
@@ -173,6 +174,7 @@ export function ReviewHead({
   link?: boolean
 }) {
   const coin = size === 'sm' ? 32 : 36
+  const google = link && r.link ? <OnGoogle href={r.link} /> : null
   return (
     <div className="flex min-w-0 items-center gap-3">
       {all ? (
@@ -181,19 +183,24 @@ export function ReviewHead({
         <Face name={r.author} photo={r.photo} size={coin} />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex min-w-0 items-center gap-1">
+        <span className="flex min-w-0 items-center">
           <span className="truncate text-[14px] leading-tight font-medium text-ink">
             {all ? brand.name : r.author}
           </span>
-          {link && r.link && <OnGoogle href={r.link} />}
+          {/* Google's logo goes beside the reviewer's name: here on one brand. */}
+          {!all && google}
         </span>
         <span className="flex min-w-0 items-center gap-2 text-[12.5px] leading-tight text-ink-4">
           <Stars n={r.stars} size={size === 'sm' ? 11 : 12} />
           {/* The outlet (and the author on All brands) gives way; the time always shows. */}
-          <span className="flex min-w-0">
-            {(all || r.outlet) && (
-              <span className="min-w-0 truncate">
-                {[all ? r.author : null, r.outlet].filter(Boolean).join(' · ')}
+          <span className="flex min-w-0 items-center">
+            {all && <span className="min-w-0 truncate">{r.author}</span>}
+            {/* On All brands the reviewer's name is on this line: the logo follows it. */}
+            {all && google}
+            {r.outlet && (
+              <span className="min-w-0 truncate whitespace-pre">
+                {all ? ' · ' : ''}
+                {r.outlet}
               </span>
             )}
             <span className="shrink-0 whitespace-pre">

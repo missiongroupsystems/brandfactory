@@ -348,20 +348,92 @@ describe('Reviews on the core', () => {
     ])
     page()
     const pane = await screen.findByRole('article')
-    const open = within(pane).getByRole('link', { name: 'Open on Google' })
+    const open = within(pane).getByRole('link', { name: 'Open on Google (opens in a new tab)' })
     expect(open).toHaveAttribute('href', href)
     expect(open).toHaveAttribute('target', '_blank')
     expect(open).toHaveAttribute('rel', 'noopener noreferrer')
     // Beside the reviewer's name, on its line.
     expect(open.parentElement).toHaveTextContent(/^Wei Ling Ong$/)
     // Only the open review links: the list's rows do not.
-    expect(screen.getAllByRole('link', { name: 'Open on Google' })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
     await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/))
-    expect(screen.queryByRole('link', { name: 'Open on Google' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Priya Nair/ }))
     await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Priya Nair/))
-    expect(screen.queryByRole('link', { name: 'Open on Google' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Open on Google (opens in a new tab)' }),
+    ).not.toBeInTheDocument()
+  })
+  it('opens Google on a click anywhere on the review with a link, not on a selection, a control or the reply box', async () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    answers[LIST] = list([
+      review('r1', { link: href, draft: { text: 'Sorry, Wei.', n: 1 } }),
+      review('r2', {
+        author: 'Daniel Koh',
+        createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
+        link: null,
+      }),
+    ])
+    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
+    window.getSelection()!.removeAllRanges()
+    try {
+      page()
+      const pane = await screen.findByRole('article')
+      const words = within(pane).getByText('Cold pasta on a Friday.')
+      fireEvent.click(words)
+      expect(opened).toHaveBeenCalledWith(href, '_blank', 'noopener,noreferrer')
+      fireEvent.click(within(pane).getByText('Wei Ling Ong'))
+      expect(opened).toHaveBeenCalledTimes(2)
+      // A click that ends a selection of the words does not open it.
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+      expect(window.getSelection()!.toString()).toBe('Cold pasta on a Friday.')
+      fireEvent.click(words)
+      window.getSelection()!.removeAllRanges()
+      expect(opened).toHaveBeenCalledTimes(2)
+      // The reply box and its buttons are not the review.
+      fireEvent.click(within(pane).getByRole('textbox'))
+      fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
+      expect(opened).toHaveBeenCalledTimes(2)
+      // The logo is a link of its own: its click is the browser's, not a second open.
+      const logo = within(pane).getByRole('link', { name: 'Open on Google (opens in a new tab)' })
+      logo.addEventListener('click', (e) => e.preventDefault())
+      fireEvent.click(logo)
+      expect(opened).toHaveBeenCalledTimes(2)
+      // With no link known: no pointer, no click.
+      expect(words.closest('.cursor-pointer')).not.toBe(null)
+      fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
+      await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/))
+      const other = within(screen.getByRole('article')).getByText('Cold pasta on a Friday.')
+      expect(other.closest('.cursor-pointer')).toBe(null)
+      fireEvent.click(other)
+      expect(opened).toHaveBeenCalledTimes(2)
+    } finally {
+      opened.mockRestore()
+    }
+  })
+
+  it('on All brands, puts Google’s logo beside the reviewer’s name, not the brand’s', async () => {
+    const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
+    answers[LIST] = [list([review('r1', { link: href })]), list([]), list([])]
+    act(() => setAllBrands(true))
+    try {
+      page()
+      const pane = await screen.findByRole('article')
+      const logo = await within(pane).findByRole('link', {
+        name: 'Open on Google (opens in a new tab)',
+      })
+      expect(logo.previousElementSibling).toHaveTextContent(/^Wei Ling Ong$/)
+    } finally {
+      act(() => setAllBrands(false))
+    }
   })
 
   it('posts a reply through the server and shows it as Google has it', async () => {

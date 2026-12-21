@@ -4806,7 +4806,7 @@
       ]
     },
     {
-      "name": "a read keeps the location's link on Google and its full read; a read without them keeps the ones before, and the list gives the link with each review",
+      "name": "a read keeps the location's link on Google and its full read; a read without them keeps the ones before, the list gives the link with each review, and a link is only a place's reviews or its Maps page",
       "steps": [
         {
           "call": "account.link",
@@ -4836,7 +4836,6 @@
         {
           "call": "account.google_list",
           "input": {},
-
           "expect": {
             "result": [
               {
@@ -4888,7 +4887,6 @@
         {
           "call": "account.google_list",
           "input": {},
-
           "expect": {
             "result": [
               {
@@ -4914,7 +4912,6 @@
         {
           "call": "account.google_list",
           "input": {},
-
           "expect": {
             "result": [
               {
@@ -4983,6 +4980,110 @@
           "expect": {
             "status": 400,
             "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://www.google.com/search?q=casa"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://search.google.com/local/writereview?placeid=x"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://maps.app.goo.gl.evil.example/x"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://maps.app.goo.gl/AbC123"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "link": "https://maps.app.goo.gl/AbC123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "review.synced",
+          "input": {
+            "brand": "casa",
+            "location": "9001",
+            "ok": true,
+            "error": null,
+            "total": 1,
+            "average": 4,
+            "link": "https://www.google.com/maps?cid=9001"
+          }
+        },
+        {
+          "call": "review.list",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "reviews": [
+                {
+                  "id": "r1",
+                  "link": "https://www.google.com/maps?cid=9001"
+                }
+              ]
+            }
           }
         }
       ]

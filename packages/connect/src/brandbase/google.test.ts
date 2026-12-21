@@ -411,7 +411,19 @@ describe('helpers', () => {
     expect(linkOf({ placeId: 'bad id&x=1', mapsUri: 'https://maps.google.com/maps?cid=1' })).toBe(
       'https://maps.google.com/maps?cid=1',
     )
-    expect(linkOf({ mapsUri: 'https://maps.evil.example/maps?cid=1' })).toBe('')
+    for (const ok of [
+      'https://www.google.com/maps?cid=1',
+      'https://www.google.com/maps/place/Casa+Vostra',
+      'https://maps.app.goo.gl/AbC123',
+    ])
+      expect(linkOf({ mapsUri: ok })).toBe(ok)
+    for (const bad of [
+      'https://maps.evil.example/maps?cid=1',
+      'https://www.google.com/search?q=x',
+      'https://evil.google.com/maps',
+      'https://maps.app.goo.gl.evil.example/x',
+    ])
+      expect(linkOf({ mapsUri: bad })).toBe('')
     expect(linkOf({ mapsUri: 'http://maps.google.com/maps?cid=1' })).toBe('')
     expect(linkOf(undefined)).toBe('')
   })
