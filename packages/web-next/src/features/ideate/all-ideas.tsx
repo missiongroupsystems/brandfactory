@@ -3,14 +3,23 @@
 import * as React from 'react'
 
 import { CloseIcon, PlusIcon } from '@/components/icons'
+import { LoadingDots } from '@/components/loading-dots'
 import type { BrandId } from '@/data/brands'
 import { boardsOf, moodboardOf, pastedReferences, type Reference } from '@/data/ideas'
 import { BrandPicker, BrandTag } from '@/features/all-brands/parts'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 
 import { slotsOf, type Slot } from './idea-parts'
-import { dealt, foldersOf, IdeaView, Masonry, usePlanIdea } from './ideate-page'
-import { addIdeaFromPosts, ideasIn, readBoardsOf, useAllIdeas } from './ideas-store'
+import { dealt, foldersOf, IdeaView, Masonry, NEW_IDEA_LINE, usePlanIdea } from './ideate-page'
+import { NoIdeas } from './no-ideas'
+import {
+  addIdeaFromPosts,
+  ideasIn,
+  ideasLoaded,
+  pinsLoading,
+  readBoardsOf,
+  useAllIdeas,
+} from './ideas-store'
 
 /**
  * The ideas page on All brands. Each brand's items are drawn in its own `BrandScope`, so a card's
@@ -35,6 +44,8 @@ export function AllIdeas({
   const { brands, weeksOf, byId } = useBrand()
   const everyone = useAllIdeas()
   const [asking, setAsking] = React.useState(false)
+  // On the core, "No ideas yet" waits for every brand's state: until then the list is not known.
+  const ready = brands.every((b) => ideasLoaded(ideasIn(everyone, b.id)))
   const slots = React.useMemo(
     () =>
       brands
@@ -50,25 +61,29 @@ export function AllIdeas({
   )
   return (
     <section aria-label="Ideas" className="flex flex-col gap-6">
-      <ul className={GRID}>
-        {slots.map((slot) => (
-          <li key={`${slot.brandId}:${slot.card.id}`}>
-            <BrandScope brandId={slot.brandId}>
-              <OneIdea slot={slot} onToast={onToast} />
-            </BrandScope>
+      {slots.length === 0 && ready ? (
+        <NoIdeas ideas line={NEW_IDEA_LINE} action="New idea" onAction={() => setAsking(true)} />
+      ) : (
+        <ul className={GRID}>
+          {slots.map((slot) => (
+            <li key={`${slot.brandId}:${slot.card.id}`}>
+              <BrandScope brandId={slot.brandId}>
+                <OneIdea slot={slot} onToast={onToast} />
+              </BrandScope>
+            </li>
+          ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => setAsking(true)}
+              className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
+            >
+              <PlusIcon size={14} />
+              <span className="text-[13px] font-medium">New idea</span>
+            </button>
           </li>
-        ))}
-        <li>
-          <button
-            type="button"
-            onClick={() => setAsking(true)}
-            className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
-          >
-            <PlusIcon size={14} />
-            <span className="text-[13px] font-medium">New idea</span>
-          </button>
-        </li>
-      </ul>
+        </ul>
+      )}
       {asking && (
         <BrandPicker
           title="New idea for"
@@ -103,8 +118,16 @@ function OneIdea({ slot, onToast }: { slot: Slot; onToast: (t: string) => void }
  * pin with its brand's logo. An idea grows from one brand's posts: once a pin is picked, the other
  * brands' pins fade and cannot join. Adding a source is one brand's: the brand row does it.
  */
-export function AllBoard({ onPlanned }: { onPlanned: (id: string, brandId: string) => void }) {
+export function AllBoard({
+  onPlanned,
+  onPick,
+}: {
+  onPlanned: (id: string, brandId: string) => void
+  /** Narrows the page to one brand's moodboard, where its sources are added. */
+  onPick: (brandId: string) => void
+}) {
   const { brands } = useBrand()
+  const [asking, setAsking] = React.useState(false)
   const everyone = useAllIdeas()
   const ids = brands.map((b) => b.id as BrandId)
   // On the core each brand's live Pinterest board is read once, as one brand's page reads its own.
@@ -150,14 +173,30 @@ export function AllBoard({ onPlanned }: { onPlanned: (id: string, brandId: strin
     onPlanned(id, brandPicked)
   }
 
+  // Pinterest's pins of some brand still on their way, or a brand's state not in yet: no verdict.
+  if (pins.length === 0 && ids.some((b) => pinsLoading(b))) {
+    return <LoadingDots label="Loading the moodboard" className="py-24" />
+  }
+  if (pins.length === 0 && !ids.every((b) => ideasLoaded(ideasIn(everyone, b)))) return null
   if (pins.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 py-24 text-center">
-        <p className="font-display text-[22px] tracking-[-0.02em]">No moodboard yet</p>
-        <p className="max-w-[340px] text-[14px] text-ink-3">
-          Pick a brand above to connect Pinterest or Instagram to its moodboard.
-        </p>
-      </div>
+      <>
+        <NoIdeas
+          line="Pick a brand to bring in its moodboard."
+          action="Pick a brand"
+          onAction={() => setAsking(true)}
+        />
+        {asking && (
+          <BrandPicker
+            title="Moodboard of"
+            onPick={(id) => {
+              setAsking(false)
+              onPick(id)
+            }}
+            onClose={() => setAsking(false)}
+          />
+        )}
+      </>
     )
   }
 

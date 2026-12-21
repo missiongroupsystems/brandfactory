@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
 - **2.98.0** — 2026-12-20 — `launchpad-post-covers`: a post carries its cover to Launchpad, which draws posts as the All brands month page does, a line led by the picture (pack 1.41.0, migration `0043_launchpad_thumb.sql`, additive). The pack names the key of the post's first file on the core; connect signs the address with the core's own origin. 2699 tests by count (2323 pass, 375 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
@@ -192,6 +193,43 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.64.0** — 2026-10-07 — Schedule gets Month, Week and Day views and a stage filter beside Layers; a new post opens a full-page composer that writes one post for every platform (Brandwatch makes one per network); Ideate's views become Current ideas and Moodboard (Pinterest, Instagram, TikTok in one board). No migration. 3456 tests.
 - **1.63.0** — 2026-10-07 — BrandBase's Ideate and Insights pages are redesigned from scratch. Ideate has two views: ideas shelved by format (reels at 9:16, carousels at 4:5) and the imported Pinterest boards as a masonry board; a Shoot brief project board plans each idea (status columns, drag to move, date and time) and the calendar follows it. Stories join reels and carousels. Insights leads with four headline numbers, then Overview, Posts and Creators tabs, every chart titled and every mark hoverable. No migration. 3424 tests.
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
+
+---
+
+## 2.99.2 — 2026-12-21
+
+- **Why.** The owner saw Ideas → Moodboard on production for a brand (Willow) with Pinterest
+  linked and no board picked: only the "All", "Shared" and "+" chips over a blank page. The owner
+  asked for a placeholder for no ideas yet, a different, quieter sign when a filter finds nothing,
+  and for the Inbox's empty states, which sat in the left list column, to stand in the middle.
+- **Ideas.** `features/ideate/no-ideas.tsx`: `NoIdeas` (a soft round icon as the Inbox's "All
+  caught up", the title "No ideas yet", one grey line, at most one black pill) and `NothingIn`.
+  The moodboard shows `NoIdeas` only when its whole board has no pins, once the brand's state is
+  in and not while Pinterest's pins load (All brands shows the loading dots then too). With the
+  brand's Pinterest account signed in (`@handle`), with or without a board picked (the server
+  keeps the connection "off" until a board is picked), its pill "Pick boards" opens the board
+  picker under the "+" chip, and the "+" picks boards too.
+  Without Pinterest it shows one line ("Shared posts show here.") and no button: connecting has its
+  own view (`ConnectSources`, unchanged, for a brand with no source), and "+" stays. All brands'
+  empty moodboard (it said "No moodboard yet") asks "Pick a brand" (the brand picker narrows the
+  page to it). Current ideas with no idea, once loaded, for one brand or All brands, shows `NoIdeas` with the
+  idea spark and "New idea" in place of a lone dashed tile. A folder chip with nothing while the
+  board has pins shows "Nothing in <folder>" and "Show all". The moodboard and Current ideas have
+  no search, so no search state was added. New `MoodboardIcon` in `components/icons.tsx`.
+- **Inbox.** In `features/inbox/combined.tsx`, when the list is empty and no item is open beside
+  it, the tab's state (Connect Google Business Profile, Pick its Google location, All caught up,
+  the DMs' empty states, a failed load) spans both columns, centred under the page head
+  (`data-alone`), once the brands and their reviews have loaded, so a list coming in does not jump
+  from the middle to the left. With a review or DM still open beside it, "All caught up" stays in
+  the list column. The grid keeps its column gap and has no row gap.
+- **Release.** The web app only, with the merge. No pack or server change.
+- **Tests.** `no-ideas.test.tsx` (3): the empty state shows with no pins, has no button without
+  Pinterest, and goes with a pin; an empty folder shows "Nothing in Shared" and "Show all" goes back
+  to All; Current ideas' "New idea" opens the moodboard. `pinterest-boards-remote.test.tsx`: with
+  the account signed in and no board (connection "off"), "Pick boards" and the "+" open the board
+  picker; with a board picked and no pins, "Pick boards" shows. The Inbox's "All caught up"
+  and "Pick its Google location" tests check the state stands across the page. Web tests pass
+  (1,269 in 158 files); typecheck, lint, format:check and the web build pass.
 
 ---
 

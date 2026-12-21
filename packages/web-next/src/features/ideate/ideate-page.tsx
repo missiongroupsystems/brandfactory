@@ -35,6 +35,7 @@ import { allBrands, onAllBrands } from '@/features/all-brands/all-brands'
 import { useClaimBrand, useShowAll } from '@/features/all-brands/hooks'
 import { BrandFilter, BrandTag } from '@/features/all-brands/parts'
 import { BrandLogo } from '@/features/brand/brand-logo'
+import { useAccountName } from '@/features/connections/connections-store'
 import { dayOf } from '@/features/schedule/move-post'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 import { planShoot } from '@/features/shoot/shoots-store'
@@ -57,6 +58,7 @@ import {
   removeBoard,
   saveBoards,
   ideasIn,
+  ideasLoaded,
   pasteLink,
   skipSuggestion,
   suggest,
@@ -68,6 +70,7 @@ import { AllBoard, AllIdeas } from './all-ideas'
 import { IDEAS_HREF } from './idea-page'
 import { readPostLink } from './post-link'
 import { FanArt } from './fan-art'
+import { NoIdeas, NothingIn } from './no-ideas'
 import {
   knownSetup,
   MAX_BOARDS,
@@ -169,7 +172,7 @@ export function IdeatePage({ view: initial }: { view?: View }) {
           view === 'ideas' ? (
             <AllIdeas onToast={setToast} onNew={startFor} />
           ) : (
-            <AllBoard onPlanned={planned} />
+            <AllBoard onPlanned={planned} onPick={setOnly} />
           )
         ) : (
           // Every read and write below is this brand's, whatever brand the header names.
@@ -273,6 +276,8 @@ const GRID =
   'grid grid-cols-4 gap-x-6 gap-y-10 max-xl:grid-cols-3 max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-7'
 const HOOK = 'font-display text-[20px] leading-[1.15] tracking-[-0.01em] max-md:text-[16px]'
 const ACT = 'text-[13px] font-medium transition-colors'
+/** The empty state's line on Current ideas: where an idea starts. */
+export const NEW_IDEA_LINE = 'An idea starts from posts on the moodboard.'
 
 /**
  * Every idea at once, each with the posts it grew from. Under them, the moments ahead not used
@@ -289,7 +294,10 @@ function Ideas({
   onNew: () => void
 }) {
   const { brand, weeks, byId, addIdeaToCalendar } = useBrand()
-  const { ideas, suggesting, target } = useIdeas(brand.id)
+  const ideasState = useIdeas(brand.id)
+  const { ideas, suggesting, target } = ideasState
+  // On the core, "No ideas yet" waits for the brand's state: until then the list is not known.
+  const loaded = ideasLoaded(ideasState)
   const router = useRouter()
   const claim = useClaimBrand()
   const plan = usePlanIdea(onToast)
@@ -383,28 +391,32 @@ function Ideas({
             </span>
           </div>
         )}
-        <ul className={GRID}>
-          {slots.map((slot) => (
-            <li key={slot.card.id}>
-              <IdeaView
-                slot={slot}
-                onPlan={() => plan(slot.card)}
-                picked={picking?.includes(slot.card.id) ?? null}
-                onPick={() => togglePick(slot.card.id)}
-              />
+        {slots.length === 0 && loaded ? (
+          <NoIdeas ideas line={NEW_IDEA_LINE} action="New idea" onAction={onNew} />
+        ) : (
+          <ul className={GRID}>
+            {slots.map((slot) => (
+              <li key={slot.card.id}>
+                <IdeaView
+                  slot={slot}
+                  onPlan={() => plan(slot.card)}
+                  picked={picking?.includes(slot.card.id) ?? null}
+                  onPick={() => togglePick(slot.card.id)}
+                />
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={onNew}
+                className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
+              >
+                <PlusIcon size={14} />
+                <span className="text-[13px] font-medium">New idea</span>
+              </button>
             </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              onClick={onNew}
-              className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-(--cal-ghost) text-ink-4 transition-colors hover:border-(--line-strong) hover:text-ink"
-            >
-              <PlusIcon size={14} />
-              <span className="text-[13px] font-medium">New idea</span>
-            </button>
-          </li>
-        </ul>
+          </ul>
+        )}
       </section>
 
       {moments.length > 0 && (
@@ -824,7 +836,12 @@ const SOURCE_LOGO: Record<MoodSource, 'pinterest' | 'ig' | 'tt'> = {
  */
 function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   const { brand } = useBrand()
-  const { sources } = useIdeas(brand.id)
+  const ideasState = useIdeas(brand.id)
+  const { sources } = ideasState
+  const loaded = ideasLoaded(ideasState)
+  // On the core, the brand's Pinterest account is signed in (`@handle`), with or without a board
+  // picked: the server calls the connection "connected" only once a board is picked.
+  const pinterestAccount = useAccountName(brand.id, 'pinterest')
   const { references } = moodboardOf(brand.id)
   const boards = boardsOf(brand.id)
   const [filter, setFilter] = React.useState<string>('all')
@@ -843,6 +860,8 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   // Where the chip that opened the setup starts, so on a wide screen the setup opens under it.
   const [anchor, setAnchor] = React.useState(0)
   const [removing, setRemoving] = React.useState(false)
+  // The "+" chip: the empty board's button opens the same setup, anchored under the chip.
+  const plus = React.useRef<HTMLButtonElement>(null)
   // On the core, what is shared by DM lands under Shared while the page is open.
   useSharedRefresh(brand.id, sources.dm)
 
@@ -881,8 +900,11 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   // On the core, once Pinterest reads a board, the "+" picks the boards: the other sources cannot
   // connect there yet.
   const livePinterest = remote && sources.pinterest && !notAvailable('pinterest')
+  // The next step is picking boards: Pinterest reads a board, or its account is signed in with none.
+  const pickBoards =
+    livePinterest || (remote && pinterestAccount !== null && !notAvailable('pinterest'))
   // The live app offers only the sources it can connect (Shared is always on there).
-  const choices: MoodSource[] = livePinterest
+  const choices: MoodSource[] = pickBoards
     ? ['pinterest']
     : missing.filter((m) => !remote || MOOD_SOURCES_ON_CORE.includes(m))
   const chips = [
@@ -904,6 +926,13 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
     const id = addIdeaFromPosts(brand.id, picked)
     clear()
     onPlanned(id)
+  }
+
+  /** Opens (or, from the chip, closes) the "+" chip's setup, under the chip. */
+  function showAdding(open: boolean) {
+    // Kept on screen: a chip near the right edge opens the setup leftwards.
+    if (plus.current) anchorAt(plus.current, 360)
+    setAdding(open)
   }
 
   /** Where a popover opens: under the chip `el`, kept on screen near the right edge. */
@@ -994,17 +1023,14 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
             </ChipRow>
             {choices.length > 0 && (
               <button
+                ref={plus}
                 type="button"
-                aria-label={livePinterest ? 'Pinterest boards' : 'Add a source'}
+                aria-label={pickBoards ? 'Pinterest boards' : 'Add a source'}
                 aria-expanded={adding}
                 // The boards start loading on the way to a click, once per page load.
-                onPointerEnter={() => livePinterest && prefetchSetup(brand.id)}
-                onFocus={() => livePinterest && prefetchSetup(brand.id)}
-                onClick={(e) => {
-                  // Kept on screen: a chip near the right edge opens the setup leftwards.
-                  anchorAt(e.currentTarget, 360)
-                  setAdding(!adding)
-                }}
+                onPointerEnter={() => pickBoards && prefetchSetup(brand.id)}
+                onFocus={() => pickBoards && prefetchSetup(brand.id)}
+                onClick={() => showAdding(!adding)}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-3 shadow-[inset_0_0_0_1px_var(--cal-ghost)] transition-colors hover:text-ink"
               >
                 <PlusIcon size={12} />
@@ -1036,6 +1062,20 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
       pinsLoading(brand.id) ? (
         // Pinterest's pins take a few seconds.
         <LoadingDots label="Loading the moodboard" className="py-24" />
+      ) : all.length === 0 && !loaded ? null : all.length === 0 ? (
+        // Nothing on the board at all. With Pinterest signed in, the next step is the board picker
+        // (the "+" chip's); connecting a source is ConnectSources' job, so otherwise one line only.
+        pickBoards ? (
+          <NoIdeas
+            line="Pick Pinterest boards, and their pins show here."
+            action="Pick boards"
+            onAction={() => showAdding(true)}
+          />
+        ) : (
+          <NoIdeas line={sources.dm ? 'Shared posts show here.' : 'Saved posts show here.'} />
+        )
+      ) : shown.length === 0 && current ? (
+        <NothingIn folder={current.label} onShowAll={() => setFilter('all')} />
       ) : (
         <Masonry key={filter} pins={shown} selected={selected} onToggle={toggle} />
       )}

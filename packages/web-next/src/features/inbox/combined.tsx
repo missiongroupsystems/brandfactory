@@ -24,7 +24,7 @@ import {
 import { Clear, Face, FullScreen as ReviewScreen, Stars } from '@/features/reviews/parts'
 import { ReviewsBody, useReviewsSource } from '@/features/reviews/reviews-page'
 import { sendReply as postReview } from '@/features/reviews/reviews-store'
-import { demoOf, remote } from '@/lib/remote'
+import { demoOf, loadedBrands, remote } from '@/lib/remote'
 
 import { Avatar, ComplaintMark, FullScreen, MarkRead, Noise, Thread } from './inbox-page'
 import {
@@ -481,28 +481,42 @@ export function Combined({
     </>
   )
 
+  const content = onReviews ? (
+    <ReviewsBody
+      all={all}
+      own={src.own}
+      loading={src.loading}
+      failed={src.failed}
+      unlinked={src.unlinked}
+      unpicked={src.unpicked}
+      empty={reviews.length === 0}
+    >
+      {body}
+    </ReviewsBody>
+  ) : (
+    body
+  )
+  // The list is empty and no item is open beside it: on a wide screen the state spans the page.
+  // Only once settled: while the brands or their reviews load, the list keeps its column, so it
+  // does not jump from the middle to the left when it comes in.
+  const settledBrands = !remote || shown.every((b) => loadedBrands().includes(b.id))
+  const alone = list.length === 0 && !shown_ && settledBrands && !(onReviews && src.loading)
+
   return (
     <main className="bb-swap mx-auto flex w-full max-w-[1180px] flex-col px-10 pb-24 max-md:px-4">
       <PageHead aside={<MarkRead scope={scope} />} />
-      <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-6 max-md:grid-cols-1">
+      <div className="grid grid-cols-[380px_minmax(0,1fr)] gap-x-10 max-lg:grid-cols-[320px_minmax(0,1fr)] max-lg:gap-x-6 max-md:grid-cols-1">
         <div className="flex flex-col max-md:-mx-1">
           {head}
-          {onReviews ? (
-            <ReviewsBody
-              all={all}
-              own={src.own}
-              loading={src.loading}
-              failed={src.failed}
-              unlinked={src.unlinked}
-              unpicked={src.unpicked}
-              empty={reviews.length === 0}
-            >
-              {body}
-            </ReviewsBody>
-          ) : (
-            body
-          )}
+          {!alone && content}
         </div>
+        {/* Nothing to list and nothing open: the tab's state stands in the middle of the page,
+            under the head's switch, not in the list's column with a blank half beside it. */}
+        {alone && (
+          <div data-alone="" className="col-span-full mx-auto w-full max-w-[560px]">
+            {content}
+          </div>
+        )}
         {phone
           ? current &&
             (current.kind === 'message' ? (

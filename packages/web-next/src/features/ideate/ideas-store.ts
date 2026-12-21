@@ -53,6 +53,8 @@ export interface BrandIdeasState {
   sources: Record<MoodSource, boolean>
   /** How many ideas the team had when it asked for suggestions: "3 suggested from your 5". */
   suggestedFrom: number
+  /** On the core, true once the brand's state has come in; until then its lists are not known. */
+  loaded?: boolean
 }
 
 type State = Record<BrandId, BrandIdeasState>
@@ -200,6 +202,7 @@ if (remote) {
     else if (wantedBoards.has(brandId as BrandId)) forgetLiveBoard(brandId as BrandId)
     update(brandId as BrandId, (b) => ({
       ...b,
+      loaded: true,
       ideas: (s.ideas as unknown[]).map(cardOf),
       // Instagram and TikTok are not set up on our side yet: a stored "connected" is not trusted.
       sources: {
@@ -375,6 +378,9 @@ export function useAllIdeas(): Partial<Record<BrandId, BrandIdeasState>> {
     () => state,
   )
 }
+
+/** Whether a brand's ideas and moodboard are known: always in the demo, once loaded on the core. */
+export const ideasLoaded = (s: Pick<BrandIdeasState, 'loaded'>) => !remote || s.loaded === true
 
 /** One brand's ideas outside React, from what `useAllIdeas` answered; none for a brand not loaded. */
 export const ideasIn = (all: Partial<Record<BrandId, BrandIdeasState>>, brandId: BrandId) =>
