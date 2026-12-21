@@ -157,6 +157,10 @@ describe('Reviews on the core', () => {
     const link = await screen.findByRole('link', { name: 'Open Connections' })
     expect(link).toHaveAttribute('href', '/brand/connections')
     expect(screen.getByRole('heading', { name: 'Pick its Google location' })).toBeInTheDocument()
+    // It replaces the list and the open review: it stands across the page, centred.
+    expect(
+      screen.getByRole('heading', { name: 'Pick its Google location' }).closest('[data-alone]'),
+    ).toBeTruthy()
     expect(screen.getByText('Its reviews show here once a location is ticked.')).toBeInTheDocument()
     expect(screen.queryByText('Connect Google Business Profile')).not.toBeInTheDocument()
   })

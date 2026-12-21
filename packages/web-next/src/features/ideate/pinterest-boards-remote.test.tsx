@@ -6,6 +6,7 @@ import type { BrandState } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { IdeatePage } from './ideate-page'
+import { forgetLiveBoard } from './ideas-store'
 
 // On the core, with Pinterest set up: the moodboard reads every board the brand picked. Each board
 // is a chip with a × that removes the board in one click, and the "+" opens the board picker with
@@ -299,5 +300,22 @@ describe('the moodboard’s Pinterest boards on the core', () => {
     expect(within(open).getAllByRole('checkbox')).toHaveLength(names.length)
     fireEvent.keyDown(search, { key: 'Escape' })
     expect(screen.queryByRole('group', { name: 'Boards' })).toBeNull()
+  })
+
+  it('says "No ideas yet" with Pinterest linked and no board, and "Pick boards" opens the picker', async () => {
+    // Willow on production: Pinterest linked, no board picked, nothing on the board.
+    answers['/brands/casa-vostra/pinterest/pins'] = { boards: [] }
+    answers['/brands/casa-vostra/pinterest'] = {
+      account: { username: 'brand.pins' },
+      boards: [{ id: '1', name: 'Tacos', pinCount: 9, cover: null, url: TACOS.url, picked: false }],
+    }
+    // The boards an earlier test read stay for the page load: this one starts afresh.
+    forgetLiveBoard('casa-vostra')
+    openMoodboard()
+    expect(await screen.findByRole('heading', { name: 'No ideas yet' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Pick boards' }))
+    expect(screen.getByRole('button', { name: 'Pinterest boards', expanded: true })).toBeVisible()
+    expect(await screen.findByRole('group', { name: 'Boards' })).toBeVisible()
   })
 })

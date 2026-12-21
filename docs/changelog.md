@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none, with one black pill for the next step; three looks behind `?look=a|b|c` for the owner to pick; an empty folder chip says "Nothing in <folder>" with "Show all"
+- **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
 - **2.98.0** — 2026-12-20 — `launchpad-post-covers`: a post carries its cover to Launchpad, which draws posts as the All brands month page does, a line led by the picture (pack 1.41.0, migration `0043_launchpad_thumb.sql`, additive). The pack names the key of the post's first file on the core; connect signs the address with the core's own origin. 2699 tests by count (2323 pass, 375 skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`).
@@ -200,28 +200,31 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 - **Why.** The owner saw Ideas → Moodboard on production for a brand (Willow) with Pinterest
   linked and no board picked: only the "All", "Shared" and "+" chips over a blank page. The owner
-  asked for a placeholder for no ideas yet, and for a different, quieter sign when a filter finds
-  nothing.
-- **Change.** `features/ideate/no-ideas.tsx`: `NoIdeas` (title "No ideas yet", one grey line, one
-  black pill) and `NothingIn`. The moodboard shows `NoIdeas` only when its whole board has no pins
-  (not while Pinterest's pins load). Its pill does what "+" does, under the "+" chip: "Pick boards"
-  (the board picker) with Pinterest linked, "Connect Pinterest" when Pinterest is the one source to
-  add, else "Connect a source"; with every source on, "Paste a link" opens Shared. A folder chip
-  with nothing while the board has pins shows "Nothing in <folder>" and "Show all". All brands'
+  asked for a placeholder for no ideas yet, a different, quieter sign when a filter finds nothing,
+  and for the Inbox's empty states, which sat in the left list column, to stand in the middle.
+- **Ideas.** `features/ideate/no-ideas.tsx`: `NoIdeas` (a soft round icon as the Inbox's "All
+  caught up", the title "No ideas yet", one grey line, at most one black pill) and `NothingIn`.
+  The moodboard shows `NoIdeas` only when its whole board has no pins (not while Pinterest's pins
+  load). With Pinterest linked, its pill "Pick boards" opens the board picker under the "+" chip.
+  Without Pinterest it shows one line ("Shared posts show here.") and no button: connecting has its
+  own view (`ConnectSources`, unchanged, for a brand with no source), and "+" stays. All brands'
   empty moodboard (it said "No moodboard yet") asks "Pick a brand" (the brand picker narrows the
-  page to it). Current ideas with no idea, for one brand or All brands, shows `NoIdeas` with "New
-  idea" in place of a lone dashed tile. The ConnectSources screen ("Bring in your moodboard") is
-  unchanged: it stays for a brand with no source. The moodboard and Current ideas have no search,
-  so no search state was added.
-- **Options.** `?look=a` (default): a soft round icon (new `MoodboardIcon`; the idea spark on
-  Current ideas), as the Inbox's "All caught up". `?look=b`: faint dashed tiles in a moodboard's
-  columns behind the words. `?look=c`: three tilted polaroids drawn in SVG. The owner picks one;
-  the others and the flag go.
+  page to it). Current ideas with no idea, for one brand or All brands, shows `NoIdeas` with the
+  idea spark and "New idea" in place of a lone dashed tile. A folder chip with nothing while the
+  board has pins shows "Nothing in <folder>" and "Show all". The moodboard and Current ideas have
+  no search, so no search state was added. New `MoodboardIcon` in `components/icons.tsx`.
+- **Inbox.** In `features/inbox/combined.tsx`, when the list is empty and no item is open beside
+  it, the tab's state (Connect Google Business Profile, Pick its Google location, All caught up,
+  the DMs' empty states, a failed load) spans both columns, centred under the page head
+  (`data-alone`). With a review or DM still open beside it, "All caught up" stays in the list
+  column. The grid keeps its column gap and has no row gap.
 - **Release.** The web app only, with the merge. No pack or server change.
-- **Tests.** `no-ideas.test.tsx` (3): the empty state shows with no pins and goes with a pin, its
-  button opens the "+" setup; an empty folder shows "Nothing in Shared" and "Show all" goes back to
-  All; Current ideas' "New idea" opens the moodboard. Web tests pass (1,267 in 158 files); typecheck, lint
-  and format:check pass.
+- **Tests.** `no-ideas.test.tsx` (3): the empty state shows with no pins, has no button without
+  Pinterest, and goes with a pin; an empty folder shows "Nothing in Shared" and "Show all" goes back
+  to All; Current ideas' "New idea" opens the moodboard. `pinterest-boards-remote.test.tsx`: with
+  Pinterest linked and no board, "Pick boards" opens the board picker. The Inbox's "All caught up"
+  and "Pick its Google location" tests check the state stands across the page. Web tests pass
+  (1,268 in 158 files); typecheck, lint, format:check and the web build pass.
 
 ## 2.99.1 — 2026-12-21
 

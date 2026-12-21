@@ -132,7 +132,7 @@ function ConnectGoogle({ all, unpicked }: { all: boolean; unpicked: boolean }) {
               : 'Pick its Google location'
             : 'Connect Google Business Profile'}
         </h2>
-        <p className="max-w-[360px] text-[14px] text-ink-3">
+        <p className="max-w-[420px] text-[14px] text-ink-3">
           {unpicked
             ? all
               ? 'Their reviews show here once a location is ticked.'

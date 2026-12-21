@@ -229,7 +229,10 @@ describe('the inbox', () => {
         vi.advanceTimersByTime(1500)
       })
     }
-    expect(screen.getByRole('heading', { name: 'All caught up' })).toBeTruthy()
+    // Nothing listed and nothing open: the state stands across the page, not in the list column.
+    expect(
+      screen.getByRole('heading', { name: 'All caught up' }).closest('[data-alone]'),
+    ).toBeTruthy()
   })
 
   it('clears the noise from inside its fold', () => {

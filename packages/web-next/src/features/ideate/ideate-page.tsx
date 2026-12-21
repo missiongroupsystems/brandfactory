@@ -1050,32 +1050,16 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
         // Pinterest's pins take a few seconds.
         <LoadingDots label="Loading the moodboard" className="py-24" />
       ) : all.length === 0 ? (
-        // Nothing on the board at all: the next step is the "+" chip's (with Pinterest linked and
-        // no board picked, the board picker), or, with every source on, a pasted link.
-        choices.length > 0 ? (
+        // Nothing on the board at all. With Pinterest linked, the next step is the board picker
+        // (the "+" chip's); connecting a source is ConnectSources' job, so otherwise one line only.
+        livePinterest ? (
           <NoIdeas
-            line={
-              livePinterest
-                ? 'Pick a Pinterest board, and its pins show here.'
-                : choices.length === 1
-                  ? `Connect ${SOURCE_NAME[choices[0]!]}, and its posts show here.`
-                  : 'Connect a source, and the posts it saves show here.'
-            }
-            action={
-              livePinterest
-                ? 'Pick boards'
-                : choices.length === 1
-                  ? `Connect ${SOURCE_NAME[choices[0]!]}`
-                  : 'Connect a source'
-            }
+            line="Pick Pinterest boards, and their pins show here."
+            action="Pick boards"
             onAction={() => showAdding(true)}
           />
         ) : (
-          <NoIdeas
-            line="Paste a link under Shared, and it shows here."
-            action={filter === 'dm' || !sources.dm ? undefined : 'Paste a link'}
-            onAction={() => setFilter('dm')}
-          />
+          <NoIdeas line={sources.dm ? 'Shared posts show here.' : 'Saved posts show here.'} />
         )
       ) : shown.length === 0 && current ? (
         <NothingIn folder={current.label} onShowAll={() => setFilter('all')} />

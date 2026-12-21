@@ -37,17 +37,17 @@ const open = (view?: 'board' | 'ideas') =>
   )
 
 describe('the empty moodboard', () => {
-  it('says "No ideas yet" with no pins, opens the "+" setup, and leaves once a pin lands', () => {
-    // A source is on (here TikTok saves) but the board has nothing: the page was blank.
+  it('says "No ideas yet" with no pins and no button without Pinterest, and leaves with a pin', () => {
+    // A source is on (here TikTok saves) but the board has nothing: the page was blank. Connecting
+    // a source has its own view, so the empty state offers no "Connect" button; "+" stays.
     showMoodboard(CASA, { references: [], boards: [] })
     act(() => connectSource(CASA, 'tt'))
     open()
+    const empty = screen.getByRole('region', { name: 'No ideas yet' })
     expect(screen.getByRole('heading', { name: 'No ideas yet' })).toBeInTheDocument()
-
-    // Its button does what the "+" chip does: the source setup opens under the chip.
-    fireEvent.click(screen.getByRole('button', { name: 'Connect a source' }))
-    expect(screen.getByRole('button', { name: 'Add a source', expanded: true })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Pinterest' })).toBeInTheDocument()
+    expect(empty).toHaveTextContent('Saved posts show here.')
+    expect(empty.querySelector('button')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add a source' })).toBeInTheDocument()
 
     // A pasted link is a pin: the empty state goes.
     act(() => {
