@@ -67,9 +67,12 @@ Plan: `docs/completions/review-google-link-plan.md`. Pack 1.42.0, migration
   line does not grow. The review (its head and words, not the reply box) is `group/review`: on
   hover the logo lifts 2 px (`motion-safe` only) and a small up-right arrow fades in; the link's
   keyboard focus shows the same state. Only the open review links; the rows do not.
-- With a link known, the head and words are one click target (`cursor-pointer`): a click opens the
-  link in a new tab (`window.open`, `noopener,noreferrer`), except a click that ends a text
-  selection or one on a link, a button or a field. The logo stays the real link for the keyboard
+- With a link known, the head and words are one click target for a mouse or a pen
+  (`cursor-pointer`, `useOpenOnGoogle` in `list-and-pane.tsx`): a single click opens the link in a
+  new tab (`window.open`, `noopener,noreferrer`) after 250 ms, unless a second or third click
+  (which selects a word or a line) or a selection comes first; a middle click or a click with Ctrl,
+  Cmd or Shift opens it at once, as a link would. A click on a link, a button or a field, and any
+  touch, opens nothing: on a phone only the logo is the link. The logo stays the real link for the keyboard
   and a screen reader. With no link: no pointer, no cue, no click.
 - The open review's head carries no status tag: "Draft ready", the template's name, "Needs reply"
   and "Posted" are gone (`StatusMark` and `templateOf` are deleted). The reply box below still
@@ -86,6 +89,10 @@ Plan: `docs/completions/review-google-link-plan.md`. Pack 1.42.0, migration
   not in Google's documentation; it could not be opened from the sandbox. If it stops working,
   `linkOf` can use `mapsUri` only.
 
+- A Maps link on `maps.google.com` is kept with any path (Google gives `mapsUri` as
+  `maps.google.com/maps?cid=…`); only the host is checked there, as every path on it is Google's
+  Maps.
+
 ### Release, in order
 
 1. `release` 1.42.0 (migrate 0044, then promote). Additive: 1.41.0 keeps running between them.
@@ -100,7 +107,7 @@ Plan: `docs/completions/review-google-link-plan.md`. Pack 1.42.0, migration
   full read of an old location, 404 against 403 and 429 for the link, a link kept when the reviews
   fail, no photo for 1.41.0's schema through the core's own validator); `google-reviews.test.ts`
   and `google.test.ts` pass (60).
-- web-next: 4 new tests (photo and fallback; the link beside the name and its absence; a click on
+- web-next: 9 new tests (photo and fallback; the link beside the name and its absence; a click on
   the review opens it, not on a selection, a control or the reply box; the logo beside the
   reviewer's name on All brands); the head-tag tests changed; reviews and inbox tests pass (142).
 - Screenshots at 1440 px on a local core (`packs/brandbase/demo/web.sh`) with Google's image host

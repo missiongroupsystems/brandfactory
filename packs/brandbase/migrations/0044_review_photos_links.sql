@@ -14,5 +14,5 @@
 ALTER TABLE brandbase.reviews ADD COLUMN reviewer_photo text
   CHECK (reviewer_photo ~ '^https://[a-z0-9-]+\.googleusercontent\.com/' AND length(reviewer_photo) <= 2048);
 ALTER TABLE brandbase.review_syncs ADD COLUMN link text
-  CHECK (link = '' OR (link ~ '^https://(search\.google\.com/local/reviews\?placeid=|maps\.google\.com/|www\.google\.com/maps|maps\.app\.goo\.gl/)' AND length(link) <= 2048));
+  CHECK (link = '' OR (link ~ '^https://(search\.google\.com/local/reviews\?placeid=|maps\.google\.com/|www\.google\.com/maps([/?]|$)|maps\.app\.goo\.gl/)' AND length(link) <= 2048));
 ALTER TABLE brandbase.review_syncs ADD COLUMN full_read_at timestamp with time zone;

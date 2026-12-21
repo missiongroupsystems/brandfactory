@@ -19,6 +19,7 @@ import { setAllBrands } from '@/features/all-brands/all-brands'
 import { resetGoogle } from '@/features/connections/google'
 import { InboxPage } from '@/features/inbox/inbox-page'
 import { openKeys, unread, useOverLimit } from '@/features/inbox/seen-store'
+import { OPEN_DELAY_MS } from './list-and-pane'
 import {
   allReviews,
   autoDraft,
@@ -369,55 +370,117 @@ describe('Reviews on the core', () => {
       screen.queryByRole('link', { name: 'Open on Google (opens in a new tab)' }),
     ).not.toBeInTheDocument()
   })
-  it('opens Google on a click anywhere on the review with a link, not on a selection, a control or the reply box', async () => {
+  describe('a click on the review', () => {
     const href = 'https://search.google.com/local/reviews?placeid=ChIJcasa'
-    answers[LIST] = list([
-      review('r1', { link: href, draft: { text: 'Sorry, Wei.', n: 1 } }),
-      review('r2', {
-        author: 'Daniel Koh',
-        createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
-        link: null,
-      }),
-    ])
-    const opened = vi.spyOn(window, 'open').mockImplementation(() => null)
-    window.getSelection()!.removeAllRanges()
-    try {
+    const spyOpen = () => vi.spyOn(window, 'open').mockImplementation(() => null)
+    let opened: ReturnType<typeof spyOpen>
+    /** The review open, its words, and fake timers from here on. */
+    async function opening() {
+      answers[LIST] = list([
+        review('r1', { link: href, draft: { text: 'Sorry, Wei.', n: 1 } }),
+        review('r2', {
+          author: 'Daniel Koh',
+          createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString(),
+          link: null,
+        }),
+      ])
+      window.getSelection()!.removeAllRanges()
+      opened = spyOpen()
       page()
       const pane = await screen.findByRole('article')
-      const words = within(pane).getByText('Cold pasta on a Friday.')
-      fireEvent.click(words)
+      vi.useFakeTimers()
+      return { pane, words: within(pane).getByText('Cold pasta on a Friday.') }
+    }
+    const wait = () => act(() => void vi.advanceTimersByTime(OPEN_DELAY_MS))
+    afterEach(() => {
+      vi.useRealTimers()
+      opened.mockRestore()
+    })
+
+    it('a single click with a mouse opens Google in a new tab after a short wait', async () => {
+      const { pane, words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'mouse' })
+      fireEvent.click(words, { detail: 1 })
+      expect(opened).not.toHaveBeenCalled()
+      wait()
       expect(opened).toHaveBeenCalledWith(href, '_blank', 'noopener,noreferrer')
-      fireEvent.click(within(pane).getByText('Wei Ling Ong'))
+      fireEvent.click(within(pane).getByText('Wei Ling Ong'), { detail: 1 })
+      wait()
       expect(opened).toHaveBeenCalledTimes(2)
-      // A click that ends a selection of the words does not open it.
+      expect(words.closest('.cursor-pointer')).not.toBe(null)
+    })
+
+    it('a double or a triple click, which selects words, opens nothing', async () => {
+      const { words } = await opening()
+      fireEvent.click(words, { detail: 1 })
+      fireEvent.click(words, { detail: 2 })
+      wait()
+      fireEvent.click(words, { detail: 1 })
+      fireEvent.click(words, { detail: 2 })
+      fireEvent.click(words, { detail: 3 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a click that ends a selection, or a selection made while it waits, opens nothing', async () => {
+      const { words } = await opening()
       const range = document.createRange()
       range.selectNodeContents(words)
-      window.getSelection()!.removeAllRanges()
       window.getSelection()!.addRange(range)
-      expect(window.getSelection()!.toString()).toBe('Cold pasta on a Friday.')
-      fireEvent.click(words)
+      fireEvent.click(words, { detail: 1 })
+      wait()
       window.getSelection()!.removeAllRanges()
-      expect(opened).toHaveBeenCalledTimes(2)
-      // The reply box and its buttons are not the review.
-      fireEvent.click(within(pane).getByRole('textbox'))
-      fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }))
-      expect(opened).toHaveBeenCalledTimes(2)
+      fireEvent.click(words, { detail: 1 })
+      window.getSelection()!.addRange(range)
+      wait()
+      window.getSelection()!.removeAllRanges()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a tap opens nothing: on touch only Google’s logo is the link', async () => {
+      const { words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'touch' })
+      fireEvent.click(words, { detail: 1 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
+
+    it('a middle click, or a click with Ctrl, Cmd or Shift, opens it at once, as a link', async () => {
+      const { words } = await opening()
+      fireEvent.pointerDown(words, { pointerType: 'mouse' })
+      fireEvent(words, new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+      expect(opened).toHaveBeenCalledTimes(1)
+      fireEvent.click(words, { detail: 1, ctrlKey: true })
+      fireEvent.click(words, { detail: 1, metaKey: true })
+      fireEvent.click(words, { detail: 1, shiftKey: true })
+      expect(opened).toHaveBeenCalledTimes(4)
+      wait()
+      expect(opened).toHaveBeenCalledTimes(4)
+    })
+
+    it('opens nothing from the reply box, a button or the logo, nor for a review with no link', async () => {
+      const { pane, words } = await opening()
+      fireEvent.click(within(pane).getByRole('textbox'), { detail: 1 })
+      fireEvent.click(within(pane).getByRole('button', { name: /Regenerate/ }), { detail: 1 })
       // The logo is a link of its own: its click is the browser's, not a second open.
       const logo = within(pane).getByRole('link', { name: 'Open on Google (opens in a new tab)' })
       logo.addEventListener('click', (e) => e.preventDefault())
-      fireEvent.click(logo)
-      expect(opened).toHaveBeenCalledTimes(2)
-      // With no link known: no pointer, no click.
-      expect(words.closest('.cursor-pointer')).not.toBe(null)
+      fireEvent.click(logo, { detail: 1 })
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+      // A click waiting when another review opens opens nothing.
+      fireEvent.click(words, { detail: 1 })
       fireEvent.click(screen.getByRole('button', { name: /Daniel Koh/ }))
-      await waitFor(() => expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/))
+      wait()
+      expect(screen.getByRole('article')).toHaveAccessibleName(/^Daniel Koh/)
+      expect(opened).not.toHaveBeenCalled()
       const other = within(screen.getByRole('article')).getByText('Cold pasta on a Friday.')
       expect(other.closest('.cursor-pointer')).toBe(null)
-      fireEvent.click(other)
-      expect(opened).toHaveBeenCalledTimes(2)
-    } finally {
-      opened.mockRestore()
-    }
+      fireEvent.click(other, { detail: 1 })
+      fireEvent(other, new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+      wait()
+      expect(opened).not.toHaveBeenCalled()
+    })
   })
 
   it('on All brands, puts Google’s logo beside the reviewer’s name, not the brand’s', async () => {
