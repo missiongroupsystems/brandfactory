@@ -353,6 +353,14 @@ describe('Reviews on the core', () => {
     expect(open).toHaveAttribute('href', href)
     expect(open).toHaveAttribute('target', '_blank')
     expect(open).toHaveAttribute('rel', 'noopener noreferrer')
+    // Google's own G, in its four colours.
+    const g = open.querySelector('svg[data-logo="google-g"]')!
+    expect([...g.querySelectorAll('path')].map((p) => p.getAttribute('fill')).sort()).toEqual([
+      '#34A853',
+      '#4285F4',
+      '#EA4335',
+      '#FBBC05',
+    ])
     // Beside the reviewer's name, on its line.
     expect(open.parentElement).toHaveTextContent(/^Wei Ling Ong$/)
     // Only the open review links: the list's rows do not.
