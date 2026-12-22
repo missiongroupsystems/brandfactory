@@ -1148,7 +1148,7 @@ export function Composer({
    * tried again on the next change. A post changed elsewhere, or a rule the post breaks, stops the
    * auto-save for this page, with one line.
    */
-  function refusedNow(err: unknown) {
+  function refusedNow(err: unknown, id: string) {
     const retry =
       !(err instanceof RemoteError) || err.status >= 500 || [401, 408, 429].includes(err.status)
     if (retry) return
@@ -1157,6 +1157,11 @@ export function Composer({
       clearUnsaved(brand.id, copy)
       void loadBrand(brand.id).catch(() => undefined)
       report('This post changed elsewhere. Your edits were not saved.')
+    } else if (err.code === 'NOT_FOUND') {
+      // Deleted elsewhere: it leaves this calendar, and its copy goes with it.
+      forget(id)
+      clearUnsaved(brand.id, copy)
+      report(sentence(err))
     } else {
       report(sentence(err))
     }
@@ -1192,7 +1197,7 @@ export function Composer({
             // A new post the server never made leaves the calendar; the next save makes it under
             // the same id (`madeRef`).
             if (isNew && !madeOnServer.current) forget(id)
-            refusedNow(lastRefusal.current)
+            refusedNow(lastRefusal.current, id)
             return 'failed'
           }
           created.current = true

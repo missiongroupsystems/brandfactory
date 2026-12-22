@@ -84,7 +84,7 @@ const net = {
   tried: [] as Array<{ op: string; input: Record<string, unknown> }>,
   /** How many more requests fail as a lost network would. */
   down: 0,
-  /** The next edit is refused: the post changed elsewhere, or a rule's own refusal. */
+  /** The next edit is refused: the post changed elsewhere, was deleted, or a rule refuses it. */
   refuse: null as null | { status: number; code: string; message: string },
   versions: {} as Record<string, number>,
 }
@@ -471,5 +471,20 @@ describe('auto-save on the core', () => {
       id,
       caption: 'Edited again, back online.',
     })
+  })
+
+  it('takes a draft deleted elsewhere off the calendar, with its copy, and stops', async () => {
+    show('pasta')
+    settle()
+    net.refuse = { status: 404, code: 'NOT_FOUND', message: 'post not found' }
+    type('Edited here, deleted there.')
+    expect(localStorage.getItem('brandbase.unsaved.user-1.casa-vostra.pasta')).not.toBeNull()
+    await wait()
+    expect(page.hooks()).not.toContain('Pasta by hand in 30 seconds.')
+    expect(localStorage.getItem('brandbase.unsaved.user-1.casa-vostra.pasta')).toBeNull()
+    expect(reported).toEqual(['Post not found.'])
+    type('Still typing.')
+    await wait()
+    expect(ops('post.edit')).toHaveLength(1)
   })
 })
