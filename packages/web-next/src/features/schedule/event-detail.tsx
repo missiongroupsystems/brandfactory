@@ -1,6 +1,6 @@
 'use client'
 
-import { PlatformLogo } from '@/components/platform-logos'
+import { GoogleG } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
 import { dayNumber, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
@@ -72,7 +72,7 @@ export function EventDetail() {
       </div>
       {also && (
         <p className="flex items-center gap-2 border-t border-line pt-3.5 text-[12.5px] text-ink-4">
-          <PlatformLogo platform="google" size={11} />
+          <GoogleG size={11} />
           Also in Google Calendar
         </p>
       )}

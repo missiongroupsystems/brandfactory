@@ -212,6 +212,28 @@ describe('a new post in the demo', () => {
     expect(screen.getAllByRole('button', { name: /^Location/ })).toHaveLength(1)
   })
 
+  it('marks the details only Instagram takes with its logo, and no other detail', () => {
+    show()
+    fireEvent.click(screen.getByRole('button', { name: /^More options/, expanded: false }))
+    // Each detail row's label: the first cell of its row, in Details or More details.
+    const labels = [
+      ...document.querySelectorAll<HTMLElement>(
+        ['Details', 'More details']
+          .map((name) => `section[aria-label="${name}"] > div > div > span:first-child`)
+          .join(', '),
+      ),
+    ]
+    const label = (text: string) => {
+      const found = labels.find((l) => l.textContent === text)
+      expect(found, text).toBeDefined()
+      return found!
+    }
+    for (const text of ['Collaborators', 'Tag people'])
+      expect(within(label(text)).getByRole('img', { name: 'Instagram only' })).toBeInTheDocument()
+    for (const text of ['Location', 'First comment'])
+      expect(within(label(text)).queryByRole('img', { name: /only$/ })).toBeNull()
+  })
+
   it('hides all of More options while it is shut, so no unseen control takes a click', async () => {
     show()
     const fold = () =>

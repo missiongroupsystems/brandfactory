@@ -128,13 +128,15 @@ describe('the platforms the server can sign in to', () => {
     expect(platformOn('pinterest')).toBe(false)
   })
 
-  it('still loads the app when the platforms cannot be read, offering none', async () => {
-    answering(json({ pinterest: true }))
+  it('still loads the app when a reload cannot read the platforms, and keeps the last answer', async () => {
+    answering(json({ pinterest: true, instagram: true }))
     await loadAll()
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    // A brief network error on a refocus does not take the platforms away.
     answering(json({ code: 'ERROR', message: 'bad gateway' }, 502))
     await expect(loadAll()).resolves.toEqual([])
-    expect(platformOn('pinterest')).toBe(false)
+    expect(platformOn('pinterest')).toBe(true)
+    expect(platformOn('instagram')).toBe(true)
   })
 })
 

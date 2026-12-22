@@ -83,6 +83,7 @@ export function asBrand(core: CoreBrand): Brand {
   const demo = BRANDS.find((b) => b.id === core.id)
   return {
     id: core.id as BrandId,
+    orgId: core.orgId,
     name: core.name,
     handle: core.handle,
     platforms: core.linked,

@@ -33,7 +33,7 @@ import { channelsOf, composeChannels, sentChannels } from '@/features/schedule/c
 import { brandToday, dayOf, storyTaken, tooSoon } from '@/features/schedule/move-post'
 import { ConnectSheet } from '@/features/connections/connect-sheet'
 import { useConnections, useConnected } from '@/features/connections/connections-store'
-import { useMakeAccount, useStoryAccounts } from '@/features/connections/make'
+import { makeOn, useMakeAccount, useStoryAccounts } from '@/features/connections/make'
 import { NotAvailable } from '@/features/connections/not-available'
 import { editIdea, useIdeas } from '@/features/ideate/ideas-store'
 import { useBrand, useMoveToDrafts } from '@/features/schedule/posts-store'
@@ -1974,8 +1974,12 @@ function Accounts({
   /** The accounts a saved post is on: each stays in view, so it can be unticked and ticked again. */
   saved: readonly ChannelKey[]
 }) {
-  const { brand } = useBrand()
+  const { brand, companies } = useBrand()
   const { draft, toggleChannel, connect } = api
+  // Only an owner or admin of the brand's company links its accounts (`companies` holds those).
+  const manages = companies.some((c) => c.id === brand.orgId)
+  // A platform the brand posts on that the brand can link itself: Make or our own Meta app.
+  const selfServe = PUBLISHERS.some((k) => makeOn(k) && (brand.platforms ?? PUBLISHERS).includes(k))
   // With at least one account that posts this format, only those show: a planned-only account
   // (TikTok beside Make) is not offered beside one that posts. With none (nothing set up, or a
   // Story on the core, which Make cannot post), the post is planned on every account.
@@ -2063,16 +2067,33 @@ function Accounts({
         )
       })}
       {sends.length === 0 ? (
-        // On the core no account can publish yet: the post is planned on them, and the note
-        // says publishing is not set up. It does not promise the post goes out later.
+        // On the core no account can publish yet: the post is planned on them. Where the brand
+        // can link its own Instagram or Facebook (Make or our own Meta app on the server) and the
+        // person manages its company, a link takes them to Connections, whose first group is
+        // Publishing; else the note says who sets it up. Neither promises the post goes out later.
         linkedChannels(draft).length > 0 ? (
-          <span className="flex h-9 items-center max-md:h-14">
-            <NotAvailable
-              label="Not available yet"
-              reason="Publishing isn’t set up yet."
-              align="left"
-            />
-          </span>
+          selfServe && manages ? (
+            <Link
+              href="/brand/connections"
+              // One brand's accounts: a post is one brand's, whatever All brands showed before.
+              onClick={() => setAllBrands(false)}
+              className="flex h-9 items-center text-[13px] text-ink-3 underline decoration-ink-5 underline-offset-4 transition-colors hover:text-ink max-md:h-14 max-md:text-[15px]"
+            >
+              Set up publishing
+            </Link>
+          ) : (
+            <span className="flex h-9 items-center max-md:h-14">
+              <NotAvailable
+                label="Publishing not set up"
+                reason={
+                  selfServe
+                    ? 'An owner or admin of the company sets up publishing.'
+                    : 'The BrandBase team sets up publishing for this brand.'
+                }
+                align="left"
+              />
+            </span>
+          )
         ) : (
           // A brand that posts on none of them has nothing to plan a post on.
           <span className="flex h-9 items-center text-[13px] text-ink-3 max-md:h-14 max-md:text-[15px]">
@@ -2088,7 +2109,9 @@ function Accounts({
           />
         </span>
       ) : (
-        linkedChannels(draft).length === 0 && (
+        linkedChannels(draft).length === 0 &&
+        // A member cannot link an account: no link that leads nowhere.
+        (!remote || manages) && (
           <Link
             href="/brand/connections"
             // One brand's accounts: a post is one brand's, whatever All brands showed before.
@@ -3039,7 +3062,11 @@ function Details({
             key={r.key}
             className={`grid grid-cols-[132px_minmax(0,1fr)] items-start gap-3 border-b border-(--cal-line) py-3 first:pt-0 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-4 ${part === 'main' ? 'last:border-b-0 last:pb-0' : ''}`}
           >
-            <span className="pt-1.5 text-[13px] max-md:pt-0 max-md:text-[14px]">{r.label}</span>
+            <span className="flex items-center gap-1.5 pt-1.5 text-[13px] max-md:pt-0 max-md:text-[14px]">
+              {r.label}
+              {/* A detail only one platform takes carries that platform's logo. */}
+              {DETAIL_ON[r.key].length === 1 && <OnlyOn channel={DETAIL_ON[r.key][0]!} />}
+            </span>
             <div className="flex min-w-0 flex-col gap-1.5">
               {control[r.key]}
               {r.key === 'collab' && collabNote}
@@ -3795,6 +3822,16 @@ function PerAccount({
         })}
       </div>
     </section>
+  )
+}
+
+/** A small logo that says a detail goes to one platform only: "Instagram only". */
+function OnlyOn({ channel }: { channel: ChannelKey }) {
+  const name = `${NAME[channel]} only`
+  return (
+    <span role="img" aria-label={name} title={name} className="flex text-ink-3">
+      <PlatformLogo platform={channel} size={12} />
+    </span>
   )
 }
 

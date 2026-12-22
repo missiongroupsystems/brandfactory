@@ -138,7 +138,8 @@ describe('Google sign-in', () => {
       status: 503,
       data: { code: 'PLATFORM_OFF' },
     })
-  })
+    // Three servers, each on its own migrated database: about 15 s each on a CI runner.
+  }, 90_000)
 })
 
 describe('the location a brand reads', () => {
