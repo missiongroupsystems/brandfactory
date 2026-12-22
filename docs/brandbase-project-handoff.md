@@ -278,7 +278,104 @@ These rules come from the owner's own instructions. Put them in the project's in
 
 ---
 
-## 12. Browser checks on production
+## 12. When to do what (the owner's usual asks)
+
+### Visual review
+
+Do a visual review at each of these points. Use Playwright with headless Chromium at 1440×900
+(laptop width). Look at every screenshot yourself before you send it.
+
+| When | What |
+| --- | --- |
+| A UI change is built, before you call it done | Screenshots of the real flow, step by step, on the branch (demo or a local core). Fix cut-off text, overlap, alignment, spacing, empty boxes and hierarchy. Send the screenshots. |
+| A new layout or a large visual change | Build 2 to 4 options behind `?look=a`, `b`, `c`. Send screenshots of each, or **videos** for motion. The owner picks one. Delete the others before the merge. |
+| An animation | Record an mp4 (Playwright `recordVideo`, then ffmpeg to H.264), a full page and a close-up. Slow the step in the test script only, so the motion shows. |
+| After a merge and deploy | Check on **production** in the owner's Chrome (section 13), on real brands with real data. Check one brand and **All brands**. Send or open the screenshot. |
+| A large UI change | Test the changed pages, then one full pass of the main flow. |
+| Data per brand (reviews, posts, ideas) | Check every brand, not one. Counts and screenshots per brand. |
+| Mobile work, or when the owner asks | Also WebKit at iPhone 15 and iPad Mini sizes (type with `pressSequentially`). The iOS Simulator on the Mac for real Safari. Say which checks ran. |
+
+Subagents return screenshot paths. The main agent sends the files (SendUserFile), or runs
+`open <png>` on the Mac when the file is there.
+
+### Adversarial review
+
+- **Before every merge.** Give the diff to a separate review agent. Give it the code and the
+  intent, not your conclusion. Ask it to hunt for real bugs and to confirm each one with code or a
+  throwaway test.
+- **Loop until a pass is clean.** Send each finding back to the build agent. Then review only the
+  fix commit. Five passes for one feature is normal (auto-save took five). Do not merge on
+  "medium" or "high" findings. A small "low" finding that is rare can merge with a note, but fix
+  it when it is cheap.
+- Ask the reviewer to check these too:
+  - races
+  - unmount and brand switch
+  - offline, and a request that never answers
+  - stale state and versions
+  - duplicate data
+  - other callers of a changed function
+  - tests that pass for the wrong reason
+  - the changelog format
+- Ask the reviewer for merge conflicts with other open branches (`git merge-tree`).
+- Review security-relevant parts on purpose: secrets, sign-out, data that one person can see of
+  another.
+
+### UI choices the owner made (follow them)
+
+- **Minimal.** Remove tags, badges and labels the person does not need (the owner removed
+  "Draft ready" and the template tags from reviews).
+- **Real brand marks.** Use the real four-colour Google "G" (`GoogleG`), not a one-colour mark.
+  Use real profile photos, not initials, where a photo exists.
+- **Actions, not statuses.** "Set up publishing" (a link to where you fix it), not "Not available
+  yet". Show a control only when it works for this person (owner or admin, linked account).
+- **Do not duplicate a screen.** "Pick boards" on Ideas, not "Connect Pinterest": connect already
+  has its own view.
+- **Empty states.** A calm icon, a short title ("No ideas yet"), one line, at most one button.
+  Centre it in the space it fills.
+- **Mark platform-only options.** A small platform logo beside the label ("Instagram only" on
+  Collaborators and Tag people).
+- **Show that a link leaves the site.** On hover, a small lift and a ↗ arrow (the Google link on a
+  review).
+- **Premium, minimal motion.** No spinner and no text in a loading state. A thin ring that draws,
+  turns into a check and fades (photo conversion). Respect reduced motion.
+- **Do the work for the person.** Convert photos to JPEG instead of a warning. Save drafts by
+  themselves instead of losing work.
+- **Never lose the person's work.** Auto-save, keep a local copy, and say plainly when a save
+  failed.
+
+### Status and reporting
+
+- "updates?", "whats going on": a few lines, with what is running, what is done and what is next.
+  Never guess a result that has not come back.
+- "is everything merged / deployed?": check git, open PRs, workflow runs and Vercel, then answer
+  with a table. Include work that other sessions merged.
+- "ping me when done" or "updates every 20 min": schedule check-ins and keep to them.
+- "send me the screenshots / video": send the files when they are ready, without a second ask.
+
+### Cost, data and infrastructure
+
+- "how much would it cost": estimate first. Set a spend limit before the call. Report the spend
+  after.
+- A one-time job: make a workflow task (as `review-drafts` was), not permanent product code,
+  unless the owner asks for the feature.
+- AI: DeepSeek only (DeepSeek v4.1 Flash on OpenRouter). No Claude or other expensive models.
+- Database: Supabase only. No Fly database.
+- Secrets on the Mac: the Keychain or the clipboard (section 6).
+- Keep the full scope the owner asked for. Do not cut scope to finish sooner.
+- Update staging when a change touches data or the server.
+
+### Speed
+
+- During work, run the affected tests, typecheck, lint and format. CI runs the full gate.
+- CI takes about 35 minutes. When several branches are reviewed and clean, combine them into one
+  PR (PR 90 held the JPEG change and auto-save).
+- A CI test that times out on a slow runner: find the cause (for example, three database setups
+  in one test), then fix the timeout. Do not just run CI again and again.
+- Test data on production: delete it after the check, and say so.
+
+---
+
+## 13. Browser checks on production
 
 - The owner's Mac (`Pranavs-MacBook-Air`, folder `projects`) runs Chrome with a debug port 9333
   and the profile `/Users/pranavp/projects/.bb-visual/profile`, signed in to production.
@@ -294,7 +391,77 @@ These rules come from the owner's own instructions. Put them in the project's in
 
 ---
 
-## 13. Suggested project instructions
+## 14. Environment setup
+
+Use this section to set up the cloud environment for the new project. The values come from the
+existing personal environment `brandfactory`, read on 22 Dec 2026.
+
+### Repositories
+
+- `missiongroupsystems/brandfactory`, with push access. Work on a `claude/<topic>` branch, then
+  open a PR to `main`.
+- `missiongroupsystems/launchpad`, for the Launchpad integration. A personal environment
+  `Launchpad` already exists. It allows `*.vercel.app` only, and has no setup script.
+
+### Network (limited, with package managers and MCP servers allowed)
+
+Allow these exact hosts:
+
+| Group | Hosts |
+| --- | --- |
+| Production | `branding.missionsystems.ai`, `brandfactory.fly.dev`, `brandbase-bubbles.fly.dev`, `qcxikcauwonrbftqiitp.supabase.co` |
+| Staging | `staging.brandbase.missionsystems.ai`, `brandfactory-staging.fly.dev`, `brandbase-staging.vercel.app`, `brandfactory-web-git-staging-missionsystems.vercel.app` |
+| Tools | `nodejs.org` (the setup script downloads Node from it), `cdn.playwright.dev` |
+| Platform docs | `developers.facebook.com`, `developers.google.com` |
+| Instagram images (roster and posts) | `scontent-sin11-1.xx.fbcdn.net`, `scontent-sin11-2.xx.fbcdn.net`, `scontent-sin6-1.xx.fbcdn.net`, `scontent-sin6-2.xx.fbcdn.net`, `scontent-sin6-3.xx.fbcdn.net`, `scontent-sin2-1.xx.fbcdn.net`, `scontent-sin2-2.xx.fbcdn.net`, `scontent-sin2-3.xx.fbcdn.net` |
+| Slack | `mcp.slack.com` |
+
+Add Launchpad's hosts (its web app and API) for live checks of the integration. Find them in the
+Launchpad repository; the existing Launchpad environment uses `*.vercel.app`.
+
+The proxy blocks Postgres and `fly` from a cloud session. Use the GitHub workflows for those
+(section 5).
+
+### Environment variables
+
+- `QA_EMAIL`, `QA_PASSWORD`: a test sign-in for browser tests on the live app. The owner enters
+  the values in the environment's settings.
+- No other secret goes in the environment. Server secrets stay on Fly and in GitHub Actions
+  (section 6).
+
+### Setup script
+
+The current script does three things. Copy it from the `brandfactory` environment (Settings, the
+environment, Setup script), and add the Launchpad step:
+
+1. It writes the owner's global rules to `~/.claude/CLAUDE.md`. The text is the "How the owner
+   works (all projects)" rules: replies, orchestrator, changes and production, UI work, visual
+   test, Safari, new projects, review and hand-off. Section 11 and section 12 restate them.
+2. It installs Node 24.13.0 (the `.nvmrc` version) from `nodejs.org` into `/opt/node24` when the
+   image has another version, and links `node`, `npm` and `npx` into `/root/.local/bin`.
+3. It runs `pnpm install --frozen-lockfile` in `brandfactory` when that folder is there.
+
+Add:
+
+- `if [ -d launchpad ]; then (cd launchpad && pnpm install --frozen-lockfile); fi`, after you
+  check how the Launchpad repository installs.
+- Optional: `apt-get install -y ffmpeg`, for the animation videos (section 12). Without it, an
+  agent installs it each time.
+
+Chromium and Playwright are already in the image. Do not run `playwright install`.
+
+### Tools on the owner's Mac (through Remote Control)
+
+- Computer `Pranavs-MacBook-Air`, folder `projects`. It holds the signed-in Chrome profile for
+  production checks (section 13), `ffmpeg`, `gh`, `psql`, `npx vercel`, and the Keychain.
+- To attach it: list the computer folders, then request the folder `projects`. The owner approves
+  each request.
+- The Mac reports Claude Code settings not accepted for cloud sessions. The owner runs
+  `claude apply-project-settings` on the Mac, so commands are not blocked.
+
+---
+
+## 15. Suggested project instructions
 
 Paste this into the Claude project's instructions:
 
@@ -303,7 +470,9 @@ Paste this into the Claude project's instructions:
 > the top of `docs/changelog.md` before you start. Write in Simplified Technical English. Keep
 > replies short, result first, and end with a "🟧 Your actions" checklist only when the owner must
 > act. Work as an orchestrator: delegate builds, reviews and browser tests to subagents, and run
-> independent work in parallel. Run an adversarial review loop until clean before each merge. Test
-> each UI change in a real browser and send screenshots. Use DeepSeek only for AI features. Never
+> independent work in parallel. Follow section 12 for when to run visual and adversarial reviews,
+> the owner's UI choices and the usual asks. Set up the cloud environment from section 14. Run an
+> adversarial review loop until clean before each merge. Test each UI change in a real browser and
+> send screenshots. Use DeepSeek only for AI features. Never
 > print, log or commit a secret, and never ask for one in chat. The repository is public. There
 > are no users yet: merge and deploy without asking, and report what you did.
