@@ -107,8 +107,8 @@ export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
   /** The caption and draft the composer saved with a post on the server, if any. */
   saved: (id: string) => Saved[string] | undefined
   /**
-   * Keeps the caption and draft the composer saved with a post, in the static demo, where no
-   * server keeps them. On the core the server's copy comes back with the brand, so this does nothing.
+   * Keeps the caption and draft the composer saved with a post: in the static demo, where no server
+   * keeps them, and on the core with the version the save stored, until the brand loads again.
    */
   keep: (id: string, saved: Saved[string]) => void
   /**
@@ -713,7 +713,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         setChannels,
         saved: (postId) => savedRef.current[postId],
         keep: (postId, kept) => {
-          if (!remote) savedRef.current = { ...savedRef.current, [postId]: kept }
+          savedRef.current = { ...savedRef.current, [postId]: kept }
         },
         times: remote ? timesByBrand[id] : demoTimes(id),
         brands,

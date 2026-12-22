@@ -404,7 +404,10 @@ export function Composer({
   const madeRef = React.useRef<string | null>(null)
   // The post's version on the server as this page last stored it, or as it opened; unknown
   // off the core. A background save is stored only over it.
+  // The store keeps the version each save stored (`keep`), so a draft opened again starts on it.
   const versionRef = React.useRef<number | undefined>(post ? savedOf(post.id)?.version : undefined)
+  // The new post was made on the server: a later failed save keeps it on the calendar.
+  const madeOnServer = React.useRef(false)
   // The last refusal of a save to the server, as it came: a lost network or a rule.
   const lastRefusal = React.useRef<unknown>(null)
   // Whether the format was chosen: by the person, by the idea, or by the post as it opened.
@@ -806,6 +809,7 @@ export function Composer({
         }
       })
       if (isNew) {
+        madeOnServer.current = false
         versionFrom(
           await request('POST', `/brands/${b}/posts`, {
             id,
@@ -814,6 +818,7 @@ export function Composer({
             ...(send !== 'now' && { day, time }),
           }),
         )
+        madeOnServer.current = true
       } else if (send === 'slot' || (send !== 'now' && moved)) {
         // A plain save that keeps the day and the time is a PATCH alone, not a move.
         versionFrom(await request('POST', `/brands/${b}/posts/${id}/move`, { day, time }))
@@ -827,6 +832,15 @@ export function Composer({
         content.media = content.media.map(({ source: _source, ...item }) => item)
         await patch()
       }
+      // The store keeps what was stored, with its version, until the brand loads again: a quiet
+      // save loads nothing, and the post opened again must start where this save left it.
+      const was = savedOf(id)
+      keep(id, {
+        caption: content.caption,
+        draft: content.draft,
+        ...(was?.sources && { sources: was.sources }),
+        ...(versionRef.current !== undefined && { version: versionRef.current }),
+      })
       if (send === 'again') {
         // A saved change to a scheduled post: its waiting sends again, at their slot, with a new
         // yes. The others are left as they are.
@@ -1172,6 +1186,9 @@ export function Composer({
           if (!id) return 'failed'
           lastRefusal.current = null
           if ((await toServer(id, isNew, null, true)) !== null) {
+            // A new post the server never made leaves the calendar; the next save makes it under
+            // the same id (`madeRef`).
+            if (isNew && !madeOnServer.current) quietly(() => unplanRef.current(id))
             refusedNow(lastRefusal.current)
             return 'failed'
           }
@@ -1197,15 +1214,17 @@ export function Composer({
     }
   }
   const autoSaveRef = React.useRef(autoSave)
+  // The store's write as it is now: the save's own page was drawn before the post was placed.
+  const unplanRef = React.useRef(unplanPost)
   // What a save on leave says, from the page as it was last drawn.
-  const leaveRef = React.useRef({ pending: 0, blank, compose: true })
+  const leaveRef = React.useRef({ pending: 0, compose: true })
   React.useEffect(() => {
     autoSaveRef.current = autoSave
+    unplanRef.current = unplanPost
     sigRef.current = sig
     leaveRef.current = {
       pending: pending.length,
-      blank,
-      compose: autoSaves && phase === 'compose' && !submitted.current && !auto.current.stopped,
+      compose: phase === 'compose' && !submitted.current,
     }
   })
 
@@ -1221,20 +1240,30 @@ export function Composer({
       const kept = readOnly || post?.stage === 'posted' ? null : readUnsaved(brand.id, copy)
       const w = kept?.work
       if (!kept || !w) return
-      clearUnsaved(brand.id, copy)
       const server = post
         ? savedOf(post.id)?.version
         : kept.made
           ? savedOf(kept.made)?.version
           : undefined
-      if (kept.version !== undefined && server !== undefined && kept.version !== server) return
-      if (w.media.length === 0 && w.caption.trim() === '') return
+      // Dropped only when the server is known to hold a newer version, or there is nothing in it.
+      const moved = kept.version !== undefined && server !== undefined && server > kept.version
+      if (moved || (w.media.length === 0 && w.caption.trim() === '')) {
+        clearUnsaved(brand.id, copy)
+        return
+      }
+      // Claimed: this page writes it again at its next change.
+      clearUnsaved(brand.id, copy)
+      if (post && kept.version !== undefined) {
+        versionRef.current = Math.max(kept.version, server ?? kept.version)
+      }
       a.base = ''
       // The post a new post's copy made, only while it is still a draft; else the words alone.
       if (!post && kept.made && byId(kept.made)?.stage === 'draft') {
         madeRef.current = kept.made
         setMadeId(kept.made)
-        versionRef.current = kept.version
+        madeOnServer.current = true
+        versionRef.current =
+          kept.version !== undefined ? Math.max(kept.version, server ?? 0) : server
       }
       // An existing post, or a New post started as a format, keeps its own format.
       if (!post && !start?.format) setFormatChosen(true)
@@ -1312,20 +1341,15 @@ export function Composer({
       const was = leaveRef.current
       const lost = was.pending > 0 && was.compose
       const brandId = brand.id
+      const photo = 'A photo was still getting ready and was not saved.'
       void autoSaveRef.current().then((r) => {
-        if (r === 'saved')
-          report(
-            lost
-              ? 'Draft saved. A photo was still getting ready and was not saved.'
-              : 'Draft saved',
-          )
-        else if (r === 'failed')
-          report(
-            readUnsaved(brandId, copy)
-              ? 'Not saved yet: your changes are kept in this browser.'
-              : 'Draft not saved.',
-          )
-        else if (lost && was.blank) report('A photo was still getting ready and was not saved.')
+        if (r === 'saved') report(lost ? `Draft saved. ${photo}` : 'Draft saved')
+        else if (r === 'failed') {
+          const kept = readUnsaved(brandId, copy)
+            ? 'Not saved yet: your changes are kept in this browser.'
+            : 'Draft not saved.'
+          report(lost ? `${kept} ${photo}` : kept)
+        } else if (lost) report(photo)
       })
     },
     // Once, as the composer closes: the brand and the post are the page's own.

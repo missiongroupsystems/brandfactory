@@ -11,6 +11,7 @@ import type * as Remote from '@/lib/remote'
 import { signOut } from '@/lib/remote'
 
 import { Composer } from './composer'
+import type * as Jpeg from './jpeg'
 import { AUTO_SAVE_MS } from './unsaved'
 
 // Auto-save on the core, through the real `request()`, `sent()` and route table: only the network
@@ -48,6 +49,15 @@ vi.mock('@/features/roster/roster-store', async (original) => ({
     roster.loads++
   },
 }))
+// A PNG's conversion never ends here: its pending tile stays while the person leaves.
+vi.mock('./jpeg', async (original) => {
+  const real = await original<typeof Jpeg>()
+  return {
+    ...real,
+    toJpeg: async (file: File) =>
+      file.type === 'image/jpeg' ? file : new Promise<File>(() => undefined),
+  }
+})
 vi.mock('next/navigation', () => ({
   usePathname: () => '/post/new',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
@@ -61,6 +71,8 @@ vi.stubGlobal('matchMedia', () => ({
 /** The server, by the move each request names. */
 const net = {
   calls: [] as Array<{ op: string; input: Record<string, unknown> }>,
+  /** Every request tried, also the ones a lost network stopped. */
+  tried: [] as Array<{ op: string; input: Record<string, unknown> }>,
   /** How many more requests fail as a lost network would. */
   down: 0,
   /** The next edit is refused: the post changed elsewhere, or a rule's own refusal. */
@@ -73,6 +85,7 @@ vi.stubGlobal(
   vi.fn(async (url: string, init?: RequestInit) => {
     const op = url.replace('https://core.test/ops/brandbase/', '')
     const input = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {}
+    net.tried.push({ op, input })
     if (net.down > 0) {
       net.down--
       throw new TypeError('Failed to fetch')
@@ -90,10 +103,18 @@ vi.stubGlobal(
         net.refuse = null
         return answer({ code: r.code, message: r.message }, r.status)
       }
+      const now = net.versions[id] ?? core.pastaVersion
+      // The core's own check (`post.current_version`): a save over another version is refused.
+      if (input.ifVersion !== undefined && input.ifVersion !== now) {
+        return answer({ code: 'STALE', message: 'this changed since you opened it' }, 409)
+      }
+      net.versions[id] = now + 1
+      return answer({ id, version: net.versions[id] })
+    }
+    if (op === 'post.move') {
       net.versions[id] = (net.versions[id] ?? core.pastaVersion) + 1
       return answer({ id, version: net.versions[id] })
     }
-    if (op === 'post.move') return answer({ id, version: (net.versions[id] ?? 1) + 1 })
     // A read of the brand (after a refusal): the test counts it.
     return answer({ code: 'DOWN', message: 'down' }, 503)
   }),
@@ -101,6 +122,8 @@ vi.stubGlobal(
 
 beforeAll(() => {
   core.loaded = true
+  URL.createObjectURL = () => `blob:${Math.random()}`
+  URL.revokeObjectURL = () => undefined
   Element.prototype.scrollIntoView = vi.fn()
   Element.prototype.scrollTo = vi.fn()
 })
@@ -110,6 +133,7 @@ beforeEach(async () => {
   resetConnections()
   resetIdeas()
   net.calls = []
+  net.tried = []
   net.down = 0
   net.refuse = null
   net.versions = {}
@@ -127,12 +151,23 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const page = { leave: () => undefined as void }
-function Page({ postId }: { postId?: string }) {
-  const { brand, byId } = useBrand()
+const page = {
+  leave: () => undefined as void,
+  /** Opens a post (or a new one) again, in the same app: the store keeps what it holds. */
+  open: (_id?: string) => undefined as void,
+  hooks: () => [] as string[],
+}
+function Page({ postId: first }: { postId?: string }) {
+  const { brand, byId, posts } = useBrand()
   const [open, setOpen] = React.useState(true)
+  const [postId, setPostId] = React.useState(first)
   React.useEffect(() => {
     page.leave = () => setOpen(false)
+    page.open = (id) => {
+      setPostId(id)
+      setOpen(true)
+    }
+    page.hooks = () => posts.map((p) => p.hook)
   })
   const post = postId ? byId(postId) : undefined
   return open ? <Composer key={`${brand.id}-${post?.id ?? 'new'}`} post={post} /> : null
@@ -281,5 +316,73 @@ describe('auto-save on the core', () => {
     )
     expect(localStorage.getItem('brandbase.unsaved.user-1.casa-vostra.pasta')).toBeNull()
     expect(reported).toEqual([])
+  })
+
+  it('starts a draft opened again on the version its last save stored', async () => {
+    show()
+    settle()
+    type('Saved twice.')
+    await wait()
+    type('Saved twice, then left.')
+    await leave()
+    const id = String(ops('post.create_draft')[0]!.input.id)
+    act(() => page.open(id))
+    settle()
+    type('Opened again and changed.')
+    await wait()
+    expect(ops('post.edit').at(-1)!.input).toMatchObject({ id, ifVersion: 3 })
+    expect(net.versions[id]).toBe(4)
+    expect(reported).toEqual(['Draft saved'])
+  })
+
+  it('brings back the copy of a draft left offline when it opens again', async () => {
+    show('pasta')
+    settle()
+    net.down = 10
+    type('Written on a plane.')
+    await leave()
+    expect(reported).toEqual(['Not saved yet: your changes are kept in this browser.'])
+    net.down = 0
+    act(() => page.open('pasta'))
+    settle()
+    expect(screen.getAllByRole('textbox', { name: 'Caption' })[0]).toHaveValue(
+      'Written on a plane.',
+    )
+    expect(reported.at(-1)).toBe('Restored your unsaved changes')
+    await wait()
+    expect(ops('post.edit').at(-1)!.input).toMatchObject({
+      id: 'pasta',
+      caption: 'Written on a plane.',
+      ifVersion: 3,
+    })
+  })
+
+  it('takes a new post the server never made off the calendar, and makes it later under its id', async () => {
+    show()
+    settle()
+    net.down = 1
+    type('Not on the server yet.')
+    await wait()
+    const tried = String(net.tried.find((c) => c.op === 'post.create_draft')!.input.id)
+    expect(page.hooks()).not.toContain('Not on the server yet')
+    type('Not on the server yet, now it is.')
+    await wait()
+    expect(ops('post.create_draft').map((c) => c.input.id)).toEqual([tried])
+    expect(page.hooks()).toContain('Not on the server yet, now it is')
+  })
+
+  it('says a photo still getting ready was not saved when the save on leave fails', async () => {
+    show()
+    settle()
+    net.down = 10
+    type('Offline, with a photo on its way.')
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(['x'], 'shot.png', { type: 'image/png' })] },
+    })
+    await flush()
+    await leave()
+    expect(reported).toEqual([
+      'Not saved yet: your changes are kept in this browser. A photo was still getting ready and was not saved.',
+    ])
   })
 })

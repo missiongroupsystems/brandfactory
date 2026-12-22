@@ -283,6 +283,15 @@ describe('auto-save in the demo', () => {
     expect(told.report).toHaveBeenCalledWith('A photo was still getting ready and was not saved.')
   })
 
+  it('says a photo still getting ready was not saved when nothing else changed', async () => {
+    show('pasta')
+    settle()
+    await addPng()
+    await leave()
+    expect(told.report).toHaveBeenCalledTimes(1)
+    expect(told.report).toHaveBeenCalledWith('A photo was still getting ready and was not saved.')
+  })
+
   it('drops the browser’s copy once the post is saved by hand', async () => {
     show()
     settle()
