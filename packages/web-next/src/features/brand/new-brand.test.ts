@@ -66,9 +66,10 @@ describe('the form as the move takes it', () => {
 })
 
 describe('a brand from the core', () => {
-  it('takes the neutral colour, no logo and its own platforms; a demo brand keeps its own look', () => {
+  it('takes the neutral colour, no logo, its company and its own platforms; a demo brand keeps its own look', () => {
     expect(asBrand(core)).toEqual({
       id: 'lucali',
+      orgId: core.orgId,
       name: 'Lucali',
       handle: '@lucali',
       platforms: core.linked,

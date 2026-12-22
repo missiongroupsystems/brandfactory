@@ -1594,8 +1594,12 @@ function Accounts({
   /** The accounts a saved post is on: each stays in view, so it can be unticked and ticked again. */
   saved: readonly ChannelKey[]
 }) {
-  const { brand } = useBrand()
+  const { brand, companies } = useBrand()
   const { draft, toggleChannel, connect } = api
+  // Only an owner or admin of the brand's company links its accounts (`companies` holds those).
+  const manages = companies.some((c) => c.id === brand.orgId)
+  // A platform the brand posts on that the brand can link itself: Make or our own Meta app.
+  const selfServe = PUBLISHERS.some((k) => makeOn(k) && (brand.platforms ?? PUBLISHERS).includes(k))
   // With at least one account that posts this format, only those show: a planned-only account
   // (TikTok beside Make) is not offered beside one that posts. With none (nothing set up, or a
   // Story on the core, which Make cannot post), the post is planned on every account.
@@ -1684,11 +1688,11 @@ function Accounts({
       })}
       {sends.length === 0 ? (
         // On the core no account can publish yet: the post is planned on them. Where the brand
-        // can link its Instagram or Facebook itself (Make or our own Meta app on the server), a
-        // link takes the person to Connections, whose first group is Publishing; else the note
-        // says we set it up. Neither promises the post goes out later.
+        // can link its own Instagram or Facebook (Make or our own Meta app on the server) and the
+        // person manages its company, a link takes them to Connections, whose first group is
+        // Publishing; else the note says who sets it up. Neither promises the post goes out later.
         linkedChannels(draft).length > 0 ? (
-          PUBLISHERS.some((k) => makeOn(k)) ? (
+          selfServe && manages ? (
             <Link
               href="/brand/connections"
               // One brand's accounts: a post is one brand's, whatever All brands showed before.
@@ -1701,7 +1705,11 @@ function Accounts({
             <span className="flex h-9 items-center max-md:h-14">
               <NotAvailable
                 label="Publishing not set up"
-                reason="The BrandBase team sets up publishing for this brand."
+                reason={
+                  selfServe
+                    ? 'An owner or admin of the company sets up publishing.'
+                    : 'The BrandBase team sets up publishing for this brand.'
+                }
                 align="left"
               />
             </span>
@@ -1721,7 +1729,9 @@ function Accounts({
           />
         </span>
       ) : (
-        linkedChannels(draft).length === 0 && (
+        linkedChannels(draft).length === 0 &&
+        // A member cannot link an account: no link that leads nowhere.
+        (!remote || manages) && (
           <Link
             href="/brand/connections"
             // One brand's accounts: a post is one brand's, whatever All brands showed before.
