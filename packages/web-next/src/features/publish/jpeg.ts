@@ -144,15 +144,50 @@ export async function toJpeg(file: File): Promise<File> {
   }
 }
 
+/** How long a picked address may take to be read before it is given up. */
+export const FETCH_TIMEOUT_MS = 60_000
+
+/**
+ * A signal that stops when `signal` stops, or after `ms` with a `TimeoutError`; `clear` ends the
+ * timer once the work is over. A timer of the page's own, so a test's fake clock moves it.
+ */
+export function withTimeout(
+  signal: AbortSignal | undefined,
+  ms: number,
+): { signal: AbortSignal; clear: () => void } {
+  const ctrl = new AbortController()
+  const stop = () => ctrl.abort(signal?.reason)
+  if (signal?.aborted) stop()
+  else signal?.addEventListener('abort', stop, { once: true })
+  const timer = setTimeout(
+    () => ctrl.abort(new DOMException('The request took too long.', 'TimeoutError')),
+    ms,
+  )
+  return {
+    signal: ctrl.signal,
+    clear: () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+    },
+  }
+}
+
 /**
  * The photo at an address as a JPEG file, for a pick from Drive or the brand's files. It rejects
- * when the address cannot be read from the page (another site that does not allow it).
+ * when the address cannot be read from the page (another site that does not allow it), when it
+ * takes over `FETCH_TIMEOUT_MS`, or when `signal` stops it.
  */
-export async function jpegFromSrc(src: string): Promise<File> {
+export async function jpegFromSrc(src: string, signal?: AbortSignal): Promise<File> {
   const path = src.split('#')[0]!
-  const got = await fetch(path)
-  if (!got.ok) throw new Error(`status ${got.status}`)
-  const blob = await got.blob()
+  const timed = withTimeout(signal, FETCH_TIMEOUT_MS)
+  let blob: Blob
+  try {
+    const got = await fetch(path, { signal: timed.signal })
+    if (!got.ok) throw new Error(`status ${got.status}`)
+    blob = await got.blob()
+  } finally {
+    timed.clear()
+  }
   const name = decodeURIComponent(path.split('?')[0]!.split('/').at(-1) || 'photo')
   // A server that names no image type (none, or `application/octet-stream`): the extension says it.
   const ext = /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toLowerCase() ?? 'png'

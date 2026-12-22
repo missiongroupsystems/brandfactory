@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  FETCH_TIMEOUT_MS,
   JPEG_QUALITY,
   jpegFromSrc,
   jpegName,
@@ -152,7 +153,9 @@ describe('jpegFromSrc', () => {
     const fetched = vi.fn(async () => new Response(new Blob(['png'], { type: 'image/png' })))
     vi.stubGlobal('fetch', fetched)
     const out = await jpegFromSrc('/demo/casa-vostra/logo.png#photo')
-    expect(fetched).toHaveBeenCalledWith('/demo/casa-vostra/logo.png')
+    expect(fetched).toHaveBeenCalledWith('/demo/casa-vostra/logo.png', {
+      signal: expect.any(AbortSignal),
+    })
     expect(out.name).toBe('logo.jpg')
     expect(out.type).toBe('image/jpeg')
   })
@@ -165,5 +168,23 @@ describe('jpegFromSrc', () => {
       }),
     )
     await expect(jpegFromSrc('https://elsewhere.test/a.png')).rejects.toThrow()
+  })
+
+  it('gives up on an address that never answers after its time', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) =>
+            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)),
+          ),
+      ),
+    )
+    const read = jpegFromSrc('https://drive.test/slow.png')
+    const failed = expect(read).rejects.toMatchObject({ name: 'TimeoutError' })
+    vi.advanceTimersByTime(FETCH_TIMEOUT_MS)
+    await failed
+    vi.useRealTimers()
   })
 })

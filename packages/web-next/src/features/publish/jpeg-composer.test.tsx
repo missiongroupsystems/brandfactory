@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,8 +7,11 @@ import { resetIdeas } from '@/features/ideate/ideas-store'
 import { BrandProvider, useBrand } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
+import { uploadTimeout } from '@/lib/remote'
+
 import { Composer } from './composer'
 import type * as Jpeg from './jpeg'
+import { FETCH_TIMEOUT_MS } from './jpeg'
 
 // A new post on the core, with Instagram through Make: a photo added becomes a JPEG before it
 // uploads (`useJpegAdds`). The accounts are the demo's (the stores listen before the state comes in).
@@ -56,6 +59,8 @@ vi.mock('@/lib/remote', async (original) => {
     push: vi.fn(),
     // A file goes to storage and comes back as its stable address.
     upload: async (_brandId: string, file: File) => {
+      // A file named `stuck` never gets an answer, as a link that hangs, and ignores its signal.
+      if (file.name.startsWith('stuck')) return new Promise<string>(() => undefined)
       uploaded.push(`${file.name} ${file.type}`)
       return `https://media.test/${file.name}#photo`
     },
@@ -229,5 +234,43 @@ describe('a photo added to an Instagram post', () => {
     expect(preview).not.toHaveTextContent('Drag a photo or video here')
     await act(async () => gate.open())
     expect(preview).not.toHaveTextContent('Getting the photo ready')
+  })
+
+  it('gives up on an upload that never answers, and the files after it go on', async () => {
+    // The clock of every test fakes only the date: this one moves the timers too.
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(DEMO_CLOCK)
+    open()
+    tick('Instagram')
+    await add(['stuck.jpg', 'image/jpeg'])
+    await add(['next.jpg', 'image/jpeg'])
+    expect(tiles()).toHaveLength(2)
+    expect(screen.getAllByText('Wait for the photo to get ready.').length).toBeGreaterThan(0)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS + uploadTimeout(1) + 1)
+    })
+    // The queue goes on to the next file once the first has given up.
+    for (let i = 0; i < 5; i++) await act(async () => undefined)
+    expect(tiles()).toEqual([])
+    expect(uploaded).toEqual(['next.jpg image/jpeg'])
+    expect(strip()).toEqual(['next.jpg'])
+    expect(screen.queryAllByText('Wait for the photo to get ready.')).toEqual([])
+  })
+
+  it('takes a file on its way in away with its tile’s Remove, and the next one goes on', async () => {
+    open()
+    tick('Instagram')
+    await add(['stuck.jpg', 'image/jpeg'])
+    await add(['a.png', 'image/png'])
+    expect(tiles()).toHaveLength(2)
+    const first = tiles()[0]!.parentElement!
+    fireEvent.click(within(first).getByRole('button', { name: 'Remove' }))
+    await act(async () => undefined)
+    expect(tiles()).toHaveLength(1)
+    await act(async () => gate.open())
+    expect(tiles()).toEqual([])
+    expect(uploaded).toEqual(['a.jpg image/jpeg'])
+    expect(strip()).toEqual(['a.jpg'])
   })
 })

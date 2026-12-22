@@ -313,22 +313,27 @@ export async function request<T = unknown>(
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  /** Stops the request: a timeout, or the person who no longer wants it. */
+  signal?: AbortSignal,
 ): Promise<T> {
   const token = await freshToken()
   const auth: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
   const core = coreCall(method, path, body)
   if (core) {
     if (core.approveFirst) {
-      await answer(`${CORE_URL}/approve/${PACK}/${core.op}`, 'POST', core.input, auth)
+      await answer(`${CORE_URL}/approve/${PACK}/${core.op}`, 'POST', core.input, auth, signal)
     }
     // Schedule carries the person's yes to each account's send itself (`post.schedule`).
-    return answer<T>(`${CORE_URL}/ops/${PACK}/${core.op}`, 'POST', core.input, {
-      ...auth,
-      ...headers,
-    })
+    return answer<T>(
+      `${CORE_URL}/ops/${PACK}/${core.op}`,
+      'POST',
+      core.input,
+      { ...auth, ...headers },
+      signal,
+    )
   }
   if (isAccountRoute(method, path)) {
-    return answer<T>(`${CORE_URL}${path}`, method, body, { ...auth, ...headers })
+    return answer<T>(`${CORE_URL}${path}`, method, body, { ...auth, ...headers }, signal)
   }
   throw new RemoteError(501, 'NO_MOVE', `No move on the core for ${method} ${path}.`)
 }
@@ -339,9 +344,11 @@ async function answer<T>(
   method: string,
   body: unknown,
   headers: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch(url, {
     method,
+    signal,
     headers: {
       ...(body !== undefined && { 'content-type': 'application/json' }),
       ...headers,
@@ -675,28 +682,44 @@ export async function removeAvatar(): Promise<void> {
 // ── Files ───────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * How long an upload of this many bytes may take before it is given up: a minute, and a second
+ * for each 64 KB (about 0.5 Mbit/s, a slow phone link), so a 100 MB video has about 27 minutes.
+ */
+export function uploadTimeout(bytes: number): number {
+  return 60_000 + Math.ceil(bytes / 65_536) * 1000
+}
+
+/**
  * Uploads a file straight to storage and returns its stable address. The `#video` or `#photo`
- * fragment carries the kind, as the demo's media URLs do.
+ * fragment carries the kind, as the demo's media URLs do. `signal` stops both requests.
  */
 export async function upload(
   brandId: string,
   file: File,
   meta: { durationS?: number } = {},
+  signal?: AbortSignal,
 ): Promise<string> {
   const made = await request<{
     src: string
     upload: { url: string; headers: Record<string, string> }
-  }>('POST', `/brands/${brandId}/media`, {
-    id: newId(),
-    mime: file.type || 'application/octet-stream',
-    name: file.name,
-    bytes: file.size,
-    ...meta,
-  })
+  }>(
+    'POST',
+    `/brands/${brandId}/media`,
+    {
+      id: newId(),
+      mime: file.type || 'application/octet-stream',
+      name: file.name,
+      bytes: file.size,
+      ...meta,
+    },
+    {},
+    signal,
+  )
   const put = await fetch(made.upload.url, {
     method: 'PUT',
     headers: made.upload.headers,
     body: file,
+    signal,
   })
   if (!put.ok) throw new RemoteError(put.status, 'UPLOAD', 'The file did not upload.')
   const kind = file.type.startsWith('video/') ? 'video' : 'photo'

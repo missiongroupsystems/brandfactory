@@ -3,11 +3,19 @@ import Image from 'next/image'
 import { currentBrand, remote, report, upload as send } from '@/lib/remote'
 
 /** Uploads to the brand named, else the brand on screen; a failure says so before it rejects. */
-async function upload(file: File, meta: { durationS?: number } = {}, brandId = currentBrand()) {
+async function upload(
+  file: File,
+  meta: { durationS?: number } = {},
+  brandId = currentBrand(),
+  signal?: AbortSignal,
+) {
   try {
-    return await send(brandId, file, meta)
+    return await send(brandId, file, meta, signal)
   } catch (err) {
-    report(`${file.name} did not upload.`)
+    // A file the person took away is not a failure to report; a timeout is.
+    if (!(signal?.aborted && signal.reason?.name === 'AbortError')) {
+      report(`${file.name} did not upload.`)
+    }
     throw err
   }
 }
@@ -27,14 +35,18 @@ export interface Dropped {
 /**
  * Reads a dropped file into a media URL; a video also gives its length. With the server on, the
  * file is uploaded and the URL is its stable address, so it survives a reload. `brandId` names the
- * brand it goes to, when the brand on screen may change before the upload starts.
+ * brand it goes to, when the brand on screen may change before the upload starts; `signal` stops
+ * the upload (a timeout, or the person who took the file away).
  */
-export async function fromFile(file: File, opts: { brandId?: string } = {}): Promise<Dropped> {
+export async function fromFile(
+  file: File,
+  opts: { brandId?: string; signal?: AbortSignal } = {},
+): Promise<Dropped> {
   const url = URL.createObjectURL(file)
   if (!file.type.startsWith('video/')) {
     if (remote) {
       URL.revokeObjectURL(url)
-      return { src: await upload(file, {}, opts.brandId) }
+      return { src: await upload(file, {}, opts.brandId, opts.signal) }
     }
     return { src: `${url}#photo` }
   }
@@ -48,7 +60,7 @@ export async function fromFile(file: File, opts: { brandId?: string } = {}): Pro
   const s = Math.round(Number.isFinite(seconds) ? seconds : 0)
   if (remote) URL.revokeObjectURL(url)
   return {
-    src: remote ? await upload(file, { durationS: s }, opts.brandId) : `${url}#video`,
+    src: remote ? await upload(file, { durationS: s }, opts.brandId, opts.signal) : `${url}#video`,
     duration: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`,
   }
 }

@@ -473,7 +473,13 @@ export function Composer({
     })
   }
   // Files and picks come in as JPEG photos (`useJpegAdds`), each on a pending tile meanwhile.
-  const { pending, unread, addFiles, addSrcs } = useJpegAdds(addMedia, brand.id)
+  const {
+    pending,
+    unread,
+    addFiles,
+    addSrcs,
+    remove: removePending,
+  } = useJpegAdds(addMedia, brand.id)
   /** How many more the post takes, for the Drive picker: a file on its way in counts. */
   const room =
     formatChosen && draft.format === 'reel'
@@ -1385,6 +1391,7 @@ export function Composer({
             setMedia={setMedia}
             onFiles={addFiles}
             addSrcs={addSrcs}
+            removePending={removePending}
             pending={pending}
             unread={unread}
             leftOut={leftOut}
@@ -1758,6 +1765,7 @@ function Content({
   pickFormat,
   formatLocked,
   addSrcs,
+  removePending,
   pending,
   unread,
   leftOut,
@@ -1770,6 +1778,8 @@ function Content({
   setMedia: (m: Shot[]) => void
   onFiles: (files: FileList | null) => Promise<void>
   addSrcs: (srcs: string[]) => Promise<void>
+  /** Takes a file on its way in away. */
+  removePending: (id: number) => void
   /** Files on their way in, and the photos the browser could not read (`useJpegAdds`). */
   pending: Pending[]
   unread: string[]
@@ -2042,7 +2052,7 @@ function Content({
             )
           })}
           {pending.map((p) => (
-            <PendingTile key={p.id} preview={p.preview} />
+            <PendingTile key={p.id} preview={p.preview} onRemove={() => removePending(p.id)} />
           ))}
           {room > 0 && media.length === 0 && pending.length === 0 && (
             <EmptyDrop
