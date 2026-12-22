@@ -422,8 +422,15 @@ export function push(brandId: string, send: () => Promise<unknown>) {
   void sent(brandId, send)
 }
 
-/** `push`, for a caller that waits: the refusal in words, or null once the change is stored. */
-export function sent(brandId: string, send: () => Promise<unknown>): Promise<string | null> {
+/**
+ * `push`, for a caller that waits: the refusal in words, or null once the change is stored.
+ * `quiet` keeps a refusal off the message line: a background save says nothing until it matters.
+ */
+export function sent(
+  brandId: string,
+  send: () => Promise<unknown>,
+  opts: { quiet?: boolean } = {},
+): Promise<string | null> {
   if (!remote || muted > 0) return Promise.resolve(null)
   pending++
   const done = chain
@@ -432,7 +439,7 @@ export function sent(brandId: string, send: () => Promise<unknown>): Promise<str
       () => null,
       (err: unknown) => {
         const words = sentence(err)
-        problems.forEach((l) => l(words))
+        if (!opts.quiet) problems.forEach((l) => l(words))
         // Outside the queue: the reload waits for the changes made after this one.
         void loadBrand(brandId).catch(() => undefined)
         return words

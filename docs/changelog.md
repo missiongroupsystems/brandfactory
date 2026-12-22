@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per brand and post and brings it back when the composer opens. No pack or server change. Web tests pass (1,303).
 - **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it faded with a quiet spinner, the preview says it waits, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,291).
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
@@ -194,6 +195,57 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.64.0** — 2026-10-07 — Schedule gets Month, Week and Day views and a stage filter beside Layers; a new post opens a full-page composer that writes one post for every platform (Brandwatch makes one per network); Ideate's views become Current ideas and Moodboard (Pinterest, Instagram, TikTok in one board). No migration. 3456 tests.
 - **1.63.0** — 2026-10-07 — BrandBase's Ideate and Insights pages are redesigned from scratch. Ideate has two views: ideas shelved by format (reels at 9:16, carousels at 4:5) and the imported Pinterest boards as a masonry board; a Shoot brief project board plans each idea (status columns, drag to move, date and time) and the calendar follows it. Stories join reels and carousels. Insights leads with four headline numbers, then Overview, Posts and Creators tabs, every chart titled and every mark hoverable. No migration. 3424 tests.
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
+
+---
+
+## 2.101.0 — 2026-12-22
+
+- **Why.** The owner asked that leaving the composer, and anything else that happens (a crash, a
+  lost network, a closed tab, a phone that sleeps, a sign-out), never loses the work. Before this
+  release a person who left New post or a post's page without Save draft lost the work: a header
+  link, "← Schedule", the browser's Back and a brand switch all dropped it, and a close or a reload
+  did too. No "leave without saving" prompt existed. (All brands is not offered on a post's page.)
+- **When it saves.** `features/publish/composer.tsx`: a new post, or a post that is a draft, saves
+  itself as a draft 2 s after the last change (`AUTO_SAVE_MS`), when the tab is hidden
+  (`visibilitychange`) or closed (`pagehide`), when the network comes back (`online`), and when the
+  composer unmounts: a route change, Back, or a brand switch (the composer is keyed by the brand, so
+  the save goes to the brand the post was written for). It saves only work that has a caption or a
+  ready photo and that changed since the last save. Photos still converting are not waited for: the
+  save takes the media that is ready, and leaving is never blocked.
+- **One draft.** The first save of a new post places it (the id is kept at once in a ref, so a save
+  that follows before the page draws again does not place a second one); each later auto-save and a
+  later Save draft updates it. On the core a repeated create under the same id is safe.
+- **Live posts.** A scheduled, failed or posted post is never auto-saved: its stage and jobs are as
+  before. Its edits stay in this browser's copy until the person presses Save (or Reschedule).
+- **Feedback.** A save on leave shows "Draft saved" on the app's message line. A background save
+  shows nothing. A failed background save says nothing (`sent(..., { quiet: true })` in
+  `lib/remote.ts`) and tries again on the next change or when the network comes back; a save on
+  leave that still fails says once "Not saved yet: your changes are kept in this browser." The
+  Save draft button stays.
+- **Browser copy.** `features/publish/unsaved.ts`: each change writes a copy to `localStorage`
+  (`brandbase.unsaved.<brand>.<post id or new>`), with the new post's id. When the composer opens
+  and a copy exists, it comes back without a prompt, with one line "Restored your unsaved changes",
+  and a draft or new post then saves it. A copy goes after a successful save, schedule or send, a
+  move to drafts and a delete. This is the path for a closed tab, a crash or a sign-out: a save
+  is several requests that wait on each other (create, photo cuts, PATCH), which `keepalive` cannot
+  chain after the page is gone. Photos held only in this tab's memory (`blob:`, the static demo)
+  are not kept in the copy. A copy is kept after a sign-out, for the next person who opens that
+  brand's post in this browser.
+- **Static demo.** The drafts live in the posts store, as before; the store now also keeps the
+  caption and the draft's details of a post saved in the demo (`keep`), so a draft opened again
+  shows its caption.
+- **Tests.** `autosave.test.tsx` (8, demo): a new post with a caption left makes one draft and one
+  "Draft saved"; a save 2 s after the last change makes the draft with no line, and an edit then a
+  leave updates the same draft; an empty composer saves nothing; an existing draft saves only when
+  changed; a scheduled post is not changed and its edit stays in the browser copy; a brand switch
+  saves to the first brand; a browser copy comes back and is saved; Save draft drops the copy.
+  `autosave-remote.test.tsx` (4, core): one create and then PATCHes under the same id; a failed
+  save says nothing, keeps the copy and saves on the next change; a save when the network comes
+  back; a failed save on leave says so once. `jpeg-composer.test.tsx` clears the browser's storage
+  before each test. Web tests pass (1,303 in 162 files); the full run: 2,759 by count, 2,379 pass,
+  378 skipped without a Postgres server. Typecheck, lint, format:check and the web build pass.
+  Checked in headless Chromium at 1440 × 900: a caption typed in New post, a click on Ideas ("Draft
+  saved" shows), and Schedule shows the draft; opened again, the draft has its caption.
 
 ---
 

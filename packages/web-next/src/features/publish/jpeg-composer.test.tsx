@@ -91,6 +91,8 @@ beforeAll(() => {
 // On the core the composer reads the brand's own clock: the tests set it to the demo's today.
 const DEMO_CLOCK = new Date('2026-10-06T02:00:00Z')
 beforeEach(() => {
+  // No copy of an earlier test's unsaved post comes back (`unsaved.ts`).
+  window.localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(DEMO_CLOCK)
   resetConnections()

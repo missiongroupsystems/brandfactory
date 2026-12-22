@@ -111,6 +111,7 @@ import { postersOf, PUBLISHERS, sendsOf } from './publishers'
 import { TypeBadge } from './preview-media'
 import { ratioOf, ShotView } from './shot'
 import { TikTokInbox } from './tiktok-inbox'
+import { AUTO_SAVE_MS, clearUnsaved, readUnsaved, writeUnsaved, type Work } from './unsaved'
 import { LocationPicker } from './location-picker'
 import { hashtagsOf, labelsOf, peopleOf } from './suggestions'
 import { addCollaborator, useCollaborators } from './collaborators-store'
@@ -124,6 +125,9 @@ import {
   type Sound,
   type TikTokDefault,
 } from './use-publish-draft'
+
+/** What an auto-save did: stored the work, had nothing to store, or could not store it. */
+type AutoResult = 'saved' | 'skipped' | 'failed'
 
 /** Posts deleted from their own page: it shows nothing while it goes back to the calendar. */
 export const leaving = new Set<string>()
@@ -234,6 +238,7 @@ export function Composer({
     setChannels,
     unplanPost,
     saved: savedOf,
+    keep,
     times,
   } = useBrand()
   // The idea this post was planned from, if any: deleting the post puts it back on its day.
@@ -386,6 +391,8 @@ export function Composer({
   })
   // A new post, once placed: a second send after "Edit post" moves it instead of placing another.
   const [madeId, setMadeId] = React.useState<string | null>(null)
+  // The same id at once, for a save that follows another before the page draws again.
+  const madeRef = React.useRef<string | null>(null)
   // Whether the format was chosen: by the person, by the idea, or by the post as it opened.
   const [formatChosen, setFormatChosen] = React.useState(
     post !== undefined || start?.format !== undefined,
@@ -655,7 +662,7 @@ export function Composer({
    * composer holds is kept with it, then it is sent. The stage then comes from the send's jobs,
    * never from a hand mark, so "Post now" is posted once each account says so.
    */
-  function toServer(id: string, isNew: boolean, send: Send) {
+  function toServer(id: string, isNew: boolean, send: Send, quiet = false) {
     // Resolves to the server's refusal in words, or null once everything is stored.
     const b = brand.id
     // A Story has no caption, and its box is hidden: words typed before are not sent. An existing
@@ -692,7 +699,9 @@ export function Composer({
       },
     }
     // The brand's posts link the people they name: the roster loads again once the post is saved.
-    const saved = sent(b, async () => {
+    // A background save (`quiet`) keeps a refusal off the message line.
+    const store = (job: () => Promise<unknown>) => sent(b, job, { quiet })
+    const saved = store(async () => {
       // The frames as they are now: a photo not measured yet is measured first, so the cut that
       // goes out and the part its tags sit on are one (`reframe`). One that cannot load goes as it
       // was, cropped or whole.
@@ -830,11 +839,14 @@ export function Composer({
           opened,
           active.map((c) => c.key),
         )
-    if (live) {
-      reschedule(live, day, time)
-      setStage(live, stage)
-      setChannels(live, channels)
-      return live
+    // A new post an auto-save placed a moment ago, before the page drew it.
+    const made = madeId ?? madeRef.current
+    const here = live ?? (made && byId(made) ? made : null)
+    if (here) {
+      reschedule(here, day, time)
+      setStage(here, stage)
+      setChannels(here, channels)
+      return here
     }
     const hook = newHook()
     const id = planPost(
@@ -843,12 +855,13 @@ export function Composer({
         hook,
         image: media[0]?.src,
         channels,
-        ...(madeId && { postId: madeId }),
+        ...(made && { postId: made }),
       },
       day,
       time,
       stage,
     )
+    madeRef.current = id
     setMadeId(id)
     return id
   }
@@ -891,6 +904,7 @@ export function Composer({
       toCalendar(choice === 'now' ? 'posted' : 'scheduled', choice)
     }
     remember()
+    savedNow()
     // Scheduled: back to the calendar, where the post now sits, with a word on when. The demo's
     // "Post now" and a new planned-only post keep the Outcomes page: the sends, or the note
     // that nothing is sent. A scheduled post moved goes back to the calendar either way.
@@ -947,9 +961,11 @@ export function Composer({
       if (again) sendKey.current ||= newId()
       if (!(await stored(keeps ? post.stage : 'draft', again ? 'again' : null))) return
     } else {
-      toCalendar(keeps ? post.stage : 'draft')
+      const id = toCalendar(keeps ? post.stage : 'draft')
+      if (id) keepInDemo(id)
     }
     remember()
+    savedNow()
     submitted.current = true
     report(`${keeps ? 'Saved for' : 'Draft saved for'} ${dayLabel(date)}, ${time}`)
     router.push('/')
@@ -967,6 +983,7 @@ export function Composer({
     setWaiting(null)
     if (!moved) return
     submitted.current = true
+    clearUnsaved(brand.id, post.id)
     // Back to the calendar, as Schedule, Reschedule and Save draft go. No Undo: scheduling it
     // again is a new send, which the post page's Schedule makes on purpose.
     report(post.stage === 'failed' ? 'Moved to drafts' : 'Unscheduled: it is a draft now')
@@ -986,6 +1003,7 @@ export function Composer({
     setWaiting(null)
     if (refused !== null) return
     submitted.current = true
+    clearUnsaved(brand.id, post.id)
     // Gone on purpose: the page goes back to the calendar, not to "not in the demo".
     leaving.add(post.id)
     router.push('/')
@@ -1002,6 +1020,210 @@ export function Composer({
     })
     report(fromCard ? 'Deleted: the idea is back on its day' : 'Deleted')
   }
+
+  // Auto-save. A new post or a draft saves itself as a draft: 2 s after the last change, when the
+  // tab is hidden or closed, when the network comes back, and when the person leaves the page by
+  // any way in the app. A scheduled, failed or posted post never changes unasked: its edits stay
+  // in this browser's copy (`unsaved.ts`) until the person saves them.
+  const work: Work = {
+    format: draft.format,
+    caption: draft.caption,
+    selected: draft.selected,
+    overrides: draft.overrides,
+    youtubeTitle: draft.youtubeTitle,
+    madeForKids: draft.madeForKids,
+    privacy: draft.privacy,
+    interactions: draft.interactions,
+    promo: draft.promo,
+    media: media.map((m) => ({ src: m.src, crop: m.crop, tags: m.tags })),
+    details,
+    labels,
+    extra,
+    date,
+    time,
+  }
+  const sig = JSON.stringify(work)
+  const sigRef = React.useRef(sig)
+  // Nothing to keep: no media ready and no caption. A photo still converting is not waited for.
+  const blank = media.length === 0 && draft.caption.trim() === ''
+  const autoSaves = !readOnly && (!post || post.stage === 'draft')
+  // `base` is the work as the page opened (once its own restores settled; '' after a restore from
+  // this browser's copy, which is unsaved by definition); `saved` the work as last stored.
+  const auto = React.useRef<{
+    base: string | null
+    saved: string | null
+    busy: Promise<AutoResult> | null
+  }>({ base: null, saved: null, busy: null })
+  const changed = (s: string) => {
+    const last = auto.current.saved ?? auto.current.base
+    return last !== null && s !== last
+  }
+
+  /** The work is stored: nothing more to save, and the browser's copy goes. */
+  function savedNow() {
+    auto.current.saved = sig
+    clearUnsaved(brand.id, post?.id)
+  }
+
+  /** The demo has no server: the store keeps the caption and the rest of the draft. */
+  function keepInDemo(id: string) {
+    if (remote) return
+    keep(id, {
+      caption: draft.caption,
+      draft: {
+        overrides: draft.overrides,
+        youtubeTitle: draft.youtubeTitle,
+        madeForKids: draft.madeForKids,
+        privacy: draft.privacy,
+        interactions: draft.interactions,
+        promo: draft.promo,
+        details,
+        labels,
+        extra,
+      },
+    })
+  }
+
+  /**
+   * Saves the work as a draft, with no word on screen: the first save of a new post makes one
+   * draft, each later one updates it. A refusal or a lost network says nothing; the next change,
+   * or the network coming back, tries again.
+   */
+  async function autoSave(): Promise<AutoResult> {
+    const a = auto.current
+    // One save at a time: the next one starts from the newest page.
+    if (a.busy) {
+      await a.busy
+      return autoSaveRef.current()
+    }
+    if (!autoSaves || blank || submitted.current || phase !== 'compose' || waiting) return 'skipped'
+    if (!changed(sig)) return 'skipped'
+    const s = sig
+    const run = (async (): Promise<AutoResult> => {
+      try {
+        if (remote) {
+          const isNew = !post && !created.current
+          const id = quietly(() => toCalendar('draft'))
+          if (!id) return 'failed'
+          if ((await toServer(id, isNew, null, true)) !== null) return 'failed'
+          created.current = true
+        } else {
+          const id = toCalendar('draft')
+          if (!id) return 'failed'
+          keepInDemo(id)
+        }
+      } catch {
+        return 'failed'
+      }
+      a.saved = s
+      // A change made while the save was on its way keeps its copy.
+      if (sigRef.current === s) clearUnsaved(brand.id, post?.id)
+      return 'saved'
+    })()
+    a.busy = run
+    try {
+      return await run
+    } finally {
+      a.busy = null
+    }
+  }
+  const autoSaveRef = React.useRef(autoSave)
+  React.useEffect(() => {
+    autoSaveRef.current = autoSave
+    sigRef.current = sig
+  })
+
+  // As the page opens, after its own restores: this browser's copy of unsaved work comes back, and
+  // the work as it then stands is what a change is measured against.
+  React.useEffect(() => {
+    const a = auto.current
+    const t = window.setTimeout(() => {
+      if (a.base !== null) return
+      const copy = readOnly || post?.stage === 'posted' ? null : readUnsaved(brand.id, post?.id)
+      const w = copy?.work
+      if (!copy || !w || (w.media.length === 0 && w.caption.trim() === '')) {
+        a.base = sigRef.current
+        return
+      }
+      a.base = ''
+      if (copy.made) {
+        madeRef.current = copy.made
+        setMadeId(copy.made)
+      }
+      // An existing post keeps its own format.
+      if (!post) setFormatChosen(true)
+      update({
+        ...(!post && { format: w.format }),
+        caption: w.caption,
+        selected: w.selected,
+        overrides: w.overrides,
+        youtubeTitle: w.youtubeTitle,
+        madeForKids: w.madeForKids,
+        privacy: w.privacy,
+        interactions: w.interactions,
+        promo: w.promo,
+      })
+      setStrip({
+        media: w.media.map((m) => ({ ...shotOf(m.src), crop: m.crop, tags: m.tags })),
+        note: null,
+      })
+      setDetails(w.details as typeof details)
+      setLabels(w.labels)
+      setExtra(w.extra as typeof extra)
+      // A new post opened from a day on the calendar keeps that day.
+      if (!start?.day) {
+        setDate(w.date)
+        setTime(w.time)
+      }
+      report('Restored your unsaved changes')
+    }, 0)
+    return () => window.clearTimeout(t)
+    // Once, as the composer opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Each change: the browser keeps a copy at once, and the server gets it 2 s after the last one.
+  React.useEffect(() => {
+    if (auto.current.base === null || readOnly || post?.stage === 'posted') return
+    if (blank || !changed(sig)) clearUnsaved(brand.id, post?.id)
+    else
+      writeUnsaved(brand.id, post?.id, { at: Date.now(), made: madeRef.current ?? undefined, work })
+    // The copy follows the work alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig])
+  React.useEffect(() => {
+    if (!autoSaves) return
+    const t = window.setTimeout(() => void autoSaveRef.current(), AUTO_SAVE_MS)
+    return () => window.clearTimeout(t)
+  }, [sig, autoSaves])
+
+  // A hidden tab (another app, a phone that sleeps), a closed tab, the network back: save now.
+  React.useEffect(() => {
+    const now = () => void autoSaveRef.current()
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') now()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', now)
+    window.addEventListener('online', now)
+    return () => {
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', now)
+      window.removeEventListener('online', now)
+    }
+  }, [])
+
+  // Leaving the page by any way in the app (a link, Back, another brand) saves the work, with one
+  // quiet line once it is stored. One that still fails says so once; the browser keeps its copy.
+  React.useEffect(
+    () => () => {
+      void autoSaveRef.current().then((r) => {
+        if (r === 'saved') report('Draft saved')
+        else if (r === 'failed') report('Not saved yet: your changes are kept in this browser.')
+      })
+    },
+    [],
+  )
   // A post sent now on the core: the page follows its jobs until each account answers. The brand
   // reloads every 4 s while one is still sending, for at most 5 minutes (Meta may take 2½).
   const followed = remote && phase === 'publishing' && sentId ? byId(sentId) : null

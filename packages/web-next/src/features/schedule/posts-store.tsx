@@ -107,6 +107,11 @@ export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
   /** The caption and draft the composer saved with a post on the server, if any. */
   saved: (id: string) => Saved[string] | undefined
   /**
+   * Keeps the caption and draft the composer saved with a post, in the static demo, where no
+   * server keeps them. On the core the server's copy comes back with the brand, so this does nothing.
+   */
+  keep: (id: string, saved: Saved[string]) => void
+  /**
    * When to post, from the brand's own posts that went out with numbers; undefined until there
    * are enough. The demo's Insights stand in only off the core.
    */
@@ -707,6 +712,9 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         ...(brands.some((b) => b.id === id) ? {} : INERT),
         setChannels,
         saved: (postId) => savedRef.current[postId],
+        keep: (postId, kept) => {
+          if (!remote) savedRef.current = { ...savedRef.current, [postId]: kept }
+        },
         times: remote ? timesByBrand[id] : demoTimes(id),
         brands,
         weeksOf: (other) =>
