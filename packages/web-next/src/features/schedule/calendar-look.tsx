@@ -3,7 +3,7 @@
 import type * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
-import { PlatformLogo } from '@/components/platform-logos'
+import { GoogleG } from '@/components/platform-logos'
 import type { CalendarEvent } from '@/data/demo'
 
 /**
@@ -61,8 +61,8 @@ export function SourceMark({
   }
   if (source === 'google') {
     return (
-      <span aria-hidden="true" className="flex shrink-0 text-(--src-google)">
-        <PlatformLogo platform="google" size={size} />
+      <span aria-hidden="true" className="flex shrink-0">
+        <GoogleG size={size} />
       </span>
     )
   }
