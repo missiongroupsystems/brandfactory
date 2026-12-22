@@ -810,7 +810,6 @@ export function Composer({
         }
       })
       if (isNew) {
-        madeOnServer.current = false
         versionFrom(
           await request('POST', `/brands/${b}/posts`, {
             id,
@@ -1262,7 +1261,9 @@ export function Composer({
       if (!post && kept.made && byId(kept.made)?.stage === 'draft') {
         madeRef.current = kept.made
         setMadeId(kept.made)
+        // A draft on the server already: the next save edits it, and a failed one keeps it.
         madeOnServer.current = true
+        created.current = true
         versionRef.current =
           kept.version !== undefined ? Math.max(kept.version, server ?? 0) : server
       }

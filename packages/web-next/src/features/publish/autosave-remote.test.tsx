@@ -441,4 +441,35 @@ describe('auto-save on the core', () => {
     expect(ops('post.edit').at(-1)!.input).toMatchObject({ id: 'pasta', ifVersion: 5 })
     expect(reported).toEqual([])
   })
+
+  it('keeps a restored draft the server has on the calendar when its next save fails', async () => {
+    show()
+    settle()
+    type('Made on the server.')
+    await wait()
+    const id = String(ops('post.create_draft')[0]!.input.id)
+    // Left offline after a change: the copy names the draft the server holds.
+    net.down = 10
+    type('Made on the server, then edited offline.')
+    await leave()
+    expect(localStorage.getItem(NEW_KEY)).not.toBeNull()
+    act(() => page.open())
+    settle()
+    expect(screen.getAllByRole('textbox', { name: 'Caption' })[0]).toHaveValue(
+      'Made on the server, then edited offline.',
+    )
+    net.down = 10
+    type('Edited again, still offline.')
+    await wait()
+    expect(page.hooks()).toContain('Made on the server')
+    // Back online: the next save edits the draft, and makes no second one.
+    net.down = 0
+    type('Edited again, back online.')
+    await wait()
+    expect(ops('post.create_draft')).toHaveLength(1)
+    expect(ops('post.edit').at(-1)!.input).toMatchObject({
+      id,
+      caption: 'Edited again, back online.',
+    })
+  })
 })
