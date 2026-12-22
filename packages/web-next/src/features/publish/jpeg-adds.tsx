@@ -54,25 +54,14 @@ export interface Pending {
   stage: 'waits' | 'runs' | 'done'
 }
 
-/** The look of a file on its way in, picked by `?look=a|b|c` while the owner chooses one. */
-export type Look = 'a' | 'b' | 'c'
-
-/** The look the address names: `a` by default. */
-export function lookOf(search: string): Look {
-  const look = new URLSearchParams(search).get('look')
-  return look === 'b' || look === 'c' ? look : 'a'
-}
-
-const pageLook = (): Look => (typeof window === 'undefined' ? 'a' : lookOf(window.location.search))
-
-/** How long each look's finish takes, before the ready photo takes the tile's place. */
-const FINISH_MS: Record<Look, number> = { a: 420, b: 460, c: 760 }
+/** How long a tile's finish takes (the ring closes, turns into a check and goes) before its photo goes in. */
+const FINISH_MS = 760
 
 /** The finish's time: only where the browser says the person sets no limit on motion. */
 function finishMs(): number {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 0
   if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return 0
-  return FINISH_MS[pageLook()]
+  return FINISH_MS
 }
 
 /** What an add gives: the media's address, and whether the browser could not read the photo. */
@@ -296,63 +285,40 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) 
   return { pending, unread, addFiles, addSrcs, remove }
 }
 
-/** The look on this page, read once the page is in the browser (a pending tile shows only there). */
-function useLook(): Look {
-  const [look] = React.useState(pageLook)
-  return look
-}
-
-/** A thin ring that draws as a file converts, and turns into a check when it is ready (look c). */
+/** A thin ring that draws as a file converts, and turns into a check when it is ready. */
 function Ring({ size }: { size: number }) {
   return (
-    <svg viewBox="0 0 20 20" width={size} height={size} className="bb-conv-ring" aria-hidden>
-      <circle cx="10" cy="10" r="8" className="bb-conv-track" />
-      <circle cx="10" cy="10" r="8" pathLength={1} className="bb-conv-arc" />
-      <path d="M6.4 10.3l2.4 2.3 4.8-5" pathLength={1} className="bb-conv-check" />
+    <svg viewBox="0 0 24 24" width={size} height={size} className="bb-conv-ring" aria-hidden>
+      <circle cx="12" cy="12" r="12" className="bb-conv-disc" />
+      <circle cx="12" cy="12" r="8.5" className="bb-conv-track" />
+      <circle cx="12" cy="12" r="8.5" pathLength={1} className="bb-conv-arc" />
+      <path d="M8.3 12.3l2.6 2.5 4.9-5.2" pathLength={1} className="bb-conv-check" />
     </svg>
   )
 }
 
 /**
- * The preview while files are on their way in, in the tiles' look and with no words: in place of
+ * The preview while files are on their way in, with no words: a small turning ring, in place of
  * the drop area when the post has none yet (`tall`), else one line over the phone.
  */
 export function PreviewWaits({ tall = false }: { tall?: boolean }) {
-  const look = useLook()
-  const mark =
-    look === 'c' ? (
-      <Ring size={tall ? 22 : 14} />
-    ) : (
-      <span className={`bb-conv-bar ${tall ? 'w-[120px]' : 'w-[64px]'}`} />
-    )
   return (
     <div
       role="status"
-      data-look={look}
-      className={`bb-conv-wait relative flex items-center overflow-hidden ${
-        tall ? 'h-[420px] justify-center rounded-[16px] bg-surface-2' : 'h-5'
+      className={`bb-conv-wait flex items-center ${
+        tall ? 'h-[420px] justify-center rounded-[16px] bg-surface-2' : 'h-6'
       }`}
     >
       <span className="sr-only">Getting the photo ready</span>
-      {look !== 'b' ? (
-        mark
-      ) : tall ? (
-        <span className="bb-conv-sheen" />
-      ) : (
-        <span className="relative h-1 w-[64px] overflow-hidden rounded-full bg-ink/5">
-          <span className="bb-conv-sheen" />
-        </span>
-      )}
+      <Ring size={tall ? 32 : 22} />
     </div>
   )
 }
 
 /**
- * A tile for a file on its way in, in the look `?look=` names, with no words:
- * a: its photo soft and grey, which sharpens and takes its colour as a hairline fills;
- * b: its photo, a little small, with a sheen that goes over it, which settles to full size;
- * c: its photo, with a thin ring in the corner that draws, turns into a check and goes.
- * Each ends as the ready tile looks, so the photo takes its place with no change.
+ * A tile for a file on its way in, with no words: its photo, and a thin ring in the corner that
+ * draws as it converts, turns into a check and goes. It ends as the ready tile looks, so the photo
+ * takes its place with no change.
  */
 export function PendingTile({
   preview,
@@ -364,9 +330,8 @@ export function PendingTile({
   /** Takes the file away, for one that takes too long or was added by mistake. */
   onRemove: () => void
 }) {
-  const look = useLook()
   const [shown, setShown] = React.useState(true)
-  // The tile draws first as it waits, so its fill starts from nothing even when it runs at once.
+  // The tile draws first as it waits, so its ring starts from nothing even when it runs at once.
   const [armed, setArmed] = React.useState(false)
   React.useEffect(() => {
     let frame = requestAnimationFrame(() => {
@@ -376,7 +341,6 @@ export function PendingTile({
   }, [])
   return (
     <span
-      data-look={look}
       data-stage={armed ? stage : 'waits'}
       className="bb-conv group/p relative block h-[132px] w-[106px] shrink-0 overflow-hidden rounded-[12px] bg-tile"
     >
@@ -388,16 +352,12 @@ export function PendingTile({
             src={preview}
             alt=""
             onError={() => setShown(false)}
-            className="bb-conv-photo absolute inset-0 size-full bg-white object-cover"
+            className="absolute inset-0 size-full bg-white object-cover"
           />
         )}
-        {look === 'a' && <span className="bb-conv-line" />}
-        {look === 'b' && <span className="bb-conv-sheen" />}
-        {look === 'c' && (
-          <span className="absolute right-2 bottom-2 flex">
-            <Ring size={18} />
-          </span>
-        )}
+        <span className="absolute right-2 bottom-2 flex">
+          <Ring size={28} />
+        </span>
       </span>
       {/* As on a photo in the post: in view on hover, and always on a touch screen. */}
       <button

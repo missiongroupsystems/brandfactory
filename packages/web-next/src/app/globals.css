@@ -680,10 +680,10 @@
 
 /*
  * ── A photo on its way in ────────────────────────────────────────────────────────────────────
- * The pending tile (`PendingTile`) and the preview's wait (`PreviewWaits`), in the look that
- * `?look=a|b|c` names. A conversion says nothing of its progress, so each fill eases toward most
- * of the way in about the time a large photo takes, and ends when the tile's stage is `done`.
- * Each look ends as the ready tile looks, so the photo takes its place with no change.
+ * The pending tile (`PendingTile`) and the preview's wait (`PreviewWaits`): a thin ring on a
+ * quiet dark disc, which draws as the photo converts, turns into a check and goes. A conversion
+ * says nothing of its progress, so the ring draws most of the way in about the time a large photo
+ * takes, and closes when the tile's stage is `done`. Its stroke is 2px of a 24px box: about 2.3px.
  */
 .bb-conv,
 .bb-conv-wait {
@@ -692,110 +692,21 @@
   --conv-fill: cubic-bezier(0.35, 0.3, 0.35, 1);
   --conv-ms: 2600ms;
 }
-
-/* a: the photo soft and grey, sharpening and taking its colour; a hairline fills at its foot. */
-.bb-conv[data-look='a'] .bb-conv-photo {
-  filter: blur(10px) saturate(0) brightness(1.04);
-  transform: scale(1.08);
-  transition:
-    filter var(--conv-ms) var(--conv-fill),
-    transform var(--conv-ms) var(--conv-fill);
-}
-.bb-conv[data-look='a'][data-stage='runs'] .bb-conv-photo {
-  filter: blur(4px) saturate(0.5) brightness(1.02);
-  transform: scale(1.03);
-}
-.bb-conv[data-look='a'][data-stage='done'] .bb-conv-photo {
-  filter: blur(0) saturate(1) brightness(1);
-  transform: scale(1);
-  transition-duration: 380ms;
-}
-.bb-conv-line {
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 3px rgba(0, 0, 0, 0.28);
-  transform: scaleX(0);
-  transform-origin: left;
-  opacity: 0;
-  transition:
-    transform var(--conv-ms) var(--conv-fill),
-    opacity 200ms ease;
-}
-.bb-conv[data-stage='runs'] .bb-conv-line {
-  transform: scaleX(0.86);
-  opacity: 1;
-}
-.bb-conv[data-stage='done'] .bb-conv-line {
-  transform: scaleX(1);
-  opacity: 0;
-  transition:
-    transform 240ms var(--conv-ease),
-    opacity 180ms 220ms ease;
-}
-
-/* b: a sheen goes over the photo, which then settles to its full size. */
-.bb-conv[data-look='b'] {
-  transform: scale(0.96);
-  transition: transform 440ms var(--conv-ease);
-}
-.bb-conv[data-look='b'][data-stage='done'] {
-  transform: scale(1);
-}
-.bb-conv-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-      110deg,
-      transparent 30%,
-      rgba(255, 255, 255, 0.5) 50%,
-      transparent 70%
-    )
-    no-repeat;
-  background-size: 250% 100%;
-  background-position: 160% 0;
-  transition: opacity 220ms ease;
-}
-.bb-conv[data-stage='runs'] .bb-conv-sheen,
-.bb-conv-wait .bb-conv-sheen {
-  animation: bb-conv-sheen 1400ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-.bb-conv[data-stage='done'] .bb-conv-sheen {
-  opacity: 0;
-}
-/* In the preview there is no photo: the sheen is a faint shade of ink. */
-.bb-conv-wait .bb-conv-sheen {
-  background-image: linear-gradient(
-    110deg,
-    transparent 30%,
-    color-mix(in srgb, var(--ink) 7%, transparent) 50%,
-    transparent 70%
-  );
-}
-@keyframes bb-conv-sheen {
-  from {
-    background-position: 160% 0;
-  }
-  to {
-    background-position: -60% 0;
-  }
-}
-
-/* c: a thin ring in the corner draws, turns into a check, and goes. */
 .bb-conv-ring {
-  overflow: visible;
   fill: none;
-  stroke-width: 1.5px;
+  stroke-width: 2px;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22));
   transition: opacity 220ms ease;
+}
+/* Behind the ring, so it shows on a bright photo too. */
+.bb-conv-disc {
+  fill: rgba(0, 0, 0, 0.2);
+  stroke: none;
 }
 .bb-conv-track {
   stroke: rgba(255, 255, 255, 0.3);
-  transition: opacity 200ms ease;
 }
 .bb-conv-arc {
   stroke: #fff;
@@ -829,9 +740,12 @@
   opacity: 0;
   transition: opacity 200ms 540ms ease;
 }
-/* In the preview the ring has no progress to show: a short arc goes round, in ink. */
+/* In the preview the ring has no progress to show: a short arc goes round, in ink, on no disc. */
 .bb-conv-wait .bb-conv-ring {
   filter: none;
+}
+.bb-conv-wait .bb-conv-disc {
+  fill: none;
 }
 .bb-conv-wait .bb-conv-track {
   stroke: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -849,43 +763,9 @@
     transform: rotate(270deg);
   }
 }
-
-/* The preview's hairline: a short light goes along a faint line, from left to right. */
-.bb-conv-bar {
-  position: relative;
-  display: block;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 1px;
-  background: color-mix(in srgb, var(--ink) 9%, transparent);
-}
-.bb-conv-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  border-radius: 1px;
-  background: var(--ink-3);
-  animation: bb-conv-bar 1400ms var(--conv-ease) infinite;
-}
-@keyframes bb-conv-bar {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(250%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  /* No sheen, turn or glide at 1ms, which would flicker: each rests. */
-  .bb-conv-sheen,
-  .bb-conv-arc,
-  .bb-conv-bar::after {
+  /* No turn at 1ms, which would flicker: the preview's arc rests. */
+  .bb-conv-wait .bb-conv-arc {
     animation: none !important;
-  }
-  .bb-conv-bar::after {
-    width: 100%;
-    opacity: 0.4;
   }
 }

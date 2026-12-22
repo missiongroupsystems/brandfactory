@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it faded with a quiet spinner, the preview says it waits, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,291).
+- **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it with a thin ring in its corner that draws as it converts, turns into a check and goes (the look the owner picked of three), the preview shows a small turning ring, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,292).
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
@@ -212,11 +212,15 @@ One line each — full write-ups are under the matching `##` heading further dow
   once. `jpegFromSrc` reads a picked address (Drive, the brand's files) and converts it; an address
   the page cannot read is kept as it is.
 - **Composer.** `features/publish/jpeg-adds.tsx`: `useJpegAdds` takes the composer's file picker,
-  drops on the strip and on the preview, and Drive picks. Each file gets a pending tile at once (its
-  photo faded with the logo upload's pulse, and a small spinner), and the post's blockers say
+  drops on the strip and on the preview, and Drive picks. Each file gets a pending tile at once: its
+  photo on white (as its JPEG will be where it is clear), with a 2.3px white ring on a quiet dark
+  disc in the corner, 28px. The ring draws most of the way in about the time a large photo takes,
+  closes when the photo is ready, turns into a check and fades; the photo then takes the tile's
+  place, read ahead so the swap shows no blank (760 ms in all, and none where the browser does not
+  report `prefers-reduced-motion: no-preference`), and the post's blockers say
   "Wait for the photo to get ready." until it is in, so Schedule, Post now and Save draft wait (a
-  save would lose the photo). The preview says "Getting the photo ready" in place of its drop area,
-  or over the phone. Files convert one at a time through a queue (a phone has little memory for
+  save would lose the photo). The preview shows a small turning ring in place of its drop area, or over
+  the phone ("Getting the photo ready" for a screen reader). Files convert one at a time through a queue (a phone has little memory for
   canvases) and go into the post in the order they were added, across adds: a JPEG or a Drive pick
   added after a PNG waits behind it. A file on its way in counts against the format's room (not for
   a Reel's "Replace video"). Each file uploads to the brand on screen when it was added
@@ -235,17 +239,20 @@ One line each — full write-ups are under the matching `##` heading further dow
   time): which files and addresses convert, the name and the size, the
   draw on white at 0.92 with EXIF orientation and the canvas freed, a photo over the limit read
   again at its size, a JPEG and a video kept, an unreadable photo and an unreadable address
-  refused. `jpeg-composer.test.tsx` (9, with an upload that never answers given up and the next
-  file going on, and a pending tile's Remove): a PNG added on the core shows the pending tile and holds
+  refused. `jpeg-composer.test.tsx` (10, with an upload that never answers given up and the next
+  file going on, a pending tile's Remove, and the tile's finish before the photo goes in where the
+  page allows motion): a PNG added on the core shows the pending tile and holds
   Schedule, then uploads as `crust.jpg` (`image/jpeg`) with no JPEG blocker; a HEIC the browser
   cannot read uploads as it is, its tile says so, and the blocker shows; Save draft waits for a
   pending photo; several files of one add convert one at a time and keep their order; a JPEG added
   after a PNG waits behind it; a close during a conversion uploads nothing; the preview says it
   waits. `remote.test.ts`: an upload's two requests carry its signal, and the upload's time by size.
-  `preview.test.tsx` stubs `URL.revokeObjectURL`. Web tests pass (1,291 in 160 files);
+  `preview.test.tsx` stubs `URL.revokeObjectURL`. Web tests pass (1,292 in 160 files);
   typecheck, lint, format:check and the web build pass (the build on a fresh worktree of this
   branch). Checked in headless Chromium at 1440 × 900: a 1600 × 2000
-  PNG with a clear background became a 1600 × 2000 JPEG on white.
+  PNG with a clear background became a 1600 × 2000 JPEG on white; a recording of three PNGs (one
+  clear, one bright) with each conversion slowed to 2.5 s showed the ring on each and no blank at
+  the swap.
 
 ---
 
