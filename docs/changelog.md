@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.99.4** — 2026-12-22 — `claude/google-g-calendar`: Google Calendar events in the calendar (week, month, day, All brands and the event card) show Google's four-colour "G" in place of the one-colour blue mark; the unused `--src-google` token is removed. No pack or server change. Schedule tests pass (167).
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
@@ -195,6 +196,17 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.99.4 — 2026-12-22
+
+- **Why.** The owner asked for Google's real four-colour logo on Google events in the calendar, in place of the one-colour G. Branch `claude/google-g-calendar`.
+
+- `SourceMark` (`features/schedule/calendar-look.tsx`) draws a Google event's mark with `GoogleG`, the four-colour "G" the reviews already use, in place of the one-colour `PlatformLogo`. The week grid, month, day, All brands and the source legend share it.
+- The event card's "Also in Google Calendar" line uses the same `GoogleG`.
+- The `--src-google` token had no other reader and is removed.
+- No pack or server change.
+
+Checks: schedule tests pass (167); lint passes; typecheck gives only the `LayoutProps` type that `next build` makes. Seen in Chromium at 1440×900 on the demo week.
 
 ## 2.99.2 — 2026-12-21
 
