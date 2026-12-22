@@ -55,7 +55,7 @@ import {
   sentence,
 } from '@/lib/remote'
 import { addDays, dayNumber, monthOf, todayDate, weekdayOf } from '@/lib/dates'
-import { mediaItem } from '@/lib/remote-days'
+import { mediaItem, srcOf } from '@/lib/remote-days'
 
 import { CropEditor } from './crop-editor'
 import { PublicNote } from './account-check'
@@ -248,6 +248,7 @@ export function Composer({
     unplanPost,
     saved: savedOf,
     keep,
+    forget,
     times,
   } = useBrand()
   // The idea this post was planned from, if any: deleting the post puts it back on its day.
@@ -834,11 +835,14 @@ export function Composer({
       }
       // The store keeps what was stored, with its version, until the brand loads again: a quiet
       // save loads nothing, and the post opened again must start where this save left it.
-      const was = savedOf(id)
+      // Each file that names a source, by its src as the calendar reads it (`calendarOf`).
+      const named = content.media.flatMap((m) =>
+        typeof m.source === 'string' ? [[srcOf(m), m.source] as const] : [],
+      )
       keep(id, {
         caption: content.caption,
         draft: content.draft,
-        ...(was?.sources && { sources: was.sources }),
+        ...(named.length > 0 && { sources: Object.fromEntries(named) }),
         ...(versionRef.current !== undefined && { version: versionRef.current }),
       })
       if (send === 'again') {
@@ -1188,7 +1192,7 @@ export function Composer({
           if ((await toServer(id, isNew, null, true)) !== null) {
             // A new post the server never made leaves the calendar; the next save makes it under
             // the same id (`madeRef`).
-            if (isNew && !madeOnServer.current) quietly(() => unplanRef.current(id))
+            if (isNew && !madeOnServer.current) forget(id)
             refusedNow(lastRefusal.current)
             return 'failed'
           }
@@ -1214,13 +1218,10 @@ export function Composer({
     }
   }
   const autoSaveRef = React.useRef(autoSave)
-  // The store's write as it is now: the save's own page was drawn before the post was placed.
-  const unplanRef = React.useRef(unplanPost)
   // What a save on leave says, from the page as it was last drawn.
   const leaveRef = React.useRef({ pending: 0, compose: true })
   React.useEffect(() => {
     autoSaveRef.current = autoSave
-    unplanRef.current = unplanPost
     sigRef.current = sig
     leaveRef.current = {
       pending: pending.length,

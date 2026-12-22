@@ -112,6 +112,12 @@ export interface BrandValue extends Omit<BrandContent, 'posts'>, PostsValue {
    */
   keep: (id: string, saved: Saved[string]) => void
   /**
+   * Takes a post off the calendar here only, whatever brand holds it, sending nothing: a new post
+   * whose first save never reached the server. It reads the store as it is when it runs, not as a
+   * page last drew it.
+   */
+  forget: (id: string) => void
+  /**
    * When to post, from the brand's own posts that went out with numbers; undefined until there
    * are enough. The demo's Insights stand in only off the core.
    */
@@ -317,7 +323,14 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     if (!remote) return
     return onState((id, state) => {
       const { posts, weeks, saved } = calendarOf(id as BrandId, state)
-      savedRef.current = { ...savedRef.current, ...saved }
+      // A load that answers late never puts back an older version than one a save already kept.
+      const next = { ...savedRef.current }
+      for (const [postId, entry] of Object.entries(saved)) {
+        const had = next[postId]?.version
+        if (had !== undefined && entry.version !== undefined && had > entry.version) continue
+        next[postId] = entry
+      }
+      savedRef.current = next
       setPostsByBrand((all) => ({ ...all, [id]: posts }))
       setWeeksByBrand((all) => ({ ...all, [id]: weeks }))
       setTimesByBrand((all) => ({ ...all, [id]: postingTimes(state.posts) }))
@@ -627,6 +640,42 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
     }))
   }, [])
 
+  const forget = React.useCallback((id: string) => {
+    setPostsByBrand((all) => {
+      for (const [brand, posts] of Object.entries(all) as Array<[BrandId, Post[]]>) {
+        if (posts.some((p) => p.id === id)) {
+          return { ...all, [brand]: posts.filter((p) => p.id !== id) }
+        }
+      }
+      return all
+    })
+    setWeeksByBrand((all) => {
+      let changed = false
+      const next = Object.fromEntries(
+        (Object.entries(all) as Array<[BrandId, Week[]]>).map(([brand, weeks]) => [
+          brand,
+          weeks.map((week) => ({
+            ...week,
+            days: week.days.map((day) => {
+              const marks = feedsOf(day)
+              const kept = marks.filter((m) => !(m.kind === 'post' && m.postId === id))
+              const story = day.story.kind === 'post' && day.story.postId === id
+              if (kept.length === marks.length && !story) return day
+              changed = true
+              const { feed: _drop, ...rest } = day
+              return {
+                ...rest,
+                ...(kept.length > 0 ? { feed: kept.length === 1 ? kept[0] : kept } : {}),
+                ...(story ? { story: { kind: 'open' as const, draftsReady: false } } : {}),
+              }
+            }),
+          })),
+        ]),
+      ) as WeeksByBrand
+      return changed ? next : all
+    })
+  }, [])
+
   const unplanPostIn = React.useCallback<In<'unplanPost'>>(
     (b, id, idea) => {
       const post = postsByBrand[b].find((p) => p.id === id)
@@ -715,6 +764,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         keep: (postId, kept) => {
           savedRef.current = { ...savedRef.current, [postId]: kept }
         },
+        forget,
         times: remote ? timesByBrand[id] : demoTimes(id),
         brands,
         weeksOf: (other) =>
@@ -756,6 +806,7 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
       setLine,
       setBrandId,
       setStage,
+      forget,
     ],
   )
   const value = React.useMemo(() => build(brandId), [build, brandId])

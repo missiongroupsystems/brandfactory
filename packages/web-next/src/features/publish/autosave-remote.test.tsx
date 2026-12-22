@@ -19,19 +19,28 @@ import { AUTO_SAVE_MS } from './unsaved'
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_CORE_URL = 'https://core.test'
 })
-const core = vi.hoisted(() => ({ loaded: false, pastaVersion: 3 }))
+const core = vi.hoisted(() => ({
+  loaded: false,
+  pastaVersion: 3,
+  /** The store's own hydrate, so a test can answer a read of the brand late. */
+  hydrate: null as null | (() => void),
+}))
 vi.mock('@/lib/remote', async (original) => {
   const { demoAsCore } = await import('@/test-core-state')
   return {
     ...(await original<typeof Remote>()),
     // The brand's posts as the core sends them, with the pasta draft at its version.
     onState: (hydrate: (id: string, state: unknown) => void) => {
-      if (core.loaded) {
+      const load = () => {
         const state = demoAsCore('casa-vostra')
         for (const p of state.posts as Array<{ id: string; version?: number }>) {
           p.version = p.id === 'pasta' ? core.pastaVersion : 1
         }
         hydrate('casa-vostra', state)
+      }
+      if (core.loaded) {
+        load()
+        core.hydrate = load
       }
       return () => undefined
     },
@@ -384,5 +393,52 @@ describe('auto-save on the core', () => {
     expect(reported).toEqual([
       'Not saved yet: your changes are kept in this browser. A photo was still getting ready and was not saved.',
     ])
+  })
+
+  it('takes a new post off the calendar when the person leaves at once while offline', async () => {
+    show()
+    settle()
+    net.down = 10
+    type('Left at once, offline.')
+    await leave()
+    expect(page.hooks()).not.toContain('Left at once, offline')
+    expect(ops('post.create_draft')).toHaveLength(0)
+  })
+
+  it('takes a new post off the calendar when a 2 s save fails, then the person leaves', async () => {
+    show()
+    settle()
+    net.down = 10
+    type('Failed once.')
+    await wait()
+    expect(page.hooks()).not.toContain('Failed once')
+    type('Failed once, then left.')
+    await leave()
+    expect(page.hooks()).not.toContain('Failed once, then left')
+    expect(page.hooks()).not.toContain('Failed once')
+  })
+
+  it('keeps the newer version when a read of the brand answers late with an older one', async () => {
+    show('pasta')
+    settle()
+    type('Saved at version 4.')
+    await wait()
+    expect(net.versions.pasta).toBe(4)
+    // A read sent before the save answers now, with the post at version 3.
+    act(() => core.hydrate!())
+    type('Saved at version 5.')
+    await wait()
+    expect(ops('post.edit').at(-1)!.input).toMatchObject({ id: 'pasta', ifVersion: 4 })
+    expect(net.versions.pasta).toBe(5)
+    expect(reported).toEqual([])
+    // Opened again, the draft starts on the version its last save stored.
+    await leave()
+    act(() => core.hydrate!())
+    act(() => page.open('pasta'))
+    settle()
+    type('Saved at version 6.')
+    await wait()
+    expect(ops('post.edit').at(-1)!.input).toMatchObject({ id: 'pasta', ifVersion: 5 })
+    expect(reported).toEqual([])
   })
 })
