@@ -83,6 +83,18 @@ export function sessionEmail(): string {
   return typeof email === 'string' ? email : ''
 }
 
+/**
+ * The signed-in account's id (the token's `sub`; the dev sign-in's token is the id), or '' when
+ * nobody is signed in. Never the email: it names browser storage that outlives the session.
+ */
+export function sessionAccount(): string {
+  const session = readSession()
+  if (!session) return ''
+  if (session.access.split('.').length !== 3) return session.access
+  const sub = (claims(session) as { sub?: unknown } | null)?.sub
+  return typeof sub === 'string' ? sub : ''
+}
+
 /** The name the person gave on their profile page (Supabase `user_metadata.name`), or ''. */
 function sessionName(): string {
   const session = readSession()
@@ -228,6 +240,15 @@ export const accountEmpty = () =>
   account !== null && account.brands.length === 0 && account.companies.length === 0
 
 export function signOut() {
+  // Each post's unsaved work kept in this browser (`features/publish/unsaved.ts`): the next person
+  // on this browser never sees it. Before the session goes, while the account still names it.
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith(UNSAVED_PREFIX)) localStorage.removeItem(k)
+    }
+  } catch {
+    // Storage off: nothing was kept.
+  }
   writeSession(null)
   // The next person's account loads afresh; nothing of this one's stays, nor their calendar
   // link (`calendar-link.tsx`), which opens their feed with no sign-in.
@@ -244,6 +265,9 @@ export function signOut() {
   }
   account = null
 }
+
+/** Where the browser keeps each post's unsaved work (`features/publish/unsaved.ts`). */
+export const UNSAVED_PREFIX = 'brandbase.unsaved.'
 
 /** Where a tab keeps its All brands choice. */
 export const ALL_BRANDS_KEY = 'brandbase.all'
@@ -313,22 +337,27 @@ export async function request<T = unknown>(
   path: string,
   body?: unknown,
   headers: Record<string, string> = {},
+  /** Stops the request: a timeout, or the person who no longer wants it. */
+  signal?: AbortSignal,
 ): Promise<T> {
   const token = await freshToken()
   const auth: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {}
   const core = coreCall(method, path, body)
   if (core) {
     if (core.approveFirst) {
-      await answer(`${CORE_URL}/approve/${PACK}/${core.op}`, 'POST', core.input, auth)
+      await answer(`${CORE_URL}/approve/${PACK}/${core.op}`, 'POST', core.input, auth, signal)
     }
     // Schedule carries the person's yes to each account's send itself (`post.schedule`).
-    return answer<T>(`${CORE_URL}/ops/${PACK}/${core.op}`, 'POST', core.input, {
-      ...auth,
-      ...headers,
-    })
+    return answer<T>(
+      `${CORE_URL}/ops/${PACK}/${core.op}`,
+      'POST',
+      core.input,
+      { ...auth, ...headers },
+      signal,
+    )
   }
   if (isAccountRoute(method, path)) {
-    return answer<T>(`${CORE_URL}${path}`, method, body, { ...auth, ...headers })
+    return answer<T>(`${CORE_URL}${path}`, method, body, { ...auth, ...headers }, signal)
   }
   throw new RemoteError(501, 'NO_MOVE', `No move on the core for ${method} ${path}.`)
 }
@@ -339,9 +368,11 @@ async function answer<T>(
   method: string,
   body: unknown,
   headers: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const res = await fetch(url, {
     method,
+    signal,
     headers: {
       ...(body !== undefined && { 'content-type': 'application/json' }),
       ...headers,
@@ -396,7 +427,7 @@ export function onProblem(listener: (message: string) => void) {
 }
 
 /** The server's reason as a sentence: "this post is posted…" → "This post is posted…." */
-function sentence(err: unknown): string {
+export function sentence(err: unknown): string {
   const text = err instanceof Error && err.message ? err.message : 'Something did not save'
   const capital = text.charAt(0).toUpperCase() + text.slice(1)
   return /[.!?]$/.test(capital) ? capital : `${capital}.`
@@ -415,8 +446,16 @@ export function push(brandId: string, send: () => Promise<unknown>) {
   void sent(brandId, send)
 }
 
-/** `push`, for a caller that waits: the refusal in words, or null once the change is stored. */
-export function sent(brandId: string, send: () => Promise<unknown>): Promise<string | null> {
+/**
+ * `push`, for a caller that waits: the refusal in words, or null once the change is stored.
+ * `quiet` keeps a refusal off the message line and reloads nothing: a background save says what
+ * it must itself.
+ */
+export function sent(
+  brandId: string,
+  send: () => Promise<unknown>,
+  opts: { quiet?: boolean } = {},
+): Promise<string | null> {
   if (!remote || muted > 0) return Promise.resolve(null)
   pending++
   const done = chain
@@ -425,6 +464,8 @@ export function sent(brandId: string, send: () => Promise<unknown>): Promise<str
       () => null,
       (err: unknown) => {
         const words = sentence(err)
+        // A quiet caller says and reloads what it needs itself.
+        if (opts.quiet) return words
         problems.forEach((l) => l(words))
         // Outside the queue: the reload waits for the changes made after this one.
         void loadBrand(brandId).catch(() => undefined)
@@ -675,28 +716,44 @@ export async function removeAvatar(): Promise<void> {
 // ── Files ───────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * How long an upload of this many bytes may take before it is given up: a minute, and a second
+ * for each 64 KB (about 0.5 Mbit/s, a slow phone link), so a 100 MB video has about 27 minutes.
+ */
+export function uploadTimeout(bytes: number): number {
+  return 60_000 + Math.ceil(bytes / 65_536) * 1000
+}
+
+/**
  * Uploads a file straight to storage and returns its stable address. The `#video` or `#photo`
- * fragment carries the kind, as the demo's media URLs do.
+ * fragment carries the kind, as the demo's media URLs do. `signal` stops both requests.
  */
 export async function upload(
   brandId: string,
   file: File,
   meta: { durationS?: number } = {},
+  signal?: AbortSignal,
 ): Promise<string> {
   const made = await request<{
     src: string
     upload: { url: string; headers: Record<string, string> }
-  }>('POST', `/brands/${brandId}/media`, {
-    id: newId(),
-    mime: file.type || 'application/octet-stream',
-    name: file.name,
-    bytes: file.size,
-    ...meta,
-  })
+  }>(
+    'POST',
+    `/brands/${brandId}/media`,
+    {
+      id: newId(),
+      mime: file.type || 'application/octet-stream',
+      name: file.name,
+      bytes: file.size,
+      ...meta,
+    },
+    {},
+    signal,
+  )
   const put = await fetch(made.upload.url, {
     method: 'PUT',
     headers: made.upload.headers,
     body: file,
+    signal,
   })
   if (!put.ok) throw new RemoteError(put.status, 'UPLOAD', 'The file did not upload.')
   const kind = file.type.startsWith('video/') ? 'video' : 'photo'

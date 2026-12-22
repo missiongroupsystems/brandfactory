@@ -16,7 +16,9 @@ import {
   signIn,
   signedIn,
   signOut,
+  upload,
   uploadAvatar,
+  uploadTimeout,
 } from './remote'
 
 vi.hoisted(() => {
@@ -381,6 +383,30 @@ describe("the signed-in person's name", () => {
     let avatar: string | null | undefined
     onUser((u) => (avatar = u.avatar))()
     expect(avatar).toBe(SRC)
+  })
+
+  it('stops a post file upload with its signal: the record on the core and the bytes to storage', async () => {
+    await load()
+    vi.mocked(fetch).mockReset()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        json({ upload: { url: 'http://storage.test/put', headers: {} }, src: SRC }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+    const stop = new AbortController()
+    const file = new File(['jpeg'], 'crust.jpg', { type: 'image/jpeg' })
+    expect(await upload('casa-vostra', file, {}, stop.signal)).toBe(`${SRC}#photo`)
+    const calls = vi.mocked(fetch).mock.calls
+    expect(calls.map(([url, init]) => [String(url), init?.signal])).toEqual([
+      ['http://core.test/ops/brandbase/media.create', stop.signal],
+      ['http://storage.test/put', stop.signal],
+    ])
+  })
+
+  it('gives a large upload on a slow link time: a minute, and a second for each 64 KB', () => {
+    expect(uploadTimeout(0)).toBe(60_000)
+    // A 100 MB video has about 27 minutes.
+    expect(uploadTimeout(100 * 1024 * 1024)).toBe(60_000 + 1600 * 1000)
   })
 
   it('does not set a photo whose bytes did not reach storage', async () => {

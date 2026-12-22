@@ -6,6 +6,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,322).
+- **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it with a thin ring in its corner that draws as it converts, turns into a check and goes (the look the owner picked of three), the preview shows a small turning ring, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,292).
 - **2.99.4** — 2026-12-22 — `claude/google-g-calendar`: Google Calendar events in the calendar (week, month, day, All brands and the event card) show Google's four-colour "G" in place of the one-colour blue mark; the unused `--src-google` token is removed. No pack or server change. Schedule tests pass (167).
 - **2.99.3** — 2026-12-22 — `claude/set-up-publishing`: New post with no Instagram or Facebook linked shows a "Set up publishing" link to Connections in place of the amber "Not available yet", for an owner or admin of the brand's company when the server takes one of the brand's own platforms; otherwise the amber note says "Publishing not set up" and who sets it up. A failed reload of `/platforms` keeps the last answer. The composer's Instagram-only details (Collaborators, Tag people) carry a small Instagram logo ("Instagram only"). No pack or server change. Web-next tests pass (1,274); the web build passes.
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
@@ -198,6 +200,147 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.101.0 — 2026-12-22
+
+- **Why.** The owner asked that leaving the composer, and anything else that happens (a crash, a
+  lost network, a closed tab, a phone that sleeps, a sign-out), never loses the work. Before this
+  release a person who left New post or a post's page without Save draft lost the work: a header
+  link, "← Schedule", the browser's Back and a brand switch all dropped it, and a close or a reload
+  did too. No "leave without saving" prompt existed. (All brands is not offered on a post's page.)
+- **When it saves.** `features/publish/composer.tsx`: a new post, or a post that is a draft, saves
+  itself as a draft 2 s after the last change (`AUTO_SAVE_MS`), when the tab is hidden
+  (`visibilitychange`) or closed (`pagehide`), when the network comes back (`online`), and when the
+  composer unmounts: a route change, Back, or a brand switch (the composer is keyed by the brand, so
+  the save goes to the brand the post was written for). It saves only work that has a caption or a
+  ready photo and that changed since the last save. Photos still converting are not waited for: the
+  save takes the media that is ready, and leaving is never blocked.
+- **One draft.** The first save of a new post places it (the id is kept at once in a ref, so a save
+  that follows before the page draws again does not place a second one); each later auto-save and a
+  later Save draft updates it. A post the page made that is no longer a draft (scheduled elsewhere)
+  is never made a draft again.
+- **Live posts.** A scheduled, failed or posted post is never auto-saved: its stage and jobs are as
+  before. Its edits stay in this browser's copy until the person presses Save (or Reschedule).
+- **Versions.** The calendar keeps each post's `version` from the core (`Saved`). Each auto-save's
+  PATCH names the version the page last stored or opened on (`ifVersion`, `post.current_version`);
+  the version comes back from each create, move and edit, and the store keeps it with the saved
+  caption, draft and sources (`keep`), so a draft opened again starts on the version its last save
+  stored, though a quiet save loads nothing; a read of the brand that answers late never puts back
+  an older version. A post changed elsewhere (`STALE`) stops
+  the auto-save for the page, reloads the brand, drops the copy and says once "This post changed
+  elsewhere. Your edits were not saved." A manual save is as before.
+- **Feedback.** A save on leave shows "Draft saved" on the app's message line; with a photo still
+  getting ready, "Draft saved. A photo was still getting ready and was not saved.", and with only
+  such a photo, or with nothing else to save, "A photo was still getting ready and was not saved."
+  (and after the line of a failed save, too). A background save shows
+  nothing. A failed background save says nothing and reloads nothing (`sent(..., { quiet: true })`
+  in `lib/remote.ts`, and no roster load) and tries again on the next change or when the network
+  comes back. A new post whose first save never reached the server leaves the calendar until a
+  save makes it, under the same id (`forget` in the store, which reads the store as it is when it
+  runs, so it works also for the save on leave). A refusal by a rule (a 4xx other than 401, 408 and 429) stops the retries and says
+  the reason once. A save on leave that still fails says "Not saved yet: your changes are kept in
+  this browser." when the copy is there, else "Draft not saved." The Save draft button stays.
+- **Browser copy.** `features/publish/unsaved.ts`: each change writes a copy to `localStorage`,
+  under the account and the brand (`brandbase.unsaved.<account id>.<brand>.<key>`; `demo` off the
+  core), with the new post's id and the post's version. A post's key is its id; a new post's is
+  `new`, with the format and the day it was started on (`new.story`), so a copy comes back only into
+  a matching New post. When the composer opens, a copy comes back without a prompt, with one line
+  "Restored your unsaved changes", and a draft or new post then saves it. A copy is dropped only
+  when the server is known to hold a newer version than the copy's; a copy left offline comes back. The new post it names is kept only while that post is a
+  draft; otherwise the words come back alone, and a New post started as a format keeps it. A copy
+  is claimed once it comes back (it leaves storage, and the page writes it again at its next change),
+  so a second tab does not bring it back too. A copy goes after a successful save, schedule or
+  send, a move to drafts and a delete (a delete also drops every new post's copy that names it).
+  `signOut()` removes every copy before the session goes. This is the path for a closed tab, a crash
+  or a sign-out: a save is several requests that wait on each other (create, photo cuts, PATCH),
+  which `keepalive` cannot chain after the page is gone. Photos held only in this tab's memory
+  (`blob:`, the static demo) are not kept in the copy.
+- **Static demo.** The drafts live in the posts store, as before; the store now also keeps the
+  caption and the draft's details of a post saved in the demo (`keep`), so a draft opened again
+  shows its caption.
+- **Tests.** `autosave.test.tsx` (13, demo): a new post with a caption left makes one draft and one
+  "Draft saved"; a save 2 s after the last change makes the draft with no line, and an edit then a
+  leave updates the same draft; an empty composer saves nothing; an existing draft saves only when
+  changed; a scheduled post is not changed and its edit stays in the browser copy; a brand switch
+  saves to the first brand; a copy comes back as a new draft and is claimed; a copy that names a
+  deleted post does not make it again; a copy that names a scheduled post does not change it; a New
+  story stays a story and a plain New post's copy stays out of it; the three pending-photo lines; Save
+  draft drops the copy. `autosave-remote.test.tsx` (17, core, through the real `request` and `sent`
+  with only `fetch` faked, whose edit refuses a stale `ifVersion` as the core does): one create and then edits under the same id with `ifVersion`, and no
+  roster load; the copy's key holds the account and a sign-out clears every copy; a failed save says
+  nothing, keeps the copy and saves on the next change; a save when the network comes back; a
+  failed save on leave says so once; `STALE` stops the auto-save, reloads and says so once; a rule's
+  refusal stops the retries and says its reason once; a copy whose version moved on is dropped; a
+  draft opened again saves over the version its last save stored; a draft's copy left offline comes
+  back when it opens again; a new post the server never made leaves the calendar and is made later
+  under its id, also when the person leaves at once offline or after a failed 2 s save; a late read
+  of the brand keeps the newer version; a restored draft the server has stays on the calendar when
+  its next save fails offline, and the save after it edits it; a draft deleted elsewhere (`NOT_FOUND`)
+  leaves the calendar with its copy and stops the auto-save; a failed save on leave names the photo still getting ready.
+  `jpeg-composer.test.tsx` clears the browser's storage before each test. Web tests pass (1,322 in
+  162 files, with 2.100.0's merged). Typecheck, lint, format:check and the web build pass. Checked in headless Chromium at
+  1440 × 900: a caption typed in New post, a click on Ideas ("Draft saved" shows), and Schedule
+  shows the draft; opened again, the draft has its caption.
+
+---
+
+## 2.100.0 — 2026-12-22
+
+- **Why.** The owner added a PNG on New post with Instagram ticked and saw "Instagram takes JPEG
+  photos only." The owner asked the site to convert common photo types to JPEG by itself when a
+  photo is added, with a loading state on the thumbnail until the conversion is done.
+- **Converter.** `features/publish/jpeg.ts`: `toJpeg` reads the photo with `createImageBitmap`
+  (`imageOrientation: 'from-image'`, so EXIF orientation holds), or with an `<img>` where that
+  fails (Safari reads HEIC there), draws it on white (a clear part turns white) at its own size,
+  and keeps it as `image/jpeg` at quality 0.92, named `.jpg`. A photo over 16.7 million pixels
+  (Safari's canvas limit) is scaled down in its shape. A JPEG, a video and an SVG are kept as they
+  are. A photo over the limit is read again by `createImageBitmap` at that size (`resizeWidth`,
+  `resizeHeight`), and the canvas is set to 0 × 0 after each photo, so a phone frees its memory at
+  once. `jpegFromSrc` reads a picked address (Drive, the brand's files) and converts it; an address
+  the page cannot read is kept as it is.
+- **Composer.** `features/publish/jpeg-adds.tsx`: `useJpegAdds` takes the composer's file picker,
+  drops on the strip and on the preview, and Drive picks. Each file gets a pending tile at once: its
+  photo on white (as its JPEG will be where it is clear), with a 2.3px white ring on a quiet dark
+  disc in the corner, 28px. The ring draws most of the way in about the time a large photo takes,
+  closes when the photo is ready, turns into a check and fades; the photo then takes the tile's
+  place, read ahead so the swap shows no blank (760 ms in all, and none where the browser does not
+  report `prefers-reduced-motion: no-preference`), and the post's blockers say
+  "Wait for the photo to get ready." until it is in, so Schedule, Post now and Save draft wait (a
+  save would lose the photo). The preview shows a small turning ring in place of its drop area, or over
+  the phone ("Getting the photo ready" for a screen reader). Files convert one at a time through a queue (a phone has little memory for
+  canvases) and go into the post in the order they were added, across adds: a JPEG or a Drive pick
+  added after a PNG waits behind it. A file on its way in counts against the format's room (not for
+  a Reel's "Replace video"). Each file uploads to the brand on screen when it was added
+  (`fromFile` takes `brandId`); a close of the composer or another brand drops what is still on its
+  way, and nothing more of it uploads. A file that never gets an answer stops no other: a picked
+  address is given up after a minute (`jpegFromSrc` with a signal), each upload's two requests take
+  a signal (`upload` and `request` in `lib/remote.ts`), and each file is given up after a minute
+  and its upload's time on a slow link (`uploadTimeout`: a minute and a second for each 64 KB, so a
+  100 MB video has about 27 minutes). It is then left out and the next one goes on; an upload
+  stopped by its time says "… did not upload." A pending tile has a Remove button, as a photo in
+  the post has, which stops that file and drops it. A photo the browser cannot read (HEIC in
+  Chrome, a broken file) is added as it is, and its tile says "Can’t read this photo. Save it as JPEG and add
+  it again." `makeBlockers` keeps its JPEG rule as the safety net, and the server keeps its own.
+- **Release.** The web app only, with the merge. No pack or server change.
+- **Tests.** `jpeg.test.ts` (11, with a picked address that never answers given up after its
+  time): which files and addresses convert, the name and the size, the
+  draw on white at 0.92 with EXIF orientation and the canvas freed, a photo over the limit read
+  again at its size, a JPEG and a video kept, an unreadable photo and an unreadable address
+  refused. `jpeg-composer.test.tsx` (10, with an upload that never answers given up and the next
+  file going on, a pending tile's Remove, and the tile's finish before the photo goes in where the
+  page allows motion): a PNG added on the core shows the pending tile and holds
+  Schedule, then uploads as `crust.jpg` (`image/jpeg`) with no JPEG blocker; a HEIC the browser
+  cannot read uploads as it is, its tile says so, and the blocker shows; Save draft waits for a
+  pending photo; several files of one add convert one at a time and keep their order; a JPEG added
+  after a PNG waits behind it; a close during a conversion uploads nothing; the preview says it
+  waits. `remote.test.ts`: an upload's two requests carry its signal, and the upload's time by size.
+  `preview.test.tsx` stubs `URL.revokeObjectURL`. Web tests pass (1,292 in 160 files);
+  typecheck, lint, format:check and the web build pass (the build on a fresh worktree of this
+  branch). Checked in headless Chromium at 1440 × 900: a 1600 × 2000
+  PNG with a clear background became a 1600 × 2000 JPEG on white; a recording of three PNGs (one
+  clear, one bright) with each conversion slowed to 2.5 s showed the ring on each and no blank at
+  the swap.
+
+---
 ## 2.99.4 — 2026-12-22
 
 - **Why.** The owner asked for Google's real four-colour logo on Google events in the calendar, in place of the one-colour G. Branch `claude/google-g-calendar`.

@@ -432,7 +432,7 @@ async function mediaFrom(files: FileList | null, kinds = 'image/*,video/*'): Pro
   // The kinds a slot takes, as its `accept` names them: a drop or "All files" gets past the picker.
   const fits = (f: File) => kinds.split(',').some((k) => f.type.startsWith(k.replace('*', '')))
   const media = [...(files ?? [])].filter(fits)
-  return (await Promise.all(media.map(fromFile))).map((d) => d.src)
+  return (await Promise.all(media.map((f) => fromFile(f)))).map((d) => d.src)
 }
 
 /**

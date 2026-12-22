@@ -20,7 +20,7 @@ import {
   SparkIcon,
   UploadIcon,
 } from '@/components/icons'
-import { fromFile, isVideo } from '@/components/media'
+import { isVideo } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { Combobox, useMention, type Suggestion } from '@/components/suggest'
@@ -52,9 +52,10 @@ import {
   report,
   request,
   sent,
+  sentence,
 } from '@/lib/remote'
 import { addDays, dayNumber, monthOf, todayDate, weekdayOf } from '@/lib/dates'
-import { mediaItem } from '@/lib/remote-days'
+import { mediaItem, srcOf } from '@/lib/remote-days'
 
 import { CropEditor } from './crop-editor'
 import { PublicNote } from './account-check'
@@ -64,6 +65,7 @@ import { failedOn, isPartlyOut } from '@/features/schedule/failed-menu'
 import { useInvites } from './invites'
 import { DriveGlyph, DrivePicker, trap } from './drive-picker'
 import { DropZone } from './drop-zone'
+import { PendingTile, PreviewWaits, UnreadNote, useJpegAdds, type Pending } from './jpeg-adds'
 import {
   activeChannels,
   blockers,
@@ -110,6 +112,15 @@ import { postersOf, PUBLISHERS, sendsOf } from './publishers'
 import { TypeBadge } from './preview-media'
 import { ratioOf, ShotView } from './shot'
 import { TikTokInbox } from './tiktok-inbox'
+import {
+  AUTO_SAVE_MS,
+  clearUnsaved,
+  clearUnsavedMade,
+  copyKey,
+  readUnsaved,
+  writeUnsaved,
+  type Work,
+} from './unsaved'
 import { LocationPicker } from './location-picker'
 import { hashtagsOf, labelsOf, peopleOf } from './suggestions'
 import { addCollaborator, useCollaborators } from './collaborators-store'
@@ -123,6 +134,9 @@ import {
   type Sound,
   type TikTokDefault,
 } from './use-publish-draft'
+
+/** What an auto-save did: stored the work, had nothing to store, or could not store it. */
+type AutoResult = 'saved' | 'skipped' | 'failed'
 
 /** Posts deleted from their own page: it shows nothing while it goes back to the calendar. */
 export const leaving = new Set<string>()
@@ -233,6 +247,8 @@ export function Composer({
     setChannels,
     unplanPost,
     saved: savedOf,
+    keep,
+    forget,
     times,
   } = useBrand()
   // The idea this post was planned from, if any: deleting the post puts it back on its day.
@@ -385,6 +401,16 @@ export function Composer({
   })
   // A new post, once placed: a second send after "Edit post" moves it instead of placing another.
   const [madeId, setMadeId] = React.useState<string | null>(null)
+  // The same id at once, for a save that follows another before the page draws again.
+  const madeRef = React.useRef<string | null>(null)
+  // The post's version on the server as this page last stored it, or as it opened; unknown
+  // off the core. A background save is stored only over it.
+  // The store keeps the version each save stored (`keep`), so a draft opened again starts on it.
+  const versionRef = React.useRef<number | undefined>(post ? savedOf(post.id)?.version : undefined)
+  // The new post was made on the server: a later failed save keeps it on the calendar.
+  const madeOnServer = React.useRef(false)
+  // The last refusal of a save to the server, as it came: a lost network or a rule.
+  const lastRefusal = React.useRef<unknown>(null)
   // Whether the format was chosen: by the person, by the idea, or by the post as it opened.
   const [formatChosen, setFormatChosen] = React.useState(
     post !== undefined || start?.format !== undefined,
@@ -471,19 +497,22 @@ export function Composer({
       }
     })
   }
-  /** How many more the post takes, for the Drive picker. */
+  // Files and picks come in as JPEG photos (`useJpegAdds`), each on a pending tile meanwhile.
+  const {
+    pending,
+    unread,
+    addFiles,
+    addSrcs,
+    remove: removePending,
+  } = useJpegAdds(addMedia, brand.id)
+  /** How many more the post takes, for the Drive picker: a file on its way in counts. */
   const room =
     formatChosen && draft.format === 'reel'
       ? // A Reel's one video can always be swapped for another.
         1
-      : (formatChosen ? MEDIA_MAX[draft.format] : MEDIA_MAX.carousel) - media.length
-  /** Files from the picker or a drop, on the strip or on the preview: photos and videos only. */
-  async function addFiles(files: FileList | null) {
-    const picked = [...(files ?? [])].filter((f) => /^(image|video)\//.test(f.type))
-    if (picked.length === 0) return
-    const dropped = await Promise.all(picked.map(fromFile))
-    addMedia(dropped.map((d) => shotOf(d.src)))
-  }
+      : (formatChosen ? MEDIA_MAX[draft.format] : MEDIA_MAX.carousel) -
+        media.length -
+        pending.length
   // A post off the calendar's weeks is shown, not changed. A posted one has its own view below.
   const readOnly = Boolean(post && !dayOf(weeks, post.id))
   const [details, setDetails] = React.useState(
@@ -586,7 +615,8 @@ export function Composer({
         : []),
       // 6. A planned post needs a platform: the core refuses a scheduled post with none.
       ...(planOnly && active.length === 0 ? ['Pick an account.'] : []),
-      ...(media.length === 0 ? ['Add a photo or video.'] : []),
+      ...(pending.length > 0 ? ['Wait for the photo to get ready.'] : []),
+      ...(media.length === 0 && pending.length === 0 ? ['Add a photo or video.'] : []),
       ...(media.length > MEDIA_MAX[draft.format]
         ? [`A ${draft.format} takes ${MEDIA_MAX[draft.format]}: remove the extra media.`]
         : []),
@@ -650,7 +680,7 @@ export function Composer({
    * composer holds is kept with it, then it is sent. The stage then comes from the send's jobs,
    * never from a hand mark, so "Post now" is posted once each account says so.
    */
-  function toServer(id: string, isNew: boolean, send: Send) {
+  function toServer(id: string, isNew: boolean, send: Send, quiet = false) {
     // Resolves to the server's refusal in words, or null once everything is stored.
     const b = brand.id
     // A Story has no caption, and its box is hidden: words typed before are not sent. An existing
@@ -687,7 +717,30 @@ export function Composer({
       },
     }
     // The brand's posts link the people they name: the roster loads again once the post is saved.
-    const saved = sent(b, async () => {
+    // A background save (`quiet`) keeps a refusal off the message line.
+    // Its refusal is kept as it came (`lastRefusal`): a lost network is tried again, a rule's is not.
+    const store = (job: () => Promise<unknown>) =>
+      sent(
+        b,
+        () =>
+          job().catch((err: unknown) => {
+            lastRefusal.current = err
+            throw err
+          }),
+        { quiet },
+      )
+    /** The post's version from a stored change's answer; unknown when the answer names none. */
+    const versionFrom = (answer: unknown) => {
+      const v = (answer as { version?: unknown } | null)?.version
+      versionRef.current = typeof v === 'number' ? v : undefined
+    }
+    // A background save is stored only over the version it started from (`post.current_version`).
+    const patch = () =>
+      request('PATCH', `/brands/${b}/posts/${id}`, {
+        ...content,
+        ...(quiet && versionRef.current !== undefined && { ifVersion: versionRef.current }),
+      }).then(versionFrom)
+    const saved = store(async () => {
       // The frames as they are now: a photo not measured yet is measured first, so the cut that
       // goes out and the part its tags sit on are one (`reframe`). One that cannot load goes as it
       // was, cropped or whole.
@@ -757,25 +810,40 @@ export function Composer({
         }
       })
       if (isNew) {
-        await request('POST', `/brands/${b}/posts`, {
-          id,
-          format: draft.format,
-          hook: newHook(),
-          ...(send !== 'now' && { day, time }),
-        })
+        versionFrom(
+          await request('POST', `/brands/${b}/posts`, {
+            id,
+            format: draft.format,
+            hook: newHook(),
+            ...(send !== 'now' && { day, time }),
+          }),
+        )
+        madeOnServer.current = true
       } else if (send === 'slot' || (send !== 'now' && moved)) {
         // A plain save that keeps the day and the time is a PATCH alone, not a move.
-        await request('POST', `/brands/${b}/posts/${id}/move`, { day, time })
+        versionFrom(await request('POST', `/brands/${b}/posts/${id}/move`, { day, time }))
       }
       try {
-        await request('PATCH', `/brands/${b}/posts/${id}`, content)
+        await patch()
       } catch (err) {
         if (!refusesSource(err)) throw err
         // The core's live pack predates `source` (pack 1.20.0): saved as before it, Facebook then
         // gets Instagram's cut. The refusal changed nothing, so the save goes again once.
         content.media = content.media.map(({ source: _source, ...item }) => item)
-        await request('PATCH', `/brands/${b}/posts/${id}`, content)
+        await patch()
       }
+      // The store keeps what was stored, with its version, until the brand loads again: a quiet
+      // save loads nothing, and the post opened again must start where this save left it.
+      // Each file that names a source, by its src as the calendar reads it (`calendarOf`).
+      const named = content.media.flatMap((m) =>
+        typeof m.source === 'string' ? [[srcOf(m), m.source] as const] : [],
+      )
+      keep(id, {
+        caption: content.caption,
+        draft: content.draft,
+        ...(named.length > 0 && { sources: Object.fromEntries(named) }),
+        ...(versionRef.current !== undefined && { version: versionRef.current }),
+      })
       if (send === 'again') {
         // A saved change to a scheduled post: its waiting sends again, at their slot, with a new
         // yes. The others are left as they are.
@@ -806,7 +874,7 @@ export function Composer({
       }
     })
     void saved.then((refused) => {
-      if (remote && !refused) void loadRoster()
+      if (remote && !refused && !quiet) void loadRoster()
     })
     return saved
   }
@@ -825,11 +893,14 @@ export function Composer({
           opened,
           active.map((c) => c.key),
         )
-    if (live) {
-      reschedule(live, day, time)
-      setStage(live, stage)
-      setChannels(live, channels)
-      return live
+    // A new post an auto-save placed a moment ago, before the page drew it.
+    const made = madeId ?? madeRef.current
+    const here = live ?? (made && byId(made) ? made : null)
+    if (here) {
+      reschedule(here, day, time)
+      setStage(here, stage)
+      setChannels(here, channels)
+      return here
     }
     const hook = newHook()
     const id = planPost(
@@ -838,12 +909,13 @@ export function Composer({
         hook,
         image: media[0]?.src,
         channels,
-        ...(madeId && { postId: madeId }),
+        ...(made && { postId: made }),
       },
       day,
       time,
       stage,
     )
+    madeRef.current = id
     setMadeId(id)
     return id
   }
@@ -886,6 +958,7 @@ export function Composer({
       toCalendar(choice === 'now' ? 'posted' : 'scheduled', choice)
     }
     remember()
+    savedNow()
     // Scheduled: back to the calendar, where the post now sits, with a word on when. The demo's
     // "Post now" and a new planned-only post keep the Outcomes page: the sends, or the note
     // that nothing is sent. A scheduled post moved goes back to the calendar either way.
@@ -911,7 +984,10 @@ export function Composer({
 
   // A new post with no media and no caption has nothing to keep.
   // A Story may be kept as a draft with nothing in it (it is scheduled only with media).
-  const empty = !post && !story && media.length === 0 && draft.caption.trim() === ''
+  const empty =
+    !post && !story && media.length === 0 && pending.length === 0 && draft.caption.trim() === ''
+  // A photo still on its way in would be lost by a save: Save waits for it, as the send does.
+  const loading = pending.length > 0
 
   /** The accounts a new post went to, for the next one. A Story's (Instagram only) are not. */
   function remember() {
@@ -925,7 +1001,7 @@ export function Composer({
   /** Saves and goes back to the calendar, with a line that says where the post sits. */
   async function saveDraft() {
     if (empty) return setEmptyNote(true)
-    if (unsaveable || waiting || submitted.current) return
+    if (unsaveable || loading || waiting || submitted.current) return
     if (remote) {
       // A person's yes covers exactly what a job sends, so a scheduled post's change goes with a
       // new yes: its jobs are sent again at their slot. Without it the job is refused at its time.
@@ -939,9 +1015,11 @@ export function Composer({
       if (again) sendKey.current ||= newId()
       if (!(await stored(keeps ? post.stage : 'draft', again ? 'again' : null))) return
     } else {
-      toCalendar(keeps ? post.stage : 'draft')
+      const id = toCalendar(keeps ? post.stage : 'draft')
+      if (id) keepInDemo(id)
     }
     remember()
+    savedNow()
     submitted.current = true
     report(`${keeps ? 'Saved for' : 'Draft saved for'} ${dayLabel(date)}, ${time}`)
     router.push('/')
@@ -959,6 +1037,7 @@ export function Composer({
     setWaiting(null)
     if (!moved) return
     submitted.current = true
+    clearUnsaved(brand.id, copyKey(post.id))
     // Back to the calendar, as Schedule, Reschedule and Save draft go. No Undo: scheduling it
     // again is a new send, which the post page's Schedule makes on purpose.
     report(post.stage === 'failed' ? 'Moved to drafts' : 'Unscheduled: it is a draft now')
@@ -978,6 +1057,8 @@ export function Composer({
     setWaiting(null)
     if (refused !== null) return
     submitted.current = true
+    clearUnsaved(brand.id, copyKey(post.id))
+    clearUnsavedMade(brand.id, post.id)
     // Gone on purpose: the page goes back to the calendar, not to "not in the demo".
     leaving.add(post.id)
     router.push('/')
@@ -994,6 +1075,295 @@ export function Composer({
     })
     report(fromCard ? 'Deleted: the idea is back on its day' : 'Deleted')
   }
+
+  // Auto-save. A new post or a draft saves itself as a draft: 2 s after the last change, when the
+  // tab is hidden or closed, when the network comes back, and when the person leaves the page by
+  // any way in the app. A scheduled, failed or posted post never changes unasked: its edits stay
+  // in this browser's copy (`unsaved.ts`) until the person saves them.
+  const work: Work = {
+    format: draft.format,
+    caption: draft.caption,
+    selected: draft.selected,
+    overrides: draft.overrides,
+    youtubeTitle: draft.youtubeTitle,
+    madeForKids: draft.madeForKids,
+    privacy: draft.privacy,
+    interactions: draft.interactions,
+    promo: draft.promo,
+    media: media.map((m) => ({ src: m.src, crop: m.crop, tags: m.tags })),
+    details,
+    labels,
+    extra,
+    date,
+    time,
+  }
+  const sig = JSON.stringify(work)
+  const sigRef = React.useRef(sig)
+  // Which copy this page keeps: the post's own, or a new post's with the format and day it began on.
+  const copy = copyKey(post?.id, start)
+  // Nothing to keep: no media ready and no caption. A photo still converting is not waited for.
+  const blank = media.length === 0 && draft.caption.trim() === ''
+  const autoSaves = !readOnly && (!post || post.stage === 'draft')
+  // `base` is the work as the page opened (once its own restores settled; '' after a restore from
+  // this browser's copy, which is unsaved by definition); `saved` the work as last stored.
+  // `stopped`: the server refused a save for a reason a retry does not change.
+  const auto = React.useRef<{
+    base: string | null
+    saved: string | null
+    busy: Promise<AutoResult> | null
+    stopped: boolean
+  }>({ base: null, saved: null, busy: null, stopped: false })
+  const changed = (s: string) => {
+    const last = auto.current.saved ?? auto.current.base
+    return last !== null && s !== last
+  }
+
+  /** The work is stored: nothing more to save, and the browser's copy goes. */
+  function savedNow() {
+    auto.current.saved = sig
+    clearUnsaved(brand.id, copy)
+  }
+
+  /** The demo has no server: the store keeps the caption and the rest of the draft. */
+  function keepInDemo(id: string) {
+    if (remote) return
+    keep(id, {
+      caption: draft.caption,
+      draft: {
+        overrides: draft.overrides,
+        youtubeTitle: draft.youtubeTitle,
+        madeForKids: draft.madeForKids,
+        privacy: draft.privacy,
+        interactions: draft.interactions,
+        promo: draft.promo,
+        details,
+        labels,
+        extra,
+      },
+    })
+  }
+
+  /**
+   * A refused background save. A lost network, a server that is down or a session that lapsed is
+   * tried again on the next change. A post changed elsewhere, or a rule the post breaks, stops the
+   * auto-save for this page, with one line.
+   */
+  function refusedNow(err: unknown, id: string) {
+    const retry =
+      !(err instanceof RemoteError) || err.status >= 500 || [401, 408, 429].includes(err.status)
+    if (retry) return
+    auto.current.stopped = true
+    if (err.code === 'STALE') {
+      clearUnsaved(brand.id, copy)
+      void loadBrand(brand.id).catch(() => undefined)
+      report('This post changed elsewhere. Your edits were not saved.')
+    } else if (err.code === 'NOT_FOUND') {
+      // Deleted elsewhere: it leaves this calendar, and its copy goes with it.
+      forget(id)
+      clearUnsaved(brand.id, copy)
+      report(sentence(err))
+    } else {
+      report(sentence(err))
+    }
+  }
+
+  /**
+   * Saves the work as a draft, with no word on screen: the first save of a new post makes one
+   * draft, each later one updates it. A lost network says nothing; the next change, or the network
+   * coming back, tries again.
+   */
+  async function autoSave(): Promise<AutoResult> {
+    const a = auto.current
+    // One save at a time: the next one starts from the newest page.
+    if (a.busy) {
+      await a.busy
+      return autoSaveRef.current()
+    }
+    if (!autoSaves || a.stopped || blank || submitted.current) return 'skipped'
+    if (phase !== 'compose' || waiting || !changed(sig)) return 'skipped'
+    // A post this page made that is no longer a draft (scheduled elsewhere) is never made one again.
+    const target = post?.id ?? madeId ?? madeRef.current
+    const now = target ? byId(target) : undefined
+    if (now && now.stage !== 'draft') return 'skipped'
+    const s = sig
+    const run = (async (): Promise<AutoResult> => {
+      try {
+        if (remote) {
+          const isNew = !post && !created.current
+          const id = quietly(() => toCalendar('draft'))
+          if (!id) return 'failed'
+          lastRefusal.current = null
+          if ((await toServer(id, isNew, null, true)) !== null) {
+            // A new post the server never made leaves the calendar; the next save makes it under
+            // the same id (`madeRef`).
+            if (isNew && !madeOnServer.current) forget(id)
+            refusedNow(lastRefusal.current, id)
+            return 'failed'
+          }
+          created.current = true
+        } else {
+          const id = toCalendar('draft')
+          if (!id) return 'failed'
+          keepInDemo(id)
+        }
+      } catch {
+        return 'failed'
+      }
+      a.saved = s
+      // A change made while the save was on its way keeps its copy.
+      if (sigRef.current === s) clearUnsaved(brand.id, copy)
+      return 'saved'
+    })()
+    a.busy = run
+    try {
+      return await run
+    } finally {
+      a.busy = null
+    }
+  }
+  const autoSaveRef = React.useRef(autoSave)
+  // What a save on leave says, from the page as it was last drawn.
+  const leaveRef = React.useRef({ pending: 0, compose: true })
+  React.useEffect(() => {
+    autoSaveRef.current = autoSave
+    sigRef.current = sig
+    leaveRef.current = {
+      pending: pending.length,
+      compose: phase === 'compose' && !submitted.current,
+    }
+  })
+
+  // As the page opens, after its own restores: this browser's copy of unsaved work comes back, and
+  // the work as it then stands is what a change is measured against. A copy of a post that moved on
+  // since (another version on the server) is dropped. A copy is claimed as it comes back: it leaves
+  // the browser's storage, and this page writes it again at its next change.
+  React.useEffect(() => {
+    const a = auto.current
+    const t = window.setTimeout(() => {
+      if (a.base !== null) return
+      a.base = sigRef.current
+      const kept = readOnly || post?.stage === 'posted' ? null : readUnsaved(brand.id, copy)
+      const w = kept?.work
+      if (!kept || !w) return
+      const server = post
+        ? savedOf(post.id)?.version
+        : kept.made
+          ? savedOf(kept.made)?.version
+          : undefined
+      // Dropped only when the server is known to hold a newer version, or there is nothing in it.
+      const moved = kept.version !== undefined && server !== undefined && server > kept.version
+      if (moved || (w.media.length === 0 && w.caption.trim() === '')) {
+        clearUnsaved(brand.id, copy)
+        return
+      }
+      // Claimed: this page writes it again at its next change.
+      clearUnsaved(brand.id, copy)
+      if (post && kept.version !== undefined) {
+        versionRef.current = Math.max(kept.version, server ?? kept.version)
+      }
+      a.base = ''
+      // The post a new post's copy made, only while it is still a draft; else the words alone.
+      if (!post && kept.made && byId(kept.made)?.stage === 'draft') {
+        madeRef.current = kept.made
+        setMadeId(kept.made)
+        // A draft on the server already: the next save edits it, and a failed one keeps it.
+        madeOnServer.current = true
+        created.current = true
+        versionRef.current =
+          kept.version !== undefined ? Math.max(kept.version, server ?? 0) : server
+      }
+      // An existing post, or a New post started as a format, keeps its own format.
+      if (!post && !start?.format) setFormatChosen(true)
+      update({
+        ...(!post && !start?.format && { format: w.format }),
+        caption: w.caption,
+        selected: w.selected,
+        overrides: w.overrides,
+        youtubeTitle: w.youtubeTitle,
+        madeForKids: w.madeForKids,
+        privacy: w.privacy,
+        interactions: w.interactions,
+        promo: w.promo,
+      })
+      setStrip({
+        media: w.media.map((m) => ({ ...shotOf(m.src), crop: m.crop, tags: m.tags })),
+        note: null,
+      })
+      setDetails(w.details as typeof details)
+      setLabels(w.labels)
+      setExtra(w.extra as typeof extra)
+      // A new post opened from a day on the calendar keeps that day.
+      if (!start?.day) {
+        setDate(w.date)
+        setTime(w.time)
+      }
+      report('Restored your unsaved changes')
+    }, 0)
+    return () => window.clearTimeout(t)
+    // Once, as the composer opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Each change: the browser keeps a copy at once, and the server gets it 2 s after the last one.
+  React.useEffect(() => {
+    if (auto.current.base === null || readOnly || post?.stage === 'posted') return
+    if (blank || !changed(sig)) clearUnsaved(brand.id, copy)
+    else
+      writeUnsaved(brand.id, copy, {
+        at: Date.now(),
+        made: madeRef.current ?? undefined,
+        version: versionRef.current,
+        work,
+      })
+    // The copy follows the work alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig])
+  React.useEffect(() => {
+    if (!autoSaves) return
+    const t = window.setTimeout(() => void autoSaveRef.current(), AUTO_SAVE_MS)
+    return () => window.clearTimeout(t)
+  }, [sig, autoSaves])
+
+  // A hidden tab (another app, a phone that sleeps), a closed tab, the network back: save now.
+  React.useEffect(() => {
+    const now = () => void autoSaveRef.current()
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') now()
+    }
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', now)
+    window.addEventListener('online', now)
+    return () => {
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', now)
+      window.removeEventListener('online', now)
+    }
+  }, [])
+
+  // Leaving the page by any way in the app (a link, Back, another brand) saves the work, with one
+  // quiet line once it is stored. A photo still getting ready is dropped as the page goes: the
+  // line says so. A save that still fails says so once.
+  React.useEffect(
+    () => () => {
+      const was = leaveRef.current
+      const lost = was.pending > 0 && was.compose
+      const brandId = brand.id
+      const photo = 'A photo was still getting ready and was not saved.'
+      void autoSaveRef.current().then((r) => {
+        if (r === 'saved') report(lost ? `Draft saved. ${photo}` : 'Draft saved')
+        else if (r === 'failed') {
+          const kept = readUnsaved(brandId, copy)
+            ? 'Not saved yet: your changes are kept in this browser.'
+            : 'Draft not saved.'
+          report(lost ? `${kept} ${photo}` : kept)
+        } else if (lost) report(photo)
+      })
+    },
+    // Once, as the composer closes: the brand and the post are the page's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
   // A post sent now on the core: the page follows its jobs until each account answers. The brand
   // reloads every 4 s while one is still sending, for at most 5 minutes (Meta may take 2½).
   const followed = remote && phase === 'publishing' && sentId ? byId(sentId) : null
@@ -1072,7 +1442,12 @@ export function Composer({
     ...(emptyNote && empty ? ['Nothing to save yet: add a photo or a caption.'] : []),
     // Post now was pressed and something stops it: its own first reason, above the others.
     ...(nowAsked && blockedNow[0] && !blocked.includes(blockedNow[0]) ? [blockedNow[0]] : []),
-    ...(oneAction && !resend ? (unsaveable && !readOnly ? ['Pick an account.'] : []) : blocked),
+    ...(oneAction && !resend
+      ? [
+          ...(unsaveable && !readOnly ? ['Pick an account.'] : []),
+          ...(loading ? ['Wait for the photo to get ready.'] : []),
+        ]
+      : blocked),
   ]
   const hint = (all: boolean) =>
     reasons.slice(0, all ? undefined : 1).map((b) => (
@@ -1130,10 +1505,10 @@ export function Composer({
   const draftButton = (
     <button
       type="button"
-      aria-disabled={unsaveable || empty}
+      aria-disabled={unsaveable || empty || loading}
       aria-busy={waiting === 'save'}
       onClick={saveDraft}
-      className={`flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-medium transition-colors max-md:h-12 ${unsaveable || empty ? 'cursor-not-allowed text-ink-4' : 'bg-surface text-ink-2 hover:bg-paper hover:text-ink'}`}
+      className={`flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-medium transition-colors max-md:h-12 ${unsaveable || empty || loading ? 'cursor-not-allowed text-ink-4' : 'bg-surface text-ink-2 hover:bg-paper hover:text-ink'}`}
     >
       {waiting === 'save' ? 'Saving…' : keeps ? 'Save' : 'Save draft'}
     </button>
@@ -1145,10 +1520,10 @@ export function Composer({
   const saveMain = (
     <button
       type="button"
-      aria-disabled={unsaveable}
+      aria-disabled={unsaveable || loading}
       aria-busy={waiting !== null}
       onClick={saveDraft}
-      className={`flex h-10 min-w-0 shrink-0 items-center justify-center rounded-full px-5 text-[14px] font-medium transition-[background-color,box-shadow] max-md:h-12 max-md:flex-1 ${unsaveable ? 'cursor-not-allowed bg-surface text-ink-4' : 'bb-press bg-ink text-page hover:shadow-lift'}`}
+      className={`flex h-10 min-w-0 shrink-0 items-center justify-center rounded-full px-5 text-[14px] font-medium transition-[background-color,box-shadow] max-md:h-12 max-md:flex-1 ${unsaveable || loading ? 'cursor-not-allowed bg-surface text-ink-4' : 'bb-press bg-ink text-page hover:shadow-lift'}`}
     >
       {waiting !== null ? 'Saving…' : 'Save'}
     </button>
@@ -1262,6 +1637,7 @@ export function Composer({
           media={shown}
           people={people}
           onFiles={addFiles}
+          waiting={pending.length}
           counts={counts}
           self={post?.id}
         />
@@ -1376,7 +1752,10 @@ export function Composer({
             media={media}
             setMedia={setMedia}
             onFiles={addFiles}
-            addMedia={addMedia}
+            addSrcs={addSrcs}
+            removePending={removePending}
+            pending={pending}
+            unread={unread}
             leftOut={leftOut}
             room={room}
             pickFormat={pickFormat}
@@ -1448,6 +1827,7 @@ export function Composer({
             media={shown}
             people={people}
             onFiles={addFiles}
+            waiting={pending.length}
             counts={counts}
             self={post?.id}
           />
@@ -1769,7 +2149,10 @@ function Content({
   onFiles,
   pickFormat,
   formatLocked,
-  addMedia,
+  addSrcs,
+  removePending,
+  pending,
+  unread,
   leftOut,
   room,
   perAccountAsked,
@@ -1779,7 +2162,12 @@ function Content({
   media: Shot[]
   setMedia: (m: Shot[]) => void
   onFiles: (files: FileList | null) => Promise<void>
-  addMedia: (added: Shot[]) => void
+  addSrcs: (srcs: string[]) => Promise<void>
+  /** Takes a file on its way in away. */
+  removePending: (id: number) => void
+  /** Files on their way in, and the photos the browser could not read (`useJpegAdds`). */
+  pending: Pending[]
+  unread: string[]
   /** What the last add could not take, in one line. */
   leftOut: string | null
   /** How many more the post takes. */
@@ -1979,6 +2367,7 @@ function Content({
                 className="group/m relative block h-[132px] w-[106px] shrink-0 overflow-hidden rounded-[12px] bg-tile"
               >
                 <ShotView shot={shot} sizes="260px" />
+                {unread.includes(shot.src) && <UnreadNote />}
                 {/* A number orders slides: one tile has no order to show. */}
                 {media.length > 1 && (
                   <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/50 px-1.5 text-[12px] text-page">
@@ -2047,14 +2436,22 @@ function Content({
               </span>
             )
           })}
-          {room > 0 && media.length === 0 && (
+          {pending.map((p) => (
+            <PendingTile
+              key={p.id}
+              preview={p.preview}
+              stage={p.stage}
+              onRemove={() => removePending(p.id)}
+            />
+          ))}
+          {room > 0 && media.length === 0 && pending.length === 0 && (
             <EmptyDrop
               rule={MEDIA_RULE[draft.format]}
               onUpload={() => input.current?.click()}
               onDrive={() => (driveLinked ? setDriveOpen(true) : setLinkingDrive(true))}
             />
           )}
-          {room > 0 && media.length > 0 && (
+          {room > 0 && media.length + pending.length > 0 && (
             // What the format takes is on the tile's tooltip, not printed over the card.
             <span
               title={MEDIA_RULE[draft.format]}
@@ -2205,7 +2602,7 @@ function Content({
           room={room}
           onClose={() => setDriveOpen(false)}
           onPick={(srcs) => {
-            addMedia(srcs.map(shotOf))
+            void addSrcs(srcs)
             setDriveOpen(false)
           }}
         />
@@ -4127,6 +4524,7 @@ function Preview({
   media,
   people,
   onFiles,
+  waiting = 0,
   counts,
   self,
 }: {
@@ -4134,6 +4532,8 @@ function Preview({
   media: Shot[]
   people: People
   onFiles: (files: FileList | null) => Promise<void>
+  /** How many files are on their way in (`useJpegAdds`): the preview says it waits for them. */
+  waiting?: number
   /**
    * A post brought in from its account: its real counts, shown on the account it came from. Other
    * accounts show none, so another account's counts never pass for that one's.
@@ -4214,12 +4614,16 @@ function Preview({
           )}
         </div>
       )}
+      {/* More files on their way in: said over the phone, so a drop on it shows progress. */}
+      {!empty && waiting > 0 && channel && <PreviewWaits />}
       {!channel ? (
         <p className="py-16 text-center text-[13px] text-ink-4">
           {remote && draft.linked.length === 0
             ? 'The preview shows once an account is set up.'
             : 'Tick an account to preview it.'}
         </p>
+      ) : empty && waiting > 0 ? (
+        <PreviewWaits tall />
       ) : empty ? (
         <DropZone onFiles={onFiles} radius={16}>
           <button
