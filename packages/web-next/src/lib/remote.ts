@@ -83,6 +83,18 @@ export function sessionEmail(): string {
   return typeof email === 'string' ? email : ''
 }
 
+/**
+ * The signed-in account's id (the token's `sub`; the dev sign-in's token is the id), or '' when
+ * nobody is signed in. Never the email: it names browser storage that outlives the session.
+ */
+export function sessionAccount(): string {
+  const session = readSession()
+  if (!session) return ''
+  if (session.access.split('.').length !== 3) return session.access
+  const sub = (claims(session) as { sub?: unknown } | null)?.sub
+  return typeof sub === 'string' ? sub : ''
+}
+
 /** The name the person gave on their profile page (Supabase `user_metadata.name`), or ''. */
 function sessionName(): string {
   const session = readSession()
@@ -228,6 +240,15 @@ export const accountEmpty = () =>
   account !== null && account.brands.length === 0 && account.companies.length === 0
 
 export function signOut() {
+  // Each post's unsaved work kept in this browser (`features/publish/unsaved.ts`): the next person
+  // on this browser never sees it. Before the session goes, while the account still names it.
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith(UNSAVED_PREFIX)) localStorage.removeItem(k)
+    }
+  } catch {
+    // Storage off: nothing was kept.
+  }
   writeSession(null)
   // The next person's account loads afresh; nothing of this one's stays, nor their calendar
   // link (`calendar-link.tsx`), which opens their feed with no sign-in.
@@ -244,6 +265,9 @@ export function signOut() {
   }
   account = null
 }
+
+/** Where the browser keeps each post's unsaved work (`features/publish/unsaved.ts`). */
+export const UNSAVED_PREFIX = 'brandbase.unsaved.'
 
 /** Where a tab keeps its All brands choice. */
 export const ALL_BRANDS_KEY = 'brandbase.all'
@@ -403,7 +427,7 @@ export function onProblem(listener: (message: string) => void) {
 }
 
 /** The server's reason as a sentence: "this post is posted…" → "This post is posted…." */
-function sentence(err: unknown): string {
+export function sentence(err: unknown): string {
   const text = err instanceof Error && err.message ? err.message : 'Something did not save'
   const capital = text.charAt(0).toUpperCase() + text.slice(1)
   return /[.!?]$/.test(capital) ? capital : `${capital}.`
@@ -424,7 +448,8 @@ export function push(brandId: string, send: () => Promise<unknown>) {
 
 /**
  * `push`, for a caller that waits: the refusal in words, or null once the change is stored.
- * `quiet` keeps a refusal off the message line: a background save says nothing until it matters.
+ * `quiet` keeps a refusal off the message line and reloads nothing: a background save says what
+ * it must itself.
  */
 export function sent(
   brandId: string,
@@ -439,7 +464,9 @@ export function sent(
       () => null,
       (err: unknown) => {
         const words = sentence(err)
-        if (!opts.quiet) problems.forEach((l) => l(words))
+        // A quiet caller says and reloads what it needs itself.
+        if (opts.quiet) return words
+        problems.forEach((l) => l(words))
         // Outside the queue: the reload waits for the changes made after this one.
         void loadBrand(brandId).catch(() => undefined)
         return words

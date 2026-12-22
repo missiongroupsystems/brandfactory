@@ -44,6 +44,8 @@ export interface ServerPost {
   syncedAt?: string | null
   /** Each account's latest reading (pack 1.13.1); absent from an older core. */
   readings?: Post['readings']
+  /** One more on each change the server stores (`post.current_version`). */
+  version?: number
 }
 
 interface ServerIdea {
@@ -155,6 +157,8 @@ export type Saved = Record<
     draft: Record<string, unknown>
     /** Each saved file that names a source, by its src as the post's `images` read it. */
     sources?: Record<string, string>
+    /** The post's version on the server: a save may name it, and is refused once it moved on. */
+    version?: number
   }
 >
 
@@ -255,6 +259,7 @@ export function calendarOf(
           caption: p.caption,
           draft: p.draft,
           ...(named.length > 0 && { sources: Object.fromEntries(named) }),
+          ...(typeof p.version === 'number' && { version: p.version }),
         },
       ]
     }),

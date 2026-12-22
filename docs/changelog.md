@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per brand and post and brings it back when the composer opens. No pack or server change. Web tests pass (1,303).
+- **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,311).
 - **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it faded with a quiet spinner, the preview says it waits, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,291).
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
@@ -214,38 +214,58 @@ One line each — full write-ups are under the matching `##` heading further dow
   save takes the media that is ready, and leaving is never blocked.
 - **One draft.** The first save of a new post places it (the id is kept at once in a ref, so a save
   that follows before the page draws again does not place a second one); each later auto-save and a
-  later Save draft updates it. On the core a repeated create under the same id is safe.
+  later Save draft updates it. A post the page made that is no longer a draft (scheduled elsewhere)
+  is never made a draft again.
 - **Live posts.** A scheduled, failed or posted post is never auto-saved: its stage and jobs are as
   before. Its edits stay in this browser's copy until the person presses Save (or Reschedule).
-- **Feedback.** A save on leave shows "Draft saved" on the app's message line. A background save
-  shows nothing. A failed background save says nothing (`sent(..., { quiet: true })` in
-  `lib/remote.ts`) and tries again on the next change or when the network comes back; a save on
-  leave that still fails says once "Not saved yet: your changes are kept in this browser." The
-  Save draft button stays.
-- **Browser copy.** `features/publish/unsaved.ts`: each change writes a copy to `localStorage`
-  (`brandbase.unsaved.<brand>.<post id or new>`), with the new post's id. When the composer opens
-  and a copy exists, it comes back without a prompt, with one line "Restored your unsaved changes",
-  and a draft or new post then saves it. A copy goes after a successful save, schedule or send, a
-  move to drafts and a delete. This is the path for a closed tab, a crash or a sign-out: a save
-  is several requests that wait on each other (create, photo cuts, PATCH), which `keepalive` cannot
-  chain after the page is gone. Photos held only in this tab's memory (`blob:`, the static demo)
-  are not kept in the copy. A copy is kept after a sign-out, for the next person who opens that
-  brand's post in this browser.
+- **Versions.** The calendar keeps each post's `version` from the core (`Saved`). Each auto-save's
+  PATCH names the version the page last stored or opened on (`ifVersion`, `post.current_version`);
+  the version comes back from each create, move and edit. A post changed elsewhere (`STALE`) stops
+  the auto-save for the page, reloads the brand, drops the copy and says once "This post changed
+  elsewhere. Your edits were not saved." A manual save is as before.
+- **Feedback.** A save on leave shows "Draft saved" on the app's message line; with a photo still
+  getting ready, "Draft saved. A photo was still getting ready and was not saved.", and with only
+  such a photo, "A photo was still getting ready and was not saved." A background save shows
+  nothing. A failed background save says nothing and reloads nothing (`sent(..., { quiet: true })`
+  in `lib/remote.ts`, and no roster load) and tries again on the next change or when the network
+  comes back. A refusal by a rule (a 4xx other than 401, 408 and 429) stops the retries and says
+  the reason once. A save on leave that still fails says "Not saved yet: your changes are kept in
+  this browser." when the copy is there, else "Draft not saved." The Save draft button stays.
+- **Browser copy.** `features/publish/unsaved.ts`: each change writes a copy to `localStorage`,
+  under the account and the brand (`brandbase.unsaved.<account id>.<brand>.<key>`; `demo` off the
+  core), with the new post's id and the post's version. A post's key is its id; a new post's is
+  `new`, with the format and the day it was started on (`new.story`), so a copy comes back only into
+  a matching New post. When the composer opens, a copy comes back without a prompt, with one line
+  "Restored your unsaved changes", and a draft or new post then saves it. A copy whose version no
+  longer matches the post's is dropped. The new post it names is kept only while that post is a
+  draft; otherwise the words come back alone, and a New post started as a format keeps it. A copy
+  is claimed as it comes back (it leaves storage, and the page writes it again at its next change),
+  so a second tab does not bring it back too. A copy goes after a successful save, schedule or
+  send, a move to drafts and a delete (a delete also drops every new post's copy that names it).
+  `signOut()` removes every copy before the session goes. This is the path for a closed tab, a crash
+  or a sign-out: a save is several requests that wait on each other (create, photo cuts, PATCH),
+  which `keepalive` cannot chain after the page is gone. Photos held only in this tab's memory
+  (`blob:`, the static demo) are not kept in the copy.
 - **Static demo.** The drafts live in the posts store, as before; the store now also keeps the
   caption and the draft's details of a post saved in the demo (`keep`), so a draft opened again
   shows its caption.
-- **Tests.** `autosave.test.tsx` (8, demo): a new post with a caption left makes one draft and one
+- **Tests.** `autosave.test.tsx` (12, demo): a new post with a caption left makes one draft and one
   "Draft saved"; a save 2 s after the last change makes the draft with no line, and an edit then a
   leave updates the same draft; an empty composer saves nothing; an existing draft saves only when
   changed; a scheduled post is not changed and its edit stays in the browser copy; a brand switch
-  saves to the first brand; a browser copy comes back and is saved; Save draft drops the copy.
-  `autosave-remote.test.tsx` (4, core): one create and then PATCHes under the same id; a failed
-  save says nothing, keeps the copy and saves on the next change; a save when the network comes
-  back; a failed save on leave says so once. `jpeg-composer.test.tsx` clears the browser's storage
-  before each test. Web tests pass (1,303 in 162 files); the full run: 2,759 by count, 2,379 pass,
-  378 skipped without a Postgres server. Typecheck, lint, format:check and the web build pass.
-  Checked in headless Chromium at 1440 × 900: a caption typed in New post, a click on Ideas ("Draft
-  saved" shows), and Schedule shows the draft; opened again, the draft has its caption.
+  saves to the first brand; a copy comes back as a new draft and is claimed; a copy that names a
+  deleted post does not make it again; a copy that names a scheduled post does not change it; a New
+  story stays a story and a plain New post's copy stays out of it; the two pending-photo lines; Save
+  draft drops the copy. `autosave-remote.test.tsx` (8, core, through the real `request` and `sent`
+  with only `fetch` faked): one create and then edits under the same id with `ifVersion`, and no
+  roster load; the copy's key holds the account and a sign-out clears every copy; a failed save says
+  nothing, keeps the copy and saves on the next change; a save when the network comes back; a
+  failed save on leave says so once; `STALE` stops the auto-save, reloads and says so once; a rule's
+  refusal stops the retries and says its reason once; a copy whose version moved on is dropped.
+  `jpeg-composer.test.tsx` clears the browser's storage before each test. Web tests pass (1,311 in
+  162 files). Typecheck, lint, format:check and the web build pass. Checked in headless Chromium at
+  1440 × 900: a caption typed in New post, a click on Ideas ("Draft saved" shows), and Schedule
+  shows the draft; opened again, the draft has its caption.
 
 ---
 
