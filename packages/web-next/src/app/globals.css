@@ -677,3 +677,95 @@
 .bb-session [data-welcome] {
   display: none;
 }
+
+/*
+ * ── A photo on its way in ────────────────────────────────────────────────────────────────────
+ * The pending tile (`PendingTile`) and the preview's wait (`PreviewWaits`): a thin ring on a
+ * quiet dark disc, which draws as the photo converts, turns into a check and goes. A conversion
+ * says nothing of its progress, so the ring draws most of the way in about the time a large photo
+ * takes, and closes when the tile's stage is `done`. Its stroke is 2px of a 24px box: about 2.3px.
+ */
+.bb-conv,
+.bb-conv-wait {
+  --conv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The fill while it converts: steady at first, slowing toward its end, never quite there. */
+  --conv-fill: cubic-bezier(0.35, 0.3, 0.35, 1);
+  --conv-ms: 2600ms;
+}
+.bb-conv-ring {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22));
+  transition: opacity 220ms ease;
+}
+/* Behind the ring, so it shows on a bright photo too. */
+.bb-conv-disc {
+  fill: rgba(0, 0, 0, 0.2);
+  stroke: none;
+}
+.bb-conv-track {
+  stroke: rgba(255, 255, 255, 0.3);
+}
+.bb-conv-arc {
+  stroke: #fff;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset var(--conv-ms) var(--conv-fill);
+}
+.bb-conv-check {
+  stroke: #fff;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.bb-conv[data-stage='runs'] .bb-conv-arc {
+  stroke-dashoffset: 0.14;
+}
+.bb-conv[data-stage='done'] .bb-conv-arc {
+  stroke-dashoffset: 0;
+  transition-duration: 220ms;
+}
+.bb-conv[data-stage='done'] .bb-conv-check {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset 220ms 200ms var(--conv-ease),
+    opacity 1ms 200ms;
+}
+.bb-conv[data-stage='done'] .bb-conv-ring {
+  opacity: 0;
+  transition: opacity 200ms 540ms ease;
+}
+/* In the preview the ring has no progress to show: a short arc goes round, in ink, on no disc. */
+.bb-conv-wait .bb-conv-ring {
+  filter: none;
+}
+.bb-conv-wait .bb-conv-disc {
+  fill: none;
+}
+.bb-conv-wait .bb-conv-track {
+  stroke: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.bb-conv-wait .bb-conv-arc {
+  stroke: var(--ink-3);
+  stroke-dashoffset: 0.75;
+  animation: bb-conv-turn 1100ms linear infinite;
+}
+@keyframes bb-conv-turn {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No turn at 1ms, which would flicker: the preview's arc rests. */
+  .bb-conv-wait .bb-conv-arc {
+    animation: none !important;
+  }
+}

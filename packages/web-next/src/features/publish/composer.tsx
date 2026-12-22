@@ -2414,7 +2414,12 @@ function Content({
             )
           })}
           {pending.map((p) => (
-            <PendingTile key={p.id} preview={p.preview} onRemove={() => removePending(p.id)} />
+            <PendingTile
+              key={p.id}
+              preview={p.preview}
+              stage={p.stage}
+              onRemove={() => removePending(p.id)}
+            />
           ))}
           {room > 0 && media.length === 0 && pending.length === 0 && (
             <EmptyDrop

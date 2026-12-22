@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -74,8 +74,10 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/post/ravioli',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }))
-vi.stubGlobal('matchMedia', () => ({
-  matches: false,
+/** Whether the page allows motion: a pending tile then shows its finish before it goes in. */
+const motion = { on: false }
+vi.stubGlobal('matchMedia', (query: string) => ({
+  matches: query.includes('no-preference') && motion.on,
   addEventListener() {},
   removeEventListener() {},
 }))
@@ -103,6 +105,7 @@ beforeEach(() => {
   gate.fail = false
   gate.calls = 0
   gate.waiting.length = 0
+  motion.on = false
 })
 
 function Loaded({ children }: { children: React.ReactNode }) {
@@ -227,6 +230,17 @@ describe('a photo added to an Instagram post', () => {
     view.unmount()
     await act(async () => gate.open())
     expect(uploaded).toEqual([])
+  })
+
+  it('shows the tile’s finish before the photo goes in, where the page allows motion', async () => {
+    motion.on = true
+    await addPhoto('crust.png', 'image/png')
+    await act(async () => gate.open())
+    // Converted: the tile shows its finish for a moment, and then the photo takes its place.
+    await waitFor(() => expect(tiles()[0]!.parentElement).toHaveAttribute('data-stage', 'done'))
+    expect(strip()).toEqual([])
+    await waitFor(() => expect(tiles()).toEqual([]))
+    expect(strip()).toEqual(['crust.jpg'])
   })
 
   it('says the preview waits for the photo when the post has none yet', async () => {

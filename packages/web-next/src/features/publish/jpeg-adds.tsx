@@ -17,14 +17,51 @@ const stopped = (signal: AbortSignal) =>
     else signal.addEventListener('abort', () => resolve(null), { once: true })
   })
 
+/** Photos read ahead, kept until their tiles in the post have drawn them. */
+const warm = new Set<HTMLImageElement>()
+
+/**
+ * Resolves once the browser has read and drawn the photo at `src`, or could not, or after a
+ * second: a tile that then shows it has it at once. The photo stays read for half a minute.
+ */
+function shown(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image()
+    if (typeof img.decode !== 'function') return resolve()
+    warm.add(img)
+    setTimeout(() => warm.delete(img), 30_000)
+    const timer = setTimeout(resolve, 1000)
+    img.src = src
+    img
+      .decode()
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(timer)
+        resolve()
+      })
+  })
+}
+
 /** Photo picks from Drive have no size before they are read: an upload's time for 25 MB. */
 const PICK_TIMEOUT_MS = 2 * FETCH_TIMEOUT_MS + uploadTimeout(25 * 1024 * 1024)
 
-/** A file on its way in: its tile shows a faded preview and a spinner until it is ready. */
+/** A file on its way in: its tile shows its photo as it converts, until it is ready. */
 export interface Pending {
   id: number
   /** What the tile shows meanwhile; a video, or a photo the browser cannot show, has none. */
   preview: string | null
+  /** Whether it waits its turn, converts, or is ready and shows its finish before it goes in. */
+  stage: 'waits' | 'runs' | 'done'
+}
+
+/** How long a tile's finish takes (the ring closes, turns into a check and goes) before its photo goes in. */
+const FINISH_MS = 760
+
+/** The finish's time: only where the browser says the person sets no limit on motion. */
+function finishMs(): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 0
+  if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return 0
+  return FINISH_MS
 }
 
 /** What an add gives: the media's address, and whether the browser could not read the photo. */
@@ -54,6 +91,8 @@ interface Entry {
   done?: Ready | null
   /** The composer closed or the brand changed: its result is dropped, and nothing more uploads. */
   cancelled: boolean
+  /** Its tile shows its finish: it goes into the post once that is over. */
+  settles?: boolean
 }
 
 let next = 0
@@ -107,7 +146,7 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) 
       if (group === undefined) break
       const size = q.findIndex((e) => e.group !== group)
       const entries = q.slice(0, size === -1 ? q.length : size)
-      if (entries.some((e) => e.done === undefined)) break
+      if (entries.some((e) => e.done === undefined || e.settles)) break
       q.splice(0, entries.length)
       const ready: Ready[] = []
       for (const e of entries) {
@@ -129,11 +168,17 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) 
     const group = ++next
     const entries: Entry[] = made.map((e) => ({ ...e, group, ctrl: new AbortController() }))
     queue.current.push(...entries)
-    setPending((p) => [...p, ...entries.map((e) => ({ id: e.id, preview: e.preview }))])
+    setPending((p) => [
+      ...p,
+      ...entries.map((e): Pending => ({ id: e.id, preview: e.preview, stage: 'waits' })),
+    ])
+    const stage = (id: number, to: Pending['stage']) =>
+      setPending((p) => p.map((x) => (x.id === id ? { ...x, stage: to } : x)))
     for (const e of entries) {
       if (e.done !== undefined) continue
       chain.current = chain.current.then(async () => {
         if (e.cancelled) return
+        stage(e.id, 'runs')
         // One that does not upload, or runs out of time, is left out: the upload has said so.
         const timed = withTimeout(e.ctrl.signal, e.timeoutMs)
         let done: Ready | null
@@ -147,7 +192,16 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) 
         }
         if (e.cancelled) return
         e.done = done
-        flush()
+        // A photo that is ready shows its finish on its tile; the next file converts meanwhile.
+        const hold = done && !done.unread && e.preview ? finishMs() : 0
+        if (hold === 0) return flush()
+        e.settles = true
+        stage(e.id, 'done')
+        // Its photo is read meanwhile, so its tile in the post shows it at once, with no blank.
+        void Promise.all([shown(done!.src), new Promise((r) => setTimeout(r, hold))]).then(() => {
+          e.settles = false
+          if (!e.cancelled) flush()
+        })
       })
     }
     flush()
@@ -231,60 +285,78 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) 
   return { pending, unread, addFiles, addSrcs, remove }
 }
 
-/** A quiet spinner, for a file on its way in. */
-export function Spinner({ small = false }: { small?: boolean }) {
+/** A thin ring that draws as a file converts, and turns into a check when it is ready. */
+function Ring({ size }: { size: number }) {
   return (
-    <span
-      className={`${small ? 'size-3' : 'size-4'} shrink-0 animate-spin rounded-full border-[1.5px] border-ink/15 border-t-ink-2`}
-    />
+    <svg viewBox="0 0 24 24" width={size} height={size} className="bb-conv-ring" aria-hidden>
+      <circle cx="12" cy="12" r="12" className="bb-conv-disc" />
+      <circle cx="12" cy="12" r="8.5" className="bb-conv-track" />
+      <circle cx="12" cy="12" r="8.5" pathLength={1} className="bb-conv-arc" />
+      <path d="M8.3 12.3l2.6 2.5 4.9-5.2" pathLength={1} className="bb-conv-check" />
+    </svg>
   )
 }
 
 /**
- * The preview while files are on their way in: in place of the drop area when the post has none
- * yet (`tall`), else one line over the phone.
+ * The preview while files are on their way in, with no words: a small turning ring, in place of
+ * the drop area when the post has none yet (`tall`), else one line over the phone.
  */
 export function PreviewWaits({ tall = false }: { tall?: boolean }) {
-  return tall ? (
+  return (
     <div
       role="status"
-      className="flex h-[420px] flex-col items-center justify-center gap-3 rounded-[16px] bg-surface-2 text-[13.5px] text-ink-4"
+      className={`bb-conv-wait flex items-center ${
+        tall ? 'h-[420px] justify-center rounded-[16px] bg-surface-2' : 'h-6'
+      }`}
     >
-      <Spinner />
-      Getting the photo ready
+      <span className="sr-only">Getting the photo ready</span>
+      <Ring size={tall ? 32 : 22} />
     </div>
-  ) : (
-    <p role="status" className="flex items-center gap-2 text-[13px] text-ink-4">
-      <Spinner small />
-      Getting the photo ready
-    </p>
   )
 }
 
-/** A tile for a file on its way in: its photo faded, and a quiet spinner. */
+/**
+ * A tile for a file on its way in, with no words: its photo, and a thin ring in the corner that
+ * draws as it converts, turns into a check and goes. It ends as the ready tile looks, so the photo
+ * takes its place with no change.
+ */
 export function PendingTile({
   preview,
+  stage = 'waits',
   onRemove,
 }: {
   preview: string | null
+  stage?: Pending['stage']
   /** Takes the file away, for one that takes too long or was added by mistake. */
   onRemove: () => void
 }) {
   const [shown, setShown] = React.useState(true)
+  // The tile draws first as it waits, so its ring starts from nothing even when it runs at once.
+  const [armed, setArmed] = React.useState(false)
+  React.useEffect(() => {
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setArmed(true))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
   return (
-    <span className="group/p relative block h-[132px] w-[106px] shrink-0 overflow-hidden rounded-[12px] bg-tile">
+    <span
+      data-stage={armed ? stage : 'waits'}
+      className="bb-conv group/p relative block h-[132px] w-[106px] shrink-0 overflow-hidden rounded-[12px] bg-tile"
+    >
       <span role="status" aria-label="Getting the photo ready" className="absolute inset-0">
         {preview && shown && (
           // A local file is already in the browser: it shows as it is, not through next/image.
+          // On white, as its JPEG will be where it is clear.
           <img
             src={preview}
             alt=""
             onError={() => setShown(false)}
-            className="absolute inset-0 size-full object-cover opacity-40 motion-safe:animate-pulse"
+            className="absolute inset-0 size-full bg-white object-cover"
           />
         )}
-        <span className="absolute inset-0 flex items-center justify-center">
-          <Spinner />
+        <span className="absolute right-2 bottom-2 flex">
+          <Ring size={28} />
         </span>
       </span>
       {/* As on a photo in the post: in view on hover, and always on a touch screen. */}
