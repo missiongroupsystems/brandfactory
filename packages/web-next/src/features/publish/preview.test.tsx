@@ -36,6 +36,8 @@ beforeAll(() => {
   HTMLMediaElement.prototype.play = play
   HTMLMediaElement.prototype.pause = pause
   URL.createObjectURL = vi.fn(() => 'blob:dropped')
+  // A photo's pending tile lets its preview go once the add is done.
+  URL.revokeObjectURL = vi.fn()
 })
 beforeEach(() => {
   resetConnections()

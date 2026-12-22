@@ -20,7 +20,7 @@ import {
   SparkIcon,
   UploadIcon,
 } from '@/components/icons'
-import { fromFile, isVideo } from '@/components/media'
+import { isVideo } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { Combobox, useMention, type Suggestion } from '@/components/suggest'
@@ -64,6 +64,7 @@ import { failedOn, isPartlyOut } from '@/features/schedule/failed-menu'
 import { useInvites } from './invites'
 import { DriveGlyph, DrivePicker, trap } from './drive-picker'
 import { DropZone } from './drop-zone'
+import { PendingTile, UnreadNote, useJpegAdds, type Pending } from './jpeg-adds'
 import {
   activeChannels,
   blockers,
@@ -477,13 +478,8 @@ export function Composer({
       ? // A Reel's one video can always be swapped for another.
         1
       : (formatChosen ? MEDIA_MAX[draft.format] : MEDIA_MAX.carousel) - media.length
-  /** Files from the picker or a drop, on the strip or on the preview: photos and videos only. */
-  async function addFiles(files: FileList | null) {
-    const picked = [...(files ?? [])].filter((f) => /^(image|video)\//.test(f.type))
-    if (picked.length === 0) return
-    const dropped = await Promise.all(picked.map(fromFile))
-    addMedia(dropped.map((d) => shotOf(d.src)))
-  }
+  // Files and picks come in as JPEG photos (`useJpegAdds`), each on a pending tile meanwhile.
+  const { pending, unread, addFiles, addSrcs } = useJpegAdds(addMedia)
   // A post off the calendar's weeks is shown, not changed. A posted one has its own view below.
   const readOnly = Boolean(post && !dayOf(weeks, post.id))
   const [details, setDetails] = React.useState(
@@ -586,7 +582,8 @@ export function Composer({
         : []),
       // 6. A planned post needs a platform: the core refuses a scheduled post with none.
       ...(planOnly && active.length === 0 ? ['Pick an account.'] : []),
-      ...(media.length === 0 ? ['Add a photo or video.'] : []),
+      ...(pending.length > 0 ? ['Wait for the photo to get ready.'] : []),
+      ...(media.length === 0 && pending.length === 0 ? ['Add a photo or video.'] : []),
       ...(media.length > MEDIA_MAX[draft.format]
         ? [`A ${draft.format} takes ${MEDIA_MAX[draft.format]}: remove the extra media.`]
         : []),
@@ -1376,7 +1373,9 @@ export function Composer({
             media={media}
             setMedia={setMedia}
             onFiles={addFiles}
-            addMedia={addMedia}
+            addSrcs={addSrcs}
+            pending={pending}
+            unread={unread}
             leftOut={leftOut}
             room={room}
             pickFormat={pickFormat}
@@ -1746,7 +1745,9 @@ function Content({
   onFiles,
   pickFormat,
   formatLocked,
-  addMedia,
+  addSrcs,
+  pending,
+  unread,
   leftOut,
   room,
   perAccountAsked,
@@ -1756,7 +1757,10 @@ function Content({
   media: Shot[]
   setMedia: (m: Shot[]) => void
   onFiles: (files: FileList | null) => Promise<void>
-  addMedia: (added: Shot[]) => void
+  addSrcs: (srcs: string[]) => Promise<void>
+  /** Files on their way in, and the photos the browser could not read (`useJpegAdds`). */
+  pending: Pending[]
+  unread: string[]
   /** What the last add could not take, in one line. */
   leftOut: string | null
   /** How many more the post takes. */
@@ -1956,6 +1960,7 @@ function Content({
                 className="group/m relative block h-[132px] w-[106px] shrink-0 overflow-hidden rounded-[12px] bg-tile"
               >
                 <ShotView shot={shot} sizes="260px" />
+                {unread.includes(shot.src) && <UnreadNote />}
                 {/* A number orders slides: one tile has no order to show. */}
                 {media.length > 1 && (
                   <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/50 px-1.5 text-[12px] text-page">
@@ -2024,14 +2029,17 @@ function Content({
               </span>
             )
           })}
-          {room > 0 && media.length === 0 && (
+          {pending.map((p) => (
+            <PendingTile key={p.id} preview={p.preview} />
+          ))}
+          {room > 0 && media.length === 0 && pending.length === 0 && (
             <EmptyDrop
               rule={MEDIA_RULE[draft.format]}
               onUpload={() => input.current?.click()}
               onDrive={() => (driveLinked ? setDriveOpen(true) : setLinkingDrive(true))}
             />
           )}
-          {room > 0 && media.length > 0 && (
+          {room > 0 && media.length + pending.length > 0 && (
             // What the format takes is on the tile's tooltip, not printed over the card.
             <span
               title={MEDIA_RULE[draft.format]}
@@ -2182,7 +2190,7 @@ function Content({
           room={room}
           onClose={() => setDriveOpen(false)}
           onPick={(srcs) => {
-            addMedia(srcs.map(shotOf))
+            void addSrcs(srcs)
             setDriveOpen(false)
           }}
         />

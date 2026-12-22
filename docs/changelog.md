@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it faded with a quiet spinner and the send waits; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,280).
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
@@ -193,6 +194,39 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.64.0** — 2026-10-07 — Schedule gets Month, Week and Day views and a stage filter beside Layers; a new post opens a full-page composer that writes one post for every platform (Brandwatch makes one per network); Ideate's views become Current ideas and Moodboard (Pinterest, Instagram, TikTok in one board). No migration. 3456 tests.
 - **1.63.0** — 2026-10-07 — BrandBase's Ideate and Insights pages are redesigned from scratch. Ideate has two views: ideas shelved by format (reels at 9:16, carousels at 4:5) and the imported Pinterest boards as a masonry board; a Shoot brief project board plans each idea (status columns, drag to move, date and time) and the calendar follows it. Stories join reels and carousels. Insights leads with four headline numbers, then Overview, Posts and Creators tabs, every chart titled and every mark hoverable. No migration. 3424 tests.
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
+
+---
+
+## 2.100.0 — 2026-12-22
+
+- **Why.** The owner added a PNG on New post with Instagram ticked and saw "Instagram takes JPEG
+  photos only." The owner asked the site to convert common photo types to JPEG by itself when a
+  photo is added, with a loading state on the thumbnail until the conversion is done.
+- **Converter.** `features/publish/jpeg.ts`: `toJpeg` reads the photo with `createImageBitmap`
+  (`imageOrientation: 'from-image'`, so EXIF orientation holds), or with an `<img>` where that
+  fails (Safari reads HEIC there), draws it on white (a clear part turns white) at its own size,
+  and keeps it as `image/jpeg` at quality 0.92, named `.jpg`. A photo over 16.7 million pixels
+  (Safari's canvas limit) is scaled down in its shape. A JPEG, a video and an SVG are kept as they
+  are. `jpegFromSrc` reads a picked address (Drive, the brand's files) and converts it; an address
+  the page cannot read is kept as it is.
+- **Composer.** `features/publish/jpeg-adds.tsx`: `useJpegAdds` takes the composer's file picker,
+  drops on the strip and on the preview, and Drive picks. Each file gets a pending tile at once (its
+  photo faded with the logo upload's pulse, and a small spinner), and the post's blockers say
+  "Wait for the photo to get ready." until the add is done, so Schedule and Post now wait. The files
+  come in as one add, in their order, as before. A photo the browser cannot read (HEIC in Chrome, a
+  broken file) is added as it is, and its tile says "Can’t read this photo. Save it as JPEG and add
+  it again." `makeBlockers` keeps its JPEG rule as the safety net, and the server keeps its own.
+- **Release.** The web app only, with the merge. No pack or server change.
+- **Tests.** `jpeg.test.ts` (9): which files and addresses convert, the name and the size, the
+  draw on white at 0.92 with EXIF orientation, a JPEG and a video kept, an unreadable photo and an
+  unreadable address refused. `jpeg-composer.test.tsx` (2): a PNG added on the core shows the
+  pending tile and holds Schedule, then uploads as `crust.jpg` (`image/jpeg`) with no JPEG
+  blocker; a HEIC the browser cannot read uploads as it is, its tile says so, and the blocker shows.
+  `preview.test.tsx` stubs `URL.revokeObjectURL`. Web tests pass (1,280 in 160 files); typecheck,
+  lint and format:check pass. The web build fails in the agent's worktree (Turbopack cannot
+  resolve the Google font there; `origin/main` was not built in that folder) and passes with the
+  same files in a fresh checkout of `origin/main`. Checked in headless Chromium at 1440 × 900: a 1600 × 2000
+  PNG with a clear background became a 1600 × 2000 JPEG on white.
 
 ---
 
