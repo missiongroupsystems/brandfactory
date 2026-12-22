@@ -35,6 +35,8 @@ export interface Brand {
    */
   logo?: string
   handle: string
+  /** The company the brand belongs to, on the core (`brand.orgId`). */
+  orgId?: string
   /** The platforms the brand posts on, as the core lists them (`brand.linked`); the core's only. */
   platforms?: string[]
   /**

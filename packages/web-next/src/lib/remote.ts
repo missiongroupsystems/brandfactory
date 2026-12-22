@@ -535,7 +535,7 @@ export interface Company {
   role: 'owner' | 'admin' | 'member'
 }
 
-interface Account {
+export interface Account {
   brands: CoreBrand[]
   companies: Company[]
   /** The signed-in person, for the header's account menu: their own name first, else the core's. */
@@ -582,15 +582,15 @@ export const platformOn = (platform: string) => platforms[platform] === true
 
 /**
  * Asks the server which platforms it can sign in to. A core with no host beside it has no such
- * route (404). Whatever goes wrong, the app still loads: no platform is offered until the next
- * load, so a platform is never shown as connectable by mistake.
+ * route (404): then none. Any other failure keeps the last answer, so a brief network error on a
+ * reload does not take every platform away; the app still loads either way.
  */
 async function loadPlatforms() {
   try {
     platforms = await answer<Record<string, boolean>>(`${CORE_URL}/platforms`, 'GET', undefined, {})
   } catch (err) {
-    platforms = {}
-    if (!(err instanceof RemoteError && err.status === 404)) console.error('platforms', err)
+    if (err instanceof RemoteError && err.status === 404) platforms = {}
+    else console.error('platforms', err)
   }
 }
 
