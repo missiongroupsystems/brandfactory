@@ -18,54 +18,123 @@ interface Ready {
   unread: boolean
 }
 
-interface Job {
+/** One file or address on its way into the post, in the order the person added it. */
+interface Entry {
+  id: number
+  /** The add it came in with: an add goes into the post as one, so the format's limit counts it whole. */
+  group: number
   preview: string | null
-  /** Whether `preview` is an object URL made here, to let go once the add is done. */
+  /** Whether `preview` is an object URL made here, to let go once the entry is in the post. */
   own: boolean
-  run: () => Promise<Ready>
+  /** Converts and uploads, to the brand on screen when it was added; null when it did not upload. */
+  run: (entry: Entry) => Promise<Ready | null>
+  /** Its result once its work is over: `undefined` while it runs or waits its turn. */
+  done?: Ready | null
+  /** The composer closed or the brand changed: its result is dropped, and nothing more uploads. */
+  cancelled: boolean
 }
 
 let next = 0
 
 /**
  * Adds files and picked addresses to the post, each photo turned into a JPEG first (`toJpeg`).
- * Meanwhile each one has a pending tile, and the send waits. A photo the browser cannot read is
- * added as it is, and its tile says so: `makeBlockers` then still stops an Instagram send.
+ * Meanwhile each one has a pending tile, and the send waits. One file converts at a time (a phone
+ * has little memory for canvases), and each goes into the post in the order it was added, behind
+ * the ones added before it. A photo the browser cannot read is added as it is, and its tile says
+ * so: `makeBlockers` then still stops an Instagram send. Each file uploads to the brand on screen
+ * when it was added; a close or a brand change drops what is still on its way.
  */
-export function useJpegAdds(addMedia: (added: Shot[]) => void) {
+export function useJpegAdds(addMedia: (added: Shot[]) => void, brandId: string) {
   const [pending, setPending] = React.useState<Pending[]>([])
   const [unread, setUnread] = React.useState<string[]>([])
-  // An add ends after renders that change the post: it adds through the newest `addMedia`.
+  // An entry ends after renders that change the post: it adds through the newest `addMedia`.
   const latest = React.useRef(addMedia)
   React.useEffect(() => {
     latest.current = addMedia
   })
+  /** The entries not yet in the post, in their order. */
+  const queue = React.useRef<Entry[]>([])
+  /** The work, one entry after another. */
+  const chain = React.useRef<Promise<void>>(Promise.resolve())
 
-  async function run(jobs: Job[]) {
-    if (jobs.length === 0) return
-    const ids = jobs.map(() => ++next)
-    setPending((p) => [...p, ...jobs.map((j, i) => ({ id: ids[i]!, preview: j.preview }))])
-    // One that does not upload is left out: the upload has said so already.
-    const done = await Promise.all(jobs.map((j) => j.run().catch(() => null)))
-    for (const j of jobs) if (j.own && j.preview) URL.revokeObjectURL(j.preview)
-    setPending((p) => p.filter((x) => !ids.includes(x.id)))
-    const added = done.filter((d): d is Ready => d !== null)
-    const bad = added.filter((d) => d.unread).map((d) => d.src)
+  // A close, or another brand: what is on its way is dropped, never added to the wrong post.
+  React.useEffect(
+    () => () => {
+      for (const e of queue.current) {
+        e.cancelled = true
+        if (e.own && e.preview) URL.revokeObjectURL(e.preview)
+      }
+      queue.current = []
+      setPending([])
+    },
+    [brandId],
+  )
+
+  /**
+   * Puts the adds at the head of the queue whose work is all over into the post, in order, each as
+   * one add, so a line such as "A Reel takes one video: 2 photos were left out." counts it whole.
+   */
+  function flush() {
+    const q = queue.current
+    const gone: number[] = []
+    const bad: string[] = []
+    const adds: Ready[][] = []
+    for (;;) {
+      const group = q[0]?.group
+      if (group === undefined) break
+      const size = q.findIndex((e) => e.group !== group)
+      const entries = q.slice(0, size === -1 ? q.length : size)
+      if (entries.some((e) => e.done === undefined)) break
+      q.splice(0, entries.length)
+      const ready: Ready[] = []
+      for (const e of entries) {
+        gone.push(e.id)
+        if (e.own && e.preview) URL.revokeObjectURL(e.preview)
+        if (e.done) ready.push(e.done)
+      }
+      bad.push(...ready.filter((d) => d.unread).map((d) => d.src))
+      if (ready.length > 0) adds.push(ready)
+    }
+    if (gone.length === 0) return
+    setPending((p) => p.filter((x) => !gone.includes(x.id)))
     if (bad.length > 0) setUnread((u) => [...u, ...bad])
-    // In the order they were picked, as one add: the format's limit applies to them together.
-    latest.current(added.map((d) => shotOf(d.src)))
+    for (const ready of adds) latest.current(ready.map((d) => shotOf(d.src)))
+  }
+
+  function enqueue(made: Array<Omit<Entry, 'group'>>): Promise<void> {
+    if (made.length === 0) return chain.current
+    const group = ++next
+    const entries: Entry[] = made.map((e) => ({ ...e, group }))
+    queue.current.push(...entries)
+    setPending((p) => [...p, ...entries.map((e) => ({ id: e.id, preview: e.preview }))])
+    for (const e of entries) {
+      if (e.done !== undefined) continue
+      chain.current = chain.current.then(async () => {
+        if (e.cancelled) return
+        // One that does not upload is left out: the upload has said so already.
+        const done = await e.run(e).catch(() => null)
+        if (e.cancelled) return
+        e.done = done
+        flush()
+      })
+    }
+    flush()
+    return chain.current
   }
 
   /** Files from the picker or a drop, on the strip or on the preview: photos and videos only. */
-  async function addFiles(files: FileList | null) {
+  function addFiles(files: FileList | null): Promise<void> {
+    const brand = brandId
     const picked = [...(files ?? [])].filter((f) => isPhotoFile(f) || f.type.startsWith('video/'))
-    await run(
+    return enqueue(
       picked.map((file) => {
         const preview = isPhotoFile(file) ? URL.createObjectURL(file) : null
         return {
+          id: ++next,
           preview,
           own: preview !== null,
-          run: async () => {
+          cancelled: false,
+          run: async (e) => {
             let ready = file
             let unread = false
             try {
@@ -73,7 +142,8 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void) {
             } catch {
               unread = true
             }
-            return { src: (await fromFile(ready)).src, unread }
+            if (e.cancelled) return null
+            return { src: (await fromFile(ready, { brandId: brand })).src, unread }
           },
         }
       }),
@@ -82,27 +152,65 @@ export function useJpegAdds(addMedia: (added: Shot[]) => void) {
 
   /**
    * Addresses picked from Drive or the brand's files. One that names a photo other than JPEG is
-   * read and added as a JPEG; one the page cannot read is added as it is.
+   * read and added as a JPEG; one the page cannot read is added as it is. One that needs no change
+   * still waits behind the files added before it.
    */
-  async function addSrcs(srcs: string[]) {
-    if (!srcs.some(notJpegSrc)) return latest.current(srcs.map(shotOf))
-    await run(
-      srcs.map((src) => ({
-        preview: notJpegSrc(src) ? src.split('#')[0]! : null,
-        own: false,
-        run: async () => {
-          if (!notJpegSrc(src)) return { src, unread: false }
-          try {
-            return { src: (await fromFile(await jpegFromSrc(src))).src, unread: false }
-          } catch {
-            return { src, unread: false }
-          }
-        },
-      })),
+  function addSrcs(srcs: string[]): Promise<void> {
+    const brand = brandId
+    return enqueue(
+      srcs.map((src): Omit<Entry, 'group'> => {
+        const convert = notJpegSrc(src)
+        return {
+          id: ++next,
+          preview: convert ? src.split('#')[0]! : null,
+          own: false,
+          cancelled: false,
+          ...(convert ? {} : { done: { src, unread: false } }),
+          run: async (e) => {
+            try {
+              const file = await jpegFromSrc(src)
+              if (e.cancelled) return null
+              return { src: (await fromFile(file, { brandId: brand })).src, unread: false }
+            } catch {
+              return { src, unread: false }
+            }
+          },
+        }
+      }),
     )
   }
 
   return { pending, unread, addFiles, addSrcs }
+}
+
+/** A quiet spinner, for a file on its way in. */
+export function Spinner({ small = false }: { small?: boolean }) {
+  return (
+    <span
+      className={`${small ? 'size-3' : 'size-4'} shrink-0 animate-spin rounded-full border-[1.5px] border-ink/15 border-t-ink-2`}
+    />
+  )
+}
+
+/**
+ * The preview while files are on their way in: in place of the drop area when the post has none
+ * yet (`tall`), else one line over the phone.
+ */
+export function PreviewWaits({ tall = false }: { tall?: boolean }) {
+  return tall ? (
+    <div
+      role="status"
+      className="flex h-[420px] flex-col items-center justify-center gap-3 rounded-[16px] bg-surface-2 text-[13.5px] text-ink-4"
+    >
+      <Spinner />
+      Getting the photo ready
+    </div>
+  ) : (
+    <p role="status" className="flex items-center gap-2 text-[13px] text-ink-4">
+      <Spinner small />
+      Getting the photo ready
+    </p>
+  )
 }
 
 /** A tile for a file on its way in: its photo faded, and a quiet spinner. */
@@ -124,7 +232,7 @@ export function PendingTile({ preview }: { preview: string | null }) {
         />
       )}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span className="size-4 animate-spin rounded-full border-[1.5px] border-ink/15 border-t-ink-2" />
+        <Spinner />
       </span>
     </span>
   )

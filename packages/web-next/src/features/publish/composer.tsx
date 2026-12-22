@@ -64,7 +64,7 @@ import { failedOn, isPartlyOut } from '@/features/schedule/failed-menu'
 import { useInvites } from './invites'
 import { DriveGlyph, DrivePicker, trap } from './drive-picker'
 import { DropZone } from './drop-zone'
-import { PendingTile, UnreadNote, useJpegAdds, type Pending } from './jpeg-adds'
+import { PendingTile, PreviewWaits, UnreadNote, useJpegAdds, type Pending } from './jpeg-adds'
 import {
   activeChannels,
   blockers,
@@ -472,14 +472,16 @@ export function Composer({
       }
     })
   }
-  /** How many more the post takes, for the Drive picker. */
+  // Files and picks come in as JPEG photos (`useJpegAdds`), each on a pending tile meanwhile.
+  const { pending, unread, addFiles, addSrcs } = useJpegAdds(addMedia, brand.id)
+  /** How many more the post takes, for the Drive picker: a file on its way in counts. */
   const room =
     formatChosen && draft.format === 'reel'
       ? // A Reel's one video can always be swapped for another.
         1
-      : (formatChosen ? MEDIA_MAX[draft.format] : MEDIA_MAX.carousel) - media.length
-  // Files and picks come in as JPEG photos (`useJpegAdds`), each on a pending tile meanwhile.
-  const { pending, unread, addFiles, addSrcs } = useJpegAdds(addMedia)
+      : (formatChosen ? MEDIA_MAX[draft.format] : MEDIA_MAX.carousel) -
+        media.length -
+        pending.length
   // A post off the calendar's weeks is shown, not changed. A posted one has its own view below.
   const readOnly = Boolean(post && !dayOf(weeks, post.id))
   const [details, setDetails] = React.useState(
@@ -908,7 +910,10 @@ export function Composer({
 
   // A new post with no media and no caption has nothing to keep.
   // A Story may be kept as a draft with nothing in it (it is scheduled only with media).
-  const empty = !post && !story && media.length === 0 && draft.caption.trim() === ''
+  const empty =
+    !post && !story && media.length === 0 && pending.length === 0 && draft.caption.trim() === ''
+  // A photo still on its way in would be lost by a save: Save waits for it, as the send does.
+  const loading = pending.length > 0
 
   /** The accounts a new post went to, for the next one. A Story's (Instagram only) are not. */
   function remember() {
@@ -922,7 +927,7 @@ export function Composer({
   /** Saves and goes back to the calendar, with a line that says where the post sits. */
   async function saveDraft() {
     if (empty) return setEmptyNote(true)
-    if (unsaveable || waiting || submitted.current) return
+    if (unsaveable || loading || waiting || submitted.current) return
     if (remote) {
       // A person's yes covers exactly what a job sends, so a scheduled post's change goes with a
       // new yes: its jobs are sent again at their slot. Without it the job is refused at its time.
@@ -1069,7 +1074,12 @@ export function Composer({
     ...(emptyNote && empty ? ['Nothing to save yet: add a photo or a caption.'] : []),
     // Post now was pressed and something stops it: its own first reason, above the others.
     ...(nowAsked && blockedNow[0] && !blocked.includes(blockedNow[0]) ? [blockedNow[0]] : []),
-    ...(oneAction && !resend ? (unsaveable && !readOnly ? ['Pick an account.'] : []) : blocked),
+    ...(oneAction && !resend
+      ? [
+          ...(unsaveable && !readOnly ? ['Pick an account.'] : []),
+          ...(loading ? ['Wait for the photo to get ready.'] : []),
+        ]
+      : blocked),
   ]
   const hint = (all: boolean) =>
     reasons.slice(0, all ? undefined : 1).map((b) => (
@@ -1127,10 +1137,10 @@ export function Composer({
   const draftButton = (
     <button
       type="button"
-      aria-disabled={unsaveable || empty}
+      aria-disabled={unsaveable || empty || loading}
       aria-busy={waiting === 'save'}
       onClick={saveDraft}
-      className={`flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-medium transition-colors max-md:h-12 ${unsaveable || empty ? 'cursor-not-allowed text-ink-4' : 'bg-surface text-ink-2 hover:bg-paper hover:text-ink'}`}
+      className={`flex h-10 shrink-0 items-center rounded-full px-4 text-[14px] font-medium transition-colors max-md:h-12 ${unsaveable || empty || loading ? 'cursor-not-allowed text-ink-4' : 'bg-surface text-ink-2 hover:bg-paper hover:text-ink'}`}
     >
       {waiting === 'save' ? 'Saving…' : keeps ? 'Save' : 'Save draft'}
     </button>
@@ -1142,10 +1152,10 @@ export function Composer({
   const saveMain = (
     <button
       type="button"
-      aria-disabled={unsaveable}
+      aria-disabled={unsaveable || loading}
       aria-busy={waiting !== null}
       onClick={saveDraft}
-      className={`flex h-10 min-w-0 shrink-0 items-center justify-center rounded-full px-5 text-[14px] font-medium transition-[background-color,box-shadow] max-md:h-12 max-md:flex-1 ${unsaveable ? 'cursor-not-allowed bg-surface text-ink-4' : 'bb-press bg-ink text-page hover:shadow-lift'}`}
+      className={`flex h-10 min-w-0 shrink-0 items-center justify-center rounded-full px-5 text-[14px] font-medium transition-[background-color,box-shadow] max-md:h-12 max-md:flex-1 ${unsaveable || loading ? 'cursor-not-allowed bg-surface text-ink-4' : 'bb-press bg-ink text-page hover:shadow-lift'}`}
     >
       {waiting !== null ? 'Saving…' : 'Save'}
     </button>
@@ -1259,6 +1269,7 @@ export function Composer({
           media={shown}
           people={people}
           onFiles={addFiles}
+          waiting={pending.length}
           counts={counts}
           self={post?.id}
         />
@@ -1447,6 +1458,7 @@ export function Composer({
             media={shown}
             people={people}
             onFiles={addFiles}
+            waiting={pending.length}
             counts={counts}
             self={post?.id}
           />
@@ -4098,6 +4110,7 @@ function Preview({
   media,
   people,
   onFiles,
+  waiting = 0,
   counts,
   self,
 }: {
@@ -4105,6 +4118,8 @@ function Preview({
   media: Shot[]
   people: People
   onFiles: (files: FileList | null) => Promise<void>
+  /** How many files are on their way in (`useJpegAdds`): the preview says it waits for them. */
+  waiting?: number
   /**
    * A post brought in from its account: its real counts, shown on the account it came from. Other
    * accounts show none, so another account's counts never pass for that one's.
@@ -4185,12 +4200,16 @@ function Preview({
           )}
         </div>
       )}
+      {/* More files on their way in: said over the phone, so a drop on it shows progress. */}
+      {!empty && waiting > 0 && channel && <PreviewWaits />}
       {!channel ? (
         <p className="py-16 text-center text-[13px] text-ink-4">
           {remote && draft.linked.length === 0
             ? 'The preview shows once an account is set up.'
             : 'Tick an account to preview it.'}
         </p>
+      ) : empty && waiting > 0 ? (
+        <PreviewWaits tall />
       ) : empty ? (
         <DropZone onFiles={onFiles} radius={16}>
           <button

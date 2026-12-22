@@ -17,14 +17,25 @@ const sent = vi.fn(
 )
 const requests: Array<{ call: string; body?: unknown }> = []
 const uploaded: string[] = []
-// The conversion waits for the test to let it end, so the pending tile can be seen.
-const gate = vi.hoisted(() => ({ open: () => undefined as void, fail: false }))
+// Each conversion of a photo that is not JPEG waits for the test to let it end, so the pending
+// tile can be seen; a JPEG passes at once. `calls` counts the conversions started.
+const gate = vi.hoisted(() => ({
+  waiting: [] as Array<() => void>,
+  calls: 0,
+  fail: false,
+  /** Ends the oldest conversion still waiting. */
+  open() {
+    gate.waiting.shift()?.()
+  },
+}))
 vi.mock('./jpeg', async (original) => {
   const real = await original<typeof Jpeg>()
   return {
     ...real,
     toJpeg: async (file: File) => {
-      await new Promise<void>((resolve) => (gate.open = resolve))
+      if (file.type === 'image/jpeg') return file
+      gate.calls += 1
+      await new Promise<void>((resolve) => gate.waiting.push(resolve))
       if (gate.fail) throw new Error('cannot decode')
       return new File(['jpeg'], real.jpegName(file.name), { type: 'image/jpeg' })
     },
@@ -83,6 +94,8 @@ beforeEach(() => {
   requests.length = 0
   uploaded.length = 0
   gate.fail = false
+  gate.calls = 0
+  gate.waiting.length = 0
 })
 
 function Loaded({ children }: { children: React.ReactNode }) {
@@ -99,7 +112,7 @@ const tick = (name: string, on = true) => {
 
 const jpegOnly = () => screen.queryAllByText('Instagram takes JPEG photos only.')
 
-async function addPhoto(name: string, type: string) {
+const open = () =>
   render(
     <BrandProvider>
       <Loaded>
@@ -107,12 +120,28 @@ async function addPhoto(name: string, type: string) {
       </Loaded>
     </BrandProvider>,
   )
-  tick('Instagram')
+
+/** Adds files through the strip's picker, as one add. */
+async function add(...files: Array<[string, string]>) {
   fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
-    target: { files: [new File(['x'], name, { type })] },
+    target: { files: files.map(([name, type]) => new File(['x'], name, { type })) },
   })
   await act(async () => undefined)
 }
+
+async function addPhoto(name: string, type: string) {
+  const view = open()
+  tick('Instagram')
+  await add([name, type])
+  return view
+}
+
+const tiles = () => screen.queryAllByRole('status', { name: 'Getting the photo ready' })
+/** The files in the post's strip, in their order, by their names. */
+const strip = () =>
+  [...screen.getByRole('region', { name: 'Content' }).querySelectorAll('img')]
+    .map((img) => /media\.test\/([^#&?]+)/.exec(decodeURIComponent(img.src))?.[1])
+    .filter(Boolean)
 
 describe('a photo added to an Instagram post', () => {
   it('becomes a JPEG as it is added, on a pending tile, and nothing stops the send', async () => {
@@ -141,5 +170,64 @@ describe('a photo added to an Instagram post', () => {
       screen.getByText('Can’t read this photo. Save it as JPEG and add it again.'),
     ).toBeInTheDocument()
     expect(jpegOnly().length).toBeGreaterThan(0)
+  })
+
+  it('keeps Save draft waiting while a photo is on its way in, so the photo is not lost', async () => {
+    await addPhoto('crust.png', 'image/png')
+    const save = screen.getAllByRole('button', { name: 'Save draft' })[0]!
+    expect(save).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(save)
+    await act(async () => undefined)
+    expect(requests.filter((r) => r.call.includes('/posts'))).toEqual([])
+    await act(async () => gate.open())
+    expect(screen.getAllByRole('button', { name: 'Save draft' })[0]).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    )
+  })
+
+  it('converts several files of one add one at a time, and adds them in their order', async () => {
+    await addPhoto('a.png', 'image/png')
+    await act(async () => gate.open())
+    await add(['b.png', 'image/png'], ['c.webp', 'image/webp'])
+    expect(tiles()).toHaveLength(2)
+    // One canvas at a time: the second waits for the first.
+    expect(gate.calls).toBe(2)
+    await act(async () => gate.open())
+    expect(gate.calls).toBe(3)
+    // One add goes into the post as one, once all of it is ready.
+    expect(tiles()).toHaveLength(2)
+    expect(strip()).toEqual(['a.jpg'])
+    await act(async () => gate.open())
+    expect(tiles()).toEqual([])
+    expect(uploaded).toEqual(['a.jpg image/jpeg', 'b.jpg image/jpeg', 'c.jpg image/jpeg'])
+    expect(strip()).toEqual(['a.jpg', 'b.jpg', 'c.jpg'])
+  })
+
+  it('keeps the order of two adds: a JPEG added after a PNG waits behind it', async () => {
+    await addPhoto('slow.png', 'image/png')
+    await add(['quick.jpg', 'image/jpeg'])
+    // The JPEG needs no change, but goes in after the photo added before it.
+    expect(tiles()).toHaveLength(2)
+    expect(uploaded).toEqual([])
+    await act(async () => gate.open())
+    expect(tiles()).toEqual([])
+    expect(strip()).toEqual(['slow.jpg', 'quick.jpg'])
+  })
+
+  it('drops a photo still on its way in when the composer closes: nothing uploads', async () => {
+    const view = await addPhoto('crust.png', 'image/png')
+    view.unmount()
+    await act(async () => gate.open())
+    expect(uploaded).toEqual([])
+  })
+
+  it('says the preview waits for the photo when the post has none yet', async () => {
+    await addPhoto('crust.png', 'image/png')
+    const preview = screen.getByRole('region', { name: 'Preview' })
+    expect(preview).toHaveTextContent('Getting the photo ready')
+    expect(preview).not.toHaveTextContent('Drag a photo or video here')
+    await act(async () => gate.open())
+    expect(preview).not.toHaveTextContent('Getting the photo ready')
   })
 })

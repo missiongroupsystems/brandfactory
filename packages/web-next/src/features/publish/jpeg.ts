@@ -68,17 +68,29 @@ interface Decoded {
 /**
  * Reads the photo, turned upright by its EXIF orientation. `createImageBitmap` is tried first; a
  * browser that cannot use it for this kind (or has none) gets an `<img>`, which turns a photo
- * upright by itself.
+ * upright by itself. A photo over `MAX_PIXELS` is read again at the size it will take, so the
+ * bitmap kept is never larger than the canvas.
  */
 async function decode(file: File): Promise<Decoded> {
   if (typeof createImageBitmap === 'function') {
     try {
-      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+      let bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+      if (bitmap.width * bitmap.height > MAX_PIXELS) {
+        const size = jpegSize(bitmap.width, bitmap.height)
+        bitmap.close()
+        bitmap = await createImageBitmap(file, {
+          imageOrientation: 'from-image',
+          resizeWidth: size.width,
+          resizeHeight: size.height,
+          resizeQuality: 'high',
+        })
+      }
+      const done = bitmap
       return {
         source: bitmap,
         width: bitmap.width,
         height: bitmap.height,
-        close: () => bitmap.close(),
+        close: () => done.close(),
       }
     } catch {
       // The `<img>` below may still read it (Safari reads HEIC there).
@@ -108,9 +120,9 @@ export async function toJpeg(file: File): Promise<File> {
   }
   if (!needsJpeg(file)) return file
   const photo = await decode(file)
+  const canvas = document.createElement('canvas')
   try {
     const { width, height } = jpegSize(photo.width, photo.height)
-    const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
     const g = canvas.getContext('2d')
@@ -126,6 +138,9 @@ export async function toJpeg(file: File): Promise<File> {
     return new File([jpeg], jpegName(file.name), { type: 'image/jpeg' })
   } finally {
     photo.close()
+    // A phone frees the canvas's memory at once, not when the page next collects it.
+    canvas.width = 0
+    canvas.height = 0
   }
 }
 

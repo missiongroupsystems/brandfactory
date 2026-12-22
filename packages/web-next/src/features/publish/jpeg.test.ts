@@ -15,16 +15,24 @@ import {
 const calls: string[] = []
 let decodable = true
 const bitmap = { width: 1200, height: 900, close: vi.fn() }
+let canvases: HTMLCanvasElement[] = []
 beforeEach(() => {
   calls.length = 0
   decodable = true
   bitmap.close.mockClear()
+  bitmap.width = 1200
+  bitmap.height = 900
+  canvases = []
   vi.stubGlobal(
     'createImageBitmap',
     vi.fn(async (_file: Blob, options?: ImageBitmapOptions) => {
-      calls.push(`decode ${options?.imageOrientation}`)
+      calls.push(
+        `decode ${options?.imageOrientation}${options?.resizeWidth ? ` ${options.resizeWidth}x${options.resizeHeight}` : ''}`,
+      )
       if (!decodable) throw new Error('cannot decode')
-      return bitmap
+      return options?.resizeWidth
+        ? { ...bitmap, width: options.resizeWidth, height: options.resizeHeight! }
+        : bitmap
     }),
   )
   HTMLCanvasElement.prototype.getContext = vi.fn(function (this: HTMLCanvasElement) {
@@ -43,6 +51,7 @@ beforeEach(() => {
     quality?: number,
   ) {
     calls.push(`blob ${this.width}x${this.height} ${type} ${quality}`)
+    canvases.push(this)
     done(new Blob(['jpeg'], { type: 'image/jpeg' }))
   }
   // The `<img>` the converter falls back on cannot read a file jsdom cannot decode either.
@@ -108,6 +117,19 @@ describe('toJpeg', () => {
       `blob 1200x900 image/jpeg ${JPEG_QUALITY}`,
     ])
     expect(bitmap.close).toHaveBeenCalled()
+    // The canvas lets its memory go at once.
+    expect(canvases[0]!.width).toBe(0)
+    expect(canvases[0]!.height).toBe(0)
+  })
+
+  it('reads a photo too large for Safari again at the size it takes, and keeps that size', async () => {
+    bitmap.width = 8000
+    bitmap.height = 6000
+    const size = jpegSize(8000, 6000)
+    await toJpeg(file('big.png', 'image/png'))
+    expect(calls[0]).toBe('decode from-image')
+    expect(calls[1]).toBe(`decode from-image ${size.width}x${size.height}`)
+    expect(calls.at(-1)).toBe(`blob ${size.width}x${size.height} image/jpeg ${JPEG_QUALITY}`)
   })
 
   it('keeps a JPEG and a video as they are, and gives an old JPEG type its name', async () => {
