@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.99.3** — 2026-12-22 — `claude/set-up-publishing`: New post with no Instagram or Facebook linked shows a "Set up publishing" link to Connections in place of the amber "Not available yet", for an owner or admin of the brand's company when the server takes one of the brand's own platforms; otherwise the amber note says "Publishing not set up" and who sets it up. A failed reload of `/platforms` keeps the last answer. The composer's Instagram-only details (Collaborators, Tag people) carry a small Instagram logo ("Instagram only"). No pack or server change. Web-next tests pass (1,274); the web build passes.
 - **2.99.2** — 2026-12-21 — `claude/ideas-empty-state`: Ideas says "No ideas yet" when a moodboard with a source on has no pins (one brand or All brands) and when Current ideas has none; with Pinterest linked its one button is "Pick boards"; an empty folder chip says "Nothing in <folder>"; the Inbox's full-tab empty states stand in the middle of the page. No pack or server change. Web tests pass (1,269)
 - **2.99.1** — 2026-12-21 — `claude/google-g-color`: the open review's link to Google shows Google's own four-colour "G" (blue, red, yellow, green) in place of the one-colour mark; same size, link, hover lift and arrow. No pack or server change. Reviews and inbox tests pass (147).
 - **2.99.0** — 2026-12-21 — `claude/review-google-link`: the open review links to its outlet's reviews on Google (Google's logo beside the reviewer's name; on hover it lifts and an arrow shows), each review shows its reviewer's Google photo (initials when there is none or it does not load), and the open review's head loses its tags ("Draft ready", the template's name). Pack 1.42.0, migration `0044_review_photos_links.sql`, additive; the job reads each old location in full once so old reviews get their photos. 2711 tests by count (2333 pass, 378 skipped without a Postgres server).
@@ -195,6 +196,37 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.99.3 — 2026-12-22
+
+- **Why.** The owner saw New post on production for Carlitos: an amber "Not available yet" beside
+  the accounts, with no way forward. The owner asked for words that say what to do, such as "Set
+  up publishing". The owner also asked that the Instagram-only details read as Instagram only.
+- **Set up publishing.** When no account sends yet (`sends` is empty) and the brand posts on at
+  least one platform, the composer shows a quiet link "Set up publishing" (the style of "Connect
+  an account") to `/brand/connections`, whose first group is Publishing, where Instagram and
+  Facebook have their Connect buttons. The link shows only when both are true:
+  - the server takes Instagram or Facebook (`makeOn`: Make or our own Meta app), and that
+    platform is one of the brand's own (`brand.platforms`);
+  - the person is an owner or admin of the brand's company (a brand now keeps its `orgId`).
+  Otherwise the amber note says "Publishing not set up". Its card says "An owner or admin of the
+  company sets up publishing." to a member, and "The BrandBase team sets up publishing for this
+  brand." where the brand cannot link an account itself. "Connect an account" also shows only to
+  an owner or admin on the core. The Story note ("Make can't post Stories yet") is unchanged.
+- **Platforms on a reload.** A reload of `/platforms` that fails keeps the last answer; only a 404
+  (a core with no host beside it) clears it. Before, a brief network error on a refocus took every
+  platform away and showed the team-only note by mistake.
+- **Instagram only.** A detail row whose `DETAIL_ON` list holds one platform shows that
+  platform's logo (12 px, ink-3, `role="img"`, name and title "Instagram only") beside its label:
+  today Collaborators and Tag people. Location and First comment go to Instagram and Facebook and
+  carry no logo.
+- **Tests.** `set-up-publishing.test.tsx`: an owner's link and its address, a click that calls
+  `setAllBrands(false)`, an admin on a server with Make only, a member's note, and a brand on
+  neither Instagram nor Facebook. A composer test for the logos reads each row's own label.
+  `remote.test.ts` checks that a failed reload keeps the platforms. The "Not available yet"
+  checks in `plan-remote` and `posted-remote` read the new words. Web-next tests pass (1,274 in
+  159 files; 1,271 before). Typecheck, lint, format:check and the web-next build pass.
+  Screenshots at 1440×900 on a local core with production's `/platforms` and no account linked.
 
 ## 2.99.2 — 2026-12-21
 

@@ -176,8 +176,10 @@ describe('a draft on the core', () => {
   it('says it will not publish yet, promises no connect, and offers no demo labels', () => {
     open(draft)
     const accounts = screen.getByRole('region', { name: 'Accounts' })
-    expect(within(accounts).getByRole('button', { name: 'Not available yet' })).toBeTruthy()
-    expect(within(accounts).getByRole('tooltip').textContent).toBe('Publishing isn’t set up yet.')
+    expect(within(accounts).getByRole('button', { name: 'Publishing not set up' })).toBeTruthy()
+    expect(within(accounts).getByRole('tooltip').textContent).toBe(
+      'The BrandBase team sets up publishing for this brand.',
+    )
     expect(screen.queryByRole('link', { name: 'Connect an account' })).toBeNull()
     expect(screen.queryByText('Tick an account to preview it.')).toBeNull()
     expect(screen.queryByText('Pick an account')).toBeNull()
