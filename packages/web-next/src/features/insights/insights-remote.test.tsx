@@ -52,7 +52,11 @@ const LIST: InsightList = {
 // The store keeps what it loaded: each case starts with a store of its own.
 async function open(more = '') {
   vi.resetModules()
-  window.history.replaceState(null, '', `/insights?from=2026-10-01&to=2026-10-06${more}`)
+  window.history.replaceState(
+    null,
+    '',
+    `/insights?dates=2026-10-01..2026-10-06&with=2026-09-25..2026-09-30${more}`,
+  )
   const { InsightsPage } = await import('./insights-page')
   const { BrandProvider: Provider } = (await import('@/features/schedule/posts-store')) as {
     BrandProvider: typeof BrandProvider
@@ -64,33 +68,41 @@ async function open(more = '') {
   )
   await act(async () => {})
 }
-const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Crust day/ }))
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /Crust day/ }))
 beforeEach(() => {
+  // jsdom has none: a wide screen.
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })
   request.mockReset()
   report.mockReset()
 })
 
 describe('Insights on the core', () => {
-  it('asks for the period with the one before it, and shows what came: a dash where there is no count', async () => {
+  it('asks for the days the chart and the average need, and shows what came: a dash where there is no count', async () => {
     request.mockResolvedValue(LIST)
     await open()
     expect(request).toHaveBeenCalledWith(
       'GET',
-      '/brands/casa-vostra/insights?from=2026-09-25&to=2026-10-06',
+      '/brands/casa-vostra/insights?from=2026-05-01&to=2026-10-06',
     )
     const posts = screen.getByRole('region', { name: 'Posts' })
     expect(posts).toHaveTextContent('5.0%')
     expect(posts).not.toHaveTextContent('Book a table')
     unfold()
-    expect(posts).toHaveTextContent('Book a table for the weekend')
-    expect(within(posts).getByText('Saves').nextElementSibling).toHaveTextContent('–')
-    expect(within(posts).getByRole('link', { name: 'Open on Instagram' })).toHaveAttribute(
+    const post = within(screen.getByRole('dialog'))
+    expect(post.getByText(/Book a table for the weekend/)).toBeInTheDocument()
+    // No count of saves came: it is not on the list at all, and never 0.
+    expect(post.queryByRole('row', { name: /^Saves/ })).toBeNull()
+    expect(post.getByRole('link', { name: 'Open on Instagram' })).toHaveAttribute(
       'href',
       'https://www.instagram.com/reel/ABC1/',
     )
-    // The record starts inside the time before: nothing is compared.
-    fireEvent.click(screen.getByRole('button', { name: /^Period/ }))
-    expect(screen.queryByText(/Compared with/)).toBeNull()
+    // The record starts after the time before: nothing is compared, and nothing is judged.
+    expect(screen.getByText('Nothing earlier to compare with yet')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Engagement rate' })).toBeInTheDocument()
   })
 
   it('says why a brand with nothing is empty, and never shows the demo’s numbers', async () => {
@@ -109,13 +121,12 @@ describe('Insights on the core', () => {
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
   })
 
-  it('leads with what is known where there is no reach, and says since when it counts', async () => {
+  it('reads the page by what is known where there is no reach', async () => {
     const one = { ...LIST.posts[0]!, metrics: { likes: 40, comments: 10 } }
     request.mockResolvedValue({ ...LIST, posts: [one] })
     await open()
-    const first = screen.getByRole('region', { name: 'Key numbers' }).querySelector('dl > div')
-    expect(first).toHaveTextContent('Engagements50')
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('1 post since 2 Oct')
+    expect(screen.getByRole('radio', { name: /^Engagements per post/ })).toHaveTextContent('50')
+    expect(screen.queryByRole('radio', { name: /^Reach/ })).toBeNull()
   })
 
   it('does not say that nothing went out before the numbers start', async () => {
@@ -135,7 +146,7 @@ describe('Insights on the core', () => {
     })
     await open('&on=fb')
     expect(screen.getByText(/^Facebook’s numbers start on 3 Nov\./)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show all channels' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show all platforms' }))
     expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
   })
 
@@ -154,8 +165,8 @@ describe('Insights on the core', () => {
     await open()
     let refuse: (e: Error) => void = () => undefined
     request.mockImplementationOnce(() => new Promise((_, no) => (refuse = no)))
-    const posts = within(screen.getByRole('region', { name: 'Posts' }))
     unfold()
+    const posts = within(screen.getByRole('dialog'))
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     await act(async () => {})
@@ -173,8 +184,8 @@ describe('Insights on the core', () => {
     request.mockResolvedValueOnce(LIST)
     await open()
     request.mockRejectedValue(new Error('no'))
-    const posts = within(screen.getByRole('region', { name: 'Posts' }))
     unfold()
+    const posts = within(screen.getByRole('dialog'))
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
@@ -191,8 +202,8 @@ describe('Insights on the core', () => {
     request.mockImplementation((method: string) =>
       method === 'POST' ? new Promise((ok) => (made = ok)) : Promise.resolve({}),
     )
-    const posts = within(screen.getByRole('region', { name: 'Posts' }))
     unfold()
+    const posts = within(screen.getByRole('dialog'))
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Find or add a tag' }), {
       target: { value: 'New' },
@@ -211,11 +222,65 @@ describe('Insights on the core', () => {
     request.mockResolvedValueOnce(LIST)
     await open()
     request.mockRejectedValue(new Error('down'))
-    fireEvent.click(screen.getByRole('button', { name: /^Period/ }))
     await act(async () => {
-      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Last month' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Month' }))
     })
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
+  })
+
+  it('asks for nothing new when a person steps back', async () => {
+    request.mockResolvedValue(LIST)
+    await open()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: 'Month' }))
+    })
+    const asked = request.mock.calls.length
+    for (let i = 0; i < 4; i++)
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Earlier' }))
+      })
+    expect(request.mock.calls.length).toBe(asked)
+  })
+
+  it('saves a tag to the brand of the post, on All brands too', async () => {
+    request.mockImplementation((_: string, path: string) =>
+      Promise.resolve(
+        path.startsWith('/brands/temper/')
+          ? { ...LIST, posts: [{ ...LIST.posts[0]!, key: 'T1', caption: 'Steak', labels: [] }] }
+          : { ...LIST, posts: [] },
+      ),
+    )
+    await open()
+    const { setAllBrands } = await import('@/features/all-brands/all-brands')
+    await act(async () => setAllBrands(true))
+    fireEvent.click(screen.getByRole('button', { name: /Steak/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a tag' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
+    })
+    expect(request).toHaveBeenLastCalledWith('PUT', '/brands/temper/insights/posts/ig/T1/labels', {
+      labels: ['l1'],
+    })
+    expect(screen.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
+    await act(async () => setAllBrands(false))
+  })
+
+  it('keeps an open post true when its own tag was the filter', async () => {
+    request.mockResolvedValueOnce(LIST).mockResolvedValue({})
+    await open()
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Topics' })).getByRole('button', { name: /^Food/ }),
+    )
+    unfold()
+    fireEvent.click(screen.getByRole('button', { name: 'Tags: Food' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
+    })
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Food' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(screen.getByRole('button', { name: 'Add a tag' })).toBeInTheDocument()
   })
 })

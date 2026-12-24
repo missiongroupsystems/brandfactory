@@ -4,6 +4,7 @@ import * as React from 'react'
 import { createPortal } from 'react-dom'
 
 import { usePhone } from '@/components/use-phone'
+import { useDragDown } from '@/components/finger'
 
 /** Where the control that opened a popover sits, in page coordinates, so it scrolls with it. */
 export interface Anchor {
@@ -37,6 +38,9 @@ export function Popover({
   height = 420,
   placement = 'below',
   plain = false,
+  glass = false,
+  leaving = false,
+  onPulled,
   onClose,
   onCancel = onClose,
   children,
@@ -50,6 +54,12 @@ export function Popover({
   placement?: 'below' | 'over'
   /** The content has its own Done, so a phone's sheet draws no title bar. */
   plain?: boolean
+  /** Rounder; and on a phone a floating sheet of glass that a finger can pull away. */
+  glass?: boolean
+  /** The glass sheet is on its way out. */
+  leaving?: boolean
+  /** The finger has pulled the sheet away: it is gone already. */
+  onPulled?: () => void
   onClose: () => void
   onCancel?: () => void
   children: React.ReactNode
@@ -58,6 +68,7 @@ export function Popover({
   const panel = React.useRef<HTMLDivElement>(null)
   const close = React.useEffectEvent(onClose)
   const cancel = React.useEffectEvent(onCancel)
+  const pull = useDragDown(() => panel.current, onPulled ?? onClose)
 
   React.useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -85,18 +96,32 @@ export function Popover({
   if (phone) {
     return createPortal(
       <div className="fixed inset-0 z-50 flex flex-col justify-end">
-        <div aria-hidden="true" className="bb-fade absolute inset-0 bg-ink/30" />
+        <div
+          aria-hidden="true"
+          className={`${leaving ? 'bb-fade-out' : 'bb-fade'} absolute inset-0 ${glass ? 'bg-ink/15' : 'bg-ink/30'}`}
+        />
         <div
           ref={panel}
           role="dialog"
           aria-label={label}
           tabIndex={-1}
-          className="bb-sheet-up relative flex max-h-[90svh] flex-col overflow-y-auto overscroll-contain rounded-t-[22px] bg-page px-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet outline-none"
+          data-glass-sheet={glass && !leaving ? '' : undefined}
+          className={`${leaving ? 'bb-sheet-down' : 'bb-sheet-up'} relative flex max-h-[90svh] flex-col overflow-y-auto overscroll-contain px-5 outline-none ${glass ? 'bb-glass-thick mx-2 mb-[max(8px,env(safe-area-inset-bottom))] rounded-[34px] pb-4' : 'rounded-t-[22px] bg-page pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet'}`}
         >
-          <span
-            aria-hidden="true"
-            className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-track"
-          />
+          {glass ? (
+            <span
+              aria-hidden="true"
+              {...pull}
+              className="-mx-5 flex h-7 shrink-0 cursor-grab touch-none items-center justify-center"
+            >
+              <span className="h-[5px] w-10 rounded-full bg-ink/20" />
+            </span>
+          ) : (
+            <span
+              aria-hidden="true"
+              className="mx-auto mt-2 mb-1 h-1 w-9 shrink-0 rounded-full bg-track"
+            />
+          )}
           <div
             className={`h-11 shrink-0 items-center justify-between ${plain ? 'hidden' : 'flex'}`}
           >
@@ -135,7 +160,7 @@ export function Popover({
         role="dialog"
         aria-label={label}
         tabIndex={-1}
-        className={`bb-menu rounded-[16px] bg-page shadow-pop outline-none ${above ? 'origin-bottom-left' : 'origin-top-left'}`}
+        className={`bb-menu ${glass ? 'rounded-[32px]' : 'rounded-[16px]'} bg-page shadow-pop outline-none ${above ? 'origin-bottom-left' : 'origin-top-left'}`}
       >
         {children}
       </div>

@@ -1,30 +1,51 @@
 import { describe, expect, it } from 'vitest'
 
-import { insightsUrl, viewIn } from './address'
+import { addDays } from '@/lib/dates'
+
+import { insightsUrl, viewIn, type InsightsView } from './address'
+import { layoutIn } from './arrange'
+import {
+  accountRows,
+  against,
+  boardOf,
+  gaugesFor,
+  ranked,
+  ratioWords,
+  stand,
+  tagRows,
+  usualFor,
+  type Gauge,
+} from './board'
 import {
   NO_TAG,
-  POST_MEASURES,
-  daysIn,
   engagementRate,
   engagementsOf,
   exitRate,
   followersAt,
-  followersGained,
-  isDay,
   percent,
-  periodOf,
   short,
-  sorted,
-  spanLabel,
-  tagMix,
   tagged,
   type InsightLabel,
   type InsightList,
   type InsightPost,
   type Metrics,
 } from './model'
-import { figureOf } from './parts'
-import { sceneOf } from './scene'
+import {
+  addMonths,
+  asPeriod,
+  askFrom,
+  daysIn,
+  isDay,
+  oldest,
+  reachable,
+  row,
+  shift,
+  spanAt,
+  spanLabel,
+  spanName,
+  versusSpan,
+  type Span,
+} from './periods'
 
 let n = 0
 const post = (p: Partial<InsightPost>): InsightPost => ({
@@ -55,46 +76,87 @@ const list = (l: Partial<InsightList>): InsightList => ({
 
 describe('periods', () => {
   const today = '2026-10-06' // a Tuesday
-  it('ends the last seven days today, and compares with the seven before', () => {
-    expect(periodOf('7d', today)).toMatchObject({
-      from: '2026-09-30',
-      to: '2026-10-06',
-      before: { from: '2026-09-23', to: '2026-09-29' },
-    })
+  it('takes a whole day, a week from Monday to Sunday, or a calendar month', () => {
+    expect(spanAt('day', today)).toEqual({ from: today, to: today })
+    expect(spanAt('week', today)).toEqual({ from: '2026-10-05', to: '2026-10-11' })
+    expect(spanAt('month', '2026-02-10')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
   })
-  it('takes last week from Monday to Sunday', () => {
-    expect(periodOf('last-week', today)).toMatchObject({ from: '2026-09-28', to: '2026-10-04' })
-  })
-  it('compares the month so far with the same days of the month before', () => {
-    expect(periodOf('month', today)).toMatchObject({
-      from: '2026-10-01',
-      before: { from: '2026-09-01', to: '2026-09-06' },
+  it('steps to the one before or after, whatever their lengths', () => {
+    expect(shift('month', spanAt('month', '2026-03-01'), -1)).toEqual(spanAt('month', '2026-02-01'))
+    expect(shift('month', spanAt('month', '2025-12-01'), 1)).toEqual(spanAt('month', '2026-01-01'))
+    expect(shift('custom', { from: '2026-09-01', to: '2026-09-10' }, -1)).toEqual({
+      from: '2026-08-22',
+      to: '2026-08-31',
     })
-    // 31 March has no 31 February: the month before is all of February, and not a day of March.
-    expect(periodOf('month', '2026-03-31').before).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(addMonths('2026-03-31', -1)).toBe('2026-02-28')
   })
-  it('compares last month with the whole month before it, over a new year too', () => {
-    expect(periodOf('last-month', '2026-01-10')).toMatchObject({
-      from: '2025-12-01',
-      to: '2025-12-31',
-      before: { from: '2025-11-01', to: '2025-11-30' },
-    })
-  })
-  it('puts two days set by hand in order, and never asks for more than the core gives', () => {
-    expect(periodOf('custom', today, { from: '2026-09-10', to: '2026-09-01' })).toMatchObject({
-      from: '2026-09-01',
-      to: '2026-09-10',
-    })
-    for (const p of [
-      periodOf('custom', today, { from: '2020-01-01', to: today }),
-      periodOf('year', today),
+  it('keeps the oldest month, though it starts before the numbers can', () => {
+    expect(row('month', spanAt('month', oldest(today)), today)).toEqual([
+      spanAt('month', oldest(today)),
     ])
-      expect(daysIn({ from: p.before.from, to: p.to })).toBeLessThanOrEqual(800)
+  })
+  it('draws twelve side by side up to the latest, and back to an older one', () => {
+    const now = row('month', spanAt('month', '2026-08-01'), today)
+    expect(now).toHaveLength(12)
+    expect(now.at(-1)).toEqual(spanAt('month', today))
+    const then = row('month', spanAt('month', '2025-06-01'), today)
+    expect(then.at(-1)).toEqual(spanAt('month', '2025-06-01'))
+    // Exactly as far back as the chart is long: still up to the latest.
+    expect(row('month', spanAt('month', '2025-11-01'), today).at(-1)).toEqual(
+      spanAt('month', today),
+    )
+  })
+  it('compares with the time before, or with dates a person chose, up to today', () => {
+    const sep = spanAt('month', '2026-09-01')
+    const at = (v: Parameters<typeof versusSpan>[0]) => versusSpan(v, sep, today)
+    expect(at('year')).toEqual({ from: '2025-09-01', to: '2026-08-31' })
+    expect(at({ from: '2026-01-15', to: '2026-12-15' })).toEqual({ from: '2026-01-15', to: today })
+  })
+  it('never asks for more than the core gives', () => {
+    const floor = oldest(today) // 29 Jul 2024
+    expect(daysIn({ from: floor, to: today })).toBe(800)
+    // The month the floor is in is cut; one wholly before it, or still to come, is out of reach.
+    expect(reachable(spanAt('month', floor), today)).toEqual({ from: floor, to: '2024-07-31' })
+    expect(reachable({ from: '2023-01-01', to: '2023-12-31' }, today)).toBeUndefined()
+    expect(reachable({ from: '2027-01-01', to: '2027-01-31' }, today)).toBeUndefined()
+    // Never back to front near the floor.
+    expect(versusSpan('year', spanAt('month', floor), today)).toBeUndefined()
+    expect(versusSpan('year', spanAt('month', '2024-08-01'), today)).toEqual({
+      from: floor,
+      to: '2024-07-31',
+    })
+  })
+  it('asks from one of a few days, so a step back seldom asks again', () => {
+    expect(askFrom('2026-05-01', today)).toBe('2026-05-01')
+    expect(askFrom('2026-04-30', today)).toBe('2025-05-01')
+    expect(askFrom('2025-10-01', today)).toBe('2025-05-01')
+    expect(askFrom('2025-04-30', today)).toBe(oldest(today))
+    expect(askFrom('2020-01-01', today)).toBe(oldest(today))
+  })
+  it('knows a month, a week or a day picked on the calendar', () => {
+    const at = (from: string, to: string) => asPeriod({ from, to }, today)
+    expect(at('2026-08-01', '2026-08-31')).toMatchObject({ by: 'month', at: '2026-08-01' })
+    expect(at('2026-10-01', today)).toMatchObject({ by: 'month', at: undefined })
+    expect(at('2026-09-07', '2026-09-13')).toMatchObject({ by: 'week', at: '2026-09-07' })
+    expect(at('2026-09-07', '2026-09-07')).toMatchObject({ by: 'day', at: '2026-09-07' })
+    expect(at('2026-01-14', '2026-09-12')).toMatchObject({ by: 'custom' })
   })
   it('names a span once per month and year', () => {
     expect(spanLabel({ from: '2026-10-01', to: '2026-10-06' })).toBe('1 – 6 Oct')
     expect(spanLabel({ from: '2026-09-28', to: '2026-10-04' })).toBe('28 Sep – 4 Oct')
     expect(spanLabel({ from: '2025-12-28', to: '2026-01-03' })).toBe('28 Dec 2025 – 3 Jan 2026')
+    const names: [string, string, string][] = [
+      ['2026-09-01', '2026-09-30', 'September 2026'],
+      ['2026-01-01', '2026-08-31', 'Jan – Aug 2026'],
+      ['2025-09-01', '2026-08-31', 'Sep 2025 – Aug 2026'],
+      ['2026-01-15', '2026-08-15', '15 Jan – 15 Aug'],
+      ['2025-01-15', '2025-08-15', '15 Jan – 15 Aug 2025'],
+      ['2026-10-01', '2026-10-01', 'Thu 1 Oct'],
+      // The month's first days are days, not the month.
+      ['2026-10-01', today, '1 – 6 Oct'],
+      ['2026-01-01', today, 'Jan – Oct 2026'],
+    ]
+    for (const [from, to, name] of names) expect(spanName({ from, to }, today)).toBe(name)
   })
   it('knows a real day', () => {
     expect(isDay('2026-02-28')).toBe(true)
@@ -127,42 +189,14 @@ describe('tags', () => {
     post({ labels: ['food'], metrics: { likes: 10, reach: 100 } }),
     post({ labels: ['food', 'staff'], metrics: { likes: 30, reach: 100 } }),
     post({}),
-    post({}),
+    // A tag the company no longer has is no tag.
+    post({ labels: ['gone'] }),
   ]
-  it('splits the posts, the most used first and the posts with none last', () => {
-    const rows = tagMix(posts, [label('staff'), label('food'), label('unused')])
-    expect(rows.map((r) => [r.label?.id ?? null, r.count, r.share])).toEqual([
-      ['food', 2, 0.5],
-      ['staff', 1, 0.25],
-      [null, 2, 0.5],
-    ])
-    expect(rows[0]!.rate).toBeCloseTo(0.2)
-  })
-  it('keeps the tags of one group together', () => {
-    const rows = tagMix(
-      [post({ labels: ['a', 'b'] }), post({ labels: ['a', 'b'] }), post({ labels: ['a', 'c'] })],
-      [label('a', 'Topic'), label('b', 'Campaign'), label('c', 'Topic')],
-    )
-    expect(rows.map((r) => r.label!.id)).toEqual(['a', 'c', 'b'])
-  })
-  it('averages the reach over the ones that have one', () => {
-    const rows = tagMix(
-      [post({ labels: ['a'], metrics: { reach: 1000 } }), post({ labels: ['a'] })],
-      [label('a')],
-    )
-    expect(rows[0]!.reach).toBe(1000)
-  })
+  const labels = [label('food'), label('staff')]
   it('filters by one tag, or by none', () => {
-    expect(tagged(posts, 'staff')).toHaveLength(1)
-    expect(tagged(posts, NO_TAG)).toHaveLength(2)
-    expect(tagged(posts, null)).toHaveLength(4)
-  })
-})
-
-describe('sorting', () => {
-  it('puts a post without the count last', () => {
-    const [a, b, c] = [post({ metrics: { saves: 1 } }), post({}), post({ metrics: { saves: 5 } })]
-    expect(sorted([a, b, c], 'saves')).toEqual([c, a, b])
+    expect(tagged(posts, 'staff', labels)).toHaveLength(1)
+    expect(tagged(posts, NO_TAG, labels)).toHaveLength(2)
+    expect(tagged(posts, null, labels)).toHaveLength(4)
   })
 })
 
@@ -184,25 +218,6 @@ describe('followers', () => {
   })
 })
 
-describe('followers gained', () => {
-  it('leaves out a channel whose count starts or ends between the two spans', () => {
-    const on = (channel: 'ig' | 'fb', day: string, followers: number) => ({
-      channel,
-      day,
-      metrics: { followers },
-    })
-    const days = [
-      on('ig', '2026-09-20', 10_000),
-      on('fb', '2026-09-20', 8000),
-      on('ig', '2026-10-02', 10_100),
-    ]
-    const now = { from: '2026-10-01', to: '2026-10-06' }
-    const before = { from: '2026-09-15', to: '2026-09-30' }
-    expect(followersGained(days, now, before)).toBe(100)
-    expect(followersGained(days.slice(1, 2), now, before)).toBeUndefined()
-  })
-})
-
 describe('stories', () => {
   // Three stories as BrandWatch prints them: 21.62%, 18.45% and 18.24%.
   const seen = [
@@ -215,68 +230,169 @@ describe('stories', () => {
       expect(exitRate([post({ kind: 'story', metrics: { reach, exits } })])).toBeCloseTo(rate, 4)
     expect(exitRate([story('09:00', 100)])).toBeUndefined()
   })
-  it('sort by it too', () => {
-    const posts = seen.map(([reach, exits]) =>
-      post({ kind: 'story', day: '2026-10-01', metrics: { reach, exits } }),
+})
+
+describe('against the average', () => {
+  const today = '2026-10-06'
+  const period = spanAt('month', '2026-09-01')
+  const versus = { from: '2026-06-01', to: '2026-08-31' } // 92 days
+  const at = (posts: InsightPost[], more: Partial<InsightList> = {}, v: Span = versus) =>
+    boardOf(list({ posts, ...more }), { by: 'month', period, versus: v, show: 'posts', tag: null })
+  const gauge = (id: string): Gauge => gaugesFor('posts', 'month', []).find((g) => g.id === id)!
+  const seen = (day: string, reach: number, likes = 0, more: Partial<InsightPost> = {}) =>
+    post({ day, metrics: { reach, likes }, ...more })
+
+  it('is per post, so a longer range is not a larger average', () => {
+    const b = at([
+      seen('2026-09-05', 600),
+      ...['2026-06-10', '2026-07-10', '2026-08-10'].map((d) => seen(d, 400)),
+    ])
+    expect(stand(gauge('reach'), b)).toMatchObject({ now: 600, usual: 400 })
+    expect(ratioWords(stand(gauge('reach'), b).a!)).toBe('1.5× average')
+  })
+  it('says how often as a pace, over the days each channel is known for', () => {
+    const daily = (from: number, to: number, channel: 'ig' | 'fb') =>
+      Array.from({ length: to - from + 1 }, (_, i) =>
+        post({ channel, day: `2026-08-${String(from + i).padStart(2, '0')}` }),
+      )
+    const b = at([...daily(1, 31, 'ig'), ...daily(25, 31, 'fb')], {
+      since: { posts: { ig: '2026-08-01', fb: '2026-08-25' }, stories: {} },
+    })
+    expect(stand(gauge('pace'), b).usual).toBeCloseTo(14)
+    expect(b.versus).toEqual({ from: '2026-08-01', to: '2026-08-31' })
+  })
+  it('does not multiply a week that has only begun, and does not judge it', () => {
+    const b = boardOf(list({ posts: [post({ day: '2026-10-05' }), post({ day: '2026-09-29' })] }), {
+      by: 'week',
+      period: { from: '2026-10-05', to: today },
+      versus: { from: '2026-09-28', to: '2026-10-04' },
+      show: 'posts',
+      tag: null,
+    })
+    expect(stand(gauge('pace'), b)).toEqual({ now: 1, usual: 1, a: undefined })
+  })
+  const each = (from: string, count: number, channel: 'ig' | 'fb', reach: number) =>
+    Array.from({ length: count }, (_, i) =>
+      post({ channel, day: addDays(from, i), metrics: { reach, likes: reach / 20 } }),
     )
-    expect(sorted(posts, 'exits').map((p) => p.metrics.reach)).toEqual([444, 103, 170])
+  it('does not judge by an account whose numbers start too late to compare', () => {
+    // Instagram never changes; Facebook, small, is connected on 1 September.
+    const b = at([...each('2026-06-01', 122, 'ig', 1000), ...each('2026-09-01', 30, 'fb', 200)], {
+      since: { posts: { ig: '2026-06-01', fb: '2026-09-01' }, stories: {} },
+    })
+    expect(b.left).toEqual(['fb'])
+    for (const id of ['rate', 'reach', 'pace']) expect(stand(gauge(id), b).a?.side).toBe('same')
+    expect(b.posts).toHaveLength(60)
+    expect(usualFor(b, b.posts.find((p) => p.channel === 'fb')!)).toEqual([])
+    expect(usualFor(b, b.posts.find((p) => p.channel === 'ig')!)).toHaveLength(92)
+  })
+  it('takes the average over the days all accounts share', () => {
+    // Facebook, small, joins with three quarters of the compared dates still to come.
+    const from = '2025-09-01'
+    const b = at(
+      [...each(from, 395, 'ig', 1000), ...each('2025-12-01', 304, 'fb', 200)],
+      { since: { posts: { ig: from, fb: '2025-12-01' }, stories: {} } },
+      { from, to: '2026-08-31' },
+    )
+    expect(b.left).toEqual([])
+    expect(b.versus).toEqual({ from: '2025-12-01', to: '2026-08-31' })
+    for (const id of ['rate', 'reach', 'pace']) expect(stand(gauge(id), b).a?.side).toBe('same')
+  })
+  it('is not thrown by an account that never posted', () => {
+    const b = at([...each('2026-06-01', 122, 'ig', 1000), ...each('2026-09-01', 30, 'fb', 200)], {
+      since: { posts: { ig: '2026-06-01', fb: '2026-09-01', tt: '2025-01-01' }, stories: {} },
+    })
+    expect(b.left).toEqual(['fb'])
+  })
+  it('does not judge a pace by less than a week', () => {
+    const b = at(each('2026-08-01', 61, 'ig', 100), {}, { from: '2026-08-01', to: '2026-08-02' })
+    expect(stand(gauge('pace'), b)).toMatchObject({ usual: undefined, a: undefined })
+    expect(stand(gauge('reach'), b).a?.side).toBe('same')
+  })
+  it('compares with nothing before the numbers start', () => {
+    const b = at([seen('2026-09-05', 600)], {
+      since: { posts: { ig: '2026-09-02' }, stories: {} },
+    })
+    expect(b.versus).toBeUndefined()
+    expect(stand(gauge('reach'), b)).toEqual({ now: 600, usual: undefined, a: undefined })
+  })
+  it('counts posts and stories apart', () => {
+    const both = [seen('2026-09-05', 1), post({ day: '2026-09-05', kind: 'story' })]
+    expect(at(both).posts).toHaveLength(1)
+  })
+  it('calls less of it good news for people who leave', () => {
+    expect(against({ lower: true }, 0.08, 0.1)).toMatchObject({ side: 'below', tone: 'good' })
+    expect(against({}, 0.08, 0.1)).toMatchObject({ side: 'below', tone: 'bad' })
+    expect(against({}, 0.102, 0.1)).toMatchObject({ side: 'same', tone: 'even' })
+    expect(against({}, 1, 0)).toBeUndefined()
+    const say = (n: number) => ratioWords(against({}, n, 100)!)
+    expect([58, 101, 112, 180, 200, 3000].map(say)).toEqual([
+      '42% below average',
+      'Average',
+      '12% above average',
+      '1.8× average',
+      '2× average',
+      'Over 10× average',
+    ])
+  })
+  it('puts the best first, fewest who leave for stories, and one with no number last', () => {
+    const [a, b, c] = [seen('2026-09-01', 100, 9), seen('2026-09-02', 100, 1), post({})]
+    expect(ranked([c!, b!, a!], gauge('rate'))).toEqual([a, b, c])
+    expect(ranked([c!, a!, b!], gauge('rate'), 'worst')).toEqual([b, a, c])
+    const exits = gaugesFor('stories', 'month', []).find((g) => g.id === 'exits')!
+    const left = (n: number) => post({ kind: 'story', metrics: { reach: 100, exits: n } })
+    const [few, many] = [left(3), left(30)]
+    expect(ranked([many, few], exits)).toEqual([few, many])
+  })
+  it('puts the tag that does best first and the posts with none last', () => {
+    const b = at(
+      [
+        seen('2026-09-01', 100, 2, { labels: ['food'] }),
+        seen('2026-09-02', 100, 2, { labels: ['food'] }),
+        seen('2026-09-03', 100, 9, { labels: ['staff'] }),
+        seen('2026-09-04', 100, 50),
+      ],
+      { labels: [label('food'), label('staff'), label('unused')] },
+    )
+    expect(tagRows(b, gauge('rate')).map((r) => [r.id, r.count])).toEqual([
+      ['staff', 1],
+      ['food', 2],
+      [NO_TAG, 1],
+    ])
+  })
+  it('holds each account to its own average', () => {
+    const fb = { channel: 'fb' as const }
+    const b = at(
+      [
+        seen('2026-09-01', 1000),
+        seen('2026-08-01', 1000),
+        seen('2026-09-01', 200, 0, fb),
+        seen('2026-08-01', 100, 0, fb),
+      ],
+      { since: { posts: { ig: '2025-01-01', fb: '2025-01-01' }, stories: {} } },
+    )
+    expect(accountRows(b, gauge('reach')).map((r) => [r.channel, r.a!.side])).toEqual([
+      ['ig', 'same'],
+      ['fb', 'above'],
+    ])
+  })
+  it('reads by engagements where a platform gives no reach', () => {
+    const blind = [post({ metrics: { likes: 4 } })]
+    expect(gaugesFor('posts', 'month', blind).map((g) => g.id)).toEqual(['engagements', 'pace'])
   })
 })
 
-describe('what is on show', () => {
-  const period = periodOf('7d', '2026-10-06')
-  const posts = [
-    post({ day: '2026-10-05', metrics: { reach: 300 } }),
-    post({ day: '2026-09-25', metrics: { reach: 100 } }),
-    story('09:00', 50, '2026-10-05'),
-  ]
-  const reach = POST_MEASURES.find((m) => m.id === 'reach')!
-  it('counts posts and stories apart', () => {
-    const at = { tag: null, on: undefined }
-    expect(sceneOf(list({ posts }), period, { ...at, show: 'posts' }).posts).toHaveLength(1)
-    expect(sceneOf(list({ posts }), period, { ...at, show: 'stories' }).posts).toHaveLength(1)
-  })
-  it('compares only with a time that is known in full', () => {
-    const at = { tag: null, show: 'posts' as const }
-    expect(figureOf(reach, sceneOf(list({ posts }), period, at)).move).toEqual({
-      up: true,
-      text: '200%',
-      good: true,
+describe('the cards', () => {
+  it('stand in the kept order, with one that is new to it at the end', () => {
+    expect(layoutIn('{"order":["topics","gone","best"],"hidden":["best","gone"]}')).toEqual({
+      order: ['topics', 'best', 'verdict', 'accounts'],
+      hidden: ['best'],
     })
-    // The history starts inside the time before: a rise would only be the start of the record.
-    const young = list({ posts, since: { posts: { ig: '2026-09-25' }, stories: {} } })
-    expect(figureOf(reach, sceneOf(young, period, at))).toEqual({ measure: reach, now: 300 })
-    // Another channel's long history says nothing of this one's.
-    const tiktok = list({
-      posts: posts.map((p) => ({ ...p, channel: 'tt' as const })),
-      since: { posts: { ig: '2025-01-01', tt: '2026-09-25' }, stories: {} },
-    })
-    expect(sceneOf(tiktok, period, at).postsBefore).toBeUndefined()
-  })
-
-  it('does not call a sum a rise where the time before lacks the counts', () => {
-    const thin = [
-      ...posts,
-      post({ day: '2026-09-26', metrics: { likes: 50 } }),
-      post({ day: '2026-09-27', metrics: { likes: 50 } }),
-    ]
-    const scene = sceneOf(list({ posts: thin }), period, { tag: null, show: 'posts' })
-    expect(figureOf(reach, scene)).toEqual({ measure: reach, now: 300 })
-  })
-
-  it('says nothing of a fall as small as the posts not counted yet', () => {
-    const ten = (day: string, known: number) =>
-      Array.from({ length: 10 }, (_, i) => post({ day, metrics: i < known ? { reach: 1000 } : {} }))
-    const all = [...ten('2026-10-05', 9), ...ten('2026-09-25', 10)]
-    const scene = sceneOf(list({ posts: all }), period, { tag: null, show: 'posts' })
-    expect(figureOf(reach, scene)).toEqual({ measure: reach, now: 9000 })
-  })
-
-  it('keeps the time before for a brand that posted nothing now, so a total shows the fall', () => {
-    const quiet = list({ posts: [post({ day: period.before.from })] })
-    const scene = sceneOf(quiet, period, { tag: null, show: 'posts' })
-    expect(scene.posts).toHaveLength(0)
-    expect(scene.postsBefore).toHaveLength(1)
+    for (const broken of [null, '', '{', 'null', '{"order":3}'])
+      expect(layoutIn(broken)).toEqual({
+        order: ['verdict', 'best', 'topics', 'accounts'],
+        hidden: [],
+      })
   })
 })
 
@@ -298,16 +414,25 @@ describe('words', () => {
 
 describe('the address', () => {
   it('leaves the defaults out and comes back the same', () => {
-    expect(insightsUrl({ period: 'month', show: 'posts' })).toBe('/insights')
-    for (const v of [
-      { period: 'last-week', show: 'stories', on: 'ig' },
-      { period: 'custom', from: '2026-09-01', to: '2026-09-10', show: 'posts', on: undefined },
-    ] as const)
-      expect(viewIn(new URLSearchParams(insightsUrl(v).split('?')[1]))).toEqual(v)
+    expect(insightsUrl({ by: 'month', versus: 'year', show: 'posts' })).toBe('/insights')
+    const span = { from: '2026-01-15', to: '2026-08-15' }
+    const views: InsightsView[] = [
+      { by: 'week', at: '2026-09-07', versus: 'year', show: 'stories', on: 'ig' },
+      { by: 'custom', span, versus: span, show: 'posts' },
+    ]
+    for (const v of views)
+      expect(viewIn(new URLSearchParams(insightsUrl(v).split('?')[1]))).toEqual({
+        at: undefined,
+        on: undefined,
+        span: undefined,
+        ...v,
+      })
   })
   it('drops what it does not know', () => {
     expect(
-      viewIn(new URLSearchParams('period=x&on=yt&show=z&from=2026-02-31&to=2026-03-01')),
-    ).toEqual({ period: 'month', on: undefined, show: 'posts' })
+      viewIn(
+        new URLSearchParams('by=x&on=yt&show=z&at=2026-02-31&dates=2026-03-01..2026-02-01&with=q'),
+      ),
+    ).toEqual({ by: 'month', versus: 'year', show: 'posts' })
   })
 })

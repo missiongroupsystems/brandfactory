@@ -36,24 +36,37 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
   to `/feed`, which held three rows under the grid (Overview, Sentiment, Creators) on invented demo
   figures that no brand on the core ever had. Those rows and `data/insights-hub.ts` are deleted; git
   has them. `data/insights.ts` stays: the composer's suggestions and the demo's calendar read it.
-- Posts and stories are counted apart, behind one switch. The period, the channel and the switch are
-  in the address (`address.ts`).
+- Posts and stories are counted apart, behind one switch. The period, what it is compared with, the
+  channel and the switch are in the address (`address.ts`).
+- `periods.ts` holds the days: a day, a week, a month or any dates, the twelve in the chart, and the
+  dates compared with. The page asks the core for all of it up to today at once, from half a year, a
+  year and a half or 800 days ago (`askFrom`), so a step to the period before seldom asks again. Dates
+  older than 800 days, or still to come, say so.
+- `board.ts` holds the comparison. An average is taken over the posts of the dates compared with, and
+  is fair across lengths of time: a rate is all engagements ÷ all reach, a count is per post, and how
+  often the brand posts is per week, each channel over the days it is known for. Nearer than 5% is
+  "about average". Before `since` nobody knows whether anything went out: those days are in no average.
+  A channel known for less than half of the dates compared with is not judged (`Board.left`), and
+  the page says so; its posts are still shown.
 - The engagement rate has one definition, `engagementRate` in `model.ts`: engagements ÷ accounts
-  reached; over several posts, all their engagements ÷ all their reach. **To confirm against
-  BrandWatch's own formula** when its dashboard can be read.
-- Each number is compared with the time before it: as many days, or the calendar month before. Where
-  the record does not reach back that far nothing is compared, since every number would look like a
-  rise: `since` holds the first day per channel, for posts and for stories.
-- The page reads as BrandWatch does, the key numbers, the tags, then each post or story, and shows
-  little at first: a post is one line with its main number, and a press opens the rest. The other
-  numbers and the table of tags open with *More numbers*. A story's exit rate is exits ÷ reach, which its own screens give.
-- A press on a tag shows that tag everywhere on the page. A post's tags change in place.
-- On All brands: a row for all of them together, then a row per brand.
+  reached. **To confirm against BrandWatch's own formula** when its dashboard can be read. A story's
+  exit rate is exits ÷ reach, which its own screens give.
+- `cards.tsx` holds the four cards, each the answer to one question: better than average, which posts,
+  which topics, which account. The number pressed in the first card is the one all of them read by.
+- `range-picker.tsx` is the calendar: the first day on the left, the last on the right, exact days. The
+  highlight glides to the right side after the first press; on a phone that side slides in.
+- `phone.tsx` is the phone's page, not the laptop's in one column: the owner turned that down twice.
+  Photos to swipe lead, their numbers on glass; `Backdrop` draws the front post's colours behind the
+  body; the chart opens from the number and reads under a finger; every choice is in one sheet that a
+  finger pulls away (`components/finger.ts`). `bb-glass` in `globals.css` is the material, and its
+  values are in `tokens.css`. The floating bar of pages is scoped to this page by `data-greys`.
+- `arrange.tsx` keeps a person's order of the cards, and the hidden ones, in that browser.
+- On All brands: each brand against its own average, then the best posts of them all.
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the
   core.
 
-Three fuller layouts were drawn first; the owner turned them down (2026-12-24) for BrandWatch's
-hierarchy. Marketing's own dashboard could not be read yet: the order follows BrandWatch's templates.
+Several layouts came before this one and the owner turned them down (2026-12-24): what they missed was
+the comparison, the size of the pictures and a reason for each number.
 
 ## Phase 4 — BrandWatch's history
 
@@ -64,7 +77,7 @@ is public.
 
 ## Owed
 
-- The layout the owner picks; the other two deleted.
+- The owner's yes to the page before it goes live.
 - BrandWatch's formulas, periods and history (phase 4).
 - `instagram_manage_insights` on the Meta app and a new sign-in for each brand, for stories to arrive.
 - The job's principal needs the new moves (production's `agent-loadout` task).

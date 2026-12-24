@@ -8,37 +8,41 @@ import { AppHeader } from '@/components/app-header'
 import { Segmented } from '@/components/controls'
 import { LoadingDots } from '@/components/loading-dots'
 import { PlatformLogo } from '@/components/platform-logos'
+import { usePhone } from '@/components/use-phone'
 import { useAllHere } from '@/features/all-brands/hooks'
 import { useBrand } from '@/features/schedule/posts-store'
 import { todayDate } from '@/lib/dates'
 
 import { insightsUrl, viewIn, type InsightsView } from './address'
 import { AllBrands } from './all-brands'
+import { Cards } from './arrange'
+import { boardOf, gaugesFor, usualFor, type GaugeId } from './board'
+import { Accounts, BestPosts, TagChip, Topics, Verdict, accountsSay, topicsSay } from './cards'
 import { useInsights } from './insights-store'
+import { NO_TAG, type Channel, type InsightList, type InsightPost } from './model'
+import { CHANNEL_NAME, radioKeys, tagName } from './parts'
 import {
-  POST_MEASURES,
-  STORY_MEASURES,
-  periodOf,
+  askFrom,
+  oldest,
+  reachable,
+  row,
+  spanAt,
   startLabel,
-  tagged,
-  type Channel,
-  type InsightList,
-  type Period,
-} from './model'
-import { CHANNEL_NAME, More, Numbers, Posts, TagTable, Tags, figureOf, radioKeys } from './parts'
-import { LookView, type Look } from './looks'
-import { PeriodMenu } from './period-menu'
-import { sceneOf } from './scene'
+  versusSpan,
+  type Span,
+} from './periods'
+import { Backdrop, Fold, PhoneBest, PhoneScope, PhoneVerdict } from './phone'
+import { ScopeBar } from './scope-bar'
 
 /**
- * Insights: how the brand's posts and its stories did over a period, beside the time before it,
- * and what they were about. Posts and stories are counted apart. On All brands, a row per brand.
- * The period, the channel and the choice of posts or stories stay in the address.
+ * Insights: how the brand's posts, or its stories, did in a day, a week, a month or any dates,
+ * against the average of the posts from any other dates. Each card answers one question; a person
+ * puts them in their own order. What is shown stays in the address.
  */
 export function InsightsPage() {
   const params = useSearchParams()
   const address = params.toString()
-  const [view, setView] = React.useState<InsightsView>(() => viewIn(params))
+  const [asked, setView] = React.useState<InsightsView>(() => viewIn(params))
   // A link to this page from this page (the nav's Insights) changes only the address: follow it.
   const [seen, setSeen] = React.useState(address)
   if (address !== seen) {
@@ -46,117 +50,154 @@ export function InsightsPage() {
     setView(viewIn(params))
   }
   const go = (next: Partial<InsightsView>) => {
-    const v = { ...view, ...next }
+    const v = { ...asked, ...next }
     setView(v)
     window.history.replaceState(null, '', insightsUrl(v, new URLSearchParams(address)))
   }
+  const [arranging, setArranging] = React.useState(false)
+  const [by, setBy] = React.useState<GaugeId | null>(null)
+  const phone = usePhone()
+  const [lead, setLead] = React.useState<InsightPost>()
   const all = useAllHere()
   const { brand, brands } = useBrand()
-  const period = periodOf(view.period, todayDate(), view)
-  const lists = useInsights(all ? brands.map((b) => b.id) : [brand.id], {
-    from: period.before.from,
-    to: period.to,
-  })
+  // All brands has no one platform: the address keeps it for the next single brand.
+  const view = React.useMemo(() => (all ? { ...asked, on: undefined } : asked), [all, asked])
+  const today = todayDate()
+  const whole =
+    view.by === 'custom'
+      ? view.span!
+      : spanAt(view.by, view.at && view.at <= today ? view.at : today)
+  const period = reachable(whole, today)
+  const versus = versusSpan(view.versus, whole, today)
+  // All that the page draws from: the chart's periods, the dates compared with, and up to today.
+  const chart = row(view.by, whole, today)
+  const need = [today, versus?.from, period?.from, all ? undefined : chart[0]?.from]
+  const from = askFrom(need.filter((d) => d !== undefined).sort()[0]!, today)
+  const lists = useInsights(all ? brands.map((b) => b.id) : [brand.id], { from, to: today })
   const got = all ? undefined : lists[brand.id]
   const list = got?.list
-  const scene = list && sceneOf(list, period, { ...view, on: undefined, tag: null })
-  const channels = scene?.channels ?? []
-  const compared = Object.values(lists).some(
-    (l) =>
-      l.list &&
-      sceneOf(l.list, period, { ...view, on: all ? undefined : view.on, tag: null }).postsBefore
-        ?.length,
-  )
-  const pick = !all && (channels.length > 1 || view.on) && (
+  const boards = period
+    ? Object.values(lists).flatMap((l) =>
+        l.list ? boardOf(l.list, { ...view, on: undefined, period, versus, tag: null }) : [],
+      )
+    : []
+  const channels = all ? undefined : boards[0]?.channels
+  // Before the numbers start there are no cards, so nothing to arrange.
+  const start = view.on ? boards[0]?.since[view.on] : boards[0]?.first
+  const bare = !!list && (!period || !start || start > period.to)
+  const pick = !all && ((channels?.length ?? 0) > 1 || view.on) && (
     <Channels
-      channels={view.on && !channels.includes(view.on) ? [view.on, ...channels] : channels}
+      channels={
+        view.on && !channels?.includes(view.on) ? [view.on, ...(channels ?? [])] : channels!
+      }
       on={view.on}
       onPick={(on) => go({ on })}
     />
   )
-  const asked = params.get('look')
-  const look: Look | null = !all && (asked === 'a' || asked === 'b' || asked === 'c') ? asked : null
+  const first = Object.values(lists)
+    .flatMap((l) => firstDay(l.list) ?? [])
+    .sort()[0]
+  // What the page can be read by: one list, for the phone's sheet and for the cards.
+  const gauges = gaugesFor(
+    view.show,
+    view.by,
+    boards.flatMap((b) => [
+      ...b.everyTag.filter((p) => !view.on || p.channel === view.on),
+      ...b.usualEveryTag.filter((p) => !view.on || p.channel === view.on),
+    ]),
+  )
+  const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
   return (
-    <div className="flex min-h-svh flex-col">
+    <div data-greys className="flex min-h-svh flex-col">
+      {phone && <Backdrop post={lead} />}
       <AppHeader />
-      <main className="mx-auto flex w-full max-w-[960px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-2 max-md:pb-28">
-        {look ? (
-          <>
-            <div className="flex items-center justify-between gap-4 pb-8 max-md:pt-3 max-md:pb-5">
-              <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-                Insights
-              </h1>
-              <PeriodMenu
-                period={period}
-                first={firstDay(list)}
-                compared={compared}
-                on={view.on}
-                onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
-              >
-                {pick}
-              </PeriodMenu>
-            </div>
-            {look !== 'b' && (
-              <div className="mb-5 w-[260px] max-md:mb-4 max-md:w-full">
-                <Segmented
-                  pill
-                  label="Posts or stories"
-                  options={[
-                    { value: 'posts', label: 'Posts' },
-                    { value: 'stories', label: 'Stories' },
-                  ]}
-                  value={view.show}
-                  onChange={(show) => go({ show })}
-                />
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-              Insights
-            </h1>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-8 pb-10 max-md:pt-5 max-md:pb-7">
-              <div className="w-[196px] max-md:w-[172px]">
-                <Segmented
-                  pill
-                  label="Posts or stories"
-                  options={[
-                    { value: 'posts', label: 'Posts' },
-                    { value: 'stories', label: 'Stories' },
-                  ]}
-                  value={view.show}
-                  onChange={(show) => go({ show })}
-                />
-              </div>
-              {pick && <div className="max-md:hidden">{pick}</div>}
-              <div className="ml-auto">
-                <PeriodMenu
-                  period={period}
-                  first={firstDay(list)}
-                  compared={compared}
-                  on={all ? undefined : view.on}
-                  onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
-                >
-                  {pick}
-                </PeriodMenu>
-              </div>
-            </div>
-          </>
+      <main className="mx-auto flex w-full max-w-[1120px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-3 max-md:pb-28">
+        {phone && (
+          <PhoneScope
+            view={view}
+            period={whole}
+            first={first}
+            channels={channels ?? []}
+            gauges={gauges}
+            gauge={gauge}
+            onGauge={setBy}
+            go={go}
+            arranging={arranging && !all && !bare}
+            onArrange={all || bare || (!list && !arranging) ? undefined : setArranging}
+          />
         )}
-        {all ? (
-          <AllBrands period={period} show={view.show} />
+        {!phone && (
+          <div className="contents max-md:hidden">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-3 pb-5">
+              <h1 className="font-display text-[40px] leading-none tracking-[-0.03em]">Insights</h1>
+              {pick}
+              <div className="ml-auto w-[184px]">
+                <Segmented
+                  pill
+                  label="Posts or stories"
+                  options={[
+                    { value: 'posts', label: 'Posts' },
+                    { value: 'stories', label: 'Stories' },
+                  ]}
+                  value={view.show}
+                  onChange={(show) => go({ show })}
+                />
+              </div>
+              {!all && !bare && (
+                <button
+                  type="button"
+                  aria-pressed={arranging}
+                  onClick={() => setArranging(!arranging)}
+                  className={`h-[38px] rounded-full px-4 text-[13px] font-medium transition-colors ${arranging ? 'bg-ink text-page' : 'text-ink-2 hover:bg-surface hover:text-ink'}`}
+                >
+                  {arranging ? 'Done' : 'Arrange'}
+                </button>
+              )}
+            </div>
+            <div className="pb-4">
+              <ScopeBar view={view} period={whole} first={first} go={go} />
+            </div>
+          </div>
+        )}
+        {!period ? (
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-4 text-[15px] text-ink-3">
+            {whole.from > today
+              ? 'These dates are still to come.'
+              : `Insights go back to ${startLabel(oldest(today), today)}.`}
+            <button
+              type="button"
+              onClick={() => go({ by: 'month', at: undefined, span: undefined })}
+              className="font-medium text-ink underline"
+            >
+              Show this month
+            </button>
+          </p>
+        ) : all ? (
+          <AllBrands
+            key={view.show}
+            view={view}
+            period={period}
+            versus={versus}
+            got={lists}
+            gauges={gauges}
+            gauge={gauge}
+            onBy={setBy}
+            onLead={setLead}
+          />
         ) : (
           <OneBrand
             key={`${brand.id} ${view.show}`}
             list={list}
             failed={got?.failed === true}
             retry={() => got?.retry()}
-            period={period}
+            whole={whole}
+            versus={versus}
             view={view}
-            onAll={() => go({ on: undefined })}
-            look={look}
-            onShow={(show) => go({ show })}
+            go={go}
+            arranging={arranging}
+            by={by}
+            onBy={setBy}
+            onLead={setLead}
           />
         )}
       </main>
@@ -168,7 +209,7 @@ export function InsightsPage() {
 const firstDay = (list?: InsightList) =>
   list && [...Object.values(list.since.posts), ...Object.values(list.since.stories)].sort()[0]
 
-/** All channels, or one of them, by its own mark. */
+/** All platforms, or one of them by its own mark; the chosen one says its name. */
 function Channels({
   channels,
   on,
@@ -179,9 +220,9 @@ function Channels({
   onPick: (on: Channel | undefined) => void
 }) {
   const pill = (chosen: boolean) =>
-    `flex h-[38px] min-w-[38px] items-center justify-center rounded-full px-3 text-[13px] font-medium transition-colors ${chosen ? 'bg-surface text-ink' : 'text-ink-4 hover:text-ink'}`
+    `flex h-[38px] min-w-[38px] items-center justify-center gap-2 rounded-full px-3 text-[13.5px] font-medium whitespace-nowrap transition-colors ${chosen ? 'bg-surface text-ink' : 'text-ink-3 hover:text-ink'}`
   return (
-    <div role="radiogroup" aria-label="Channel" className="flex items-center gap-0.5">
+    <div role="radiogroup" aria-label="Platform" className="flex items-center gap-0.5 pl-3">
       <button
         type="button"
         role="radio"
@@ -191,7 +232,7 @@ function Channels({
         onClick={() => onPick(undefined)}
         className={pill(!on)}
       >
-        All
+        All platforms
       </button>
       {channels.map((c) => (
         <button
@@ -206,7 +247,8 @@ function Channels({
           onClick={() => onPick(c)}
           className={pill(on === c)}
         >
-          <PlatformLogo platform={c} size={15} />
+          <PlatformLogo platform={c} size={16} />
+          {on === c && <span className="bb-swap">{CHANNEL_NAME[c]}</span>}
         </button>
       ))}
     </div>
@@ -217,136 +259,164 @@ function OneBrand({
   list,
   failed,
   retry,
-  period,
+  whole,
+  versus,
   view,
-  onAll,
-  look,
-  onShow,
+  go,
+  arranging,
+  by,
+  onBy,
+  onLead,
 }: {
   list?: InsightList
   failed: boolean
   retry: () => void
-  period: Period
+  whole: Span
+  versus?: Span
   view: InsightsView
-  /** Shows every channel again. */
-  onAll: () => void
-  look: Look | null
-  onShow: (show: 'posts' | 'stories') => void
+  go: (next: Partial<InsightsView>) => void
+  arranging: boolean
+  /** The number the page is read by, where one was pressed. */
+  by: GaugeId | null
+  onBy: (id: GaugeId) => void
+  /** On a phone: the post in front, whose colours the page takes. */
+  onLead: (p: InsightPost) => void
 }) {
+  const today = todayDate()
   const [tag, setTag] = React.useState<string | null>(null)
-  // While another period loads, the one on screen stays, dimmed, so the page does not jump.
-  const [held, setHeld] = React.useState<{ list: InsightList; period: Period } | null>(null)
+  const phone = usePhone()
+  // While older days load, what is on screen stays, dimmed, so the page does not jump.
+  const shown = { list, whole, versus, view }
+  const [held, setHeld] = React.useState(shown)
   if (
     list &&
-    (held?.list !== list || held.period.from !== period.from || held.period.to !== period.to)
+    (held.list !== list ||
+      held.whole.from !== whole.from ||
+      held.whole.to !== whole.to ||
+      held.versus?.from !== versus?.from ||
+      held.versus?.to !== versus?.to ||
+      held.view !== view)
   )
-    setHeld({ list, period })
+    setHeld(shown)
   if (!list && failed)
     return (
-      <p className="flex items-baseline gap-3 text-[15px] text-ink-3">
+      <p className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
         The numbers did not load.
         <button type="button" onClick={retry} className="font-medium text-ink underline">
           Try again
         </button>
       </p>
     )
-  const now = list ? { list, period } : held
-  const show = { on: view.on, show: view.show }
-  const every = now && sceneOf(now.list, now.period, { ...show, tag: null })
-  if (!every || (!list && every.posts.length === 0))
-    return <LoadingDots label="Loading the numbers" className="py-24" />
+  const now = list ? shown : held
+  if (!now.list) return <LoadingDots label="Loading the numbers" className="py-24" />
+  const pick = {
+    by: now.view.by,
+    period: reachable(now.whole, today) ?? now.whole,
+    versus: now.versus,
+    on: now.view.on,
+    show: now.view.show,
+  }
+  const every = boardOf(now.list, { ...pick, tag: null })
+  const { since, days } = now.list
+  if (days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0)
+    return (
+      <p className="max-w-[46ch] pt-4 text-[15px] leading-relaxed text-ink-3">
+        The numbers arrive once the brand&apos;s accounts are connected.{' '}
+        <Link href="/brand/connections" className="font-medium text-ink underline">
+          Connect an account
+        </Link>
+      </p>
+    )
   // Before the numbers start, nobody knows whether anything went out.
-  const starts =
-    every.first && every.first > now.period.to ? startLabel(every.first, todayDate()) : null
-  const what = view.show === 'stories' ? 'story' : 'post'
-  if (
-    view.on &&
-    every.posts.length === 0 &&
-    sceneOf(now.list, now.period, { show: view.show, tag: null }).posts.length > 0
-  )
+  if (!every.first || every.first > every.period.to) {
+    const who = pick.on ? `${CHANNEL_NAME[pick.on]}’s` : 'The'
+    const what = pick.show === 'stories' ? 'story numbers' : 'numbers'
     return (
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-ink-3">
-        {starts
-          ? `${CHANNEL_NAME[view.on]}’s numbers start on ${starts}.`
-          : `No ${what} went out on ${CHANNEL_NAME[view.on]} in these days.`}
-        <button type="button" onClick={onAll} className="font-medium text-ink underline">
-          Show all channels
-        </button>
-      </p>
-    )
-  if (starts)
-    return (
-      <p className="text-[15px] text-ink-3">
-        {view.on ? `${CHANNEL_NAME[view.on]}’s` : 'The'} numbers start on {starts}.
-      </p>
-    )
-  if (every.posts.length === 0) {
-    const { since, days } = now.list
-    const none = days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0
-    return (
-      <p className="max-w-[46ch] text-[15px] leading-relaxed text-ink-3">
-        {none ? (
-          <>
-            The numbers arrive once the brand&apos;s accounts are connected.{' '}
-            <Link href="/brand/connections" className="font-medium text-ink underline">
-              Connect an account
-            </Link>
-          </>
-        ) : (
-          `No ${what} went out in these days.`
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-4 text-[15px] text-ink-3">
+        {every.first
+          ? `${who} ${what} start on ${startLabel(every.first, today)}.`
+          : `There are no ${what}${pick.on ? ` from ${CHANNEL_NAME[pick.on]}` : ''} yet.`}
+        {pick.on && (
+          <button
+            type="button"
+            onClick={() => go({ on: undefined })}
+            className="font-medium text-ink underline"
+          >
+            Show all platforms
+          </button>
         )}
       </p>
     )
   }
-  // A tag no post here has (another period, or a tag that is gone) filters nothing.
-  const some = tagged(every.posts, tag).length > 0
-  const scene = some ? sceneOf(now.list, now.period, { ...show, tag }) : every
-  const stories = view.show === 'stories'
-  const figures = (stories ? STORY_MEASURES : POST_MEASURES).map((m) => figureOf(m, scene))
-  const shown = figures.filter((f) => !f.measure.more)
-  const rest = figures.filter((f) => f.measure.more)
-  // Where the platform gave no main number, the first one that is known leads.
-  if (shown[0]!.now === undefined) {
-    const known = figures.find((f) => f.now !== undefined && f.now > 0)
-    if (known) {
-      for (const list of [shown, rest])
-        if (list.includes(known)) list.splice(list.indexOf(known), 1)
-      rest.unshift(shown.shift()!)
-      shown.unshift(known)
-    }
+  // A tag that is on nothing here (it is gone, or belongs to other dates) filters nothing.
+  const label = every.labels.find((l) => l.id === tag)
+  const some = tag !== null && boardOf(now.list, { ...pick, tag }).all.length > 0
+  const board = some ? boardOf(now.list, { ...pick, tag }) : every
+  const tagLabel = !some
+    ? undefined
+    : label
+      ? tagName(label, every.labels)
+      : tag === NO_TAG
+        ? 'No tag'
+        : undefined
+  const gauges = gaugesFor(pick.show, pick.by, [...every.everyTag, ...every.usualEveryTag])
+  const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
+  // How often the brand posts says nothing of one post or one topic: those keep the first number.
+  const each = gauge.of ? gauge : gauges[0]!
+  const onSpan = (s: Span) =>
+    go(now.view.by === 'custom' ? { span: s } : { at: s.to >= today ? undefined : s.from })
+  const onClear = () => setTag(null)
+  const best = {
+    posts: board.posts,
+    every: every.posts,
+    show: pick.show,
+    usualOf: (p: InsightPost) => usualFor(board, p),
+    labelsOf: () => board.labels,
+    gauge: each,
+    named: every.channels.length > 1 && !pick.on,
   }
-  const tags = {
-    posts: scene.everyTag,
-    labels: scene.labels,
-    tag: some ? tag : null,
-    onTag: setTag,
-    stories,
-  }
-  if (look)
-    return (
-      <LookView
-        look={look}
-        scene={scene}
-        stories={stories}
-        tag={some ? tag : null}
-        onTag={setTag}
-        onShow={onShow}
-      />
-    )
+  const verdict = { board, whole: now.whole, gauge, onSpan }
+  const chip = { tagLabel, onClear }
+  const topics = { board: every, gauge: each, tag: some ? tag : null, onTag: setTag }
+  const topicsHere = every.everyTag.length > 0 || some
+  const accountsHere = !pick.on && every.channels.length > 1
   return (
     <div
       aria-busy={!list}
-      className={`bb-swap flex flex-col gap-10 max-md:gap-6 transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
+      className={`transition-opacity duration-200 ${phone ? '' : 'bb-swap'} ${list ? '' : 'opacity-40'}`}
     >
-      <section aria-label="Key numbers" className="flex flex-col gap-8 max-md:gap-6">
-        <Numbers figures={shown} />
-        <Tags {...tags} />
-        <More>
-          <Numbers figures={rest} lead={false} />
-          <TagTable {...tags} />
-        </More>
-      </section>
-      <Posts scene={scene} stories={stories} />
+      {/* Over the cards on a phone: it is about all of them, whichever are hidden. */}
+      {phone && tagLabel && !arranging && (
+        <div className="pb-3">
+          <TagChip label={tagLabel} onClear={onClear} />
+        </div>
+      )}
+      <Cards
+        arranging={arranging}
+        cards={
+          phone
+            ? {
+                verdict: <PhoneVerdict {...verdict} />,
+                best: <PhoneBest {...best} onLead={onLead} />,
+                topics: topicsHere && (
+                  <Fold title={topicsSay(every, each)}>
+                    <Topics {...topics} plain />
+                  </Fold>
+                ),
+                accounts: accountsHere && (
+                  <Fold title={accountsSay(board, gauge)}>
+                    <Accounts board={board} gauge={gauge} plain />
+                  </Fold>
+                ),
+              }
+            : {
+                verdict: <Verdict {...verdict} {...chip} gauges={gauges} onGauge={onBy} />,
+                best: <BestPosts {...best} {...chip} />,
+                topics: topicsHere && <Topics {...topics} />,
+                accounts: accountsHere && <Accounts board={board} gauge={gauge} />,
+              }
+        }
+      />
     </div>
   )
 }

@@ -5,7 +5,8 @@ import * as React from 'react'
 import { demoInsights } from '@/data/insights-demo'
 import { newId, orgOf, remote, report, request, sentence } from '@/lib/remote'
 
-import { within, type InsightLabel, type InsightList, type InsightPost, type Span } from './model'
+import { within, type InsightLabel, type InsightList, type InsightPost } from './model'
+import type { Span } from './periods'
 
 /**
  * Each brand's insights as last loaded, by the days asked for. On the core `insight.list` answers

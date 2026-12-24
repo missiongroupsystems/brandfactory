@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.102.1** — 2026-12-24 — `claude/project-thread-siya56`: A calm Insights page: the main number, two beside it, the tags as chips, then a line per post or story; a press opens the rest. The chart, the story bands, the side column and `?look=` are gone, and All brands opens with every brand together. The exit rate is exits ÷ reach, as BrandWatch prints it. No pack or server change. The page's 46 tests pass.
+- **2.102.3** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, under glass, over the colours of the post in front. No pack or server change. The page's 67 tests pass.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
 - **2.101.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: one workflow task, `launchpad`, sets up Launchpad's shared calendars on production or staging, which no one had done, so Send invites was shut for every brand. No pack change. One new test; the full count is in CI.
 - **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,322).
@@ -203,25 +203,43 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.102.1 — 2026-12-24
+## 2.102.3 — 2026-12-24
 
-- **Why.** The owner found the three layouts too full, asked for BrandWatch's hierarchy, and then for
-  the detail to show only when a person needs it.
-- **The page.** The engagement rate large, reach and the number of posts beside it; the five most used
-  tags as chips (a press shows that tag alone); then a line per post: its picture, its words, its day
-  and its engagement rate. A press on a line opens its reach, likes, comments, shares, saves, tags and
-  the link. *More numbers* opens the engagements, the followers and a table of every tag beside the
-  others. Stories read the same way, by reach.
-- **On a phone** the channel choice stands inside the period menu, and its mark on the button says
-  which channel is shown.
-- **All brands.** A first row counts every brand together; three numbers a brand, the change under the
-  one the list is ordered by.
-- **The exit rate** is exits ÷ reach. Three stories on BrandWatch's own screen give that formula
-  (21.62%, 18.45%, 18.24%), and a test holds them.
-- **Removed.** The chart, the bands of who stayed, "Watched to the end", the side column, the looks.
-- **Still open.** Marketing's own dashboard is not shared with the technical login yet; the order comes
-  from BrandWatch's templates.
-- **Checks.** The page's 38 tests pass; typecheck, lint and format pass.
+- **Why.** The owner turned down four earlier layouts: too full, then numbers with no meaning. They
+  asked for large cards with thumbnails and the stats below, cards that move, a day, week or month,
+  and a comparison with the average of any dates.
+- **The comparison.** The period stands against the average of the posts from the 12 months before it,
+  or from any days picked on a calendar. An average is fair across lengths of time: a rate is all
+  engagements ÷ all reach, a count is per post, and how often the brand posts is per week. The page
+  says how many posts the average is of, and from when.
+- **The cards.** Each answers one question. *Is it better than average?* in words, with twelve periods
+  side by side and the average across them; a press on a bar goes there. *Which posts did it?* the four
+  best, large, each with its numbers and how far it is from the average; a press opens the rest, and
+  another shows every post. *Which topics work?* a bar per tag; a press shows that tag alone. *Which
+  account?* each against its own average.
+- **The calendar** has the first day on the left and the last on the right. A press on the first day
+  hands over to the right side. A press on a month's name shows the year's months. No quick choices.
+  Each week's highlight is a pill that closes round the first and last day.
+- **Platforms.** The choice stands left, beside the title, and starts on *All platforms*.
+- **Greys.** Insights uses pure greys (`tokens.css`, `data-greys`); the shared ones have a green cast.
+  The charts' bars and the green for good news are as before.
+- **An account connected late.** One known for under half of the dates compared with is left out of
+  the answer, and the page says so. Otherwise the average is over the days all accounts share. Either
+  way a new account does not read as a change in the posts.
+- **On a phone** the page is its own. The four best posts are photos to swipe, each with its number on
+  glass, and the page takes the colours of the one in front. The answer stands over them; a press on
+  its number opens the chart, which a finger reads bar by bar. Topics and accounts are closed to a
+  line. Every choice is in one glass sheet, which a finger can pull away. The bar of pages floats on
+  this page only. Less motion and less transparency are honoured.
+- **Arrange** moves the cards by a finger, a mouse or the keys, and hides one. This browser keeps it.
+- **Stories** have the same page, by reach. The exit rate is exits ÷ reach: three stories on
+  BrandWatch's own screen give that formula (21.62%, 18.45%, 18.24%), and a test holds them.
+- **All brands.** Each brand against its own average, and the best posts of them all.
+- **Removed.** The side column, the story bands, the list of posts and `?look=`.
+- **Still open.** Marketing's own dashboard is not shared with the technical login yet.
+- **Checks.** The page's 67 tests pass; typecheck, lint, format and `next build` pass. Looked at in
+  Chromium at 1440, 1024, 768, 393 and 320 px, and in WebKit at 393 px, whose Linux build draws no
+  backdrop blur: the glass itself is still to be seen on an iPhone.
 
 ## 2.102.0 — 2026-12-24
 

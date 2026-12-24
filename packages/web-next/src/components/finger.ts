@@ -1,0 +1,67 @@
+import * as React from 'react'
+
+/** Whether the person asked their device for less motion. */
+export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A number that counts to its new value. */
+export function useCount(value: number | undefined): number | undefined {
+  const [shown, setShown] = React.useState(() => (calm() ? value : 0))
+  const at = React.useRef(shown ?? 0)
+  React.useEffect(() => {
+    if (value === undefined || calm()) return
+    const from = at.current
+    const start = performance.now()
+    let frame = 0
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, now - start) / 800)
+      at.current = from + (value - from) * (1 - (1 - t) ** 4)
+      setShown(at.current)
+      if (t < 1) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [value])
+  return value === undefined || calm() ? value : shown
+}
+
+const AWAY = 110
+/**
+ * A sheet that follows the finger down from its grip: past a point, or with a flick, it leaves;
+ * short of it, it springs back.
+ */
+export function useDragDown(sheet: () => HTMLElement | null, onAway: () => void) {
+  const drag = React.useRef<{ y: number; at: number } | null>(null)
+  const move = (y: number, how: string) => {
+    const el = sheet()
+    if (!el) return
+    // The way in is an animation, which would hold the sheet in place.
+    el.style.animation = 'none'
+    el.style.transition = how
+    el.style.transform = y ? `translateY(${y}px)` : ''
+  }
+  const end = (e: React.PointerEvent, gone: boolean) => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    const by = Math.max(0, e.clientY - d.y)
+    const quick = by > 24 && by / Math.max(1, e.timeStamp - d.at) > 0.6
+    if (gone && (by > AWAY || quick)) {
+      const tall = (sheet()?.offsetHeight ?? 600) + 40
+      move(tall, 'transform 240ms cubic-bezier(.4,0,1,1)')
+      window.setTimeout(onAway, calm() ? 0 : 220)
+    } else move(0, 'transform 460ms cubic-bezier(.22,1.3,.36,1)')
+  }
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      drag.current = { y: e.clientY, at: e.timeStamp }
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!drag.current) return
+      const by = e.clientY - drag.current.y
+      move(by > 0 ? by : by / 8, 'none')
+    },
+    onPointerUp: (e: React.PointerEvent) => end(e, true),
+    onPointerCancel: (e: React.PointerEvent) => end(e, false),
+  }
+}

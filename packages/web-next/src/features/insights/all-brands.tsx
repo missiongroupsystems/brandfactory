@@ -1,157 +1,183 @@
 'use client'
 
-import * as React from 'react'
-
 import { BrandMark } from '@/components/brand-mark'
 import { LoadingDots } from '@/components/loading-dots'
+import { usePhone } from '@/components/use-phone'
 import { usePickBrand } from '@/features/all-brands/hooks'
-import { Dropdown } from '@/features/brand/replies/dropdown'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 
-import { useInsights } from './insights-store'
-import {
-  POST_MEASURES,
-  STORY_MEASURES,
-  said,
-  type Measure,
-  type MeasureId,
-  type Period,
-} from './model'
-import { Move, figureOf, type Figure } from './parts'
-import { sceneOf, type Scene } from './scene'
+import { todayDate } from '@/lib/dates'
 
-/** Every brand on the same numbers, sorted by a press on one; a brand's name opens it. */
-export function AllBrands({ period, show }: { period: Period; show: 'posts' | 'stories' }) {
+import type { InsightsView } from './address'
+import { boardOf, stand, usualFor, type Gauge, type GaugeId } from './board'
+import { Bar, BestPosts, CARD, HEAD, Mark, leftWords } from './cards'
+import type { Loaded } from './insights-store'
+import type { InsightPost } from './model'
+import { radioKeys } from './parts'
+import type { Span } from './periods'
+import { ANSWER, PhoneBest } from './phone'
+
+/** Every brand against its own average, the best first, and the best posts of them all. */
+export function AllBrands({
+  view,
+  period,
+  versus,
+  got,
+  gauges,
+  gauge,
+  onBy,
+  onLead,
+}: {
+  view: InsightsView
+  period: Span
+  versus?: Span
+  got: Record<string, Loaded>
+  gauges: Gauge[]
+  gauge: Gauge
+  onBy: (id: GaugeId) => void
+  /** On a phone: the post in front, whose colours the page takes. */
+  onLead: (p: InsightPost) => void
+}) {
   const { brands } = useBrand()
   const pick = usePickBrand()
-  const measures = (show === 'stories' ? STORY_MEASURES : POST_MEASURES).filter((m) => !m.more)
-  const [by, setBy] = React.useState<MeasureId>(measures[0]!.id)
-  const lead = measures.find((m) => m.id === by) ?? measures[0]!
-  const got = useInsights(
-    brands.map((b) => b.id),
-    { from: period.before.from, to: period.to },
-  )
-  const rows = brands
-    .map((brand) => {
-      const mine = got[brand.id]!
-      const scene = mine.list && sceneOf(mine.list, period, { show, tag: null })
-      return {
-        brand,
-        mine,
-        scene,
-        figures: scene && measures.map((m) => counted(figureOf(m, scene), scene)),
-      }
+  const phone = usePhone()
+  const boards = brands.map((brand) => {
+    const mine = got[brand.id]!
+    return {
+      brand,
+      failed: mine.failed,
+      board:
+        mine.list &&
+        boardOf(mine.list, { by: view.by, period, versus, show: view.show, tag: null }),
+    }
+  })
+  const every = boards.flatMap((b) => b.board?.posts ?? [])
+  const rows = boards
+    .map((b) => {
+      return { ...b, ...(b.board && stand(gauge, b.board)) }
     })
-    .sort((a, b) => {
-      const of = (r: typeof a) => r.figures?.find((f) => f.measure.id === lead.id)?.now ?? -1
-      return of(b) - of(a)
-    })
-  const grid =
-    'grid grid-cols-[minmax(150px,1.8fr)_repeat(3,minmax(110px,1fr))] items-center gap-5 max-md:grid-cols-[minmax(0,1fr)_auto]'
+    .sort((x, y) =>
+      x.now === undefined || y.now === undefined
+        ? Number(x.now === undefined) - Number(y.now === undefined)
+        : gauge.lower
+          ? x.now - y.now
+          : y.now - x.now,
+    )
+  const known = rows.filter((r) => r.a)
+  const up = known.filter((r) => r.a!.tone === 'good').length
+  const top = Math.max(...rows.map((r) => Math.max(r.now ?? 0, r.usual ?? 0))) * 1.05 || 1
+  const home = new Map<InsightPost, (typeof boards)[number]>()
+  for (const b of boards) for (const p of b.board?.posts ?? []) home.set(p, b)
+  const homeOf = (p: InsightPost) =>
+    home.get(p) ??
+    boards.find((b) => b.board?.posts.some((x) => x.key === p.key && x.channel === p.channel))
+  const usualOf = (p: InsightPost) => {
+    const board = homeOf(p)?.board
+    return board ? usualFor(board, p) : []
+  }
+  const best = {
+    posts: every,
+    show: view.show,
+    usualOf,
+    labelsOf: (p: InsightPost) => homeOf(p)?.board?.labels ?? [],
+    gauge: gauge.of ? gauge : gauges[0]!,
+    brandOf: (p: InsightPost) => homeOf(p)?.brand,
+    named: true,
+  }
+  const today = todayDate()
+  const left = boards
+    .filter((b) => b.board && b.board.left.length > 0)
+    .map((b) => `${b.brand.name}: ${leftWords(b.board!, today)}`)
   return (
-    <div className="flex flex-col">
-      {/* A phone has room for one number: this chooses it. */}
-      <div className="flex justify-end pb-2 md:hidden">
-        <Dropdown
-          size="sm"
-          align="right"
-          label="Number"
-          value={lead.id}
-          choices={measures.map((m) => ({ value: m.id, label: m.label }))}
-          onChange={setBy}
-        />
-      </div>
-      <div className={`${grid} h-10 border-b border-line max-md:hidden`}>
-        <span />
-        {measures.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            title={m.hint}
-            aria-pressed={m.id === lead.id}
-            onClick={() => setBy(m.id)}
-            className={`text-right text-[12px] transition-colors hover:text-ink ${m.id === lead.id ? 'font-medium text-ink' : 'text-ink-4'}`}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-      {rows.length > 1 && rows.every((r) => r.scene) && (
-        <div role="group" aria-label="All brands" className={`${grid} border-b border-line py-5`}>
-          <span className="text-[15px] font-medium">All brands</span>
-          <Cells
-            figures={together(
-              rows.map((r) => r.scene!),
-              period,
-              measures,
-            )}
-            lead={lead.id}
-          />
+    <div className="flex flex-col gap-4 max-md:gap-3">
+      <section
+        aria-label="Brands against their average"
+        className={phone ? 'flex flex-col gap-5 pb-3' : `${CARD} flex flex-col gap-5`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+          <h2 className={phone ? ANSWER : HEAD}>
+            {known.length > 0
+              ? `${up} of ${known.length} brands ${up === 1 ? 'is' : 'are'} doing better than average`
+              : 'Brands'}
+          </h2>
+          {/* On a phone this is in the sheet, with all the other choices. */}
+          {!phone && (
+            <div
+              role="radiogroup"
+              aria-label="Read the page by"
+              className="flex rounded-full bg-surface p-[3px]"
+            >
+              {gauges.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={g.id === gauge.id}
+                  tabIndex={g.id === gauge.id ? 0 : -1}
+                  onKeyDown={radioKeys}
+                  onClick={() => onBy(g.id)}
+                  className={`h-8 rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors ${g.id === gauge.id ? 'bg-page text-ink shadow-soft' : 'text-ink-3 hover:text-ink'}`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-      <ul aria-label="Brands" className="flex flex-col">
-        {rows.map(({ brand, mine, scene, figures }) => (
-          <li key={brand.id} className="border-b border-(--cal-line)">
-            <BrandScope brandId={brand.id}>
-              <button
-                type="button"
-                onClick={() => pick(brand.id)}
-                aria-label={`${brand.name}: open its insights.${(figures ?? []).map((f) => ` ${f.measure.label} ${said(f.now, f.measure.unit)}.`).join('')}`}
-                className={`${grid} w-full py-5 text-left transition-colors hover:bg-surface-2 max-md:py-4`}
-              >
-                <span className="flex min-w-0 items-center gap-3.5">
-                  <BrandMark brandId={brand.id} size={40} />
-                  <span className="truncate text-[15px] font-medium">{brand.name}</span>
-                </span>
-                {scene && figures ? (
-                  <Cells figures={figures} lead={lead.id} />
-                ) : mine.failed ? (
-                  <span className="text-[13px] text-ink-4">Did not load</span>
-                ) : (
-                  <LoadingDots label={`Loading ${brand.name}`} />
-                )}
-              </button>
-            </BrandScope>
-          </li>
+        <ul
+          aria-label="Brands"
+          className="flex flex-col max-md:bb-glass max-md:rounded-[28px] max-md:px-4 max-md:py-1"
+        >
+          {rows.map(({ brand, board, failed, now, usual, a }) => (
+            <li key={brand.id} className="border-t border-(--cal-line) first:border-t-0">
+              <BrandScope brandId={brand.id}>
+                <button
+                  type="button"
+                  onClick={() => pick(brand.id)}
+                  aria-label={`${brand.name}: open its insights`}
+                  className="-mx-2 grid w-[calc(100%+16px)] grid-cols-[220px_minmax(0,1fr)_130px] items-center gap-6 rounded-[12px] px-2 py-3.5 text-left transition-colors hover:bg-surface-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-3"
+                >
+                  <span className="flex min-w-0 items-center gap-3.5">
+                    <BrandMark brandId={brand.id} size={38} />
+                    <span className="truncate text-[15px] font-medium">{brand.name}</span>
+                  </span>
+                  {board ? (
+                    <>
+                      <span className="max-md:hidden">
+                        <Bar now={now} usual={usual} top={top} a={a} />
+                      </span>
+                      <span className="flex flex-col items-end">
+                        <span className="flex items-center gap-1.5 text-[17px] font-medium tabular-nums">
+                          {now === undefined ? '–' : gauge.say(now)}
+                          <Mark a={a} />
+                        </span>
+                        {usual !== undefined && (
+                          <span className="text-[12.5px] text-ink-4 tabular-nums">
+                            average {gauge.say(usual)}
+                          </span>
+                        )}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="col-start-3 justify-self-end text-[13px] text-ink-4 max-md:col-start-2">
+                      {failed ? 'Did not load' : <LoadingDots label={`Loading ${brand.name}`} />}
+                    </span>
+                  )}
+                </button>
+              </BrandScope>
+            </li>
+          ))}
+        </ul>
+        {left.length > 0 && <p className="text-[12.5px] text-ink-3">{left.join(' ')}</p>}
+      </section>
+      {every.length > 0 &&
+        (phone ? (
+          <PhoneBest {...best} onLead={onLead} />
+        ) : (
+          <div className={CARD}>
+            <BestPosts {...best} />
+          </div>
         ))}
-      </ul>
     </div>
   )
-}
-
-/** A row's numbers, each with how it moved under it. A phone shows the chosen one alone. */
-const Cells = ({ figures, lead }: { figures: Figure[]; lead: MeasureId }) =>
-  figures.map(({ measure: m, now, move }) => (
-    <span
-      key={m.id}
-      className={`flex flex-col items-end gap-1 ${m.id === lead ? '' : 'max-md:hidden'}`}
-    >
-      <span
-        className={`tabular-nums ${m.id === lead ? 'font-display text-[20px] leading-none tracking-[-0.025em]' : 'text-[15px] text-ink-3'}`}
-      >
-        {said(now, m.unit)}
-      </span>
-      {m.id === lead && <Move move={move} className="text-[12px]" />}
-    </span>
-  ))
-
-/** Before a brand's numbers start, no posts is not known to be none: a dash, never 0. */
-const counted = (f: Figure, { first, period }: Scene): Figure =>
-  first && first > period.to ? { measure: f.measure, now: undefined } : f
-
-/** Every brand's posts counted as one; compared only where every brand can be. */
-function together(scenes: Scene[], period: Period, measures: Measure[]): Figure[] {
-  const one: Scene = {
-    period,
-    posts: scenes.flatMap((s) => s.posts),
-    ...(scenes.every((s) => s.postsBefore) && {
-      postsBefore: scenes.flatMap((s) => s.postsBefore!),
-    }),
-    everyTag: [],
-    days: [],
-    labels: [],
-    channels: [],
-  }
-  const none = scenes.every((s) => s.first && s.first > period.to)
-  return measures.map((m) => (none ? { measure: m, now: undefined } : figureOf(m, one)))
 }
