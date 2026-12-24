@@ -7,6 +7,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.102.3** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, under glass, over the colours of the post in front. No pack or server change. The page's 67 tests pass.
+- **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
+- **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
 - **2.101.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: one workflow task, `launchpad`, sets up Launchpad's shared calendars on production or staging, which no one had done, so Send invites was shut for every brand. No pack change. One new test; the full count is in CI.
 - **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,322).
@@ -240,6 +242,27 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Checks.** The page's 67 tests pass; typecheck, lint, format and `next build` pass. Looked at in
   Chromium at 1440, 1024, 768, 393 and 320 px, and in WebKit at 393 px, whose Linux build draws no
   backdrop blur: the glass itself is still to be seen on an iPhone.
+## 2.102.2 — 2026-12-24
+
+- **Why.** The two staging apps are joined, and nobody could see a shoot go through them without a
+  person signed in to staging.
+- **Workflow.** Staging gets the task `launchpad-shoot` (`packs/brandbase/demo/launchpad-shoot.ts`):
+  as the release person it makes a shoot with one guest and invites them, moves it and invites a
+  second guest after three minutes, and drops it after three more. The guests are at example.com
+  and the staging Launchpad has no Google, so nobody is written to. It refuses production by
+  having one host.
+
+No pack, app or test change.
+
+## 2.102.1 — 2026-12-24
+
+- **Why.** The `launchpad` task asks BrandBase's own route as an address nobody has, and took any 403 as
+  proof that the link works. If the service person may not run the finder, the route also answers 403,
+  for everybody, so the task would pass on a link that does nothing.
+- **Workflows.** Production and Staging now also need the answer's code to be `refused`: the finder ran
+  and found nobody. A failure prints the status code only.
+
+No pack, app or test change.
 
 ## 2.102.0 — 2026-12-24
 

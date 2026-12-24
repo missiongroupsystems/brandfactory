@@ -20,6 +20,8 @@ name: Staging
 #   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
 #   launchpad  Launchpad's shared calendars, as production's task of the same name, with the secret
 #            STAGING_LAUNCHPAD_CALENDAR_SECRET (the staging Launchpad's BRANDBASE_CALENDAR_SECRET)
+#   launchpad-shoot  a made-up shoot with guests at example.com, invited, moved and dropped over six
+#            minutes, to watch on the staging Launchpad
 #
 # The owner sets four values, all in web dashboards; the workflow makes everything else:
 #   secret    STAGING_DB_PASSWORD     the staging branch's database password (Supabase, Database
@@ -51,7 +53,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [setup, release, seed, deploy, launchpad]
+        options: [setup, release, seed, deploy, launchpad, launchpad-shoot]
       version:
         description: The pack version to release (release only); empty for the manifest's
         required: false
@@ -414,13 +416,27 @@ jobs:
           [ -n "$agent" ] || { echo "the setup named no agent"; exit 1; }
           printf 'LAUNCHPAD_SECRET=%s\nLAUNCHPAD_AS=%s\nLAUNCHPAD_WEB_URL=%s\n' "$LAUNCHPAD_KEY" "$agent" "$LAUNCHPAD_WEB" |
             flyctl secrets import -a "$APP"
-          # Asked as an address nobody has: 503 is not set up, 401 the wrong key, 403 is right.
+          # Asked as an address nobody has. 503 is not set up, 401 the wrong key. Right is a 403 whose
+          # code is `refused`: the finder ran and found nobody. A 403 with any other code is the
+          # finder itself refused, and would answer the same for everybody.
           for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -K - "https://$APP.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
-            [ "$code" = 403 ] && { echo "Launchpad is set up"; exit 0; }
+            answer=$(curl -s -w ' %{http_code}' -K - "https://$APP.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
+            [[ "$answer" == *'"code":"refused"'*" 403" ]] && { echo "Launchpad is set up"; exit 0; }
             sleep 6
           done
-          echo "Launchpad's route answered $code"; exit 1
+          echo "Launchpad's route answered ${answer##* }"; exit 1
+
+      - name: Launchpad test shoot
+        if: inputs.task == 'launchpad-shoot'
+        env:
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          echo "::add-mask::$RELEASE_EMAIL"
+          set -euo pipefail
+          (cd packages/core && pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null)
+          unset CORE_PASSWORD
+          cd packs/brandbase && pnpm -s exec tsx demo/launchpad-shoot.ts
 
       - name: Deploy
         if: inputs.task == 'deploy'
