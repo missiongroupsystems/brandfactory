@@ -64,6 +64,7 @@ async function open() {
   )
   await act(async () => {})
 }
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Crust day/ }))
 beforeEach(() => {
   request.mockReset()
   report.mockReset()
@@ -79,13 +80,15 @@ describe('Insights on the core', () => {
     )
     const posts = screen.getByRole('region', { name: 'Posts' })
     expect(posts).toHaveTextContent('5.0%')
+    unfold()
     expect(within(posts).getByText('Saves').nextElementSibling).toHaveTextContent('–')
-    expect(within(posts).getByRole('link', { name: /Crust day/ })).toHaveAttribute(
+    expect(within(posts).getByRole('link', { name: 'Open on Instagram' })).toHaveAttribute(
       'href',
       'https://www.instagram.com/reel/ABC1/',
     )
     // The record starts inside the time before: nothing is compared.
-    expect(screen.queryByText(/compared with/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Period/ }))
+    expect(screen.queryByText(/Compared with/)).toBeNull()
   })
 
   it('says why a brand with nothing is empty, and never shows the demo’s numbers', async () => {
@@ -120,6 +123,7 @@ describe('Insights on the core', () => {
     let refuse: (e: Error) => void = () => undefined
     request.mockImplementationOnce(() => new Promise((_, no) => (refuse = no)))
     const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    unfold()
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     await act(async () => {})
@@ -138,6 +142,7 @@ describe('Insights on the core', () => {
     await open()
     request.mockRejectedValue(new Error('no'))
     const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    unfold()
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
@@ -155,6 +160,7 @@ describe('Insights on the core', () => {
       method === 'POST' ? new Promise((ok) => (made = ok)) : Promise.resolve({}),
     )
     const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    unfold()
     fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Find or add a tag' }), {
       target: { value: 'New' },

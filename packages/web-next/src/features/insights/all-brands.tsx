@@ -24,7 +24,7 @@ import { sceneOf, type Scene } from './scene'
 export function AllBrands({ period, show }: { period: Period; show: 'posts' | 'stories' }) {
   const { brands } = useBrand()
   const pick = usePickBrand()
-  const measures = show === 'stories' ? STORY_MEASURES : POST_MEASURES
+  const measures = (show === 'stories' ? STORY_MEASURES : POST_MEASURES).filter((m) => !m.more)
   const [by, setBy] = React.useState<MeasureId>(measures[0]!.id)
   const lead = measures.find((m) => m.id === by) ?? measures[0]!
   const got = useInsights(
@@ -42,7 +42,7 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
       return of(b) - of(a)
     })
   const grid =
-    'grid grid-cols-[minmax(150px,1.8fr)_repeat(5,minmax(80px,1fr))] items-center gap-5 max-md:grid-cols-[minmax(0,1fr)_auto]'
+    'grid grid-cols-[minmax(150px,1.8fr)_repeat(3,minmax(110px,1fr))] items-center gap-5 max-md:grid-cols-[minmax(0,1fr)_auto]'
   return (
     <div className="flex flex-col">
       {/* A phone has room for one number: this chooses it. */}
@@ -119,12 +119,14 @@ const Cells = ({ figures, lead }: { figures: Figure[]; lead: MeasureId }) =>
   figures.map(({ measure: m, now, move }) => (
     <span
       key={m.id}
-      className={`flex flex-col items-end gap-1 self-start ${m.id === lead ? '' : 'max-md:hidden'}`}
+      className={`flex flex-col items-end gap-1 ${m.id === lead ? '' : 'max-md:hidden'}`}
     >
-      <span className={`text-[16px] tabular-nums ${m.id === lead ? 'font-medium' : 'text-ink-2'}`}>
+      <span
+        className={`tabular-nums ${m.id === lead ? 'font-display text-[20px] leading-none tracking-[-0.025em]' : 'text-[15px] text-ink-3'}`}
+      >
         {said(now, m.unit)}
       </span>
-      <Move move={move} className="text-[12px]" />
+      {m.id === lead && <Move move={move} className="text-[12px]" />}
     </span>
   ))
 

@@ -18,15 +18,13 @@ import { useInsights } from './insights-store'
 import {
   POST_MEASURES,
   STORY_MEASURES,
-  daysIn,
   periodOf,
-  spanLabel,
   tagged,
   type Channel,
   type InsightList,
   type Period,
 } from './model'
-import { CHANNEL_NAME, Cards, Numbers, Section, Tags, figureOf, radioKeys } from './parts'
+import { CHANNEL_NAME, More, Numbers, Posts, TagTable, Tags, figureOf, radioKeys } from './parts'
 import { PeriodMenu } from './period-menu'
 import { sceneOf } from './scene'
 
@@ -60,15 +58,22 @@ export function InsightsPage() {
   const scene = list && sceneOf(list, period, { ...view, on: undefined, tag: null })
   const channels = scene?.channels ?? []
   const compared = all || (list && sceneOf(list, period, { ...view, tag: null }).postsBefore)
+  const pick = !all && (channels.length > 1 || view.on) && (
+    <Channels
+      channels={view.on && !channels.includes(view.on) ? [view.on, ...channels] : channels}
+      on={view.on}
+      onPick={(on) => go({ on })}
+    />
+  )
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-2 max-md:pb-28">
+      <main className="mx-auto flex w-full max-w-[960px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-2 max-md:pb-28">
         <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
           Insights
         </h1>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-8 pb-10 max-md:pt-5 max-md:pb-7">
-          <div className="w-[196px]">
+          <div className="w-[196px] max-md:w-[172px]">
             <Segmented
               pill
               label="Posts or stories"
@@ -80,25 +85,17 @@ export function InsightsPage() {
               onChange={(show) => go({ show })}
             />
           </div>
-          {!all && (channels.length > 1 || view.on) && (
-            <Channels
-              channels={view.on && !channels.includes(view.on) ? [view.on, ...channels] : channels}
-              on={view.on}
-              onPick={(on) => go({ on })}
-            />
-          )}
-          <div className="ml-auto flex items-center gap-4 max-md:ml-0 max-md:w-full max-md:flex-row-reverse max-md:justify-end">
-            <span className="text-[13px] text-ink-4">
-              {view.period === 'custom' ? `${daysIn(period)} days` : spanLabel(period)}
-              {compared && (
-                <span className="max-md:hidden">, compared with {spanLabel(period.before)}</span>
-              )}
-            </span>
+          {pick && <div className="max-md:hidden">{pick}</div>}
+          <div className="ml-auto">
             <PeriodMenu
               period={period}
               first={firstDay(list)}
+              compared={!!compared}
+              mark={!all && view.on && <PlatformLogo platform={view.on} size={13} />}
               onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
-            />
+            >
+              {pick}
+            </PeriodMenu>
           </div>
         </div>
         {all ? (
@@ -226,25 +223,28 @@ function OneBrand({
   const some = tagged(every.posts, tag).length > 0
   const scene = some ? sceneOf(now.list, now.period, { ...show, tag }) : every
   const stories = view.show === 'stories'
-  const measures = stories ? STORY_MEASURES : POST_MEASURES
+  const figures = (stories ? STORY_MEASURES : POST_MEASURES).map((m) => figureOf(m, scene))
+  const tags = {
+    posts: scene.everyTag,
+    labels: scene.labels,
+    tag: some ? tag : null,
+    onTag: setTag,
+    stories,
+  }
   return (
     <div
       aria-busy={!list}
-      className={`bb-swap flex flex-col gap-16 max-md:gap-12 transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
+      className={`bb-swap flex flex-col gap-10 max-md:gap-6 transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
     >
-      <Section title="Key numbers">
-        <Numbers figures={measures.map((m) => figureOf(m, scene))} />
-      </Section>
-      <Section title="Tags">
-        <Tags
-          posts={scene.everyTag}
-          labels={scene.labels}
-          tag={some ? tag : null}
-          onTag={setTag}
-          stories={stories}
-        />
-      </Section>
-      <Cards scene={scene} stories={stories} />
+      <section aria-label="Key numbers" className="flex flex-col gap-8 max-md:gap-6">
+        <Numbers figures={figures.filter((f) => !f.measure.more)} />
+        <Tags {...tags} />
+        <More>
+          <Numbers figures={figures.filter((f) => f.measure.more)} lead={false} />
+          <TagTable {...tags} />
+        </More>
+      </section>
+      <Posts scene={scene} stories={stories} />
     </div>
   )
 }

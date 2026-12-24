@@ -263,6 +263,8 @@ export interface Measure {
   /** What it counts, for the person who asks. */
   hint: string
   unit: Unit
+  /** Shown only when a person asks for more numbers. */
+  more?: boolean
   /** A rise that is not good news: exits. */
   lower?: boolean
   value: (posts: InsightPost[], days: InsightDay[], span: Span) => number | undefined
@@ -287,6 +289,7 @@ export const POST_MEASURES: Measure[] = [
     id: 'engagements',
     label: 'Engagements',
     hint: 'Likes, comments, shares and saves',
+    more: true,
     unit: 'count',
     value: (posts) => total(posts, engagementsOf),
   },
@@ -301,6 +304,7 @@ export const POST_MEASURES: Measure[] = [
     id: 'followers',
     label: 'Followers',
     hint: 'At the end of the period',
+    more: true,
     unit: 'count',
     value: (_posts, days, span) => followersAt(days, span),
   },
@@ -318,6 +322,7 @@ export const STORY_MEASURES: Measure[] = [
     id: 'views',
     label: 'Views',
     hint: 'Every time a story was seen',
+    more: true,
     unit: 'count',
     value: (posts) => total(posts, metric('views')),
   },
@@ -325,6 +330,7 @@ export const STORY_MEASURES: Measure[] = [
     id: 'replies',
     label: 'Replies',
     hint: 'Messages sent from a story',
+    more: true,
     unit: 'count',
     value: (posts) => total(posts, metric('replies')),
   },

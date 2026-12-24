@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 
-import { ArrowUpRightIcon, CarouselIcon, CheckIcon, PlusIcon, ReelIcon } from '@/components/icons'
+import { ArrowUpRightIcon, CheckIcon, ChevronIcon, PlusIcon } from '@/components/icons'
 import { Media } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
 import { useMenu } from '@/components/use-menu'
@@ -26,6 +26,7 @@ import {
   type InsightPost,
   type Measure,
   type SortKey,
+  type TagShare,
 } from './model'
 import type { Scene } from './scene'
 
@@ -91,22 +92,50 @@ export function Move({ move, className = '' }: { move: Figure['move']; className
   )
 }
 
-/** The headline numbers, each with how it moved under it. */
-export function Numbers({ figures }: { figures: Figure[] }) {
+/** The main number large, and the others beside it. */
+export function Numbers({ figures, lead = true }: { figures: Figure[]; lead?: boolean }) {
   return (
-    <dl className="grid grid-cols-5 gap-x-6 gap-y-7 max-md:grid-cols-2">
-      {figures.map(({ measure: m, now, move }) => (
-        <div key={m.id} title={m.hint} className="flex flex-col gap-2">
-          <dt className="text-[13px] text-ink-3">{m.label}</dt>
-          <dd className="flex flex-col gap-2">
-            <span className="font-display text-[40px] leading-none tracking-[-0.035em] tabular-nums max-md:text-[30px]">
-              {said(now, m.unit)}
-            </span>
-            <Move move={move} />
-          </dd>
-        </div>
-      ))}
+    <dl className="flex flex-wrap items-end gap-x-14 gap-y-6 max-md:gap-x-10">
+      {figures.map(({ measure: m, now, move }, i) => {
+        const main = lead && i === 0
+        return (
+          <div
+            key={m.id}
+            title={m.hint}
+            className={`flex flex-col gap-1.5 ${main ? 'max-md:w-full' : ''}`}
+          >
+            <dt className="text-[13px] text-ink-3">{m.label}</dt>
+            <dd className="flex items-baseline gap-2.5">
+              <span
+                className={`font-display leading-none tabular-nums ${main ? 'text-[64px] tracking-[-0.045em]' : 'text-[28px] tracking-[-0.03em]'}`}
+              >
+                {said(now, m.unit)}
+              </span>
+              <Move move={move} />
+            </dd>
+          </div>
+        )
+      })}
     </dl>
+  )
+}
+
+/** What is kept back until a person asks: one quiet button, and what it opens. */
+export function More({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <div className="flex flex-col items-start gap-6">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-8 items-center gap-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink"
+      >
+        {open ? 'Fewer numbers' : 'More numbers'}
+        <ChevronIcon open={open} size={9} />
+      </button>
+      {open && children}
+    </div>
   )
 }
 
@@ -124,74 +153,96 @@ export function radioKeys(e: React.KeyboardEvent<HTMLElement>) {
 
 // ── Tags ─────────────────────────────────────────────────────────────────────────────────────
 
-const TAG_ROW =
-  'grid w-full grid-cols-[180px_minmax(0,1fr)_64px_72px_120px] items-center gap-6 max-md:grid-cols-[minmax(0,1fr)_52px_100px] max-md:gap-3'
+/** How many tags stand as chips: the rest are in the table. */
+const CHIPS = 5
 
-/**
- * What the posts were about: each tag's share of them, and how well it did. A press shows only
- * that tag on the page; a second press shows all again.
- */
-export function Tags({
-  posts,
-  labels,
-  tag,
-  onTag,
-  stories,
-}: {
+interface TagProps {
   posts: InsightPost[]
   labels: InsightLabel[]
   tag: string | null
   onTag: (tag: string | null) => void
   stories: boolean
-}) {
+}
+const idOf = (r: TagShare) => r.label?.id ?? NO_TAG
+const part = (r: TagShare) => `${Math.round(r.share * 100)}%`
+
+/**
+ * What the posts were about: the most used tags with their share. A press shows only that tag,
+ * its numbers with it; a second press shows all again.
+ */
+export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
   const rows = tagMix(posts, labels)
-  const what = stories ? 'stories' : 'posts'
+  const used = rows.filter((r) => r.label).sort((a, b) => b.count - a.count)
+  if (used.length === 0) return null
+  // The chosen tag keeps a chip, whatever its place.
+  const most = used.slice(0, CHIPS)
+  const chips = [...most, ...rows.filter((r) => idOf(r) === tag && !most.includes(r))]
   return (
-    <div className="flex flex-col">
-      <div aria-hidden="true" className={`${TAG_ROW} pb-2 text-[12px] text-ink-4`}>
-        <span />
-        <span className="max-md:hidden" />
-        <span className="text-right">Share</span>
-        <span className="text-right max-md:hidden">{stories ? 'Stories' : 'Posts'}</span>
-        <span className="text-right">{stories ? 'Average reach' : 'Engagement rate'}</span>
-      </div>
-      <ul className="flex flex-col">
-        {rows.map((r, i) => {
-          const id = r.label?.id ?? NO_TAG
-          const on = tag === id
-          const did = stories ? said(r.reach, 'count') : said(r.rate, 'rate')
-          const part = `${Math.round(r.share * 100)}%`
-          const group = r.label?.group
+    <div
+      role="group"
+      aria-label="Tags"
+      className="-mx-10 flex gap-2 overflow-x-auto px-10 [scrollbar-width:none] max-md:-mx-4 max-md:px-4 [&::-webkit-scrollbar]:hidden"
+    >
+      {chips.map((r) => {
+        const on = tag === idOf(r)
+        return (
+          <button
+            key={idOf(r)}
+            type="button"
+            aria-pressed={on}
+            aria-label={`${r.label?.name ?? 'No tag'}: ${part(r)} of ${stories ? 'stories' : 'posts'}`}
+            onClick={() => onTag(on ? null : idOf(r))}
+            className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink hover:bg-track'}`}
+          >
+            {r.label?.name ?? 'No tag'}
+            <span className={`tabular-nums ${on ? 'text-page/70' : 'text-ink-4'}`}>{part(r)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Every tag beside the others: its share, and how its posts did. */
+export function TagTable({ posts, labels, tag, onTag, stories }: TagProps) {
+  const rows = tagMix(posts, labels)
+  if (!rows.some((r) => r.label)) return null
+  return (
+    <table className="w-full max-w-[520px] border-collapse text-[14px] tabular-nums">
+      <thead>
+        <tr className="text-[12px] text-ink-4">
+          <th className="pb-2 text-left font-normal">Tag</th>
+          <th className="pb-2 text-right font-normal">Share</th>
+          <th className="w-[130px] pb-2 text-right font-normal">
+            {stories ? 'Average reach' : 'Engagement rate'}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => {
+          const on = tag === idOf(r)
           return (
-            <li key={id} className="border-t border-(--cal-line)">
-              {group && group !== rows[i - 1]?.label?.group && (
-                <span className="block pt-3 text-[12px] text-ink-4">{group}</span>
-              )}
-              <button
-                type="button"
-                aria-pressed={on}
-                aria-label={`${r.label?.name ?? 'No tag'}: ${part} of ${what}, ${did} ${stories ? 'average reach' : 'engagement rate'}`}
-                onClick={() => onTag(on ? null : id)}
-                className={`${TAG_ROW} h-11 text-left text-[14px] transition-[opacity,background-color] hover:bg-surface-2 ${tag !== null && !on ? 'opacity-40 hover:opacity-80' : ''}`}
-              >
-                <span className={`truncate ${r.label ? 'text-ink' : 'text-ink-4'}`}>
+            <tr key={idOf(r)} className="border-t border-(--cal-line)">
+              <td className="p-0">
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onTag(on ? null : idOf(r))}
+                  className={`h-11 w-full text-left hover:underline ${r.label ? '' : 'text-ink-4'} ${on ? 'font-medium' : ''}`}
+                >
                   {r.label?.name ?? 'No tag'}
-                </span>
-                <span className="max-md:hidden">
-                  <span
-                    className={`bb-fill block h-2 rounded-full ${r.label ? 'bg-(--insight-4)' : 'bg-track'}`}
-                    style={{ width: `${r.share * 100}%` }}
-                  />
-                </span>
-                <span className="text-right text-ink-2 tabular-nums">{part}</span>
-                <span className="text-right text-ink-2 tabular-nums max-md:hidden">{r.count}</span>
-                <span className="text-right font-medium tabular-nums">{did}</span>
-              </button>
-            </li>
+                  {r.label?.group && <span className="text-ink-4"> {r.label.group}</span>}
+                </button>
+              </td>
+              <td className="text-right text-ink-3">{part(r)}</td>
+              <td className="text-right font-medium">
+                {stories ? said(r.reach, 'count') : said(r.rate, 'rate')}
+              </td>
+            </tr>
           )
         })}
-      </ul>
-    </div>
+      </tbody>
+    </table>
   )
 }
 
@@ -389,48 +440,18 @@ export function Cover({ post, sizes = '64px' }: { post: InsightPost; sizes?: str
   )
 }
 
-/** The post's words as a link to it on its platform; plain words where it has no address. */
-export function PostName({ post, className = '' }: { post: InsightPost; className?: string }) {
-  const words = post.caption.split('\n')[0]!.trim() || KIND_NAME[post.kind]
-  if (!post.permalink) return <span className={className}>{words}</span>
-  return (
-    <a
-      href={post.permalink}
-      target="_blank"
-      rel="noreferrer"
-      className={`group/link transition-colors hover:text-ink ${className}`}
-    >
-      {words}
-      <span className="ml-1.5 inline-block text-ink-4 opacity-0 transition-[opacity,transform] group-hover/link:-translate-y-px group-hover/link:opacity-100 group-focus-visible/link:opacity-100">
-        <ArrowUpRightIcon />
-      </span>
-      <span className="sr-only"> (opens {CHANNEL_NAME[post.channel]})</span>
-    </a>
-  )
+interface Count {
+  label: string
+  by?: SortKey
+  of: (p: InsightPost) => string
 }
-
-/** "Thu 1 Oct · Reel", with the channel's mark where several are on show. */
-export function PostMeta({ post, channels }: { post: InsightPost; channels: number }) {
-  return (
-    <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-4">
-      {channels > 1 && (
-        <span title={CHANNEL_NAME[post.channel]}>
-          <PlatformLogo platform={post.channel} size={11} />
-        </span>
-      )}
-      {dayLabel(post.day)}
-      {post.kind === 'story' && ` ${post.time}`}
-      {(post.kind === 'reel' || post.kind === 'carousel') && (
-        <span title={KIND_NAME[post.kind]} className="opacity-80">
-          {post.kind === 'reel' ? <ReelIcon size={12} /> : <CarouselIcon size={12} />}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/** The orders a list can stand in, and the counts a card holds under its main one. */
-const POST_CARD = {
+const plain = (label: string, name: string, by?: SortKey): Count => ({
+  label,
+  by,
+  of: (p) => said(p.metrics[name], 'count'),
+})
+/** The orders a list can stand in, and what is known of each post: its main number first. */
+const POST = {
   orders: [
     { value: 'date', label: 'Newest' },
     { value: 'rate', label: 'Engagement rate' },
@@ -440,117 +461,176 @@ const POST_CARD = {
     { value: 'shares', label: 'Shares' },
     { value: 'saves', label: 'Saves' },
   ] satisfies Choice<SortKey>[],
-  main: (p: InsightPost) => ['Engagement rate', said(engagementRate([p]), 'rate')] as const,
   counts: [
-    ['Reach', (p: InsightPost) => said(p.metrics.reach, 'count')],
-    ['Likes', (p: InsightPost) => said(p.metrics.likes, 'count')],
-    ['Comments', (p: InsightPost) => said(p.metrics.comments, 'count')],
-    ['Shares', (p: InsightPost) => said(p.metrics.shares, 'count')],
-    ['Saves', (p: InsightPost) => said(p.metrics.saves, 'count')],
-  ] as const,
+    { label: 'Engagement rate', by: 'rate', of: (p) => said(engagementRate([p]), 'rate') },
+    plain('Reach', 'reach', 'reach'),
+    plain('Likes', 'likes', 'likes'),
+    plain('Comments', 'comments', 'comments'),
+    plain('Shares', 'shares', 'shares'),
+    plain('Saves', 'saves', 'saves'),
+  ] satisfies Count[] as Count[],
 }
-const STORY_CARD = {
+const STORY = {
   orders: [
     { value: 'date', label: 'Newest' },
     { value: 'reach', label: 'Reach' },
     { value: 'exits', label: 'Exit rate' },
   ] satisfies Choice<SortKey>[],
-  main: (p: InsightPost) => ['Reach', said(p.metrics.reach, 'count')] as const,
   counts: [
-    ['Views', (p: InsightPost) => said(p.metrics.views, 'count')],
-    ['Replies', (p: InsightPost) => said(p.metrics.replies, 'count')],
-    ['Taps forward', (p: InsightPost) => said(p.metrics.taps_forward, 'count')],
-    ['Exit rate', (p: InsightPost) => said(exitRate([p]), 'rate')],
-  ] as const,
+    plain('Reach', 'reach', 'reach'),
+    plain('Views', 'views'),
+    plain('Replies', 'replies'),
+    plain('Taps forward', 'taps_forward'),
+    { label: 'Exit rate', by: 'exits', of: (p) => said(exitRate([p]), 'rate') },
+  ] satisfies Count[] as Count[],
 }
 
-/** How many cards a list starts with: three rows of four. */
-const FIRST = 12
+/** How many posts the list starts with. */
+const FIRST = 10
 
-/** Every post, or story, as a card: its picture, its main number, then its counts. */
-export function Cards({ scene, stories }: { scene: Scene; stories: boolean }) {
+/**
+ * Every post, or story, on a line of its own: its picture, its words, its day and its main number.
+ * A press opens the rest of what is known of it.
+ */
+export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
   const [by, setBy] = React.useState<SortKey>('date')
   const [all, setAll] = React.useState(false)
-  const card = stories ? STORY_CARD : POST_CARD
+  const [open, setOpen] = React.useState<string | null>(null)
+  const kind = stories ? STORY : POST
   const rows = sorted(scene.posts, by)
+  const n = rows.length
   return (
-    <Section
-      title={stories ? 'Stories' : 'Posts'}
-      side={
+    <section aria-label={stories ? 'Stories' : 'Posts'} className="flex flex-col">
+      <div className="flex min-h-9 items-center justify-between gap-4 pb-2">
+        <h2 className="text-[15px] font-medium">
+          {n} {stories ? (n === 1 ? 'story' : 'stories') : n === 1 ? 'post' : 'posts'}
+        </h2>
         <Dropdown
           size="sm"
           align="right"
           label="Order"
           value={by}
-          choices={card.orders}
+          choices={kind.orders}
           onChange={setBy}
         />
-      }
-    >
-      <ul className="grid grid-cols-4 gap-x-6 gap-y-12 max-lg:grid-cols-3 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-9">
+      </div>
+      <ul className="flex flex-col">
         {(all ? rows : rows.slice(0, FIRST)).map((p) => {
-          const [name, value] = card.main(p)
+          const id = `${p.channel} ${p.key}`
           return (
-            <li key={`${p.channel} ${p.key}`} className="flex min-w-0 flex-col">
-              <span className="relative block aspect-[4/5] overflow-hidden rounded-[12px]">
-                <Cover post={p} sizes="264px" />
-              </span>
-              <span className="flex flex-col gap-0.5 pt-3">
-                {!stories && <PostName post={p} className="truncate text-[14px]" />}
-                <PostMeta post={p} channels={scene.channels.length} />
-              </span>
-              <dl className="flex flex-col pt-3 text-[13px] tabular-nums">
-                <div className="flex items-baseline justify-between gap-2 pb-2">
-                  <dt className="truncate font-medium">{name}</dt>
-                  <dd className="font-display text-[22px] leading-none tracking-[-0.03em]">
-                    {value}
-                  </dd>
-                </div>
-                {card.counts.map(([word, of]) => (
-                  <div
-                    key={word}
-                    className="flex justify-between gap-2 border-t border-(--cal-line) py-1.5"
-                  >
-                    <dt className="text-ink-3">{word}</dt>
-                    <dd>{of(p)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <TagCell post={p} labels={scene.labels} />
-            </li>
+            <Row
+              key={id}
+              post={p}
+              kind={kind}
+              // The number in the line is the one the list is ordered by.
+              by={by}
+              open={open === id}
+              onPress={() => setOpen(open === id ? null : id)}
+              labels={scene.labels}
+              named={scene.channels.length > 1}
+            />
           )
         })}
       </ul>
-      {rows.length > FIRST && !all && (
+      {n > FIRST && !all && (
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="mt-4 self-center rounded-full bg-surface px-4 py-2 text-[13px] text-ink-2 transition-colors hover:text-ink"
+          className="mt-6 h-10 self-center rounded-full bg-surface px-5 text-[13px] text-ink-2 transition-colors hover:text-ink"
         >
-          Show all {rows.length}
+          Show all {n}
         </button>
       )}
-    </Section>
+    </section>
   )
 }
 
-/** One titled block of the page. */
-export function Section({
-  title,
-  side,
-  children,
+function Row({
+  post,
+  kind,
+  by,
+  open,
+  onPress,
+  labels,
+  named,
 }: {
-  title: string
-  side?: React.ReactNode
-  children: React.ReactNode
+  post: InsightPost
+  kind: typeof POST | typeof STORY
+  by: SortKey
+  open: boolean
+  onPress: () => void
+  labels: InsightLabel[]
+  named: boolean
 }) {
+  const story = post.kind === 'story'
+  const words = story
+    ? `${dayLabel(post.day)}, ${post.time}`
+    : post.caption.split('\n')[0]!.trim() || KIND_NAME[post.kind]
+  const main = kind.counts.find((c) => c.by === by) ?? kind.counts[0]!
   return (
-    <section aria-label={title} className="flex flex-col gap-6 max-md:gap-5">
-      <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 className="font-display text-[22px] tracking-[-0.025em] max-md:text-[19px]">{title}</h2>
-        {side}
-      </div>
-      {children}
-    </section>
+    <li className="border-t border-(--cal-line)">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onPress}
+        className="flex w-full items-center gap-4 py-3 text-left transition-colors hover:bg-surface-2 max-md:gap-3"
+      >
+        <span className="relative size-14 shrink-0 overflow-hidden rounded-[10px]">
+          <Cover post={post} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[15px]">{words}</span>
+          {!story && (
+            <span className="flex items-center gap-1.5 text-[13px] text-ink-4">
+              {named && (
+                <span title={CHANNEL_NAME[post.channel]}>
+                  <PlatformLogo platform={post.channel} size={12} />
+                </span>
+              )}
+              {dayLabel(post.day)}
+            </span>
+          )}
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <span className="font-display text-[20px] leading-none tracking-[-0.025em] tabular-nums">
+            {main.of(post)}
+          </span>
+          {main.by !== 'rate' && (
+            <span className="text-[12px] text-ink-4">{main.label.toLowerCase()}</span>
+          )}
+        </span>
+        <span className="shrink-0 text-ink-5">
+          <ChevronIcon open={open} size={11} />
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-5 pt-1 pb-7 pl-[72px] max-md:pl-0">
+          <dl className="flex flex-wrap gap-x-9 gap-y-4 max-md:grid max-md:grid-cols-3 max-md:gap-x-4">
+            {kind.counts
+              .filter((c) => c !== main)
+              .map((c) => (
+                <div key={c.label} className="flex flex-col gap-0.5">
+                  <dt className="text-[12px] text-ink-4">{c.label}</dt>
+                  <dd className="text-[16px] tabular-nums">{c.of(post)}</dd>
+                </div>
+              ))}
+          </dl>
+          <div className="flex items-center justify-between gap-4">
+            <TagCell post={post} labels={labels} />
+            {post.permalink && (
+              <a
+                href={post.permalink}
+                target="_blank"
+                rel="noreferrer"
+                className="flex shrink-0 items-center gap-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink"
+              >
+                Open on {CHANNEL_NAME[post.channel]}
+                <ArrowUpRightIcon />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
   )
 }

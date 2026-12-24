@@ -12,12 +12,21 @@ import { PERIODS, isDay, spanLabel, type Period, type PeriodId, type Span } from
 export function PeriodMenu({
   period,
   first,
+  compared,
+  mark,
   onPick,
+  children,
 }: {
   period: Period
   /** The first day anything is known for. */
   first?: string | null
+  /** Whether the numbers stand beside the time before. */
+  compared: boolean
+  /** The one channel shown, by its mark: on a phone nothing else says so. */
+  mark?: React.ReactNode
   onPick: (id: PeriodId, span?: Span) => void
+  /** A phone's channel choice, which has no room on the page. */
+  children?: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
   const [from, setFrom] = React.useState(period.from)
@@ -46,13 +55,14 @@ export function PeriodMenu({
         }}
         className={`flex h-[38px] items-center gap-2 rounded-full border bg-page px-4 text-[13px] font-medium transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'}`}
       >
+        {mark && <span className="md:hidden">{mark}</span>}
         {name}
         <span className="text-ink-4">
           <ChevronIcon open={open} size={10} />
         </span>
       </button>
       {open && (
-        <div className="bb-menu absolute top-[calc(100%+6px)] right-0 z-30 flex w-[272px] origin-top-right flex-col rounded-[14px] bg-page p-1.5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)] max-md:right-auto max-md:left-0 max-md:origin-top-left">
+        <div className="bb-menu absolute top-[calc(100%+6px)] right-0 z-30 flex w-[272px] max-md:w-[330px] origin-top-right flex-col rounded-[14px] bg-page p-1.5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]">
           <div role="menu" aria-label="Period" className="flex flex-col">
             {PERIODS.map((p) => (
               <button
@@ -111,6 +121,16 @@ export function PeriodMenu({
               Show these days
             </button>
           </form>
+          {children && (
+            <div className="mt-2 flex justify-center border-t border-line pt-2 md:hidden">
+              {children}
+            </div>
+          )}
+          {compared && (
+            <p className="mt-2 border-t border-line px-2 pt-2.5 pb-1.5 text-[12px] text-ink-4">
+              Compared with {spanLabel(period.before)}
+            </p>
+          )}
         </div>
       )}
     </div>

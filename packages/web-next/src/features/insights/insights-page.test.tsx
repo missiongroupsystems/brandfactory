@@ -26,22 +26,32 @@ beforeEach(() => setAllBrands(false))
 const number = (name: string) =>
   within(screen.getByRole('region', { name: 'Key numbers' })).getByText(name).parentElement!
 const cards = (of = 'Posts') =>
-  within(screen.getByRole('region', { name: of }))
-    .getAllByRole('listitem')
-    .filter((li) => li.querySelector('dl'))
-/** A count on a card, as printed. */
+  within(screen.getByRole('region', { name: of })).getAllByRole('listitem')
+/** Opens a post, for what is known of it beside its main number. */
+const unfold = (card: HTMLElement) =>
+  fireEvent.click(within(card).getAllByRole('button', { expanded: false })[0]!)
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+/** A count on an open post, as printed. */
 const count = (card: HTMLElement, name: string) =>
   within(card).getByText(name).nextElementSibling!.textContent!
 
 describe('Insights in the demo', () => {
-  it('shows the numbers, the tags and every post with its counts', async () => {
+  it('shows the main numbers, the tags and the posts, and keeps the rest until it is asked for', async () => {
     await open()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Insights')
-    for (const n of ['Engagement rate', 'Reach', 'Engagements', 'Posts', 'Followers'])
-      expect(number(n)).toHaveTextContent(/\d/)
-    expect(screen.getByText(/compared with 1 – 31 Aug/)).toBeInTheDocument()
+    for (const n of ['Engagement rate', 'Reach', 'Posts']) expect(number(n)).toHaveTextContent(/\d/)
+    expect(screen.queryByText('Followers')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    press('More numbers')
+    for (const n of ['Engagements', 'Followers']) expect(number(n)).toHaveTextContent(/\d/)
+    press('Period: Last month')
+    expect(screen.getByText('Compared with 1 – 31 Aug')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Food: \d+% of posts/ })).toBeInTheDocument()
-    expect(count(cards()[0]!, 'Engagement rate')).toMatch(/^\d+(\.\d)?%$/)
+    expect(within(screen.getByRole('table')).getByRole('button', { name: /^Food/ })).toBeVisible()
+    expect(cards()).toHaveLength(10)
+    expect(cards()[0]!).toHaveTextContent(/\d%$/)
+    expect(within(cards()[0]!).queryByText('Likes')).toBeNull()
+    unfold(cards()[0]!)
     for (const n of ['Reach', 'Likes', 'Comments', 'Shares', 'Saves'])
       expect(count(cards()[0]!, n)).toMatch(/\d|–/)
   })
@@ -51,7 +61,8 @@ describe('Insights in the demo', () => {
     const all = number('Posts').textContent
     fireEvent.click(screen.getByRole('button', { name: /^Staff:/ }))
     expect(number('Posts').textContent).not.toBe(all)
-    for (const r of cards()) expect(r).toHaveTextContent('Staff')
+    unfold(cards()[0]!)
+    expect(cards()[0]!).toHaveTextContent('Staff')
     fireEvent.click(screen.getByRole('button', { name: /^Staff:/ }))
     expect(number('Posts').textContent).toBe(all)
   })
@@ -60,12 +71,15 @@ describe('Insights in the demo', () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: /^Order/ }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Likes' }))
-    const likes = cards().map((c) => Number(count(c, 'Likes').replace(',', '')))
+    const likes = cards().map((c) =>
+      Number(within(c).getByText('likes').previousElementSibling!.textContent!.replace(',', '')),
+    )
     expect(likes).toEqual([...likes].sort((a, b) => b - a))
   })
 
   it('puts a new tag on a post, and it counts at once', async () => {
     await open()
+    unfold(cards()[0]!)
     fireEvent.click(within(cards()[0]!).getByRole('button', { name: /^(Tags:|Add a tag)/ }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Find or add a tag' }), {
       target: { value: 'Heritage' },
@@ -76,7 +90,8 @@ describe('Insights in the demo', () => {
     expect(
       within(cards()[0]!).getByRole('button', { name: /^Tags:.*Heritage/ }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Heritage: 2%/ })).toBeInTheDocument()
+    press('More numbers')
+    expect(within(screen.getByRole('table')).getByText('Heritage')).toBeInTheDocument()
   })
 
   it('counts stories apart, and keeps the choice in the address', async () => {
@@ -85,7 +100,9 @@ describe('Insights in the demo', () => {
     expect(window.location.search).toBe('?period=last-month&show=stories')
     expect(number('Exit rate')).toHaveTextContent(/%/)
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
-    for (const n of ['Reach', 'Views', 'Replies', 'Taps forward', 'Exit rate'])
+    expect(within(cards('Stories')[0]!).getByText('reach')).toBeInTheDocument()
+    unfold(cards('Stories')[0]!)
+    for (const n of ['Views', 'Replies', 'Taps forward', 'Exit rate'])
       expect(count(cards('Stories')[0]!, n)).toMatch(/\d/)
   })
 
@@ -95,7 +112,8 @@ describe('Insights in the demo', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Last week' }))
     await act(async () => {})
     expect(window.location.search).toBe('?period=last-week')
-    expect(screen.getByText(/28 Sep – 4 Oct/)).toBeInTheDocument()
+    press('Period: Last week')
+    expect(screen.getByText(/^Compared with 21 – 27 Sep/)).toBeInTheDocument()
   })
 
   it('shows a row per brand on All brands, and a pick opens that brand', async () => {
