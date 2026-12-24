@@ -100,14 +100,19 @@ Plan: Launchpad's `docs/executing/shared-calendars-module-links-proposal.md` (re
 ### Release
 
 1. Production `release` 1.40.0, then `deploy`. People's loadouts follow the release.
-2. Make a service person with no sign-in, and an agent of theirs for Launchpad. The `users`
-   policy is scoped to a principal, not to a move, so the agent must not be one a real person can
-   start a session for. Give it only `launchpad.person` (`agent-loadout`).
-3. Insert the agent's id into `brandbase.launchpad_readers`.
-4. Fly secrets on `brandfactory`: `LAUNCHPAD_SECRET` (32 characters or more, the same value as
-   Launchpad's `BRANDBASE_CALENDAR_SECRET`), `LAUNCHPAD_AS` (the agent's id), `LAUNCHPAD_WEB_URL`
-   (the web app's https origin). All three or none: none leaves the routes at 503.
-5. Staging the same on `brandfactory-staging`, with staging's own key.
+2. The owner makes one key and keeps it in two places: the repository secret
+   `LAUNCHPAD_CALENDAR_SECRET` here, and `BRANDBASE_CALENDAR_SECRET` on Launchpad's server.
+3. Production `launchpad`. It makes a service person with no sign-in and an agent of theirs that
+   holds only `launchpad.person`, lists the agent in `brandbase.launchpad_readers`
+   (`packs/brandbase/demo/launchpad-setup.ts`), sets the server's `LAUNCHPAD_SECRET`,
+   `LAUNCHPAD_AS` and `LAUNCHPAD_WEB_URL`, and checks the route. The `users` policy is scoped to a
+   principal, not to a move, so the agent is not one a real person can start a session for. All
+   three settings or none: none leaves the routes at 503.
+4. Staging the same: the Staging task `launchpad`, with the secret
+   `STAGING_LAUNCHPAD_CALENDAR_SECRET`, a key of staging's own.
+
+Nobody links a brand by hand: Launchpad makes each brand's calendar and shares it with the people
+who work on the brand (Launchpad's `modules/auto.ts`), so Send invites opens by itself.
 
 ### What is still owed
 

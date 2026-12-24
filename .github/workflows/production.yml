@@ -35,6 +35,9 @@ name: Production
 #            server that drafts every Google review due a first AI draft, with the reviews job's
 #            drafter, at most `max_usd` dollars (default 10, at most 20), and waits for its end;
 #            prints one line of counts and dollars only (packages/connect/src/brandbase/review-drafts-now.ts)
+#   launchpad  Launchpad's shared calendars: makes the agent its calls find people as, sets the
+#            server's LAUNCHPAD_SECRET (from the secret LAUNCHPAD_CALENDAR_SECRET), LAUNCHPAD_AS and
+#            LAUNCHPAD_WEB_URL, and checks the route (packs/brandbase/demo/launchpad-setup.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -42,7 +45,8 @@ name: Production
 # Secrets and variables are the repository's (Settings, Secrets and variables, Actions):
 #   secrets    CORE_LOGIN_PASSWORD, CORE_MIGRATOR_PASSWORD (Keychain service brandbase-supabase-db),
 #              RELEASE_PASSWORD (the sign-in of the person a promote acts for), FLY_API_TOKEN
-#              (`fly tokens create deploy -a brandfactory`)
+#              (`fly tokens create deploy -a brandfactory`), LAUNCHPAD_CALENDAR_SECRET (launchpad
+#              only: the same value as Launchpad's BRANDBASE_CALENDAR_SECRET)
 #   variables  RELEASE_EMAIL (that person's email; better as a secret of the same name, which is
 #              read first), SUPABASE_ANON_KEY (the project's public key)
 # The email is masked in the first step: GitHub does not mask a variable, and the logs are public.
@@ -65,6 +69,7 @@ on:
             google-locations,
             review-drafts,
             agent-loadout,
+            launchpad,
             roster-pictures,
             export-users,
             export-brands,
@@ -324,7 +329,7 @@ jobs:
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews'
+        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews' || inputs.task == 'launchpad'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an
       # object and a count, or an account id, never a message.
@@ -461,6 +466,31 @@ jobs:
             }
             throw new Error("the run did not end in about 53 minutes: it goes on on the server")
           })().catch((e) => { console.error(e.message); process.exit(1) })'
+
+      # Launchpad's shared calendars (docs/completions/launchpad-calendar-phases-1-to-1.md): the
+      # agent its calls find people as, then the server's three settings, which restart it. The key
+      # goes through stdin, and Launchpad's server holds the same one as BRANDBASE_CALENDAR_SECRET.
+      - name: Launchpad
+        if: inputs.task == 'launchpad'
+        working-directory: packs/brandbase
+        env:
+          LAUNCHPAD_KEY: ${{ secrets.LAUNCHPAD_CALENDAR_SECRET }}
+          LAUNCHPAD_WEB: https://branding.missionsystems.ai
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$LAUNCHPAD_KEY" =~ ^[A-Za-z0-9_-]{32,128}$ ]] || { echo "set the secret LAUNCHPAD_CALENDAR_SECRET: 32 to 128 letters, digits, - and _"; exit 1; }
+          agent=$(pnpm -s exec tsx demo/launchpad-setup.ts)
+          [ -n "$agent" ] || { echo "the setup named no agent"; exit 1; }
+          printf 'LAUNCHPAD_SECRET=%s\nLAUNCHPAD_AS=%s\nLAUNCHPAD_WEB_URL=%s\n' "$LAUNCHPAD_KEY" "$agent" "$LAUNCHPAD_WEB" |
+            flyctl secrets import -a brandfactory
+          # Asked as an address nobody has: 503 is not set up, 401 the wrong key, 403 is right.
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -K - "https://brandfactory.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
+            [ "$code" = 403 ] && { echo "Launchpad is set up"; exit 0; }
+            sleep 6
+          done
+          echo "Launchpad's route answered $code"; exit 1
 
       - name: Deploy
         if: inputs.task == 'deploy'
