@@ -592,6 +592,9 @@ const accountListeners = new Set<(account: Account) => void>()
 export const timezoneOf = (brandId: string) =>
   account?.brands.find((b) => b.id === brandId)?.timezone ?? 'Asia/Singapore'
 
+/** The company a brand belongs to; undefined before the account loads, and in the demo. */
+export const orgOf = (brandId: string) => account?.brands.find((b) => b.id === brandId)?.orgId
+
 /** The brands and companies the caller reaches: called on each load, and at once if loaded. */
 export function onAccount(listener: (account: Account) => void) {
   accountListeners.add(listener)

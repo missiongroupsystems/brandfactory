@@ -14,6 +14,7 @@ const TABS = [
   { href: '/ideate', label: 'Ideas', icon: <IdeaGlyph /> },
   { href: '/creators', label: 'Creators', icon: <PeopleGlyph /> },
   { href: '/feed', label: 'Feed', icon: <GridGlyph /> },
+  { href: '/insights', label: 'Insights', icon: <BarsGlyph /> },
   { href: '/inbox', label: 'Inbox', icon: <InboxGlyph /> },
   { href: '/bubbles', label: 'Bubbles', icon: <BubblesGlyph /> },
 ] as const
@@ -67,7 +68,7 @@ export function TabBar() {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-30 flex items-start border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
-        {/* Up to six tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
+        {/* Up to seven tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}
         <div className="flex h-[60px] w-full items-start px-1.5">{SHOWN.map(tab)}</div>
       </nav>
     </>
@@ -149,6 +150,20 @@ function GridGlyph() {
         rx="1.6"
         stroke="currentColor"
         strokeWidth="1.8"
+      />
+    </svg>
+  )
+}
+
+/** Insights: three bars. */
+function BarsGlyph() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path
+        d="M5 18v-5.5M11 18V4M17 18V9"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinecap="round"
       />
     </svg>
   )

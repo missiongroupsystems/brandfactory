@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
 - **2.101.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: one workflow task, `launchpad`, sets up Launchpad's shared calendars on production or staging, which no one had done, so Send invites was shut for every brand. No pack change. One new test; the full count is in CI.
 - **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,322).
 - **2.100.0** — 2026-12-22 — `claude/jpeg-on-add`: New post turns each photo that is not JPEG (PNG, WebP, GIF, AVIF, BMP, and HEIC where the browser reads it) into a JPEG in the browser as it is added, so "Instagram takes JPEG photos only." no longer shows for a photo the page can convert. Meanwhile the photo's tile shows it with a thin ring in its corner that draws as it converts, turns into a check and goes (the look the owner picked of three), the preview shows a small turning ring, and the send and Save draft wait; files convert one at a time and go in in the order they were added; a photo the browser cannot read is added as it is, its tile says "Can’t read this photo. Save it as JPEG and add it again.", and the JPEG rule stays. No pack or server change. Web tests pass (1,292).
@@ -200,6 +201,29 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.102.0 — 2026-12-24
+
+- **Why.** Marketing cannot leave BrandWatch without Insights. They use its key numbers for a period
+  they switch, each post's engagement rate, and the month's split across the tags they put on posts;
+  they have no numbers for stories. Full record: `docs/completions/insights-phases-1-to-4.md`.
+- **The page.** Posts and stories are counted apart. The numbers, the chart, the tags and the posts
+  share one filter: a press on a tag shows that tag everywhere. Tags change on the post. A count a
+  platform did not give is a dash, never 0, and nothing is compared with a time the record does not
+  reach. Layout C (the ledger) shows; A and B stay behind `?look=a|b` until the owner
+  picks one.
+- **Stories.** A day is a run of frames; the band under them is each frame's reach, and the frame
+  that lost the most people says how many.
+- **Pack 1.43.0.** `insight_posts`, `insight_days`, `insight_labels`, `insight_post_labels`, and the
+  moves `insight.import`, `read`, `cover`, `list`, `label_save`, `label_drop`, `label_set`. A post
+  known from BrandWatch, Meta and Make is one post.
+- **The job.** `insights-job.ts` reads linked Instagram accounts as `INSIGHTS_AS`, else
+  `META_WEBHOOK_AS`. Its agent needs the new moves (`agent-loadout`). Stories arrive only for an
+  account signed in with `instagram_manage_insights`.
+- **Removed.** Feed's Overview, Sentiment and Creators rows, which held invented figures in the demo
+  and nothing on the core, with `data/insights-hub.ts` and `hub-model.ts`.
+- **Checks.** 2833 tests by count: 2446 pass, 387 skipped without a Postgres server. The page was used
+  in a browser on a local core with 1,387 posts: tags saved and stayed after a reload.
 
 ## 2.101.1 — 2026-12-24
 

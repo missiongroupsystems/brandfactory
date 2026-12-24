@@ -57,17 +57,6 @@ export interface PostStat {
   collab?: string[]
 }
 
-/** A headline number at the top of the page, with the last 12 weeks behind it. */
-export interface Kpi {
-  label: string
-  /** As printed: "48.2k", "6.1%". */
-  value: string
-  /** Change against the 30 days before, in percent. */
-  delta: number
-  /** Twelve weekly points, oldest first. */
-  points: number[]
-}
-
 /** A creator who posted about the brand in the period, and what their posts earned. */
 export interface Creator {
   name: string
@@ -83,8 +72,6 @@ export interface Creator {
 }
 
 export interface BrandInsights {
-  period: string
-  kpis: Kpi[]
   stories: Story[]
   /** How busy each part of the day is, 0–1: morning, lunch, afternoon, evening, late. */
   hours: number[]
@@ -101,33 +88,6 @@ const sharper = (a: string, b: string, c: string) => [
 ]
 
 const CASA_VOSTRA: BrandInsights = {
-  period: '7 SEP – 6 OCT',
-  kpis: [
-    {
-      label: 'Reach',
-      value: '49.1k',
-      delta: 12.4,
-      points: [8100, 8400, 9000, 8800, 9600, 10200, 10000, 10900, 11400, 11200, 12100, 12600],
-    },
-    {
-      label: 'Engagement rate',
-      value: '6.4%',
-      delta: 0.8,
-      points: [5.2, 5.4, 5.3, 5.6, 5.5, 5.8, 5.9, 5.7, 6.0, 6.2, 6.1, 6.4],
-    },
-    {
-      label: 'New followers',
-      value: '+382',
-      delta: 2.1,
-      points: [70, 74, 69, 81, 77, 85, 88, 84, 90, 93, 95, 104],
-    },
-    {
-      label: 'Saves',
-      value: '1,485',
-      delta: 18.0,
-      points: [210, 230, 240, 236, 262, 280, 300, 310, 322, 340, 356, 372],
-    },
-  ],
   stories: [
     {
       id: 'cv-h-handmade',
@@ -386,33 +346,6 @@ const T = {
 } as const
 
 const TEMPER: BrandInsights = {
-  period: '7 SEP – 6 OCT',
-  kpis: [
-    {
-      label: 'Reach',
-      value: '35.0k',
-      delta: 9.1,
-      points: [6000, 6200, 6100, 6600, 6900, 7000, 7400, 7300, 7900, 8100, 8400, 8800],
-    },
-    {
-      label: 'Engagement rate',
-      value: '5.2%',
-      delta: 1.1,
-      points: [3.9, 4.0, 4.2, 4.1, 4.4, 4.5, 4.4, 4.7, 4.8, 5.0, 4.9, 5.2],
-    },
-    {
-      label: 'New followers',
-      value: '+324',
-      delta: 3.4,
-      points: [52, 58, 55, 63, 66, 68, 72, 70, 76, 79, 81, 86],
-    },
-    {
-      label: 'Bookings from social',
-      value: '46',
-      delta: 12.0,
-      points: [6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12],
-    },
-  ],
   stories: [
     {
       id: 'tp-h-faces',
@@ -650,33 +583,6 @@ const K = {
 } as const
 
 const CARLITOS: BrandInsights = {
-  period: '7 SEP – 6 OCT',
-  kpis: [
-    {
-      label: 'Reach',
-      value: '39.1k',
-      delta: 7.6,
-      points: [7200, 7400, 7300, 7900, 8200, 8100, 8600, 8900, 9100, 9000, 9500, 9800],
-    },
-    {
-      label: 'Engagement rate',
-      value: '5.9%',
-      delta: 0.6,
-      points: [5.0, 5.1, 5.3, 5.2, 5.4, 5.3, 5.6, 5.5, 5.7, 5.8, 5.8, 5.9],
-    },
-    {
-      label: 'New followers',
-      value: '+438',
-      delta: 4.2,
-      points: [62, 66, 70, 75, 79, 84, 88, 93, 97, 102, 108, 116],
-    },
-    {
-      label: 'Shares',
-      value: '982',
-      delta: 22.5,
-      points: [140, 150, 160, 172, 180, 196, 205, 220, 232, 240, 256, 270],
-    },
-  ],
   stories: [
     {
       id: 'ca-h-howto',

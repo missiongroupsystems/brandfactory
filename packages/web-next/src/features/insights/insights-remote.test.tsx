@@ -1,42 +1,183 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { INSIGHTS_BY_BRAND } from '@/data/insights'
-import { BrandProvider } from '@/features/schedule/posts-store'
+import type { BrandProvider } from '@/features/schedule/posts-store'
 import type * as Remote from '@/lib/remote'
 
-import { InsightsPage } from './insights-page'
+import type { InsightList } from './model'
 
-// On the core. Production's casa-vostra has the demo brand's id, so a lookup by id alone
-// finds the demo's invented figures.
+// On the core. Production's casa-vostra has the demo brand's id, so a lookup by id alone would
+// find the demo's invented numbers.
+const request = vi.hoisted(() => vi.fn())
+const report = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
+  request,
+  report,
   onState: () => () => undefined,
   onAccount: () => () => undefined,
 }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/feed',
+  usePathname: () => '/insights',
   useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(window.location.search),
 }))
 
-describe('The feed on the core', () => {
-  it('opens on the feed, the one view with something in it, and shows none of the demo figures', () => {
-    render(
-      <BrandProvider>
-        <InsightsPage />
-      </BrandProvider>,
+const LIST: InsightList = {
+  posts: [
+    {
+      channel: 'ig',
+      key: 'ABC1',
+      at: '2026-10-02T10:00:00Z',
+      kind: 'reel',
+      day: '2026-10-02',
+      time: '18:00',
+      caption: 'Crust day',
+      permalink: 'https://www.instagram.com/reel/ABC1/',
+      cover: null,
+      metrics: { reach: 1000, likes: 40, comments: 10 },
+      measuredAt: null,
+      labels: ['l1'],
+    },
+  ],
+  days: [],
+  labels: [
+    { id: 'l1', group: '', name: 'Food', colour: null },
+    { id: 'l2', group: '', name: 'Staff', colour: null },
+  ],
+  since: { posts: { ig: '2026-10-02' }, stories: {} },
+}
+
+// The store keeps what it loaded: each case starts with a store of its own.
+async function open() {
+  vi.resetModules()
+  window.history.replaceState(null, '', '/insights?from=2026-10-01&to=2026-10-06')
+  const { InsightsPage } = await import('./insights-page')
+  const { BrandProvider: Provider } = (await import('@/features/schedule/posts-store')) as {
+    BrandProvider: typeof BrandProvider
+  }
+  render(
+    <Provider>
+      <InsightsPage />
+    </Provider>,
+  )
+  await act(async () => {})
+}
+beforeEach(() => {
+  request.mockReset()
+  report.mockReset()
+})
+
+describe('Insights on the core', () => {
+  it('asks for the period with the one before it, and shows what came: a dash where there is no count', async () => {
+    request.mockResolvedValue(LIST)
+    await open()
+    expect(request).toHaveBeenCalledWith(
+      'GET',
+      '/brands/casa-vostra/insights?from=2026-09-25&to=2026-10-06',
     )
-    const demo = INSIGHTS_BY_BRAND['casa-vostra']
-    // The feed waits for the brand's state; the demo's posts never stand in.
-    expect(screen.getByRole('region', { name: 'Feed' })).toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Loading posts' })).toBeInTheDocument()
-    expect(screen.queryByText(demo.period)).toBeNull()
-    expect(screen.queryByText(demo.kpis[0]!.value)).toBeNull()
-    // The rows under the grid say why they are empty.
-    fireEvent.click(screen.getByRole('button', { name: /^Overview/ }))
-    expect(screen.getByText(/^Numbers arrive once/)).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'The month in numbers' })).toBeNull()
+    const row = within(screen.getByRole('table')).getAllByRole('row')[1]!
+    expect(row).toHaveTextContent('5.0%')
+    expect(within(row).getAllByRole('cell').at(-1)).toHaveTextContent('–')
+    expect(within(row).getByRole('link', { name: /Crust day/ })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/reel/ABC1/',
+    )
+    // The record starts inside the time before: nothing is compared.
+    expect(screen.queryByText(/compared with/)).toBeNull()
+  })
+
+  it('says why a brand with nothing is empty, and never shows the demo’s numbers', async () => {
+    request.mockResolvedValue({
+      ...LIST,
+      posts: [],
+      labels: [],
+      since: { posts: {}, stories: {} },
+    })
+    await open()
+    expect(screen.getByText(/once the brand's accounts are connected/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Connect an account' })).toHaveAttribute(
+      'href',
+      '/brand/connections',
+    )
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+
+  it('offers a second try when the numbers did not load', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    request.mockRejectedValueOnce(new Error('down')).mockResolvedValue(LIST)
+    await open()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    })
+    expect(screen.getByRole('table')).toHaveTextContent('Crust day')
+  })
+
+  it('saves a post’s tags at once, and puts them back when the core refuses', async () => {
+    request.mockResolvedValueOnce(LIST)
+    await open()
+    let refuse: (e: Error) => void = () => undefined
+    request.mockImplementationOnce(() => new Promise((_, no) => (refuse = no)))
+    const table = within(screen.getByRole('table'))
+    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
+    await act(async () => {})
+    expect(request).toHaveBeenLastCalledWith(
+      'PUT',
+      '/brands/casa-vostra/insights/posts/ig/ABC1/labels',
+      { labels: ['l1', 'l2'] },
+    )
+    expect(table.getByRole('button', { name: 'Tags: Food, Staff' })).toBeInTheDocument()
+    await act(async () => refuse(new Error('no')))
+    expect(table.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
+    expect(report).toHaveBeenCalledWith('The tag was not saved. No.')
+  })
+  it('goes back to what the core holds when two saves in a row are refused', async () => {
+    request.mockResolvedValueOnce(LIST)
+    await open()
+    request.mockRejectedValue(new Error('no'))
+    const table = within(screen.getByRole('table'))
+    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
+    expect(table.getByRole('button', { name: 'Tags: Staff' })).toBeInTheDocument()
+    await act(async () => {})
+    await act(async () => {})
+    expect(table.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
+  })
+
+  it('keeps a tag pressed while a new one is on its way', async () => {
+    request.mockResolvedValueOnce(LIST)
+    await open()
+    let made: (l: unknown) => void = () => undefined
+    request.mockImplementation((method: string) =>
+      method === 'POST' ? new Promise((ok) => (made = ok)) : Promise.resolve({}),
+    )
+    const table = within(screen.getByRole('table'))
+    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find or add a tag' }), {
+      target: { value: 'New' },
+    })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add “New”' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
+    await act(async () => made({ id: 'l9', group: '', name: 'New', colour: null }))
+    await act(async () => {})
+    expect(request).toHaveBeenLastCalledWith('PUT', expect.any(String), {
+      labels: ['l1', 'l2', 'l9'],
+    })
+  })
+
+  it('says that another period did not load, and does not leave the old numbers there', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    request.mockResolvedValueOnce(LIST)
+    await open()
+    request.mockRejectedValue(new Error('down'))
+    fireEvent.click(screen.getByRole('button', { name: /^Period/ }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Last month' }))
+    })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })

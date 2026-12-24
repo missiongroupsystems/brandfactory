@@ -1,0 +1,7 @@
+{
+  "id": "insight.labels_known",
+  "sql": "select not exists (select 1 from jsonb_array_elements_text(:labels::jsonb) v where not exists (select 1 from brandbase.insight_labels l join brandbase.brands b on b.org_id = l.org_id where b.id = :brand and l.id = v::uuid)) as ok",
+  "status": 400,
+  "code": "UNKNOWN_TAG",
+  "message": "one of these tags is not in the company's list"
+}

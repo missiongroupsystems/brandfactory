@@ -1,0 +1,7 @@
+{
+  "id": "insight.label_found",
+  "sql": "select :id::uuid is null or exists (select 1 from brandbase.insight_labels l join brandbase.brands b on b.org_id = l.org_id where b.id = :brand and l.id = :id::uuid) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "no such tag"
+}

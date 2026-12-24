@@ -125,6 +125,29 @@ const ROUTES: Route[] = [
   ],
   ['POST', /^\/brands$/, (_m, body) => ({ op: 'brand.create', input: { ...body } })],
   ['GET', /^\/brands\/([^/]+)\/state$/, ([b]) => ({ op: 'brand.state', input: { brand: b } })],
+  // The brand's insights between two days: its posts, reels and stories with their counts, the
+  // account's own figures by day, and the company's tags (pack 1.43.0).
+  [
+    'GET',
+    /^\/brands\/([^/]+)\/insights$/,
+    ([b], _body, query) => ({
+      op: 'insight.list',
+      input: { brand: b, from: query.get('from'), to: query.get('to') },
+    }),
+  ],
+  [
+    'POST',
+    /^\/brands\/([^/]+)\/insights\/labels$/,
+    ([b], body) => ({ op: 'insight.label_save', input: { ...body, brand: b } }),
+  ],
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/insights\/posts\/([^/]+)\/([^/]+)\/labels$/,
+    ([b, channel, key], body) => ({
+      op: 'insight.label_set',
+      input: { ...body, brand: b, channel, key },
+    }),
+  ],
   // The brand's Google reviews, read by the server's job from its Google Business Profile.
   ['GET', /^\/brands\/([^/]+)\/reviews$/, ([b]) => ({ op: 'review.list', input: { brand: b } })],
   [

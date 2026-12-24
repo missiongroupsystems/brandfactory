@@ -1,0 +1,34 @@
+{
+  "name": "insight.label_set",
+  "description": "Sets the tags of one post, reel or story in a brand's insights, by its channel and key: these and no others, at most 40. Every member of the company may. A tag taken off here is not put back by an import.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "channel", "key", "labels"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "channel": {
+        "enum": ["ig", "fb", "tt", "li"]
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+      },
+      "labels": {
+        "type": "array",
+        "maxItems": 40,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        }
+      }
+    }
+  },
+  "before": ["brand.reachable", "insight.labels_known"],
+  "returns": "one",
+  "sql": "with want as (select v::uuid as id from jsonb_array_elements_text(:labels::jsonb) v),\nput as (\n  insert into brandbase.insight_post_labels as t (brand_id, channel, key, label_id) select :brand, :channel, :key, w.id from want w\n  on conflict (brand_id, channel, key, label_id) do update set removed = false returning 1\n),\noff as (\n  update brandbase.insight_post_labels t set removed = true\n  where t.brand_id = :brand and t.channel = :channel and t.key = :key and not t.removed and t.label_id not in (select id from want) returning 1\n)\nselect jsonb_build_object('key', :key::text, 'labels', :labels::jsonb, 'changed', (select count(*) from put) + (select count(*) from off)) as result"
+}

@@ -5,6 +5,7 @@ import { launchpadCalendarRoutes, launchpadFromEnv } from './launchpad-calendar'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
+import { insightsFromEnv, insightsJob, startInsights } from './insights-job'
 import { reviewsJob, startReviews } from './google-reviews'
 import { calendarFromEnv, calendarJob, startCalendar } from './google-calendar-sync'
 import { socialConnector } from './make'
@@ -29,13 +30,16 @@ import { PACK } from './accounts'
  * brand links a Business Profile location, and a job reads its reviews every 15 minutes, with an
  * AI draft of each new review's reply when an OpenRouter key is set (`google-reviews.ts`); each
  * brand may also pick Google calendars, whose events a job reads every 15 minutes
- * (`google-calendar-sync.ts`).
+ * (`google-calendar-sync.ts`). A job reads each linked Instagram account's posts and stories with
+ * their counts for the Insights page (`insights-job.ts`).
  */
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
 const tags = tagsFromEnv()
 // The creators' monthly Instagram stats: off with CREATOR_STATS=off or no principal (creator-stats.ts).
 const stats = platforms.meta ? statsFromEnv() : undefined
+// The Insights page's readings: off with INSIGHTS_JOB=off or no principal (insights-job.ts).
+const insights = platforms.meta ? insightsFromEnv() : undefined
 // Google reviews: the job's principal, the AI drafts and whether the job runs; with
 // REVIEWS_DEMO=on (staging), the drafts without Google and no job (reviews-setup.ts).
 const { demo, reviews, drafts, job: reviewsJobOn } = reviewsSetup(platforms)
@@ -59,6 +63,7 @@ await serveCore((core) => {
     )
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
+  if (insights && platforms.meta) startInsights(insightsJob(core, platforms.meta, insights))
   if (stats) startCreatorStats(creatorStats(core, platforms.meta, stats))
   // The spend ledger, read and written as the job's principal, which must reach every brand
   // with drafts: the day's spend after a restart counts from it. Without the principal, drafts

@@ -5,7 +5,7 @@ import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
 import type { Format } from '@/data/demo'
-import { insightsUrl } from '@/features/insights/views'
+import { feedUrl } from '@/features/posted/feed-url'
 import type { Platform } from '@/features/posted/model'
 import { useBrand } from '@/features/schedule/posts-store'
 
@@ -52,7 +52,7 @@ export function PostPage({
       <main className="mx-auto w-full max-w-[1280px] px-10 pb-24 max-md:px-4 max-md:pt-4 max-md:pb-[calc(140px+env(safe-area-inset-bottom))]">
         <div className="pb-5 max-md:pb-4">
           <Link
-            href={posted ? insightsUrl('feed', posted) : '/'}
+            href={posted ? feedUrl(posted) : '/'}
             className="inline-flex items-center gap-1.5 text-[13px] text-ink-3 transition-colors hover:text-ink"
           >
             <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden="true">

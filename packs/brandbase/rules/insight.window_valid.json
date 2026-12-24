@@ -1,0 +1,7 @@
+{
+  "id": "insight.window_valid",
+  "sql": "select case when pg_input_is_valid(:from::text, 'date') and pg_input_is_valid(:to::text, 'date') then :to::text::date >= :from::text::date and :to::text::date - :from::text::date < 800 else false end as ok",
+  "status": 400,
+  "code": "BAD_DAYS",
+  "message": "give two real days, the first not after the last, at most 800 days apart"
+}

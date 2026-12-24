@@ -9,7 +9,16 @@
  */
 export type PageKind = 'many' | 'one' | 'item'
 
-const MANY = ['/', '/ideate', '/creators', '/bubbles', '/inbox', '/reviews', '/brand/connections']
+const MANY = [
+  '/',
+  '/ideate',
+  '/creators',
+  '/insights',
+  '/bubbles',
+  '/inbox',
+  '/reviews',
+  '/brand/connections',
+]
 const ONE = ['/feed', '/brand']
 
 export function pageKind(pathname: string): PageKind {

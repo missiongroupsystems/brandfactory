@@ -1,0 +1,7 @@
+{
+  "id": "insight.dates_valid",
+  "sql": "select coalesce((select bool_and(pg_input_is_valid(e ->> 'postedAt', 'timestamptz') and pg_input_is_valid(e ->> 'measuredAt', 'timestamptz')) from jsonb_array_elements(coalesce(:posts::jsonb, '[]')) e), true) and coalesce((select bool_and(pg_input_is_valid(e ->> 'day', 'date') and pg_input_is_valid(e ->> 'readAt', 'timestamptz')) from jsonb_array_elements(coalesce(:days::jsonb, '[]')) e), true) as ok",
+  "status": 400,
+  "code": "BAD_DAYS",
+  "message": "one of these dates is not a real day or time"
+}

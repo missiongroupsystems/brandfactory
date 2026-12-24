@@ -1,0 +1,1037 @@
+{
+  "name": "insights",
+  "now": "2026-10-06T04:00:00Z",
+  "as": "member",
+  "cases": [
+    {
+      "name": "brings in a post, a story and days with their counts and tags; a count not given is left out; the same import again changes nothing",
+      "steps": [
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                },
+                "labels": [
+                  {
+                    "name": "Food",
+                    "group": "Topic",
+                    "colour": "#AA3311"
+                  },
+                  {
+                    "name": " food ",
+                    "group": "topic"
+                  }
+                ]
+              },
+              {
+                "externalId": "1790002",
+                "kind": "story",
+                "postedAt": "2026-10-01T09:00:00Z",
+                "caption": null,
+                "permalink": null,
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 400,
+                  "replies": 3,
+                  "exits": 12
+                }
+              }
+            ],
+            "days": [
+              {
+                "day": "2026-09-30",
+                "metrics": {
+                  "followers": 18000,
+                  "reach": 2200
+                },
+                "readAt": "2026-10-01T00:00:00Z"
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "made": 2,
+              "updated": 0,
+              "days": 1,
+              "tagged": 1
+            }
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                },
+                "labels": [
+                  {
+                    "name": "Food",
+                    "group": "Topic"
+                  }
+                ]
+              },
+              {
+                "externalId": "1790002",
+                "kind": "story",
+                "postedAt": "2026-10-01T09:00:00Z",
+                "caption": null,
+                "permalink": null,
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 400,
+                  "replies": 3,
+                  "exits": 12
+                }
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "made": 0,
+              "updated": 2,
+              "days": 0,
+              "tagged": 0
+            }
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "channel": "ig",
+                  "key": "1790002",
+                  "kind": "story",
+                  "day": "2026-10-01",
+                  "time": "17:00",
+                  "caption": "",
+                  "permalink": null,
+                  "cover": null,
+                  "metrics": {
+                    "reach": 400,
+                    "replies": 3,
+                    "exits": 12
+                  },
+                  "labels": []
+                },
+                {
+                  "channel": "ig",
+                  "key": "ABC1",
+                  "kind": "reel",
+                  "day": "2026-09-30",
+                  "time": "20:00",
+                  "caption": "Crust day",
+                  "metrics": {
+                    "reach": 1000,
+                    "likes": 80
+                  }
+                }
+              ],
+              "days": [
+                {
+                  "channel": "ig",
+                  "day": "2026-09-30",
+                  "metrics": {
+                    "followers": 18000,
+                    "reach": 2200
+                  }
+                }
+              ],
+              "labels": [
+                {
+                  "group": "Topic",
+                  "name": "Food",
+                  "colour": "#aa3311"
+                }
+              ],
+              "since": {
+                "posts": {
+                  "ig": "2026-09-30"
+                },
+                "stories": {
+                  "ig": "2026-10-01"
+                }
+              }
+            }
+          },
+          "as": "owner"
+        },
+        {
+          "sql": "select metrics ? 'saves' as has from brandbase.insight_posts where key = 'ABC1'",
+          "expect": {
+            "rows": [
+              {
+                "has": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a newer reading replaces a count, an older one does not, and a count only one source has is kept",
+      "steps": [
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "link_clicks": 7
+                }
+              }
+            ],
+            "days": [
+              {
+                "day": "2026-09-30",
+                "metrics": {
+                  "followers": 10,
+                  "views": 5
+                },
+                "readAt": "2026-10-02T00:00:00Z"
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "998877",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-06T00:00:00Z",
+                "metrics": {
+                  "reach": 1200
+                }
+              }
+            ],
+            "days": [
+              {
+                "day": "2026-09-30",
+                "metrics": {
+                  "followers": 9,
+                  "reach": 3
+                },
+                "readAt": "2026-10-01T00:00:00Z"
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "made": 0,
+              "updated": 1
+            }
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-01T00:00:00Z",
+                "metrics": {
+                  "reach": 5,
+                  "likes": 2
+                }
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "key": "ABC1",
+                  "metrics": {
+                    "reach": 1200,
+                    "link_clicks": 7,
+                    "likes": 2
+                  },
+                  "measuredAt": "2026-10-06T00:00:00.000Z"
+                }
+              ],
+              "days": [
+                {
+                  "metrics": {
+                    "followers": 10,
+                    "views": 5,
+                    "reach": 3
+                  }
+                }
+              ]
+            }
+          },
+          "as": "owner"
+        }
+      ]
+    },
+    {
+      "name": "only an owner or admin imports, and only into a brand they reach",
+      "steps": [
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                }
+              }
+            ]
+          },
+          "as": "member",
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "temper",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                }
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "temper",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "as": "owner",
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "refuses a day that is no day, and a window that is the wrong way round or too long",
+      "steps": [
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-02-31T10:00:00Z",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                }
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "days": [
+              {
+                "day": "2026-13-01",
+                "metrics": {},
+                "readAt": "2026-10-01T00:00:00Z"
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-10-07",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2020-01-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-02-31"
+          },
+          "expect": {
+            "status": 400,
+            "code": "BAD_DAYS"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a member tags a post, a tag taken off is not put back by an import, and a tag of another company is refused",
+      "steps": [
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                },
+                "labels": [
+                  {
+                    "name": "Food"
+                  }
+                ]
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.label_set",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "labels": []
+          },
+          "expect": {
+            "result": {
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "reel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "likes": 80,
+                  "saves": null
+                },
+                "labels": [
+                  {
+                    "name": "Food"
+                  }
+                ]
+              }
+            ]
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "tagged": 0
+            }
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "labels": []
+                }
+              ]
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.insight_labels (id, org_id, name) values ('00000000-0000-4000-8000-0000000000b1', 'co-b', 'Steak'), ('00000000-0000-4000-8000-0000000000a1', 'co-a', 'Staff')"
+        },
+        {
+          "call": "insight.label_set",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "labels": ["00000000-0000-4000-8000-0000000000b1"]
+          },
+          "expect": {
+            "status": 400,
+            "code": "UNKNOWN_TAG"
+          }
+        },
+        {
+          "call": "insight.label_set",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "labels": ["00000000-0000-4000-8000-0000000000a1"]
+          },
+          "expect": {
+            "result": {
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "labels": ["00000000-0000-4000-8000-0000000000a1"]
+                }
+              ],
+              "labels": [
+                {
+                  "name": "Food"
+                },
+                {
+                  "name": "Staff"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a tag is made once whatever its case, renamed, moved to a group, and removed by an owner only with every post's use of it",
+      "steps": [
+        {
+          "sql": "insert into brandbase.insight_labels (id, org_id, name) values ('00000000-0000-4000-8000-0000000000a1', 'co-a', 'Staff'), ('00000000-0000-4000-8000-0000000000b1', 'co-b', 'Steak')"
+        },
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "casa",
+            "name": " staff "
+          },
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-0000000000a1",
+              "name": "Staff",
+              "group": ""
+            }
+          }
+        },
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "casa",
+            "name": "Bakery",
+            "group": "Topic"
+          },
+          "expect": {
+            "result": {
+              "name": "Bakery",
+              "group": "Topic"
+            }
+          }
+        },
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "casa",
+            "id": "00000000-0000-4000-8000-0000000000a1",
+            "name": "Our people",
+            "group": "Topic"
+          },
+          "expect": {
+            "result": {
+              "name": "Our people",
+              "group": "Topic"
+            }
+          }
+        },
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "casa",
+            "id": "00000000-0000-4000-8000-0000000000a1",
+            "name": "bakery"
+          },
+          "expect": {
+            "status": 409,
+            "code": "TAG_TAKEN"
+          }
+        },
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "casa",
+            "id": "00000000-0000-4000-8000-0000000000b1",
+            "name": "Mine"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.label_set",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "labels": ["00000000-0000-4000-8000-0000000000a1"]
+          }
+        },
+        {
+          "call": "insight.label_drop",
+          "input": {
+            "brand": "casa",
+            "id": "00000000-0000-4000-8000-0000000000a1"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "insight.label_drop",
+          "input": {
+            "brand": "casa",
+            "id": "00000000-0000-4000-8000-0000000000a1"
+          },
+          "as": "owner",
+          "expect": {
+            "result": {
+              "id": "00000000-0000-4000-8000-0000000000a1"
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.insight_post_labels",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a post Make reads back is in the insights once, with the newer counts and its own cover",
+      "steps": [
+        {
+          "sql": "insert into brandbase.posts (id, brand_id, format, hook, day, time, caption, channels, media, marked, permalink) values ('casa-ig-18000000000000009', 'casa', 'carousel', 'Crust', '2026-09-30', '20:00', 'Crust day', '{ig}', '[{\"src\": \"/files/x/a.jpg#photo\"}, {\"src\": \"/files/x/b.jpg#photo\"}]', 'posted', 'https://www.instagram.com/p/ABC1/'), ('casa-fb-1_2', 'casa', 'carousel', 'Crust', '2026-09-29', '12:00', '', '{fb}', '[]', 'posted', null)"
+        },
+        {
+          "sql": "insert into brandbase.post_readings (brand_id, channel, external_id, read_at, post_id, metrics) values ('casa', 'ig', '18000000000000009', '2026-10-05T12:00:00Z', 'casa-ig-18000000000000009', '{\"reach\": 1500, \"likes\": 70}'), ('casa', 'ig', '18000000000000009', '2026-10-04T12:00:00Z', 'casa-ig-18000000000000009', '{\"reach\": 900}'), ('casa', 'fb', '1_2', '2026-10-04T12:00:00Z', 'casa-fb-1_2', '{\"likes\": 4}')"
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "carousel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "saves": 9,
+                  "engagements": 20
+                },
+                "cover": "/files/bw/1.jpg"
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "channel": "ig",
+                  "key": "ABC1",
+                  "kind": "carousel",
+                  "day": "2026-09-30",
+                  "time": "20:00",
+                  "cover": "/files/x/a.jpg#photo",
+                  "metrics": {
+                    "reach": 1500,
+                    "likes": 70,
+                    "saves": 9
+                  },
+                  "measuredAt": "2026-10-05T12:00:00.000Z"
+                },
+                {
+                  "channel": "fb",
+                  "key": "1_2",
+                  "kind": "photo",
+                  "metrics": {
+                    "likes": 4
+                  }
+                }
+              ],
+              "since": {
+                "posts": {
+                  "ig": "2026-09-30",
+                  "fb": "2026-09-29"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the server's job keeps a linked account's reading and a cover once; another account is refused",
+      "steps": [
+        {
+          "call": "insight.read",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "account": "17841400000000001",
+            "posts": [
+              {
+                "externalId": "1790002",
+                "kind": "story",
+                "postedAt": "2026-10-01T09:00:00Z",
+                "caption": null,
+                "permalink": null,
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 400,
+                  "replies": 3,
+                  "exits": 12
+                }
+              }
+            ]
+          },
+          "expect": {
+            "status": 409,
+            "code": "NOT_LINKED"
+          }
+        },
+        {
+          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\"}', 'owner')"
+        },
+        {
+          "call": "insight.read",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "account": "17841400000000001",
+            "posts": [
+              {
+                "externalId": "1790002",
+                "kind": "story",
+                "postedAt": "2026-10-01T09:00:00Z",
+                "caption": null,
+                "permalink": null,
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 400,
+                  "replies": 3,
+                  "exits": 12
+                }
+              }
+            ],
+            "days": [
+              {
+                "day": "2026-10-06",
+                "metrics": {
+                  "followers": 18100
+                },
+                "readAt": "2026-10-06T03:00:00Z"
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "made": 1,
+              "updated": 0,
+              "days": 1,
+              "bare": ["1790002"]
+            }
+          }
+        },
+        {
+          "call": "insight.cover",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "1790002",
+            "cover": "/files/x/s.jpg#photo"
+          },
+          "expect": {
+            "result": {
+              "key": "1790002"
+            }
+          }
+        },
+        {
+          "call": "insight.cover",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "1790002",
+            "cover": "/files/x/other.jpg"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.read",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "account": "17841400000000001",
+            "posts": [
+              {
+                "externalId": "1790002",
+                "kind": "story",
+                "postedAt": "2026-10-01T09:00:00Z",
+                "caption": null,
+                "permalink": null,
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 400,
+                  "replies": 3,
+                  "exits": 12
+                }
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "made": 0,
+              "updated": 1,
+              "bare": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "no move of the insights reaches a brand of another company",
+      "steps": [
+        {
+          "call": "insight.label_save",
+          "input": {
+            "brand": "temper",
+            "name": "X"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.label_drop",
+          "input": {
+            "brand": "temper",
+            "id": "00000000-0000-4000-8000-0000000000a1"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.label_set",
+          "input": {
+            "brand": "temper",
+            "channel": "ig",
+            "key": "A",
+            "labels": []
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.read",
+          "input": {
+            "brand": "temper",
+            "channel": "ig",
+            "account": "17841400000000001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.cover",
+          "input": {
+            "brand": "temper",
+            "channel": "ig",
+            "key": "A",
+            "cover": "/files/a"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    }
+  ]
+}

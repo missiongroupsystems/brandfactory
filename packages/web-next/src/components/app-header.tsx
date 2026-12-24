@@ -16,6 +16,7 @@ const NAV = [
   { href: '/ideate', label: 'Ideas' },
   { href: '/creators', label: 'Creators' },
   { href: '/feed', label: 'Feed' },
+  { href: '/insights', label: 'Insights' },
   { href: '/inbox', label: 'Inbox' },
   { href: '/bubbles', label: 'Bubbles' },
 ] as const
@@ -24,7 +25,7 @@ const SHOWN = NAV.filter((n) => n.href !== '/bubbles' || BUBBLES_URL)
 
 /**
  * `section` names the page's section where its address alone does not: a post opened from the
- * feed belongs to Insights.
+ * feed belongs to Feed.
  */
 export function AppHeader({ section }: { section?: (typeof NAV)[number]['href'] } = {}) {
   const pathname = usePathname()

@@ -480,6 +480,10 @@ pill still shows for a listed service the server has not set up.
 
 ### Data
 - **BrandInsights** (`data/insights.ts:83-93`): `period, kpis: {label, value (printed), delta %, points[12 weeks]}[], stories: {id, figure, label, text, chart (compare | trend | days {values[7], best[]}), idea?}[], hours[5 dayparts 0-1], best ('HH:MM'), posts: PostStat {image, hook, format 'reel'|'carousel'|'photo', pillar, date '16 SEP', reach, saves, engagement %}[], creators: {name, handle, platform, followers, posts, views, engagement, top {image, hook, views}}[]`.
+> **Since 2.102.0** Insights is a page of its own on real counts
+> (`docs/completions/insights-phases-1-to-4.md`). The BrandHub, `hub-model.ts` and the Overview,
+> Sentiment and Creators rows below are deleted; this section stays as the record of what the demo showed.
+
 - **BrandHub** (`data/insights-hub.ts:94-98`): `daily: Record<'ig'|'tt'|'web'|'maps'|'searches'|'calls'|'directions'|'bookings', number[30]>`, and sentiment `{mentions: Split, weeks: Split[12], praise and complaints: {theme, count}[], quotes: {text, who, where, on, tone}[], posts: Record<hook, Split>}`. A Split is `{pos, neu, neg}`.
 - PostStat has no id; it is keyed by hook. 'photo' becomes 'carousel' in the calendar archive (`month.ts:89`).
 

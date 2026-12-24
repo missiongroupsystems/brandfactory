@@ -89,6 +89,59 @@ async function readAtMost(res: Response, max: number): Promise<Uint8Array> {
   return Buffer.concat(parts)
 }
 
+/**
+ * Copies a picture from Meta into the brand's files and answers its address there. Meta's image
+ * addresses expire within days; the copy does not.
+ */
+export async function copyPicture(
+  move: (op: string, input: Record<string, unknown>) => Promise<unknown>,
+  get: typeof fetch,
+  brand: string,
+  mediaId: string,
+  name: string,
+  address: string,
+): Promise<string> {
+  const url = new URL(address)
+  if (url.protocol !== 'https:' || url.port !== '' || !META_CDN.test(url.hostname)) {
+    throw new Error(`not a Meta image host: ${url.host}`)
+  }
+  const got = await get(address, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(COVER_WAIT_MS),
+  })
+  // A body left unread holds its connection: let it go before giving up.
+  const drop = (why: string) => {
+    void got.body?.cancel().catch(() => undefined)
+    return new Error(why)
+  }
+  if (!got.ok) throw drop(`cover ${got.status}`)
+  const mime = (got.headers.get('content-type') ?? '').split(';')[0]!.trim()
+  const ext = IMAGES[mime]
+  if (!ext) throw drop(`cover is ${mime || 'of no type'}`)
+  if (Number(got.headers.get('content-length') ?? 0) > MAX_COVER_BYTES) {
+    throw drop('cover too large')
+  }
+  const bytes = await readAtMost(got, MAX_COVER_BYTES)
+  if (typeOfBytes(bytes) !== mime) throw new Error(`cover is not the ${mime} it says`)
+  // Only now, with the image in hand, is its record made. A new id each try: storage never
+  // overwrites a key, so an upload or a give that fails after this leaves an unused record.
+  const made = (await move('media.create', {
+    brand,
+    id: mediaId,
+    mime,
+    name: `${name}.${ext}`,
+    bytes: bytes.length,
+  })) as { src: string; upload: { url: string; headers: Record<string, string> } }
+  const put = await get(made.upload.url, {
+    method: 'PUT',
+    headers: made.upload.headers,
+    body: bytes,
+    signal: AbortSignal.timeout(COVER_WAIT_MS),
+  })
+  if (!put.ok) throw new Error(`upload ${put.status}`)
+  return made.src
+}
+
 /** The keys compared in constant time, whatever their lengths. */
 export function sameKey(given: string | undefined, want: string): boolean {
   const digest = (s: string) => createHash('sha256').update(s).digest()
@@ -110,57 +163,23 @@ export function readingsRoutes(core: CoreDeps, readings: MakeReadings | undefine
     return item.thumbnailUrl || item.mediaUrl || null
   }
 
-  /**
-   * Copies one cover into the brand's files and gives it to the post. Meta's image addresses
-   * expire within days; the copy does not.
-   */
+  /** Copies one cover into the brand's files and gives it to the post. */
   async function copyCover(r: MakeReadings, brand: string, post: string, address: string) {
     // The file record's id is the post's and 9 characters: it must fit the moves' pattern.
     const mediaId = `${post}-${randomUUID().slice(0, 8)}`
     if (!ID.test(post) || !ID.test(mediaId)) throw new Error('the post id is too long for a cover')
-    const url = new URL(address)
-    if (url.protocol !== 'https:' || url.port !== '' || !META_CDN.test(url.hostname)) {
-      throw new Error(`not a Meta image host: ${url.host}`)
-    }
-    const get = r.fetch ?? fetch
-    const got = await get(address, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(COVER_WAIT_MS),
-    })
-    // A body left unread holds its connection: let it go before giving up.
-    const drop = (why: string) => {
-      void got.body?.cancel().catch(() => undefined)
-      return new Error(why)
-    }
-    if (!got.ok) throw drop(`cover ${got.status}`)
-    const mime = (got.headers.get('content-type') ?? '').split(';')[0]!.trim()
-    const ext = IMAGES[mime]
-    if (!ext) throw drop(`cover is ${mime || 'of no type'}`)
-    if (Number(got.headers.get('content-length') ?? 0) > MAX_COVER_BYTES) {
-      throw drop('cover too large')
-    }
-    const bytes = await readAtMost(got, MAX_COVER_BYTES)
-    if (typeOfBytes(bytes) !== mime) throw new Error(`cover is not the ${mime} it says`)
-    // Only now, with the image in hand, is its record made. A new id each try: storage never
-    // overwrites a key, so an upload or a give that fails after this leaves an unused record.
-    const made = (await move(r.as, 'media.create', {
+    const src = await copyPicture(
+      (op, input) => move(r.as, op, input),
+      r.fetch ?? fetch,
       brand,
-      id: mediaId,
-      mime,
-      name: `${post}.${ext}`,
-      bytes: bytes.length,
-    })) as { src: string; upload: { url: string; headers: Record<string, string> } }
-    const put = await get(made.upload.url, {
-      method: 'PUT',
-      headers: made.upload.headers,
-      body: bytes,
-      signal: AbortSignal.timeout(COVER_WAIT_MS),
-    })
-    if (!put.ok) throw new Error(`upload ${put.status}`)
+      mediaId,
+      post,
+      address,
+    )
     await move(r.as, 'post.sync_cover', {
       brand,
       id: post,
-      media: [{ src: `${made.src}#photo`, kind: 'photo', mediaId }],
+      media: [{ src: `${src}#photo`, kind: 'photo', mediaId }],
     })
   }
 

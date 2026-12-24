@@ -22,5 +22,10 @@
   "review_replies": "A person's Post reply to a review: sending while it goes to Google, then sent, or failed with a short reason. Nothing posts without a person's press.",
   "review_syncs": "How the reading of a brand's location stands: the last good read, Google's own count and mean rating, and after a failure its code and when the next try may run.",
   "review_spend": "What each model call for an AI draft of a review reply cost, by brand, kept or not: the daily caps on AI drafts count from it.",
+  "insight_posts": "A post, reel or story that went out on a brand's account, with the counts its platform gave (reach, likes, exits and so on; a count it did not give is absent, never 0). Read from Meta by the insights job, or brought in from BrandWatch. A story's counts can be read only for the 24 hours it is up.",
+  "insight_days": "A brand's account on one channel on one day: its followers and what else the platform counts for the account itself.",
+  "insight_labels": "A tag of the company's, such as Food or Staff, for what a post is about; every brand uses the same ones, so brands compare.",
+  "insight_post_labels": "The tags on one post, by its channel and key. A tag a person took off stays off when an import names it again.",
+  "engagement rate": "Engagements (likes, comments, shares and saves, or the platform's own total) divided by accounts reached. Over several posts, all their engagements over all their reach. Stories are counted apart from posts.",
   "inbox_seen": "Each person's read marks in the Inbox, per brand: the open messages and the reviews to reply to that the person marked as read (Mark all as read). The red badge on Inbox counts what is open and not marked. Only the person reads or changes their own."
 }

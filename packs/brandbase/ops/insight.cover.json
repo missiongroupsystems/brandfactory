@@ -1,0 +1,36 @@
+{
+  "name": "insight.cover",
+  "description": "Gives a post, reel or story in the insights its cover, our own copy of the picture, when it has none. Internal: the insights job, and the import.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "channel", "key", "cover"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "channel": {
+        "enum": ["ig", "fb", "tt", "li"]
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+      },
+      "cover": {
+        "type": "string",
+        "maxLength": 2048,
+        "pattern": "^(https?://[^\\s]+)?/files/[^\\s]+$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "one",
+  "sql": "update brandbase.insight_posts p set cover = :cover where p.brand_id = :brand and p.channel = :channel and p.key = :key and p.cover is null returning jsonb_build_object('key', p.key) as result",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "no such post without a cover"
+  }
+}

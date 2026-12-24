@@ -1,0 +1,22 @@
+{
+  "name": "insight.label_drop",
+  "description": "Removes a tag from the company's list, and from every post that has it. Only the company's owners and admins.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "id"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "insight.managed", "insight.label_found"],
+  "returns": "one",
+  "sql": "delete from brandbase.insight_labels l using brandbase.brands b where b.id = :brand and l.org_id = b.org_id and l.id = :id::uuid returning jsonb_build_object('id', l.id) as result"
+}
