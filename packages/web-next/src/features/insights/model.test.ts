@@ -407,6 +407,17 @@ describe('words', () => {
       '2.2m',
     ])
   })
+  it('keep the tenth of a small average, and none on a count', () => {
+    expect([0, 0.01, 0.2, 1, 3.44, 9.96, 12.4].map(short)).toEqual([
+      '0',
+      '<0.1',
+      '0.2',
+      '1',
+      '3.4',
+      '10',
+      '12',
+    ])
+  })
   it('give a small rate its tenth', () => {
     expect([0.0523, 0.684].map(percent)).toEqual(['5.2%', '68%'])
   })

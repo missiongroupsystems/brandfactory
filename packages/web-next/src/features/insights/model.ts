@@ -155,8 +155,10 @@ export const tagged = (
 
 // ── Words ────────────────────────────────────────────────────────────────────────────────────
 
-/** 18420 → "18.4k"; 480 → "480". */
+/** 18420 → "18.4k"; 480 → "480"; an average of 0.2 → "0.2", which is not nothing. */
 export function short(n: number): string {
+  if (n > 0 && n < 0.05) return '<0.1'
+  if (n < 9.95) return n.toFixed(1).replace(/\.0$/, '')
   if (n >= 999_950) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}m`
   if (n >= 10_000 || (n >= 1000 && n % 1000 === 0))
     return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`
