@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
 - **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
 - **2.101.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: one workflow task, `launchpad`, sets up Launchpad's shared calendars on production or staging, which no one had done, so Send invites was shut for every brand. No pack change. One new test; the full count is in CI.
@@ -202,6 +203,18 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.102.2 — 2026-12-24
+
+- **Why.** The two staging apps are joined, and nobody could see a shoot go through them without a
+  person signed in to staging.
+- **Workflow.** Staging gets the task `launchpad-shoot` (`packs/brandbase/demo/launchpad-shoot.ts`):
+  as the release person it makes a shoot with one guest and invites them, moves it and invites a
+  second guest after three minutes, and drops it after three more. The guests are at example.com
+  and the staging Launchpad has no Google, so nobody is written to. It refuses production by
+  having one host.
+
+No pack, app or test change.
 
 ## 2.102.1 — 2026-12-24
 

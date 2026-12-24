@@ -20,6 +20,8 @@ name: Staging
 #   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
 #   launchpad  Launchpad's shared calendars, as production's task of the same name, with the secret
 #            STAGING_LAUNCHPAD_CALENDAR_SECRET (the staging Launchpad's BRANDBASE_CALENDAR_SECRET)
+#   launchpad-shoot  a made-up shoot with guests at example.com, invited, moved and dropped over six
+#            minutes, to watch on the staging Launchpad
 #
 # The owner sets four values, all in web dashboards; the workflow makes everything else:
 #   secret    STAGING_DB_PASSWORD     the staging branch's database password (Supabase, Database
@@ -51,7 +53,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [setup, release, seed, deploy, launchpad]
+        options: [setup, release, seed, deploy, launchpad, launchpad-shoot]
       version:
         description: The pack version to release (release only); empty for the manifest's
         required: false
@@ -423,6 +425,18 @@ jobs:
             sleep 6
           done
           echo "Launchpad's route answered ${answer##* }"; exit 1
+
+      - name: Launchpad test shoot
+        if: inputs.task == 'launchpad-shoot'
+        env:
+          RELEASE_EMAIL: ${{ secrets.RELEASE_EMAIL || vars.RELEASE_EMAIL }}
+          CORE_PASSWORD: ${{ secrets.RELEASE_PASSWORD }}
+        run: |
+          echo "::add-mask::$RELEASE_EMAIL"
+          set -euo pipefail
+          (cd packages/core && pnpm -s exec tsx src/cli.ts login "$RELEASE_EMAIL" >/dev/null)
+          unset CORE_PASSWORD
+          cd packs/brandbase && pnpm -s exec tsx demo/launchpad-shoot.ts
 
       - name: Deploy
         if: inputs.task == 'deploy'
