@@ -44,8 +44,9 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
 - Each number is compared with the time before it: as many days, or the calendar month before. Where
   the record does not reach back that far nothing is compared, since every number would look like a
   rise: `since` holds the first day per channel, for posts and for stories.
-- The page reads as BrandWatch does: the key numbers, the tags, then a card for each post or story
-  with its picture and counts. A story's exit rate is exits ÷ reach, which its own screens give.
+- The page reads as BrandWatch does, the key numbers, the tags, then each post or story, and shows
+  little at first: a post is one line with its main number, and a press opens the rest. The other
+  numbers and the table of tags open with *More numbers*. A story's exit rate is exits ÷ reach, which its own screens give.
 - A press on a tag shows that tag everywhere on the page. A post's tags change in place.
 - On All brands: a row for all of them together, then a row per brand.
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the

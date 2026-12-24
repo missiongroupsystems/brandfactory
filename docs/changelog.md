@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.102.1** — 2026-12-24 — `claude/project-thread-siya56`: Insights in BrandWatch's order, as the owner asked: the key numbers, the tags, then each post or story as a card with its picture and counts; the chart, the story bands, the side column and `?look=` are gone, and All brands opens with every brand together. The exit rate is exits ÷ reach, as BrandWatch prints it. No pack or server change. The page's 38 tests pass.
+- **2.102.1** — 2026-12-24 — `claude/project-thread-siya56`: A calm Insights page: the main number, two beside it, the tags as chips, then a line per post or story; a press opens the rest. The chart, the story bands, the side column and `?look=` are gone, and All brands opens with every brand together. The exit rate is exits ÷ reach, as BrandWatch prints it. No pack or server change. The page's 38 tests pass.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
 - **2.101.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: one workflow task, `launchpad`, sets up Launchpad's shared calendars on production or staging, which no one had done, so Send invites was shut for every brand. No pack change. One new test; the full count is in CI.
 - **2.101.0** — 2026-12-22 — `claude/autosave-draft`: the composer saves a new post or a draft by itself, as a draft: 2 s after the last change, when the tab is hidden or closed, when the network comes back, and when the person leaves the page by any way in the app (a header link, ← Schedule, the browser's Back, a brand switch). A new post becomes one draft and later saves update it; an empty or unchanged post saves nothing; a scheduled, failed or posted post is never changed unasked. A save on leave says "Draft saved" once; a background save says nothing, and a failed one tries again. The browser keeps a copy of unsaved work per account, brand and post, brings it back when the composer opens unless the post's version moved on, and a sign-out clears it; an auto-save names the post's version and stops once the post changed elsewhere. No pack or server change. Web tests pass (1,322).
@@ -205,12 +205,17 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ## 2.102.1 — 2026-12-24
 
-- **Why.** The owner found the three layouts too full and asked for BrandWatch's hierarchy.
-- **The page.** Three plain blocks: the key numbers with how each moved under it, the tags as a table
-  (a press shows that tag alone), and each post as a card: its picture, its engagement rate, then
-  reach, likes, comments, shares and saves. Stories read the same way: reach, views, replies, taps
-  forward, exit rate. An order menu replaces the column heads.
-- **All brands.** A first row counts every brand together; each number has its change under it.
+- **Why.** The owner found the three layouts too full, asked for BrandWatch's hierarchy, and then for
+  the detail to show only when a person needs it.
+- **The page.** The engagement rate large, reach and the number of posts beside it; the five most used
+  tags as chips (a press shows that tag alone); then a line per post: its picture, its words, its day
+  and its engagement rate. A press on a line opens its reach, likes, comments, shares, saves, tags and
+  the link. *More numbers* opens the engagements, the followers and a table of every tag beside the
+  others. Stories read the same way, by reach.
+- **On a phone** the channel choice stands inside the period menu, and its mark on the button says
+  which channel is shown.
+- **All brands.** A first row counts every brand together; three numbers a brand, the change under the
+  one the list is ordered by.
 - **The exit rate** is exits ÷ reach. Three stories on BrandWatch's own screen give that formula
   (21.62%, 18.45%, 18.24%), and a test holds them.
 - **Removed.** The chart, the bands of who stayed, "Watched to the end", the side column, the looks.

@@ -66,6 +66,7 @@ export function TabBar() {
       <div aria-hidden="true" className="h-[calc(64px+env(safe-area-inset-bottom))] md:hidden" />
       <nav
         aria-label="Main"
+        data-phone-nav=""
         className="fixed inset-x-0 bottom-0 z-30 flex items-start border-t border-line bg-page pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
       >
         {/* Up to seven tabs on a narrow phone: a small gutter keeps the outer labels off the edges. */}

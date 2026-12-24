@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { CheckIcon, ChevronIcon } from '@/components/icons'
-import { useMenu } from '@/components/use-menu'
+import { phoneNav, useMenu } from '@/components/use-menu'
 
 export interface Choice<T extends string | number> {
   value: T
@@ -44,7 +44,7 @@ export function Dropdown<T extends string | number>({
     const button = root.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
     if (button) {
       const rect = button.getBoundingClientRect()
-      let floor = window.innerHeight
+      let floor = window.innerHeight - phoneNav()
       let ceiling = 0
       for (let el = button.parentElement; el; el = el.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) {

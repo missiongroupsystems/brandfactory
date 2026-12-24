@@ -130,23 +130,18 @@ const Cells = ({ figures, lead }: { figures: Figure[]; lead: MeasureId }) =>
     </span>
   ))
 
-/** Every brand's posts counted as one; the followers are each brand's own, added up. */
+/** Every brand's posts counted as one; compared only where every brand can be. */
 function together(scenes: Scene[], period: Period, measures: Measure[]): Figure[] {
-  const known = scenes.filter((s) => s.posts.length > 0)
   const one: Scene = {
     period,
     posts: scenes.flatMap((s) => s.posts),
-    ...(known.every((s) => s.postsBefore) && {
-      postsBefore: scenes.flatMap((s) => s.postsBefore ?? []),
+    ...(scenes.every((s) => s.postsBefore) && {
+      postsBefore: scenes.flatMap((s) => s.postsBefore!),
     }),
     everyTag: [],
     days: [],
     labels: [],
     channels: [],
   }
-  return measures.map((m) => {
-    if (m.id !== 'followers') return figureOf(m, one)
-    const all = scenes.map((s) => figureOf(m, s).now).filter((n) => n !== undefined)
-    return { measure: m, now: all.length > 0 ? all.reduce((a, b) => a + b, 0) : undefined }
-  })
+  return measures.map((m) => figureOf(m, one))
 }

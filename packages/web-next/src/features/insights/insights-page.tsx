@@ -57,7 +57,8 @@ export function InsightsPage() {
   const list = got?.list
   const scene = list && sceneOf(list, period, { ...view, on: undefined, tag: null })
   const channels = scene?.channels ?? []
-  const compared = all || (list && sceneOf(list, period, { ...view, tag: null }).postsBefore)
+  const compared =
+    all || (list && sceneOf(list, period, { ...view, tag: null }).postsBefore?.length)
   const pick = !all && (channels.length > 1 || view.on) && (
     <Channels
       channels={view.on && !channels.includes(view.on) ? [view.on, ...channels] : channels}
@@ -91,7 +92,7 @@ export function InsightsPage() {
               period={period}
               first={firstDay(list)}
               compared={!!compared}
-              mark={!all && view.on && <PlatformLogo platform={view.on} size={13} />}
+              on={all ? undefined : view.on}
               onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
             >
               {pick}
@@ -108,6 +109,7 @@ export function InsightsPage() {
             retry={() => got?.retry()}
             period={period}
             view={view}
+            onAll={() => go({ on: undefined })}
           />
         )}
       </main>
@@ -170,12 +172,15 @@ function OneBrand({
   retry,
   period,
   view,
+  onAll,
 }: {
   list?: InsightList
   failed: boolean
   retry: () => void
   period: Period
   view: InsightsView
+  /** Shows every channel again. */
+  onAll: () => void
 }) {
   const [tag, setTag] = React.useState<string | null>(null)
   // While another period loads, the one on screen stays, dimmed, so the page does not jump.
@@ -199,6 +204,20 @@ function OneBrand({
   const every = now && sceneOf(now.list, now.period, { ...show, tag: null })
   if (!every || (!list && every.posts.length === 0))
     return <LoadingDots label="Loading the numbers" className="py-24" />
+  const what = view.show === 'stories' ? 'story' : 'post'
+  if (
+    view.on &&
+    every.posts.length === 0 &&
+    sceneOf(now.list, now.period, { show: view.show, tag: null }).posts.length > 0
+  )
+    return (
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-ink-3">
+        No {what} went out on {CHANNEL_NAME[view.on]} in these days.
+        <button type="button" onClick={onAll} className="font-medium text-ink underline">
+          Show all channels
+        </button>
+      </p>
+    )
   if (every.posts.length === 0) {
     const { since, days } = now.list
     const none = days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0
@@ -211,10 +230,8 @@ function OneBrand({
               Connect an account
             </Link>
           </>
-        ) : view.show === 'stories' ? (
-          'No story went out in these days.'
         ) : (
-          'No post went out in these days.'
+          `No ${what} went out in these days.`
         )}
       </p>
     )

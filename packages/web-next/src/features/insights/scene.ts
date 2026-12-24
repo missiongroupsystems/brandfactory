@@ -36,14 +36,15 @@ export function sceneOf(
   // Each channel on show has to reach back that far, or its start would read as a rise.
   const since = list.since[show]
   const everyTag = within(mine, period)
-  const full = [...new Set(everyTag.map((p) => p.channel))].every(
+  const before = within(mine, period.before)
+  const full = [...new Set([...everyTag, ...before].map((p) => p.channel))].every(
     (c) => (since[c] ?? period.to) <= period.before.from,
   )
   return {
     period,
     everyTag,
     posts: tagged(everyTag, tag),
-    ...(everyTag.length > 0 && full && { postsBefore: tagged(within(mine, period.before), tag) }),
+    ...(full && { postsBefore: tagged(before, tag) }),
     days: on ? list.days.filter((d) => d.channel === on) : list.days,
     labels: list.labels,
     channels: CHANNELS.filter((c) => kind.some((p) => p.channel === c)),

@@ -2,6 +2,10 @@
 
 import * as React from 'react'
 
+/** How much of the window's foot a phone's fixed bar of pages covers; 0 on a wide screen. */
+export const phoneNav = () =>
+  document.querySelector('[data-phone-nav]')?.getBoundingClientRect().height ?? 0
+
 const ITEM = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
 
 /**
@@ -29,6 +33,8 @@ export function useMenu(
     }
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return close()
+      // Something in the menu with arrows of its own (a group of radios) has used this one.
+      if (e.defaultPrevented) return
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
       const all = items()
       if (all.length === 0) return

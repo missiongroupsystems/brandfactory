@@ -253,6 +253,13 @@ describe('what is on show', () => {
     })
     expect(sceneOf(tiktok, period, at).postsBefore).toBeUndefined()
   })
+
+  it('keeps the time before for a brand that posted nothing now, so a total shows the fall', () => {
+    const quiet = list({ posts: [post({ day: period.before.from })] })
+    const scene = sceneOf(quiet, period, { tag: null, show: 'posts' })
+    expect(scene.posts).toHaveLength(0)
+    expect(scene.postsBefore).toHaveLength(1)
+  })
 })
 
 describe('words', () => {

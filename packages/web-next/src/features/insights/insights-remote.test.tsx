@@ -33,7 +33,7 @@ const LIST: InsightList = {
       kind: 'reel',
       day: '2026-10-02',
       time: '18:00',
-      caption: 'Crust day',
+      caption: 'Crust day\nBook a table for the weekend',
       permalink: 'https://www.instagram.com/reel/ABC1/',
       cover: null,
       metrics: { reach: 1000, likes: 40, comments: 10 },
@@ -80,7 +80,9 @@ describe('Insights on the core', () => {
     )
     const posts = screen.getByRole('region', { name: 'Posts' })
     expect(posts).toHaveTextContent('5.0%')
+    expect(posts).not.toHaveTextContent('Book a table')
     unfold()
+    expect(posts).toHaveTextContent('Book a table for the weekend')
     expect(within(posts).getByText('Saves').nextElementSibling).toHaveTextContent('–')
     expect(within(posts).getByRole('link', { name: 'Open on Instagram' })).toHaveAttribute(
       'href',

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 
 import { ArrowUpRightIcon, CheckIcon, ChevronIcon, PlusIcon } from '@/components/icons'
 import { Media } from '@/components/media'
@@ -174,9 +174,17 @@ export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
   const rows = tagMix(posts, labels)
   const used = rows.filter((r) => r.label).sort((a, b) => b.count - a.count)
   if (used.length === 0) return null
-  // The chosen tag keeps a chip, whatever its place.
+  // The chosen tag always has a chip. One that is not among the most used stands first: at the
+  // end, a phone would not show that anything is filtered.
   const most = used.slice(0, CHIPS)
-  const chips = [...most, ...rows.filter((r) => idOf(r) === tag && !most.includes(r))]
+  const chips = [...rows.filter((r) => idOf(r) === tag && !most.includes(r)), ...most]
+  // Two groups may each have a tag of one name: those two say their group.
+  const nameOf = ({ label: l }: TagShare) =>
+    !l
+      ? 'No tag'
+      : l.group && labels.some((x) => x.id !== l.id && x.name === l.name)
+        ? `${l.group} ${l.name}`
+        : l.name
   return (
     <div
       role="group"
@@ -190,11 +198,11 @@ export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
             key={idOf(r)}
             type="button"
             aria-pressed={on}
-            aria-label={`${r.label?.name ?? 'No tag'}: ${part(r)} of ${stories ? 'stories' : 'posts'}`}
+            aria-label={`${nameOf(r)}: ${part(r)} of ${stories ? 'stories' : 'posts'}`}
             onClick={() => onTag(on ? null : idOf(r))}
             className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink hover:bg-track'}`}
           >
-            {r.label?.name ?? 'No tag'}
+            {nameOf(r)}
             <span className={`tabular-nums ${on ? 'text-page/70' : 'text-ink-4'}`}>{part(r)}</span>
           </button>
         )
@@ -203,46 +211,61 @@ export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
   )
 }
 
+/** How many tags the table starts with. */
+const ROWS = 10
+
 /** Every tag beside the others: its share, and how its posts did. */
 export function TagTable({ posts, labels, tag, onTag, stories }: TagProps) {
+  const [all, setAll] = React.useState(false)
   const rows = tagMix(posts, labels)
   if (!rows.some((r) => r.label)) return null
   return (
-    <table className="w-full max-w-[520px] border-collapse text-[14px] tabular-nums">
-      <thead>
-        <tr className="text-[12px] text-ink-4">
-          <th className="pb-2 text-left font-normal">Tag</th>
-          <th className="pb-2 text-right font-normal">Share</th>
-          <th className="w-[130px] pb-2 text-right font-normal">
-            {stories ? 'Average reach' : 'Engagement rate'}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => {
-          const on = tag === idOf(r)
-          return (
-            <tr key={idOf(r)} className="border-t border-(--cal-line)">
-              <td className="p-0">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => onTag(on ? null : idOf(r))}
-                  className={`h-11 w-full text-left hover:underline ${r.label ? '' : 'text-ink-4'} ${on ? 'font-medium' : ''}`}
-                >
-                  {r.label?.name ?? 'No tag'}
-                  {r.label?.group && <span className="text-ink-4"> {r.label.group}</span>}
-                </button>
-              </td>
-              <td className="text-right text-ink-3">{part(r)}</td>
-              <td className="text-right font-medium">
-                {stories ? said(r.reach, 'count') : said(r.rate, 'rate')}
-              </td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+    <div className="flex w-full max-w-[520px] flex-col items-start gap-2">
+      <table className="w-full border-collapse text-[14px] tabular-nums">
+        <thead>
+          <tr className="text-[12px] text-ink-4">
+            <th className="pb-2 text-left font-normal">Tag</th>
+            <th className="pb-2 text-right font-normal">Share</th>
+            <th className="w-[130px] pb-2 text-right font-normal">
+              {stories ? 'Average reach' : 'Engagement rate'}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {(all ? rows : rows.slice(0, ROWS)).map((r) => {
+            const on = tag === idOf(r)
+            return (
+              <tr key={idOf(r)} className="border-t border-(--cal-line)">
+                <td className="p-0">
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => onTag(on ? null : idOf(r))}
+                    className={`h-11 w-full text-left hover:underline ${r.label ? '' : 'text-ink-4'} ${on ? 'font-medium' : ''}`}
+                  >
+                    {r.label?.name ?? 'No tag'}
+                    {r.label?.group && <span className="text-ink-4"> {r.label.group}</span>}
+                  </button>
+                </td>
+                <td className="text-right text-ink-3">{part(r)}</td>
+                <td className="text-right font-medium">
+                  {stories ? said(r.reach, 'count') : said(r.rate, 'rate')}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {rows.length > ROWS && !all && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="min-h-8 text-[13px] text-ink-3 transition-colors hover:text-ink"
+        >
+          Show all {rows.length} rows
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -444,7 +467,13 @@ interface Count {
   label: string
   by?: SortKey
   of: (p: InsightPost) => string
+  /** Said only of a post that has it. */
+  has?: (p: InsightPost) => boolean
 }
+const some = (label: string, name: string): Count => ({
+  ...plain(label, name),
+  has: (p) => p.metrics[name] !== undefined,
+})
 const plain = (label: string, name: string, by?: SortKey): Count => ({
   label,
   by,
@@ -482,6 +511,10 @@ const STORY = {
     plain('Replies', 'replies'),
     plain('Taps forward', 'taps_forward'),
     { label: 'Exit rate', by: 'exits', of: (p) => said(exitRate([p]), 'rate') },
+    some('Taps back', 'taps_back'),
+    some('Shares', 'shares'),
+    some('Link taps', 'link_clicks'),
+    some('Profile visits', 'profile_visits'),
   ] satisfies Count[] as Count[],
 }
 
@@ -496,6 +529,7 @@ export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
   const [by, setBy] = React.useState<SortKey>('date')
   const [all, setAll] = React.useState(false)
   const [open, setOpen] = React.useState<string | null>(null)
+  const list = React.useRef<HTMLUListElement>(null)
   const kind = stories ? STORY : POST
   const rows = sorted(scene.posts, by)
   const n = rows.length
@@ -514,7 +548,7 @@ export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
           onChange={setBy}
         />
       </div>
-      <ul className="flex flex-col">
+      <ul ref={list} className="flex flex-col">
         {(all ? rows : rows.slice(0, FIRST)).map((p) => {
           const id = `${p.channel} ${p.key}`
           return (
@@ -535,7 +569,11 @@ export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
       {n > FIRST && !all && (
         <button
           type="button"
-          onClick={() => setAll(true)}
+          // The button goes with its press: the focus goes on to the first line it brought.
+          onClick={() => {
+            flushSync(() => setAll(true))
+            list.current?.children[FIRST]?.querySelector('button')?.focus({ preventScroll: true })
+          }}
           className="mt-6 h-10 self-center rounded-full bg-surface px-5 text-[13px] text-ink-2 transition-colors hover:text-ink"
         >
           Show all {n}
@@ -563,9 +601,10 @@ function Row({
   named: boolean
 }) {
   const story = post.kind === 'story'
+  const caption = post.caption.trim()
   const words = story
     ? `${dayLabel(post.day)}, ${post.time}`
-    : post.caption.split('\n')[0]!.trim() || KIND_NAME[post.kind]
+    : caption.split('\n')[0]!.trim() || KIND_NAME[post.kind]
   const main = kind.counts.find((c) => c.by === by) ?? kind.counts[0]!
   return (
     <li className="border-t border-(--cal-line)">
@@ -579,15 +618,19 @@ function Row({
           <Cover post={post} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[15px]">{words}</span>
-          {!story && (
+          <span className={`text-[15px] ${open ? 'line-clamp-3 wrap-anywhere' : 'truncate'}`}>
+            {words}
+          </span>
+          {(!story || named) && (
             <span className="flex items-center gap-1.5 text-[13px] text-ink-4">
               {named && (
                 <span title={CHANNEL_NAME[post.channel]}>
                   <PlatformLogo platform={post.channel} size={12} />
                 </span>
               )}
-              {dayLabel(post.day)}
+              {story
+                ? CHANNEL_NAME[post.channel]
+                : `${dayLabel(post.day)}${open ? `, ${post.time}, ${KIND_NAME[post.kind].toLowerCase()}` : ''}`}
             </span>
           )}
         </span>
@@ -595,9 +638,9 @@ function Row({
           <span className="font-display text-[20px] leading-none tracking-[-0.025em] tabular-nums">
             {main.of(post)}
           </span>
-          {main.by !== 'rate' && (
-            <span className="text-[12px] text-ink-4">{main.label.toLowerCase()}</span>
-          )}
+          <span className={main.by === 'rate' && !open ? 'sr-only' : 'text-[12px] text-ink-4'}>
+            {main.label.toLowerCase()}
+          </span>
         </span>
         <span className="shrink-0 text-ink-5">
           <ChevronIcon open={open} size={11} />
@@ -607,7 +650,7 @@ function Row({
         <div className="flex flex-col gap-5 pt-1 pb-7 pl-[72px] max-md:pl-0">
           <dl className="flex flex-wrap gap-x-9 gap-y-4 max-md:grid max-md:grid-cols-3 max-md:gap-x-4">
             {kind.counts
-              .filter((c) => c !== main)
+              .filter((c) => c !== main && (!c.has || c.has(post)))
               .map((c) => (
                 <div key={c.label} className="flex flex-col gap-0.5">
                   <dt className="text-[12px] text-ink-4">{c.label}</dt>
@@ -615,6 +658,12 @@ function Row({
                 </div>
               ))}
           </dl>
+          {/* The line above has room for the first words alone. */}
+          {caption && (story || caption.length > 60 || caption.includes('\n')) && (
+            <p className="max-w-[60ch] text-[14px] leading-relaxed wrap-anywhere whitespace-pre-line text-ink-2">
+              {caption}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-4">
             <TagCell post={post} labels={labels} />
             {post.permalink && (

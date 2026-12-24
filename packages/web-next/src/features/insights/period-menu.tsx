@@ -3,17 +3,27 @@
 import * as React from 'react'
 
 import { CheckIcon, ChevronIcon } from '@/components/icons'
-import { useMenu } from '@/components/use-menu'
+import { PlatformLogo } from '@/components/platform-logos'
+import { phoneNav, useMenu } from '@/components/use-menu'
 import { todayDate } from '@/lib/dates'
 
-import { PERIODS, isDay, spanLabel, type Period, type PeriodId, type Span } from './model'
+import {
+  PERIODS,
+  isDay,
+  spanLabel,
+  type Channel,
+  type Period,
+  type PeriodId,
+  type Span,
+} from './model'
+import { CHANNEL_NAME } from './parts'
 
 /** The period: the usual ones, or two days set by hand. */
 export function PeriodMenu({
   period,
   first,
   compared,
-  mark,
+  on,
   onPick,
   children,
 }: {
@@ -23,7 +33,7 @@ export function PeriodMenu({
   /** Whether the numbers stand beside the time before. */
   compared: boolean
   /** The one channel shown, by its mark: on a phone nothing else says so. */
-  mark?: React.ReactNode
+  on?: Channel
   onPick: (id: PeriodId, span?: Span) => void
   /** A phone's channel choice, which has no room on the page. */
   children?: React.ReactNode
@@ -31,6 +41,8 @@ export function PeriodMenu({
   const [open, setOpen] = React.useState(false)
   const [from, setFrom] = React.useState(period.from)
   const [to, setTo] = React.useState(period.to)
+  // The menu is never taller than the window has room for: it scrolls.
+  const [tall, setTall] = React.useState<number>()
   const root = React.useRef<HTMLDivElement>(null)
   useMenu(
     open,
@@ -47,22 +59,36 @@ export function PeriodMenu({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Period: ${name}`}
-        onClick={() => {
+        aria-label={`Period: ${name}${on ? `, ${CHANNEL_NAME[on]} only` : ''}`}
+        onClick={(e) => {
+          const room = window.innerHeight - e.currentTarget.getBoundingClientRect().bottom
+          setTall(Math.max(260, room - 14 - phoneNav()))
           setFrom(period.from)
           setTo(period.to)
           setOpen((o) => !o)
         }}
         className={`flex h-[38px] items-center gap-2 rounded-full border bg-page px-4 text-[13px] font-medium transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'}`}
       >
-        {mark && <span className="md:hidden">{mark}</span>}
+        {on && (
+          <span className="md:hidden">
+            <PlatformLogo platform={on} size={13} />
+          </span>
+        )}
         {name}
         <span className="text-ink-4">
           <ChevronIcon open={open} size={10} />
         </span>
       </button>
       {open && (
-        <div className="bb-menu absolute top-[calc(100%+6px)] right-0 z-30 flex w-[272px] max-md:w-[330px] origin-top-right flex-col rounded-[14px] bg-page p-1.5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]">
+        <div
+          style={{ maxHeight: tall }}
+          className="bb-menu absolute top-[calc(100%+6px)] right-0 z-30 flex w-[272px] overflow-y-auto max-md:w-[min(330px,calc(100vw-32px))] origin-top-right flex-col rounded-[14px] bg-page p-1.5 shadow-[0_0_0_1px_var(--line),var(--shadow-pop)]"
+        >
+          {children && (
+            <div className="mb-1.5 flex shrink-0 border-b border-line pb-1.5 md:hidden">
+              {children}
+            </div>
+          )}
           <div role="menu" aria-label="Period" className="flex flex-col">
             {PERIODS.map((p) => (
               <button
@@ -121,11 +147,6 @@ export function PeriodMenu({
               Show these days
             </button>
           </form>
-          {children && (
-            <div className="mt-2 flex justify-center border-t border-line pt-2 md:hidden">
-              {children}
-            </div>
-          )}
           {compared && (
             <p className="mt-2 border-t border-line px-2 pt-2.5 pb-1.5 text-[12px] text-ink-4">
               Compared with {spanLabel(period.before)}

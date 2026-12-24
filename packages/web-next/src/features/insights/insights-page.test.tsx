@@ -49,7 +49,7 @@ describe('Insights in the demo', () => {
     expect(screen.getByRole('button', { name: /^Food: \d+% of posts/ })).toBeInTheDocument()
     expect(within(screen.getByRole('table')).getByRole('button', { name: /^Food/ })).toBeVisible()
     expect(cards()).toHaveLength(10)
-    expect(cards()[0]!).toHaveTextContent(/\d%$/)
+    expect(cards()[0]!).toHaveTextContent(/\d%engagement rate$/)
     expect(within(cards()[0]!).queryByText('Likes')).toBeNull()
     unfold(cards()[0]!)
     for (const n of ['Reach', 'Likes', 'Comments', 'Shares', 'Saves'])
@@ -104,6 +104,25 @@ describe('Insights in the demo', () => {
     unfold(cards('Stories')[0]!)
     for (const n of ['Views', 'Replies', 'Taps forward', 'Exit rate'])
       expect(count(cards('Stories')[0]!, n)).toMatch(/\d/)
+  })
+
+  it('says which channel has nothing, and shows every channel on a press', async () => {
+    await open('/insights?period=last-month&on=fb&show=stories')
+    expect(screen.getByText(/No story went out on Facebook/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Period: Last month, Facebook only' }),
+    ).toBeInTheDocument()
+    press('Show all channels')
+    expect(cards('Stories').length).toBeGreaterThan(0)
+  })
+
+  it('puts a chosen tag from the table first among the chips', async () => {
+    await open()
+    press('More numbers')
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'No tag' }))
+    const chips = within(screen.getByRole('group', { name: 'Tags' })).getAllByRole('button')
+    expect(chips[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(chips[0]).toHaveTextContent('No tag')
   })
 
   it('changes the period from its menu', async () => {
