@@ -56,10 +56,11 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
 - `range-picker.tsx` is the calendar: the first day on the left, the last on the right, exact days. The
   highlight glides to the right side after the first press; on a phone that side slides in.
 - `phone.tsx` is the phone's page, not the laptop's in one column: the owner turned that down twice.
-  Photos to swipe lead, their numbers on glass; `Backdrop` draws the front post's colours behind the
-  body; the chart opens from the number and reads under a finger; every choice is in one sheet that a
-  finger pulls away (`components/finger.ts`). `bb-glass` in `globals.css` is the material, and its
-  values are in `tokens.css`. The floating bar of pages is scoped to this page by `data-greys`.
+  Photos to swipe lead; the chart opens from the number and reads under a finger; the dates are the
+  title, as on Schedule, and open every choice in one sheet that a finger pulls away
+  (`components/finger.ts`). It keeps the plain surfaces and the bar of pages that the other pages
+  have: a version in glass, over the colours of the front post, was turned down because it did not
+  fit them. What is left is `bb-glass`, the panel that holds a number over a photo.
 - `arrange.tsx` keeps a person's order of the cards, and the hidden ones, in that browser.
 - On All brands: each brand against its own average, then the best posts of them all.
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the

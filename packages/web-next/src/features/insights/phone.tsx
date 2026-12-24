@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { createPortal } from 'react-dom'
 
 import { BrandMark } from '@/components/brand-mark'
 import { Segmented } from '@/components/controls'
@@ -40,13 +39,15 @@ import {
 import { Calendar } from './range-picker'
 
 /**
- * Insights on a phone, which is a page of its own and not the laptop's in one column: glass
- * over the colours of the post in front, one answer, one post at a time, the rest closed to a line
- * each, and every choice behind the title.
+ * Insights on a phone, which is a page of its own and not the laptop's in one column: one answer,
+ * the best posts as photos to swipe, the rest closed to a line each, and every choice behind the
+ * title, as on Schedule.
  */
 
-export const ANSWER = 'font-display text-[27px] leading-[1.1] tracking-[-0.035em] text-balance'
-const GLASS = 'bb-glass rounded-[28px]'
+/** The page's title, as the other pages have it on a phone. */
+const TITLE = 'font-display text-[28px] leading-none tracking-[-0.03em]'
+export const ANSWER = 'font-display text-[21px] leading-tight tracking-[-0.025em] text-balance'
+const PANEL = 'rounded-[22px] bg-surface'
 
 type Room = 'dates' | 'versus' | 'channel' | 'gauge'
 
@@ -88,7 +89,9 @@ export function PhoneScope({
   const min = first && first > floor && first <= today ? first : floor
   const versus = versusName(view.versus, today)
   const [leaving, setLeaving] = React.useState(false)
+  const wait = React.useRef(0)
   const gone = () => {
+    window.clearTimeout(wait.current)
     setAt(null)
     setRoom(null)
     setLeft(null)
@@ -96,14 +99,15 @@ export function PhoneScope({
   }
   /** The sheet goes back down before it is gone. */
   const close = () => {
+    if (leaving) return
     if (calm()) return gone()
     setLeaving(true)
-    window.setTimeout(gone, 230)
+    wait.current = window.setTimeout(gone, 230)
   }
   if (arranging)
     return (
       <div className="flex items-center justify-between pt-1 pb-5">
-        <h1 className={ANSWER}>Arrange</h1>
+        <h1 className={TITLE}>Arrange</h1>
         <button
           type="button"
           ref={takeFocus}
@@ -118,12 +122,6 @@ export function PhoneScope({
       </div>
     )
   const what = `${view.on ? `${CHANNEL_NAME[view.on]} ` : ''}${view.show}`
-  /** Only what is not the usual: the page says the rest by itself. */
-  const extra = view.on
-    ? `${CHANNEL_NAME[view.on]}${view.show === 'stories' ? ' stories' : ''}`
-    : view.show === 'stories'
-      ? 'stories'
-      : ''
   const accounts = [...new Set([...(view.on ? [view.on] : []), ...channels])]
   const names: Record<Room, string> = {
     dates: 'Dates',
@@ -141,14 +139,16 @@ export function PhoneScope({
         aria-expanded={at !== null}
         aria-label={`${spanName(period, today)}, ${what}, against ${versus}: change`}
         onClick={(e) => setAt(anchorOf(e.currentTarget))}
-        className="bb-glass bb-give mt-1 mb-6 flex h-11 max-w-full items-center gap-2 self-start rounded-full pr-4 pl-[18px] text-[15px] font-medium"
+        className={`mb-3 flex min-h-11 max-w-full items-center gap-2.5 self-start text-left ${TITLE}`}
       >
-        <span className="truncate">
-          {spanName(period, today)}
-          {extra && <span className="font-normal text-ink-3">, {extra}</span>}
-        </span>
+        <span className="truncate">{spanName(period, today)}</span>
+        {view.on && (
+          <span className="shrink-0">
+            <PlatformLogo platform={view.on} size={20} />
+          </span>
+        )}
         <span className="shrink-0 text-ink-4">
-          <ChevronIcon size={11} />
+          <ChevronIcon size={13} />
         </span>
       </button>
       {at && (
@@ -156,7 +156,7 @@ export function PhoneScope({
           anchor={at}
           label="What to show"
           plain
-          glass
+          soft
           leaving={leaving}
           onClose={close}
           onPulled={gone}
@@ -358,33 +358,6 @@ function Choices({
   )
 }
 
-/**
- * The colours of the post in front, soft and pale, behind the whole page: what the glass is over.
- * Another post's colours come in over the last one's.
- */
-export function Backdrop({ post }: { post?: InsightPost }) {
-  const [layers, setLayers] = React.useState<InsightPost[]>([])
-  const front = layers.at(-1)
-  if (post && post.cover !== front?.cover) setLayers([...(front ? [front] : []), post])
-  return createPortal(
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-tile print:hidden"
-    >
-      {layers.map((p) => (
-        <span
-          key={`${p.channel} ${p.key}`}
-          className="bb-dawn absolute -inset-[20%] blur-[46px] brightness-[1.5] saturate-[2]"
-        >
-          <Cover post={p} />
-        </span>
-      ))}
-      <span className="absolute inset-0 bg-linear-to-b from-(--glass-dawn) to-(--glass-veil)" />
-    </div>,
-    document.body,
-  )
-}
-
 /** The answer and its number; a press opens the periods around it. */
 export function PhoneVerdict({
   board,
@@ -399,7 +372,7 @@ export function PhoneVerdict({
 }) {
   const [open, setOpen] = React.useState(false)
   const { now, usual, a } = stand(gauge, board)
-  const n = useCount(now)
+  const n = useCount(now, gauge.id)
   const { bars, top } = barsOf(board, whole, gauge, usual)
   return (
     <section aria-label="Against the average" className="flex flex-col pb-3">
@@ -433,7 +406,7 @@ export function PhoneVerdict({
         </span>
       </button>
       <Unfold open={open}>
-        <div className={`${GLASS} mt-2 p-5`}>
+        <div className={`${PANEL} mt-2 p-5`}>
           <Trend board={board} whole={whole} gauge={gauge} usual={usual} onSpan={onSpan} />
         </div>
       </Unfold>
@@ -465,8 +438,7 @@ function Unfold({ open, children }: { open: boolean; children: React.ReactNode }
       className={`bb-fold ${wide ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0'}`}
       inert={!open}
     >
-      {/* Room for the shadow, which the fold would cut. */}
-      <div className="-mx-4 px-4 pb-4">{children}</div>
+      <div className="pb-4">{children}</div>
     </div>
   )
 }
@@ -496,6 +468,9 @@ function Trend({
     const i = Math.floor(((e.clientX - r.left) / r.width) * bars.length)
     return Math.max(0, Math.min(bars.length - 1, i))
   }
+  /** The periods the average is made of are darker, as on a laptop. */
+  const compared = (s: Span) =>
+    !!board.versus && s.to >= board.versus.from && s.from <= board.versus.to
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-baseline justify-between text-[14px] text-ink-3 tabular-nums">
@@ -540,7 +515,7 @@ function Trend({
                   '--bb-i': i,
                 } as React.CSSProperties
               }
-              className={`bb-grow w-[62%] rounded-full transition-[background-color,height] duration-300 ${i === (held ?? chosen) ? 'bg-ink' : 'bg-(--bar)'}`}
+              className={`bb-grow w-[62%] rounded-full transition-[background-color,height] duration-300 ${i === (held ?? chosen) ? 'bg-ink' : compared(span) ? 'bg-(--bar)' : 'bg-(--bar-far)'}`}
             />
           </button>
         ))}
@@ -549,7 +524,7 @@ function Trend({
   )
 }
 
-const PLACE = ['Best', '2nd', '3rd', '4th']
+const LEAD = 4
 
 /** The best posts, one at a time and a swipe apart; a press shows all the others. */
 export function PhoneBest({
@@ -561,7 +536,6 @@ export function PhoneBest({
   gauge,
   named,
   brandOf,
-  onLead,
 }: {
   posts: InsightPost[]
   /** The same before the tag filter: an open post stays though its tag goes. */
@@ -573,8 +547,6 @@ export function PhoneBest({
   /** Whether a post's platform is shown. */
   named: boolean
   brandOf?: (p: InsightPost) => { id: string; name: string } | undefined
-  /** Which post is in front: the page takes its colours. */
-  onLead: (p: InsightPost) => void
 }) {
   const [all, setAll] = React.useState(false)
   const [order, setOrder] = React.useState<Order>('best')
@@ -582,11 +554,11 @@ export function PhoneBest({
   const [at, setAt] = React.useState(0)
   const reel = React.useRef<HTMLUListElement>(null)
   const rows = ranked(posts, gauge, all ? order : 'best')
-  const lead = rows[all ? 0 : Math.min(at, rows.length - 1)]
-  const leads = React.useEffectEvent(onLead)
-  React.useEffect(() => {
-    if (lead) leads(lead)
-  }, [lead])
+  // Other posts, or another order: the reel starts again at the best.
+  const these = `${gauge.id} ${rows
+    .slice(0, LEAD)
+    .map((p) => `${p.channel} ${p.key}`)
+    .join(' ')}`
   // The card in front is whole; one that leaves turns smaller, and its picture lags behind it.
   React.useEffect(() => {
     const ul = reel.current
@@ -620,22 +592,50 @@ export function PhoneBest({
       ul.removeEventListener('scroll', ask)
       cancelAnimationFrame(frame)
     }
-  }, [all, posts])
+  }, [all, these])
   if (posts.length === 0 && !open) return null
   const shown =
     open && (every.find((p) => p.key === open.key && p.channel === open.channel) ?? open)
-  const what = show === 'stories' ? 'story' : 'post'
-  const few = rows.slice(0, PLACE.length)
+  const few = rows.slice(0, LEAD)
+  /** A post in two lines: what it is, and its number beside the average. */
+  const words = (p: InsightPost, size: string) => {
+    const n = gauge.of?.([p])
+    const a = against(gauge, n, gauge.of?.(usualOf(p)))
+    const brand = brandOf?.(p)
+    return (
+      <>
+        <span className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-2">
+          {brand && <BrandMark brandId={brand.id} size={16} />}
+          <span className="truncate">
+            {p.kind === 'story'
+              ? dayLabel(p.day)
+              : p.caption.trim().split('\n')[0]!.trim() || KIND_NAME[p.kind]}
+          </span>
+        </span>
+        <span className="flex items-baseline gap-2 tabular-nums">
+          <span className={`font-display font-semibold tracking-[-0.03em] ${size}`}>
+            {n === undefined ? '–' : gauge.say(n)}
+          </span>
+          {a && !all && (
+            <span className={`text-[13.5px] font-medium ${TONE[a.tone]}`}>{ratioWords(a)}</span>
+          )}
+          {named && (
+            <span title={CHANNEL_NAME[p.channel]} className="ml-auto self-center text-ink-2">
+              <PlatformLogo platform={p.channel} size={all ? 13 : 15} />
+            </span>
+          )}
+        </span>
+      </>
+    )
+  }
   return (
     <section
       aria-label={show === 'stories' ? 'Stories' : 'Posts'}
       className="flex flex-col gap-4 pb-3"
     >
-      {all ? (
-        <div className="flex min-h-11 items-center justify-between gap-3">
-          <h2 className="font-display text-[20px] leading-tight tracking-[-0.02em]">
-            {things(posts.length, show)}
-          </h2>
+      <div className="flex min-h-10 items-center justify-between gap-3">
+        <h2 className={ANSWER}>{all ? things(posts.length, show) : `Best ${show}`}</h2>
+        {all && (
           <Dropdown
             size="sm"
             align="right"
@@ -648,110 +648,87 @@ export function PhoneBest({
             ]}
             onChange={setOrder}
           />
-        </div>
+        )}
+        {!all && posts.length > LEAD && (
+          <button
+            type="button"
+            onClick={() => {
+              setAt(0)
+              setAll(!all)
+            }}
+            className="h-10 shrink-0 text-[14px] font-medium text-ink-3"
+          >
+            {`See all ${posts.length}`}
+          </button>
+        )}
+      </div>
+      {all ? (
+        <ul className="bb-swap grid grid-cols-2 gap-x-3 gap-y-6">
+          {rows.map((p) => (
+            <li key={`${p.channel} ${p.key}`} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => setOpen(p)}
+                className="bb-give flex w-full flex-col text-left"
+              >
+                <span className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-tile">
+                  <Cover post={p} sizes="50vw" />
+                </span>
+                <span className="px-1 pt-2.5">{words(p, 'text-[14px]')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <h2 className="sr-only">Best {show}</h2>
-      )}
-      <ul
-        ref={reel}
-        key={all ? 'all' : 'best'}
-        className={
-          all
-            ? 'bb-month-next grid grid-cols-2 gap-3'
-            : '[scrollbar-width:none] -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 -mt-4 -mb-9 pt-4 pb-11'
-        }
-      >
-        {(all ? rows : few).map((p, i) => {
-          const n = gauge.of?.([p])
-          const a = against(gauge, n, gauge.of?.(usualOf(p)))
-          const words =
-            p.kind === 'story'
-              ? dayLabel(p.day)
-              : p.caption.trim().split('\n')[0]!.trim() || KIND_NAME[p.kind]
-          const brand = brandOf?.(p)
-          return (
+        <ul
+          ref={reel}
+          key={these}
+          className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none]"
+        >
+          {few.map((p) => (
             <li
               key={`${p.channel} ${p.key}`}
-              className={
-                all ? 'min-w-0' : `shrink-0 snap-start ${few.length > 1 ? 'w-[88%]' : 'w-full'}`
-              }
+              className={`shrink-0 snap-start ${few.length > 1 ? 'w-[88%]' : 'w-full'}`}
             >
               <div>
                 <button
                   type="button"
                   onClick={() => setOpen(p)}
-                  className={`bb-give relative block w-full overflow-hidden bg-tile text-left shadow-(--shadow-glass) ${all ? 'aspect-[3/4] rounded-[24px]' : 'aspect-[10/11] rounded-[34px]'}`}
+                  className="bb-give relative block aspect-square w-full overflow-hidden rounded-[26px] bg-tile text-left"
                 >
-                  <span data-lag={all ? undefined : ''} className="absolute inset-0">
-                    <Cover post={p} sizes={all ? '50vw' : '90vw'} />
+                  <span data-lag="" className="absolute inset-0">
+                    <Cover post={p} sizes="90vw" />
                   </span>
-                  {!all && (
-                    <span className="bb-glass absolute top-3 left-3 flex h-8 items-center rounded-full px-3 text-[13px] font-medium">
-                      {PLACE[i]} {i === 0 ? what : 'best'}
-                    </span>
-                  )}
-                  <span
-                    className={`bb-glass absolute flex flex-col ${all ? 'inset-x-2 bottom-2 rounded-[18px] px-3 py-2' : 'inset-x-3 bottom-3 rounded-[24px] px-4 py-3'}`}
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      {brand && <BrandMark brandId={brand.id} size={18} />}
-                      <span
-                        className={`truncate ${all ? 'text-[12.5px]' : 'text-[14px] text-ink-2'}`}
-                      >
-                        {words}
-                      </span>
-                    </span>
-                    <span className="flex items-baseline gap-2 tabular-nums">
-                      <span
-                        className={`font-display font-semibold tracking-[-0.03em] ${all ? 'text-[17px]' : 'text-[26px] leading-tight'}`}
-                      >
-                        {n === undefined ? '–' : gauge.say(n)}
-                      </span>
-                      {a && !all && (
-                        <span className={`text-[14px] font-medium ${TONE[a.tone]}`}>
-                          {ratioWords(a)}
-                        </span>
-                      )}
-                      {named && (
-                        <span
-                          title={CHANNEL_NAME[p.channel]}
-                          className="ml-auto self-center text-ink-2"
-                        >
-                          <PlatformLogo platform={p.channel} size={all ? 13 : 16} />
-                        </span>
-                      )}
-                    </span>
+                  <span className="bb-glass absolute inset-x-2.5 bottom-2.5 rounded-[18px] px-4 py-2.5">
+                    {words(p, 'text-[24px]')}
                   </span>
                 </button>
               </div>
             </li>
-          )
-        })}
-      </ul>
-      {(few.length > 1 || all) && (
-        <div className="flex min-h-10 items-center justify-between">
-          <span aria-hidden="true" className="flex items-center gap-1.5 pl-1">
-            {!all &&
-              few.map((p, i) => (
-                <span
-                  key={`${p.channel} ${p.key}`}
-                  className={`h-1.5 rounded-full transition-all duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] ${i === at ? 'w-5 bg-ink' : 'w-1.5 bg-ink/25'}`}
-                />
-              ))}
-          </span>
-          {posts.length > PLACE.length && (
-            <button
-              type="button"
-              onClick={() => {
-                setAt(0)
-                setAll(!all)
-              }}
-              className="bb-glass bb-give h-10 rounded-full px-[18px] text-[14px] font-medium"
-            >
-              {all ? `Show the best ${PLACE.length}` : `See all ${posts.length}`}
-            </button>
-          )}
-        </div>
+          ))}
+        </ul>
+      )}
+      {!all && few.length > 1 && (
+        <span aria-hidden="true" className="flex items-center justify-center gap-1.5">
+          {few.map((p, i) => (
+            <span
+              key={`${p.channel} ${p.key}`}
+              className={`h-1.5 rounded-full transition-all duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)] ${i === at ? 'w-5 bg-ink' : 'w-1.5 bg-track'}`}
+            />
+          ))}
+        </span>
+      )}
+      {all && (
+        <button
+          type="button"
+          onClick={() => {
+            setAt(0)
+            setAll(!all)
+          }}
+          className="h-11 self-center rounded-full bg-surface px-5 text-[14px] font-medium"
+        >
+          {`Show the best ${LEAD}`}
+        </button>
       )}
       {shown && (
         <Opened
@@ -770,7 +747,7 @@ export function PhoneBest({
 export function Fold({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false)
   return (
-    <div className={GLASS}>
+    <div className={PANEL}>
       <h2>
         <button
           type="button"

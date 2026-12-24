@@ -26,7 +26,6 @@ export function AllBrands({
   gauges,
   gauge,
   onBy,
-  onLead,
 }: {
   view: InsightsView
   period: Span
@@ -35,8 +34,6 @@ export function AllBrands({
   gauges: Gauge[]
   gauge: Gauge
   onBy: (id: GaugeId) => void
-  /** On a phone: the post in front, whose colours the page takes. */
-  onLead: (p: InsightPost) => void
 }) {
   const { brands } = useBrand()
   const pick = usePickBrand()
@@ -124,10 +121,7 @@ export function AllBrands({
             </div>
           )}
         </div>
-        <ul
-          aria-label="Brands"
-          className="flex flex-col max-md:bb-glass max-md:rounded-[28px] max-md:px-4 max-md:py-1"
-        >
+        <ul aria-label="Brands" className="flex flex-col">
           {rows.map(({ brand, board, failed, now, usual, a }) => (
             <li key={brand.id} className="border-t border-(--cal-line) first:border-t-0">
               <BrandScope brandId={brand.id}>
@@ -172,7 +166,7 @@ export function AllBrands({
       </section>
       {every.length > 0 &&
         (phone ? (
-          <PhoneBest {...best} onLead={onLead} />
+          <PhoneBest {...best} />
         ) : (
           <div className={CARD}>
             <BestPosts {...best} />

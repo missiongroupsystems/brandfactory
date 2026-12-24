@@ -55,7 +55,7 @@ export function DatesButton({
         </span>
       </button>
       {at && (
-        <Popover anchor={at} label={label} width={WIDE} height={500} plain glass onClose={close}>
+        <Popover anchor={at} label={label} width={WIDE} height={500} plain soft onClose={close}>
           <Calendar
             {...calendar}
             onPick={(s) => {

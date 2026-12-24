@@ -125,13 +125,13 @@ export function Detail({
   const caption = post.caption.trim()
   const name = story ? 'Story' : KIND_NAME[post.kind]
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-2 max-md:pb-[max(8px,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0">
       <button
         type="button"
         aria-label="Close"
         tabIndex={-1}
         onClick={onClose}
-        className="bb-fade absolute inset-0 bg-ink/40 max-md:bg-ink/25"
+        className="bb-fade absolute inset-0 bg-ink/40"
       />
       <div
         ref={panel}
@@ -139,19 +139,21 @@ export function Detail({
         aria-modal="true"
         aria-label={`${name}, ${dayLabel(post.day)}`}
         tabIndex={-1}
-        data-glass-sheet=""
-        className="relative flex max-h-[min(640px,88svh)] w-full max-w-[820px] overflow-hidden rounded-[22px] bg-page shadow-sheet outline-none max-md:bb-glass-thick max-md:bb-sheet-up max-md:max-h-[92svh] max-md:flex-col max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-[34px]"
+        className="relative flex max-h-[min(640px,88svh)] w-full max-w-[820px] overflow-hidden rounded-[22px] bg-page shadow-sheet outline-none max-md:bb-sheet-up max-md:max-h-[92svh] max-md:flex-col max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-t-[28px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]"
       >
         <div
-          {...(phone ? pull : {})}
-          className={`relative shrink-0 bg-tile max-md:m-2 max-md:h-[42svh] max-md:touch-none max-md:overflow-hidden max-md:rounded-[28px] ${story ? 'md:aspect-[9/16] md:h-[600px]' : 'md:w-[380px]'}`}
+          className={`relative shrink-0 bg-tile max-md:h-[42svh] max-md:overflow-hidden ${story ? 'md:aspect-[9/16] md:h-[600px]' : 'md:w-[380px]'}`}
         >
           <Cover post={post} sizes="(max-width: 767px) 100vw, 380px" />
           {phone && (
+            // Only the top of the picture pulls: from the rest of it a finger scrolls the sheet.
             <span
               aria-hidden="true"
-              className="absolute top-2.5 left-1/2 h-[5px] w-10 -translate-x-1/2 rounded-full bg-page/80 shadow-soft"
-            />
+              {...pull}
+              className="absolute inset-x-0 top-0 flex h-24 touch-none justify-center pt-2.5"
+            >
+              <span className="h-[5px] w-10 rounded-full bg-page/80 shadow-soft" />
+            </span>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-5 p-7 max-md:p-5 md:overflow-y-auto">

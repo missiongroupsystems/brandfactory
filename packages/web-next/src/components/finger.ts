@@ -3,31 +3,34 @@ import * as React from 'react'
 /** Whether the person asked their device for less motion. */
 export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** A number that counts to its new value. */
-export function useCount(value: number | undefined): number | undefined {
-  const [shown, setShown] = React.useState(() => (calm() ? value : 0))
-  const at = React.useRef(shown ?? 0)
+/**
+ * A number that counts to its new value. `of` names what is counted: another thing starts at its own
+ * value, as the way there from the old one would be a run of numbers that mean nothing.
+ */
+export function useCount(value: number | undefined, of = ''): number | undefined {
+  const [shown, setShown] = React.useState(() => ({ n: 0, of }))
+  const at = React.useRef(shown)
   React.useEffect(() => {
     if (value === undefined || calm()) return
-    const from = at.current
+    const from = at.current.of === of ? at.current.n : value
     const start = performance.now()
     let frame = 0
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, now - start) / 800)
-      at.current = from + (value - from) * (1 - (1 - t) ** 4)
+      at.current = { n: from + (value - from) * (1 - (1 - t) ** 4), of }
       setShown(at.current)
       if (t < 1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
-  }, [value])
-  return value === undefined || calm() ? value : shown
+  }, [value, of])
+  return value === undefined || calm() || shown.of !== of ? value : shown.n
 }
 
 const AWAY = 110
 /**
  * A sheet that follows the finger down from its grip: past a point, or with a flick, it leaves;
- * short of it, it springs back.
+ * short of it, it springs back. The dark behind it, the element before it, goes with it.
  */
 export function useDragDown(sheet: () => HTMLElement | null, onAway: () => void) {
   const drag = React.useRef<{ y: number; at: number } | null>(null)
@@ -48,6 +51,12 @@ export function useDragDown(sheet: () => HTMLElement | null, onAway: () => void)
     if (gone && (by > AWAY || quick)) {
       const tall = (sheet()?.offsetHeight ?? 600) + 40
       move(tall, 'transform 240ms cubic-bezier(.4,0,1,1)')
+      const dark = sheet()?.previousElementSibling
+      if (dark instanceof HTMLElement) {
+        dark.style.animation = 'none'
+        dark.style.transition = 'opacity 220ms ease'
+        dark.style.opacity = '0'
+      }
       window.setTimeout(onAway, calm() ? 0 : 220)
     } else move(0, 'transform 460ms cubic-bezier(.22,1.3,.36,1)')
   }

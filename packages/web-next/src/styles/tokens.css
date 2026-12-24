@@ -225,38 +225,12 @@
   --sent-neg: #8f3b36;
 }
 
-/*
- * Insights on a phone: glass over the colours of the best post. The greys turn to shades of black,
- * so they sit on any colour, and the words on them are darker.
- */
+/* The frosted panel over a post's picture (`bb-glass`). */
 :root {
-  --glass: rgba(255, 255, 255, 0.6);
-  --glass-bar: rgba(255, 255, 255, 0.72);
-  --glass-thick: rgba(255, 255, 255, 0.86);
-  --glass-edge: rgba(255, 255, 255, 0.75);
-  --glass-dawn: rgba(255, 255, 255, 0.86);
-  --glass-veil: rgba(255, 255, 255, 0.7);
-  --shadow-glass: 0 10px 34px rgba(18, 18, 18, 0.1), 0 1px 2px rgba(18, 18, 18, 0.04);
-}
-@media (width < 48rem) {
-  :root:has([data-greys]) {
-    --ink-2: #3d3d3d;
-    --ink-3: #4d4d4d;
-    --ink-4: #5f5f5f;
-    --paper: rgba(18, 18, 18, 0.08);
-    --surface: rgba(18, 18, 18, 0.06);
-    --surface-2: rgba(18, 18, 18, 0.03);
-    --track: rgba(18, 18, 18, 0.12);
-    --bar: rgba(18, 18, 18, 0.3);
-    --bar-far: rgba(18, 18, 18, 0.14);
-  }
+  --glass: rgba(255, 255, 255, 0.76);
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: #ffffff;
-    --glass-bar: #ffffff;
-    --glass-thick: #ffffff;
-    --glass-dawn: rgba(255, 255, 255, 0.92);
-    --glass-veil: rgba(255, 255, 255, 0.9);
   }
 }

@@ -586,7 +586,7 @@ export function Topics({
               <button
                 type="button"
                 onClick={() => setAll(!all)}
-                className="min-h-8 font-medium text-ink-2 hover:text-ink"
+                className="min-h-8 font-medium whitespace-nowrap text-ink-2 hover:text-ink"
               >
                 {all ? 'Show fewer' : `Show all ${rows.length}`}
               </button>

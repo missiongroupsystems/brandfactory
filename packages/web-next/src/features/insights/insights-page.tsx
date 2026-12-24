@@ -31,7 +31,7 @@ import {
   versusSpan,
   type Span,
 } from './periods'
-import { Backdrop, Fold, PhoneBest, PhoneScope, PhoneVerdict } from './phone'
+import { Fold, PhoneBest, PhoneScope, PhoneVerdict } from './phone'
 import { ScopeBar } from './scope-bar'
 
 /**
@@ -57,7 +57,6 @@ export function InsightsPage() {
   const [arranging, setArranging] = React.useState(false)
   const [by, setBy] = React.useState<GaugeId | null>(null)
   const phone = usePhone()
-  const [lead, setLead] = React.useState<InsightPost>()
   const all = useAllHere()
   const { brand, brands } = useBrand()
   // All brands has no one platform: the address keeps it for the next single brand.
@@ -97,7 +96,7 @@ export function InsightsPage() {
   const first = Object.values(lists)
     .flatMap((l) => firstDay(l.list) ?? [])
     .sort()[0]
-  // What the page can be read by: one list, for the phone's sheet and for the cards.
+  // What the page can be read by: the phone's sheet and All brands draw from this list.
   const gauges = gaugesFor(
     view.show,
     view.by,
@@ -109,7 +108,6 @@ export function InsightsPage() {
   const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
   return (
     <div data-greys className="flex min-h-svh flex-col">
-      {phone && <Backdrop post={lead} />}
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[1120px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-3 max-md:pb-28">
         {phone && (
@@ -182,7 +180,6 @@ export function InsightsPage() {
             gauges={gauges}
             gauge={gauge}
             onBy={setBy}
-            onLead={setLead}
           />
         ) : (
           <OneBrand
@@ -197,7 +194,6 @@ export function InsightsPage() {
             arranging={arranging}
             by={by}
             onBy={setBy}
-            onLead={setLead}
           />
         )}
       </main>
@@ -248,7 +244,7 @@ function Channels({
           className={pill(on === c)}
         >
           <PlatformLogo platform={c} size={16} />
-          {on === c && <span className="bb-swap">{CHANNEL_NAME[c]}</span>}
+          {on === c && <span className="bb-swap max-lg:hidden">{CHANNEL_NAME[c]}</span>}
         </button>
       ))}
     </div>
@@ -266,7 +262,6 @@ function OneBrand({
   arranging,
   by,
   onBy,
-  onLead,
 }: {
   list?: InsightList
   failed: boolean
@@ -279,8 +274,6 @@ function OneBrand({
   /** The number the page is read by, where one was pressed. */
   by: GaugeId | null
   onBy: (id: GaugeId) => void
-  /** On a phone: the post in front, whose colours the page takes. */
-  onLead: (p: InsightPost) => void
 }) {
   const today = todayDate()
   const [tag, setTag] = React.useState<string | null>(null)
@@ -397,7 +390,7 @@ function OneBrand({
           phone
             ? {
                 verdict: <PhoneVerdict {...verdict} />,
-                best: <PhoneBest {...best} onLead={onLead} />,
+                best: <PhoneBest {...best} />,
                 topics: topicsHere && (
                   <Fold title={topicsSay(every, each)}>
                     <Topics {...topics} plain />

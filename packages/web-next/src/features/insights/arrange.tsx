@@ -217,7 +217,7 @@ function Handle({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`relative overflow-hidden ${phone ? `bb-glass rounded-[26px] ${isDragging ? 'z-10' : ''}` : `rounded-[18px] border bg-page ${isDragging ? 'z-10 border-line-strong shadow-lift' : 'border-line'}`}`}
+      className={`relative overflow-hidden border bg-page ${phone ? 'rounded-[22px]' : 'rounded-[18px]'} ${isDragging ? 'z-10 border-line-strong shadow-lift' : 'border-line'}`}
     >
       <div className="flex items-center gap-2 pr-3">
         {/* The whole line lifts the card: a small grip is hard to hold on a phone. */}
