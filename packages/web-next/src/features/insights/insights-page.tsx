@@ -81,7 +81,13 @@ export function InsightsPage() {
         l.list ? boardOf(l.list, { ...view, on: undefined, period, versus, tag: null }) : [],
       )
     : []
-  const channels = all ? undefined : boards[0]?.channels
+  // While older days load, the platforms are the ones last known of this brand.
+  const known = all ? undefined : boards[0]?.channels
+  const [kept, setKept] = React.useState<{ of: string; channels: Channel[] }>()
+  const of = `${brand.id} ${view.show}`
+  if (known && (kept?.of !== of || kept.channels.join() !== known.join()))
+    setKept({ of, channels: known })
+  const channels = known ?? (!all && kept?.of === of ? kept.channels : undefined)
   // Before the numbers start there are no cards, so nothing to arrange.
   const start = view.on ? boards[0]?.since[view.on] : boards[0]?.first
   const bare = !!list && (!period || !start || start > period.to)
@@ -97,7 +103,7 @@ export function InsightsPage() {
   const first = Object.values(lists)
     .flatMap((l) => firstDay(l.list) ?? [])
     .sort()[0]
-  // What the page can be read by: the phone's sheet and All brands draw from this list.
+  // What All brands can be read by; one brand has its own, of the dates it still shows.
   const gauges = gaugesFor(
     view.show,
     view.by,
@@ -197,7 +203,7 @@ export function InsightsPage() {
             against={against}
           />
         )}
-        {phone && !all && !bare && list && period && !arranging && (
+        {phone && !all && !bare && channels && period && !arranging && (
           <button
             type="button"
             onClick={() => setArranging(true)}

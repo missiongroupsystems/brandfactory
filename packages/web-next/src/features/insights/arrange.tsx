@@ -103,7 +103,9 @@ export function Cards({
   const { order, hidden } = useLayout()
   const phone = usePhone()
   const there = order.filter((id) => cards[id])
-  const shown = there.filter((id) => !hidden.includes(id))
+  // On a phone the answer has the number and the dates that the other cards are read by: it stays.
+  const stays = (id: CardId) => phone && id === 'verdict'
+  const shown = there.filter((id) => stays(id) || !hidden.includes(id))
   if (shown.length === 0 && there.length > 0 && !arranging)
     return (
       <p className="pt-4 text-[15px] text-ink-3">Every card is hidden. Arrange brings them back.</p>
@@ -121,7 +123,11 @@ export function Cards({
           <div
             key={id}
             data-card={id}
-            className={phone ? 'min-w-0' : `${CARD} min-w-0 ${paired ? '' : 'lg:col-span-2'}`}
+            className={
+              phone
+                ? `min-w-0 ${id === 'verdict' && i > 0 ? 'pt-4' : ''}`
+                : `${CARD} min-w-0 ${paired ? '' : 'lg:col-span-2'}`
+            }
           >
             {cards[id]}
           </div>
@@ -142,6 +148,7 @@ function Arrange({
     useSensor(TouchSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+  const phone = usePhone()
   const said = (id: string | number) => CARD_NAME[id as CardId]
   return (
     <DndContext
@@ -175,12 +182,17 @@ function Arrange({
             <Handle
               key={id}
               id={id}
-              off={hidden.includes(id)}
-              onOff={() =>
-                keep({
-                  order,
-                  hidden: hidden.includes(id) ? hidden.filter((h) => h !== id) : [...hidden, id],
-                })
+              off={hidden.includes(id) && !(phone && id === 'verdict')}
+              onOff={
+                phone && id === 'verdict'
+                  ? undefined
+                  : () =>
+                      keep({
+                        order,
+                        hidden: hidden.includes(id)
+                          ? hidden.filter((h) => h !== id)
+                          : [...hidden, id],
+                      })
               }
             >
               {cards[id]}
@@ -200,7 +212,8 @@ function Handle({
 }: {
   id: CardId
   off: boolean
-  onOff: () => void
+  /** Absent on a card that always stays. */
+  onOff?: () => void
   children: React.ReactNode
 }) {
   const {
@@ -238,14 +251,16 @@ function Handle({
           </svg>
           <span className={off ? 'text-ink-4' : ''}>{name}</span>
         </button>
-        <button
-          type="button"
-          onClick={onOff}
-          aria-label={`${off ? 'Show' : 'Hide'} ${name}`}
-          className="h-9 rounded-full bg-surface px-4 text-[13px] font-medium transition-colors hover:bg-track"
-        >
-          {off ? 'Show' : 'Hide'}
-        </button>
+        {onOff && (
+          <button
+            type="button"
+            onClick={onOff}
+            aria-label={`${off ? 'Show' : 'Hide'} ${name}`}
+            className="h-9 rounded-full bg-surface px-4 text-[13px] font-medium transition-colors hover:bg-track"
+          >
+            {off ? 'Show' : 'Hide'}
+          </button>
+        )}
       </div>
       {/* What the card is, at a glance: a look at its top, not to be pressed. */}
       {!off && !phone && (

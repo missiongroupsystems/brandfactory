@@ -91,7 +91,10 @@ function Opens({
         aria-haspopup="dialog"
         aria-expanded={at !== null}
         aria-label={name}
-        onClick={(e) => setAt(anchorOf(e.currentTarget))}
+        onClick={(e) => {
+          setAt(anchorOf(e.currentTarget))
+          setLeaving(false)
+        }}
         className={`flex min-h-11 max-w-full items-center text-left ${className}`}
       >
         {words}
@@ -269,7 +272,7 @@ export function AgainstDates({
               className="mr-1 w-5 shrink-0 border-t border-dashed border-ink-3"
             />
           )}
-          <span className="truncate">
+          <span>
             Average of <span className="font-medium">{name}</span>
           </span>
           <span className="shrink-0 text-ink-4">
@@ -402,11 +405,20 @@ function Unfold({ open, children }: { open: boolean; children: React.ReactNode }
   const [there, setThere] = React.useState(open)
   const [wide, setWide] = React.useState(open)
   if (open && !there) setThere(true)
-  if (!open && wide) setWide(false)
+  /** Whether it has opened all the way: a menu in it may then reach over its edge. */
+  const [still, setStill] = React.useState(open)
+  if (!open && wide) {
+    setWide(false)
+    setStill(false)
+  }
   React.useEffect(() => {
     if (open) {
       const frame = requestAnimationFrame(() => requestAnimationFrame(() => setWide(true)))
-      return () => cancelAnimationFrame(frame)
+      const done = window.setTimeout(() => setStill(true), calm() ? 0 : 420)
+      return () => {
+        cancelAnimationFrame(frame)
+        window.clearTimeout(done)
+      }
     }
     const wait = window.setTimeout(() => setThere(false), calm() ? 0 : 400)
     return () => window.clearTimeout(wait)
@@ -417,7 +429,9 @@ function Unfold({ open, children }: { open: boolean; children: React.ReactNode }
       className={`bb-fold ${wide ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0'}`}
       inert={!open}
     >
-      <div className="pb-4">{children}</div>
+      <div className="pb-4" style={still ? { overflow: 'visible' } : undefined}>
+        {children}
+      </div>
     </div>
   )
 }
@@ -498,7 +512,7 @@ function Trend({
                   '--bb-i': i,
                 } as React.CSSProperties
               }
-              className={`bb-grow w-[62%] rounded-full transition-[background-color,height] duration-300 ${i === (held ?? chosen) ? 'bg-ink' : compared(span) ? 'bg-(--bar)' : 'bg-(--bar-far)'}`}
+              className={`bb-grow w-[62%] max-w-[34px] rounded-full transition-[background-color,height] duration-300 ${i === (held ?? chosen) ? 'bg-ink' : compared(span) ? 'bg-(--bar)' : 'bg-(--bar-far)'}`}
             />
           </button>
         ))}

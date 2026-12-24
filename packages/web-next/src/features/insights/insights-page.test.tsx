@@ -353,6 +353,8 @@ describe('Insights on a phone', () => {
     await open()
     press('Arrange')
     press('Hide Topics')
+    // The number and the dates of the average are chosen there, so it stays.
+    expect(screen.queryByRole('button', { name: 'Hide Against the average' })).toBeNull()
     press('Done')
     expect(screen.queryByRole('button', { name: /^(Best topic|Topics)/ })).toBeNull()
     press('Arrange')
