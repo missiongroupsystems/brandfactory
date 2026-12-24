@@ -50,9 +50,9 @@ const LIST: InsightList = {
 }
 
 // The store keeps what it loaded: each case starts with a store of its own.
-async function open() {
+async function open(more = '') {
   vi.resetModules()
-  window.history.replaceState(null, '', '/insights?from=2026-10-01&to=2026-10-06')
+  window.history.replaceState(null, '', `/insights?from=2026-10-01&to=2026-10-06${more}`)
   const { InsightsPage } = await import('./insights-page')
   const { BrandProvider: Provider } = (await import('@/features/schedule/posts-store')) as {
     BrandProvider: typeof BrandProvider
@@ -126,6 +126,17 @@ describe('Insights on the core', () => {
     })
     await open()
     expect(screen.getByText('The numbers start on 20 Oct.')).toBeInTheDocument()
+  })
+
+  it('names the channel whose numbers start later, with a way back to all of them', async () => {
+    request.mockResolvedValue({
+      ...LIST,
+      since: { posts: { ig: '2025-01-01', fb: '2026-11-03' }, stories: {} },
+    })
+    await open('&on=fb')
+    expect(screen.getByText(/^Facebook’s numbers start on 3 Nov\./)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all channels' }))
+    expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
   })
 
   it('offers a second try when the numbers did not load', async () => {

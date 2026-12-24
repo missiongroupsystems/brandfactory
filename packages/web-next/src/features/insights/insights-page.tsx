@@ -19,7 +19,7 @@ import {
   POST_MEASURES,
   STORY_MEASURES,
   periodOf,
-  spanLabel,
+  startLabel,
   tagged,
   type Channel,
   type InsightList,
@@ -211,12 +211,9 @@ function OneBrand({
   const every = now && sceneOf(now.list, now.period, { ...show, tag: null })
   if (!every || (!list && every.posts.length === 0))
     return <LoadingDots label="Loading the numbers" className="py-24" />
-  if (every.first && every.first > now.period.to)
-    return (
-      <p className="text-[15px] text-ink-3">
-        The numbers start on {spanLabel({ from: every.first, to: every.first })}.
-      </p>
-    )
+  // Before the numbers start, nobody knows whether anything went out.
+  const starts =
+    every.first && every.first > now.period.to ? startLabel(every.first, todayDate()) : null
   const what = view.show === 'stories' ? 'story' : 'post'
   if (
     view.on &&
@@ -225,12 +222,15 @@ function OneBrand({
   )
     return (
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] text-ink-3">
-        No {what} went out on {CHANNEL_NAME[view.on]} in these days.
+        {starts
+          ? `${CHANNEL_NAME[view.on]}’s numbers start on ${starts}.`
+          : `No ${what} went out on ${CHANNEL_NAME[view.on]} in these days.`}
         <button type="button" onClick={onAll} className="font-medium text-ink underline">
           Show all channels
         </button>
       </p>
     )
+  if (starts) return <p className="text-[15px] text-ink-3">The numbers start on {starts}.</p>
   if (every.posts.length === 0) {
     const { since, days } = now.list
     const none = days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0

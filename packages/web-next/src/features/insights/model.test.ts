@@ -264,6 +264,14 @@ describe('what is on show', () => {
     expect(figureOf(reach, scene)).toEqual({ measure: reach, now: 300 })
   })
 
+  it('says nothing of a fall as small as the posts not counted yet', () => {
+    const ten = (day: string, known: number) =>
+      Array.from({ length: 10 }, (_, i) => post({ day, metrics: i < known ? { reach: 1000 } : {} }))
+    const all = [...ten('2026-10-05', 9), ...ten('2026-09-25', 10)]
+    const scene = sceneOf(list({ posts: all }), period, { tag: null, show: 'posts' })
+    expect(figureOf(reach, scene)).toEqual({ measure: reach, now: 9000 })
+  })
+
   it('keeps the time before for a brand that posted nothing now, so a total shows the fall', () => {
     const quiet = list({ posts: [post({ day: period.before.from })] })
     const scene = sceneOf(quiet, period, { tag: null, show: 'posts' })

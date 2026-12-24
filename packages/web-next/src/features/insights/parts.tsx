@@ -9,20 +9,20 @@ import { PlatformLogo } from '@/components/platform-logos'
 import { useMenu } from '@/components/use-menu'
 import { Dropdown, type Choice } from '@/features/brand/replies/dropdown'
 import { useBrand } from '@/features/schedule/posts-store'
-import { dayLabel } from '@/lib/dates'
+import { dayLabel, todayDate } from '@/lib/dates'
 
 import { makeTag, setTags } from './insights-store'
 import {
   NO_TAG,
   change,
-  counted,
   engagementRate,
   exitRate,
   followersGained,
+  missing,
   said,
   short,
   sorted,
-  spanLabel,
+  startLabel,
   tagMix,
   type InsightLabel,
   type InsightPost,
@@ -64,11 +64,12 @@ export function figureOf(measure: Measure, scene: Scene): Figure {
       move: { up: gained > 0, text: short(Math.abs(gained)), good: gained > 0 },
     }
   }
-  const { of } = measure
-  if (of && !(counted(scene.posts, of) && counted(scene.postsBefore ?? [], of)))
-    return { measure, now }
   const by = change(now, before)
   if (by === undefined || Math.abs(by) < 0.005) return { measure, now }
+  // Posts with no count yet make a sum small: such a difference is no rise and no fall.
+  const { of } = measure
+  const gap = of ? Math.max(missing(scene.posts, of), missing(scene.postsBefore ?? [], of)) : 0
+  if (gap > 0.1 || (gap > 0 && Math.abs(by) <= gap * 1.5)) return { measure, now }
   const up = by > 0
   return {
     measure,
@@ -564,7 +565,7 @@ export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
           {scene.first && scene.first > scene.period.from && (
             <span className="font-normal text-ink-4">
               {' '}
-              since {spanLabel({ from: scene.first, to: scene.first })}
+              since {startLabel(scene.first, todayDate())}
             </span>
           )}
         </h2>

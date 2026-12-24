@@ -35,7 +35,12 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
     .map((brand) => {
       const mine = got[brand.id]!
       const scene = mine.list && sceneOf(mine.list, period, { show, tag: null })
-      return { brand, mine, scene, figures: scene && measures.map((m) => figureOf(m, scene)) }
+      return {
+        brand,
+        mine,
+        scene,
+        figures: scene && measures.map((m) => counted(figureOf(m, scene), scene)),
+      }
     })
     .sort((a, b) => {
       const of = (r: typeof a) => r.figures?.find((f) => f.measure.id === lead.id)?.now ?? -1
@@ -129,6 +134,10 @@ const Cells = ({ figures, lead }: { figures: Figure[]; lead: MeasureId }) =>
       {m.id === lead && <Move move={move} className="text-[12px]" />}
     </span>
   ))
+
+/** Before a brand's numbers start, no posts is not known to be none: a dash, never 0. */
+const counted = (f: Figure, { first, period }: Scene): Figure =>
+  first && first > period.to ? { measure: f.measure, now: undefined } : f
 
 /** Every brand's posts counted as one; compared only where every brand can be. */
 function together(scenes: Scene[], period: Period, measures: Measure[]): Figure[] {

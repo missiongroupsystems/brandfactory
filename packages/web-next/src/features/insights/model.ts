@@ -158,6 +158,11 @@ export function spanLabel({ from, to }: Span): string {
   return `${day(from, false)} – ${day(to, false)}`
 }
 
+/** "3 Oct", with its year where that is not the year it is now: "5 Nov 2025". */
+export const startLabel = (day: string, today: string) =>
+  spanLabel({ from: day, to: day }) +
+  (day.slice(0, 4) === today.slice(0, 4) ? '' : ` ${day.slice(0, 4)}`)
+
 // ── Numbers ──────────────────────────────────────────────────────────────────────────────────
 
 const inside = (s: Span) => (x: { day: string }) => x.day >= s.from && x.day <= s.to
@@ -267,17 +272,17 @@ export interface Measure {
   more?: boolean
   /** A rise that is not good news: exits. */
   lower?: boolean
-  /** For a sum: the count it adds up. A sum moves only where nearly every post has the count. */
+  /** For a sum: the count it adds up. See `missing`. */
   of?: (p: InsightPost) => number | undefined
   value: (posts: InsightPost[], days: InsightDay[], span: Span) => number | undefined
 }
 
 /**
- * Whether two sums may stand beside each other: a post with no count yet is missing from its sum,
- * and the difference would read as a rise or a fall.
+ * The share of posts a sum misses, 0–1: one with no count yet is not in it. A change no larger
+ * than that may be only the posts that are not counted.
  */
-export const counted = (posts: InsightPost[], of: (p: InsightPost) => number | undefined) =>
-  posts.filter((p) => of(p) !== undefined).length >= posts.length * 0.9
+export const missing = (posts: InsightPost[], of: (p: InsightPost) => number | undefined) =>
+  posts.length === 0 ? 0 : posts.filter((p) => of(p) === undefined).length / posts.length
 
 export const POST_MEASURES: Measure[] = [
   {
