@@ -18,6 +18,8 @@ name: Staging
 #            demo's: their kits, review guides and reviews, a staging-only Google account each
 #            (no tokens), demo reviews for a brand with none, and the demo's other brands removed
 #   deploy   the server (`fly deploy -c fly.staging.toml`), then its health
+#   launchpad  Launchpad's shared calendars, as production's task of the same name, with the secret
+#            STAGING_LAUNCHPAD_CALENDAR_SECRET (the staging Launchpad's BRANDBASE_CALENDAR_SECRET)
 #
 # The owner sets four values, all in web dashboards; the workflow makes everything else:
 #   secret    STAGING_DB_PASSWORD     the staging branch's database password (Supabase, Database
@@ -49,7 +51,7 @@ on:
         description: What to run
         required: true
         type: choice
-        options: [setup, release, seed, deploy]
+        options: [setup, release, seed, deploy, launchpad]
       version:
         description: The pack version to release (release only); empty for the manifest's
         required: false
@@ -211,7 +213,7 @@ jobs:
 
       # Pinned: the action at its tag 1.6, and flyctl's version.
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1
-        if: inputs.task == 'setup' || inputs.task == 'deploy'
+        if: inputs.task == 'setup' || inputs.task == 'deploy' || inputs.task == 'launchpad'
         with:
           version: 0.5.27
 
@@ -394,6 +396,31 @@ jobs:
             [ -n "$SEED_MEMBERS" ] || echo "no users_run and no SEED_MEMBERS: no one is added"
             pnpm -s exec tsx demo/staging.ts
           fi
+
+      # Launchpad's shared calendars (docs/completions/launchpad-calendar-phases-1-to-1.md): the
+      # agent its calls find people as, then the server's three settings, which restart it. The key
+      # goes through stdin, and Launchpad's server holds the same one as BRANDBASE_CALENDAR_SECRET.
+      - name: Launchpad
+        if: inputs.task == 'launchpad'
+        working-directory: packs/brandbase
+        env:
+          LAUNCHPAD_KEY: ${{ secrets.STAGING_LAUNCHPAD_CALENDAR_SECRET }}
+          LAUNCHPAD_WEB: https://staging.brandbase.missionsystems.ai
+          FLY_API_TOKEN: ${{ secrets.FLY_STAGING_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$LAUNCHPAD_KEY" =~ ^[A-Za-z0-9_-]{32,128}$ ]] || { echo "set the secret STAGING_LAUNCHPAD_CALENDAR_SECRET: 32 to 128 letters, digits, - and _"; exit 1; }
+          agent=$(pnpm -s exec tsx demo/launchpad-setup.ts)
+          [ -n "$agent" ] || { echo "the setup named no agent"; exit 1; }
+          printf 'LAUNCHPAD_SECRET=%s\nLAUNCHPAD_AS=%s\nLAUNCHPAD_WEB_URL=%s\n' "$LAUNCHPAD_KEY" "$agent" "$LAUNCHPAD_WEB" |
+            flyctl secrets import -a "$APP"
+          # Asked as an address nobody has: 503 is not set up, 401 the wrong key, 403 is right.
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -K - "https://$APP.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
+            [ "$code" = 403 ] && { echo "Launchpad is set up"; exit 0; }
+            sleep 6
+          done
+          echo "Launchpad's route answered $code"; exit 1
 
       - name: Deploy
         if: inputs.task == 'deploy'

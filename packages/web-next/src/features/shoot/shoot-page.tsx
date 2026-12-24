@@ -160,7 +160,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
           ) : (
             <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
               <span className="size-1.5 rounded-full shadow-[inset_0_0_0_1px_var(--ink-4)]" />
-              Link this brand to a Launchpad calendar to send invites
+              Invites open once this brand is on Launchpad&rsquo;s calendar
             </span>
           )}
         </div>
@@ -389,7 +389,7 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
           <button
             type="button"
             disabled={waiting === 0 || !linked}
-            title={linked ? undefined : 'Link this brand to a Launchpad calendar first'}
+            title={linked ? undefined : 'Open once this brand is on Launchpad’s calendar'}
             onClick={invite}
             className="bb-press flex h-9 shrink-0 items-center gap-1.5 rounded-full pointer-coarse:h-11 bg-ink px-4 text-[13px] font-medium text-page transition-opacity hover:opacity-85 disabled:bg-surface disabled:text-ink-3 disabled:hover:opacity-100"
           >
