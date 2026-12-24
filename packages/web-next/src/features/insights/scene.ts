@@ -19,7 +19,6 @@ export interface Scene {
   postsBefore?: InsightPost[]
   /** The period's posts before the tag filter: what the split across tags is taken over. */
   everyTag: InsightPost[]
-  everyTagBefore: InsightPost[]
   days: InsightDay[]
   labels: InsightLabel[]
   /** The channels with any of these posts or stories, over both spans. */
@@ -37,7 +36,6 @@ export function sceneOf(
   // Each channel on show has to reach back that far, or its start would read as a rise.
   const since = list.since[show]
   const everyTag = within(mine, period)
-  const everyTagBefore = within(mine, period.before)
   const full = [...new Set(everyTag.map((p) => p.channel))].every(
     (c) => (since[c] ?? period.to) <= period.before.from,
   )
@@ -45,8 +43,7 @@ export function sceneOf(
     period,
     everyTag,
     posts: tagged(everyTag, tag),
-    everyTagBefore,
-    ...(everyTag.length > 0 && full && { postsBefore: tagged(everyTagBefore, tag) }),
+    ...(everyTag.length > 0 && full && { postsBefore: tagged(within(mine, period.before), tag) }),
     days: on ? list.days.filter((d) => d.channel === on) : list.days,
     labels: list.labels,
     channels: CHANNELS.filter((c) => kind.some((p) => p.channel === c)),

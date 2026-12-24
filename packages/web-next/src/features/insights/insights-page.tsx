@@ -15,8 +15,9 @@ import { todayDate } from '@/lib/dates'
 import { insightsUrl, viewIn, type InsightsView } from './address'
 import { AllBrands } from './all-brands'
 import { useInsights } from './insights-store'
-import { Ledger } from './ledger'
 import {
+  POST_MEASURES,
+  STORY_MEASURES,
   daysIn,
   periodOf,
   spanLabel,
@@ -25,7 +26,7 @@ import {
   type InsightList,
   type Period,
 } from './model'
-import { CHANNEL_NAME, radioKeys } from './parts'
+import { CHANNEL_NAME, Cards, Numbers, Section, Tags, figureOf, radioKeys } from './parts'
 import { PeriodMenu } from './period-menu'
 import { sceneOf } from './scene'
 
@@ -224,12 +225,26 @@ function OneBrand({
   // A tag no post here has (another period, or a tag that is gone) filters nothing.
   const some = tagged(every.posts, tag).length > 0
   const scene = some ? sceneOf(now.list, now.period, { ...show, tag }) : every
+  const stories = view.show === 'stories'
+  const measures = stories ? STORY_MEASURES : POST_MEASURES
   return (
     <div
       aria-busy={!list}
-      className={`bb-swap transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
+      className={`bb-swap flex flex-col gap-16 max-md:gap-12 transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
     >
-      <Ledger scene={scene} show={view.show} tag={some ? tag : null} onTag={setTag} />
+      <Section title="Key numbers">
+        <Numbers figures={measures.map((m) => figureOf(m, scene))} />
+      </Section>
+      <Section title="Tags">
+        <Tags
+          posts={scene.everyTag}
+          labels={scene.labels}
+          tag={some ? tag : null}
+          onTag={setTag}
+          stories={stories}
+        />
+      </Section>
+      <Cards scene={scene} stories={stories} />
     </div>
   )
 }

@@ -1,12 +1,12 @@
 /**
  * What the Insights page counts, with no React and no store: the periods, the numbers over a set
- * of posts, the split across tags, the chart's buckets and the day's run of stories.
+ * of posts and the split across tags.
  *
  * Feed posts and stories are counted apart, as the team counts them: a story lives a day and has
  * its own numbers. A count a platform did not give is absent, never 0, so a rate or an average is
  * only ever taken over the posts that have it.
  */
-import { MONTH_SHORT, addDays, dayNumber, firstOf, mondayOf, monthOf, weekdayOf } from '@/lib/dates'
+import { MONTH_SHORT, addDays, dayNumber, firstOf, mondayOf, monthOf } from '@/lib/dates'
 
 export type Channel = 'ig' | 'fb' | 'tt' | 'li'
 export const CHANNELS: Channel[] = ['ig', 'fb', 'tt', 'li']
@@ -194,6 +194,13 @@ export function engagementRate(posts: InsightPost[]): number | undefined {
   return saw === 0 ? undefined : did / saw
 }
 
+/** Of the people a story reached, how many left on it: exits ÷ reach, as BrandWatch counts it. */
+export function exitRate(posts: InsightPost[]): number | undefined {
+  const both = posts.filter((p) => p.metrics.exits !== undefined && p.metrics.reach)
+  const reach = total(both, metric('reach'))
+  return reach ? total(both, metric('exits'))! / reach : undefined
+}
+
 /** A count added up over the posts that have it; undefined where none has. */
 export function total(
   posts: InsightPost[],
@@ -245,8 +252,8 @@ export type MeasureId =
   | 'posts'
   | 'followers'
   | 'stories'
+  | 'views'
   | 'story-reach'
-  | 'kept'
   | 'exits'
   | 'replies'
 
@@ -258,15 +265,7 @@ export interface Measure {
   unit: Unit
   /** A rise that is not good news: exits. */
   lower?: boolean
-  /** A level that stands until the next count, and no amount: followers. */
-  level?: boolean
-  /** `all`: the posts before the tag filter, for what only a whole day of stories can say. */
-  value: (
-    posts: InsightPost[],
-    days: InsightDay[],
-    span: Span,
-    all: InsightPost[],
-  ) => number | undefined
+  value: (posts: InsightPost[], days: InsightDay[], span: Span) => number | undefined
 }
 
 export const POST_MEASURES: Measure[] = [
@@ -303,7 +302,6 @@ export const POST_MEASURES: Measure[] = [
     label: 'Followers',
     hint: 'At the end of the period',
     unit: 'count',
-    level: true,
     value: (_posts, days, span) => followersAt(days, span),
   },
 ]
@@ -317,23 +315,11 @@ export const STORY_MEASURES: Measure[] = [
     value: (posts) => average(posts, metric('reach')),
   },
   {
-    id: 'kept',
-    label: 'Watched to the end',
-    hint: 'Of the people who saw a day’s first story, how many saw its last',
-    unit: 'rate',
-    value: (posts, _days, _span, all) => keptOver(runsWith(all, posts)),
-  },
-  {
-    id: 'exits',
-    label: 'Exit rate',
-    hint: 'Exits ÷ views',
-    unit: 'rate',
-    lower: true,
-    value: (posts) => {
-      const both = posts.filter((p) => p.metrics.exits !== undefined && p.metrics.views)
-      const views = total(both, metric('views'))
-      return views ? total(both, metric('exits'))! / views : undefined
-    },
+    id: 'views',
+    label: 'Views',
+    hint: 'Every time a story was seen',
+    unit: 'count',
+    value: (posts) => total(posts, metric('views')),
   },
   {
     id: 'replies',
@@ -341,6 +327,14 @@ export const STORY_MEASURES: Measure[] = [
     hint: 'Messages sent from a story',
     unit: 'count',
     value: (posts) => total(posts, metric('replies')),
+  },
+  {
+    id: 'exits',
+    label: 'Exit rate',
+    hint: 'Exits ÷ accounts reached',
+    unit: 'rate',
+    lower: true,
+    value: exitRate,
   },
   {
     id: 'stories',
@@ -411,145 +405,33 @@ export const tagged = (posts: InsightPost[], tag: string | null): InsightPost[] 
 
 // ── Sorting ──────────────────────────────────────────────────────────────────────────────────
 
-export type SortKey = 'date' | 'rate' | 'reach' | 'likes' | 'comments' | 'shares' | 'saves'
+export type SortKey =
+  | 'date'
+  | 'rate'
+  | 'reach'
+  | 'likes'
+  | 'comments'
+  | 'shares'
+  | 'saves'
+  | 'exits'
 
 const sortValue = (p: InsightPost, by: SortKey): number | undefined =>
-  by === 'date' ? Date.parse(p.at) : by === 'rate' ? engagementRate([p]) : p.metrics[by]
+  by === 'date'
+    ? Date.parse(p.at)
+    : by === 'rate'
+      ? engagementRate([p])
+      : by === 'exits'
+        ? exitRate([p])
+        : p.metrics[by]
 
-/** Largest (or latest) first, or the other way round; a post without the count is always last. */
-export function sorted(posts: InsightPost[], by: SortKey, up = false): InsightPost[] {
+/** Largest (or latest) first; a post without the count is always last. */
+export function sorted(posts: InsightPost[], by: SortKey): InsightPost[] {
   return [...posts].sort((a, b) => {
     const x = sortValue(a, by)
     const y = sortValue(b, by)
     if (x === undefined || y === undefined) return x === y ? 0 : x === undefined ? 1 : -1
-    return up ? x - y : y - x
+    return y - x
   })
-}
-
-// ── The chart ────────────────────────────────────────────────────────────────────────────────
-
-export interface Bucket extends Span {
-  label: string
-  value: number | undefined
-  /** How many posts went out in it. */
-  count: number
-}
-
-/**
- * A measure over a period, in steps a person can read: days up to six weeks, weeks up to half a
- * year, months after that. The first and last steps are cut to the period.
- */
-export function series(
-  measure: Measure,
-  posts: InsightPost[],
-  days: InsightDay[],
-  span: Span,
-  all: InsightPost[] = posts,
-): Bucket[] {
-  const n = daysIn(span)
-  const next = (d: string) => {
-    if (n <= 42) return addDays(d, 1)
-    if (n <= 183) return addDays(d, 7 - weekdayOf(d))
-    const { year, month } = monthOf(d)
-    return firstOf(year, month + 1)
-  }
-  const out: Bucket[] = []
-  for (let from = span.from; from <= span.to; ) {
-    const after = next(from)
-    const to = addDays(after, -1) > span.to ? span.to : addDays(after, -1)
-    const mine = within(posts, { from, to })
-    const month = monthOf(from)
-    out.push({
-      from,
-      to,
-      label:
-        n > 183
-          ? `${MONTH_SHORT[month.month]}${from.slice(5, 7) === '01' || out.length === 0 ? ` ${month.year}` : ''}`
-          : spanLabel({ from, to }),
-      value: measure.value(
-        mine,
-        days,
-        { from: measure.level ? span.from : from, to },
-        within(all, { from, to }),
-      ),
-      count: mine.length,
-    })
-    from = after
-  }
-  return out
-}
-
-// ── Stories ──────────────────────────────────────────────────────────────────────────────────
-
-/** A day's stories on one channel, in the order people saw them. */
-export interface StoryRun {
-  channel: Channel
-  day: string
-  frames: InsightPost[]
-}
-
-/** The stories by day and channel, the newest day first. */
-export function runsOf(posts: InsightPost[]): StoryRun[] {
-  const by = new Map<string, StoryRun>()
-  for (const p of posts) {
-    if (!isStory(p)) continue
-    const id = `${p.day} ${p.channel}`
-    const run = by.get(id) ?? { channel: p.channel, day: p.day, frames: [] }
-    run.frames.push(p)
-    by.set(id, run)
-  }
-  for (const run of by.values()) run.frames.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  return [...by.values()].sort(
-    (a, b) =>
-      b.day.localeCompare(a.day) || CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel),
-  )
-}
-
-/**
- * The days that hold one of `some`, each with every story of that day: what people saw first and
- * last is not known from the tagged ones alone.
- */
-export function runsWith(all: InsightPost[], some: InsightPost[]): StoryRun[] {
-  const wanted = new Set(some)
-  return runsOf(all).filter((r) => r.frames.some((f) => wanted.has(f)))
-}
-
-/** The reach of a run's first and last story, where it has two and both are known. */
-function ends(run: StoryRun): [number, number] | undefined {
-  const first = run.frames[0]?.metrics.reach
-  const last = run.frames.at(-1)?.metrics.reach
-  return run.frames.length > 1 && first && last !== undefined ? [first, last] : undefined
-}
-
-/**
- * Of the people who saw a day's first story, how many saw its last. A story people found another
- * way can reach more than the first did, so it stops at all of them.
- */
-export function keptOf(run: StoryRun): number | undefined {
-  const e = ends(run)
-  return e && Math.min(1, e[1] / e[0])
-}
-
-/** The same over many days: all their last stories' reach ÷ all their first ones'. */
-export function keptOver(runs: StoryRun[]): number | undefined {
-  const all = runs.map(ends).filter((e) => e !== undefined)
-  const first = all.reduce((n, e) => n + e[0], 0)
-  return first === 0 ? undefined : Math.min(1, all.reduce((n, e) => n + Math.min(...e), 0) / first)
-}
-
-/** Where a run lost the most people: the frame before the largest fall in reach, if any fell. */
-export function largestDrop(run: StoryRun): number | undefined {
-  let at: number | undefined
-  let most = 0
-  run.frames.forEach((f, i) => {
-    const next = run.frames[i + 1]?.metrics.reach
-    const fall = (f.metrics.reach ?? 0) - (next ?? Infinity)
-    if (fall > most) {
-      most = fall
-      at = i
-    }
-  })
-  return at
 }
 
 // ── Words ────────────────────────────────────────────────────────────────────────────────────

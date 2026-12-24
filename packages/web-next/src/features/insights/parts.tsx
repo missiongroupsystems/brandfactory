@@ -7,6 +7,7 @@ import { ArrowUpRightIcon, CarouselIcon, CheckIcon, PlusIcon, ReelIcon } from '@
 import { Media } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
 import { useMenu } from '@/components/use-menu'
+import { Dropdown, type Choice } from '@/features/brand/replies/dropdown'
 import { useBrand } from '@/features/schedule/posts-store'
 import { dayLabel } from '@/lib/dates'
 
@@ -15,16 +16,15 @@ import {
   NO_TAG,
   change,
   engagementRate,
+  exitRate,
   followersGained,
   said,
   short,
   sorted,
   tagMix,
-  type Bucket,
   type InsightLabel,
   type InsightPost,
   type Measure,
-  type MeasureId,
   type SortKey,
 } from './model'
 import type { Scene } from './scene'
@@ -48,10 +48,9 @@ export interface Figure {
 
 /** A measure over the scene's posts, beside the time before it. */
 export function figureOf(measure: Measure, scene: Scene): Figure {
-  const now = measure.value(scene.posts, scene.days, scene.period, scene.everyTag)
+  const now = measure.value(scene.posts, scene.days, scene.period)
   const before =
-    scene.postsBefore &&
-    measure.value(scene.postsBefore, scene.days, scene.period.before, scene.everyTagBefore)
+    scene.postsBefore && measure.value(scene.postsBefore, scene.days, scene.period.before)
   if (measure.id === 'followers') {
     // People gained, not a percent: "312" says more of 20,000 than "1.6%".
     const gained = followersGained(scene.days, scene.period, scene.period.before)
@@ -92,50 +91,22 @@ export function Move({ move, className = '' }: { move: Figure['move']; className
   )
 }
 
-/** The headline numbers; a press shows that number in the chart. */
-export function Numbers({
-  figures,
-  chosen,
-  onChoose,
-}: {
-  figures: Figure[]
-  chosen: MeasureId
-  onChoose: (id: MeasureId) => void
-}) {
+/** The headline numbers, each with how it moved under it. */
+export function Numbers({ figures }: { figures: Figure[] }) {
   return (
-    <div
-      role="radiogroup"
-      aria-label="Number in the chart"
-      className="grid grid-cols-5 border-b border-line max-md:-mt-4 max-md:grid-cols-2"
-    >
-      {figures.map(({ measure: m, now, move }) => {
-        const on = m.id === chosen
-        return (
-          <button
-            key={m.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            onKeyDown={radioKeys}
-            aria-label={`${m.label}: ${said(now, m.unit)}${move ? `, ${move.up ? 'up' : 'down'} ${move.text}` : ''}`}
-            title={m.hint}
-            onClick={() => onChoose(m.id)}
-            className={`relative flex flex-col items-start gap-2 pt-1 pr-4 pb-5 max-md:pt-4 text-left transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-ink after:transition-opacity max-md:pb-4 ${on ? 'after:opacity-100' : 'after:opacity-0 hover:after:opacity-20'}`}
-          >
-            <span className={`text-[13px] ${on ? 'font-medium text-ink' : 'text-ink-3'}`}>
-              {m.label}
+    <dl className="grid grid-cols-5 gap-x-6 gap-y-7 max-md:grid-cols-2">
+      {figures.map(({ measure: m, now, move }) => (
+        <div key={m.id} title={m.hint} className="flex flex-col gap-2">
+          <dt className="text-[13px] text-ink-3">{m.label}</dt>
+          <dd className="flex flex-col gap-2">
+            <span className="font-display text-[40px] leading-none tracking-[-0.035em] tabular-nums max-md:text-[30px]">
+              {said(now, m.unit)}
             </span>
-            <span className="flex items-baseline gap-2.5">
-              <span className="font-display text-[34px] leading-none tracking-[-0.035em] tabular-nums max-md:text-[27px]">
-                {said(now, m.unit)}
-              </span>
-              <Move move={move} />
-            </span>
-          </button>
-        )
-      })}
-    </div>
+            <Move move={move} />
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -151,197 +122,38 @@ export function radioKeys(e: React.KeyboardEvent<HTMLElement>) {
   next?.click()
 }
 
-// ── The chart ────────────────────────────────────────────────────────────────────────────────
-
-/** A round top for a chart: 1, 2, 2.5 or 5 times a power of ten, twice. */
-function niceTop(max: number): number {
-  if (max <= 0) return 1
-  const half = max / 2
-  const p = 10 ** Math.floor(Math.log10(half))
-  const f = half / p
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p * 2
-}
-
-/** One tip over a chart: what a step holds. */
-function Tip({ at, title, lines }: { at: number; title: string; lines: string[] }) {
-  const side =
-    at < 12 ? '-translate-x-3' : at > 88 ? '-translate-x-[calc(100%-12px)]' : '-translate-x-1/2'
-  return (
-    <span
-      role="tooltip"
-      className={`pointer-events-none absolute bottom-[calc(100%+6px)] z-20 flex flex-col gap-0.5 rounded-[10px] bg-ink px-3 py-2 whitespace-nowrap text-page shadow-pop ${side}`}
-      style={{ left: `${at}%` }}
-    >
-      <span className="text-[12px] font-medium">{title}</span>
-      {lines.map((l) => (
-        <span key={l} className="text-[11.5px] text-page/70 tabular-nums">
-          {l}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-/**
- * A measure over the period: a bar for each day, week or month. Followers are a level and not an
- * amount, so they draw as a line on a scale of their own. The step under the pointer says its
- * number, and the arrow keys walk the steps.
- */
-export function Chart({ measure, steps }: { measure: Measure; steps: Bucket[] }) {
-  const [at, setAt] = React.useState<number | null>(null)
-  const line = measure.level === true
-  const known = steps.map((s) => s.value).filter((v) => v !== undefined)
-  const max = Math.max(0, ...known)
-  const min = line && known.length > 0 ? Math.min(...known) : 0
-  const pad = line ? Math.max((max - min) * 0.2, 1) : 0
-  const low = line ? Math.max(0, min - pad) : 0
-  const top = line ? max + pad : niceTop(max)
-  const y = (v: number) => ((v - low) / (top - low)) * 100
-  const n = steps.length
-  const x = (i: number) => ((i + 0.5) / n) * 100
-  // About seven dates under the chart, the last one always there.
-  const each = Math.ceil(n / 7)
-  const named = (i: number) => (n - 1 - i) % each === 0
-  const step = at === null ? undefined : steps[at]
-  const points = steps
-    .map((s, i) => (s.value === undefined ? null : `${x(i)},${100 - y(s.value)}`))
-    .filter((p) => p !== null)
-  return (
-    <figure className="flex flex-col gap-2">
-      <figcaption className="sr-only">{measure.label} over the period</figcaption>
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={`${measure.label} over the period`}
-        aria-valuemin={1}
-        aria-valuemax={n}
-        aria-valuenow={(at ?? n - 1) + 1}
-        aria-valuetext={(() => {
-          const s = step ?? steps[n - 1]!
-          return `${stepName(s, n)}: ${said(s.value, measure.unit)}`
-        })()}
-        onKeyDown={(e) => {
-          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-          e.preventDefault()
-          const by = e.key === 'ArrowRight' ? 1 : -1
-          setAt((i) => Math.min(n - 1, Math.max(0, i === null ? (by > 0 ? 0 : n - 1) : i + by)))
-        }}
-        onBlur={() => setAt(null)}
-        onPointerLeave={() => setAt(null)}
-        className="relative h-[120px] rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
-      >
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-line-strong" />
-        {line ? (
-          <>
-            <svg
-              key={measure.id}
-              aria-hidden="true"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              className="bb-trace absolute inset-0 size-full overflow-visible"
-            >
-              <polyline
-                points={points.join(' ')}
-                fill="none"
-                stroke="var(--insight-5)"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            {step?.value !== undefined && (
-              <span
-                aria-hidden="true"
-                className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-(--insight-5) shadow-[0_0_0_2px_var(--page)]"
-                style={{ left: `${x(at!)}%`, bottom: `${y(step.value)}%` }}
-              />
-            )}
-          </>
-        ) : (
-          <div aria-hidden="true" className="absolute inset-0 flex items-end">
-            {steps.map((s, i) => (
-              <span key={s.from} className="flex h-full flex-1 items-end justify-center px-px">
-                <span
-                  className="bb-grow w-full max-w-[14px] rounded-t-[4px] transition-colors duration-150"
-                  style={{
-                    height: `${s.value ? Math.max(1.5, y(s.value)) : 0}%`,
-                    background: at === null || at === i ? 'var(--insight-5)' : 'var(--insight-3)',
-                    animationDelay: `${Math.min(i * 12, 300)}ms`,
-                  }}
-                />
-              </span>
-            ))}
-          </div>
-        )}
-        {/* The whole column answers the pointer, not only its bar. */}
-        <div aria-hidden="true" className="absolute inset-0 flex">
-          {steps.map((s, i) => (
-            <span key={s.from} onPointerEnter={() => setAt(i)} className="h-full flex-1" />
-          ))}
-        </div>
-        {step && (
-          <Tip
-            at={x(at!)}
-            title={stepName(step, n)}
-            lines={[
-              `${said(step.value, measure.unit)} ${measure.label.toLowerCase()}`,
-              ...(line || measure.id === 'posts' || measure.id === 'stories'
-                ? []
-                : [`${step.count} ${postWord(measure, step.count)}`]),
-            ]}
-          />
-        )}
-      </div>
-      <div aria-hidden="true" className="flex text-[11px] text-ink-4">
-        {steps.map((s, i) => (
-          <span key={s.from} className="relative h-4 flex-1">
-            {named(i) && (
-              <span
-                className={`absolute whitespace-nowrap ${i === n - 1 && n > 8 ? 'right-0' : i === 0 && n > 8 ? 'left-0' : 'left-1/2 -translate-x-1/2'}`}
-              >
-                {s.label.split(' – ')[0]}
-              </span>
-            )}
-          </span>
-        ))}
-      </div>
-    </figure>
-  )
-}
-
-const STORYISH = new Set<MeasureId>(['stories', 'story-reach', 'kept', 'exits', 'replies'])
-const postWord = (m: Measure, n: number) =>
-  STORYISH.has(m.id) ? (n === 1 ? 'story' : 'stories') : n === 1 ? 'post' : 'posts'
-const stepName = (s: Bucket, n: number) => (n <= 42 && s.from === s.to ? dayLabel(s.from) : s.label)
-
 // ── Tags ─────────────────────────────────────────────────────────────────────────────────────
 
+const TAG_ROW =
+  'grid w-full grid-cols-[180px_minmax(0,1fr)_64px_72px_120px] items-center gap-6 max-md:grid-cols-[minmax(0,1fr)_52px_100px] max-md:gap-3'
+
 /**
- * What the posts were about: each tag's share of the posts, and how well it did. A press shows
- * only that tag everywhere on the page; a second press shows all again.
+ * What the posts were about: each tag's share of them, and how well it did. A press shows only
+ * that tag on the page; a second press shows all again.
  */
 export function Tags({
   posts,
   labels,
   tag,
   onTag,
-  stories = false,
+  stories,
 }: {
   posts: InsightPost[]
   labels: InsightLabel[]
   tag: string | null
   onTag: (tag: string | null) => void
-  stories?: boolean
+  stories: boolean
 }) {
   const rows = tagMix(posts, labels)
-  const most = Math.max(...rows.map((r) => r.share), 0.01)
-  const best = Math.max(...rows.map((r) => (r.label && r.rate) || 0))
+  const what = stories ? 'stories' : 'posts'
   return (
     <div className="flex flex-col">
-      <div className="flex justify-between pb-1.5 text-[11.5px] text-ink-4">
-        <span>Share of {stories ? 'stories' : 'posts'}</span>
-        <span>{stories ? 'Average reach' : 'Engagement rate'}</span>
+      <div aria-hidden="true" className={`${TAG_ROW} pb-2 text-[12px] text-ink-4`}>
+        <span />
+        <span className="max-md:hidden" />
+        <span className="text-right">Share</span>
+        <span className="text-right max-md:hidden">{stories ? 'Stories' : 'Posts'}</span>
+        <span className="text-right">{stories ? 'Average reach' : 'Engagement rate'}</span>
       </div>
       <ul className="flex flex-col">
         {rows.map((r, i) => {
@@ -349,37 +161,31 @@ export function Tags({
           const on = tag === id
           const did = stories ? said(r.reach, 'count') : said(r.rate, 'rate')
           const part = `${Math.round(r.share * 100)}%`
-          const head =
-            r.label?.group && r.label.group !== rows[i - 1]?.label?.group && r.label.group
+          const group = r.label?.group
           return (
-            <li key={id}>
-              {head && <span className="block pt-3 pb-1 text-[11.5px] text-ink-4">{head}</span>}
+            <li key={id} className="border-t border-(--cal-line)">
+              {group && group !== rows[i - 1]?.label?.group && (
+                <span className="block pt-3 text-[12px] text-ink-4">{group}</span>
+              )}
               <button
                 type="button"
                 aria-pressed={on}
-                aria-label={`${r.label?.name ?? 'No tag'}: ${part} of ${stories ? 'stories' : 'posts'}, ${did} ${stories ? 'average reach' : 'engagement rate'}`}
+                aria-label={`${r.label?.name ?? 'No tag'}: ${part} of ${what}, ${did} ${stories ? 'average reach' : 'engagement rate'}`}
                 onClick={() => onTag(on ? null : id)}
-                className={`group flex w-full flex-col gap-1.5 text-left transition-opacity py-2 ${tag !== null && !on ? 'opacity-45 hover:opacity-80' : ''}`}
+                className={`${TAG_ROW} h-11 text-left text-[14px] transition-[opacity,background-color] hover:bg-surface-2 ${tag !== null && !on ? 'opacity-40 hover:opacity-80' : ''}`}
               >
-                <span className="flex w-full items-baseline gap-2 text-[13.5px]">
-                  <span
-                    className={`truncate ${r.label ? 'text-ink' : 'text-ink-4'} ${on ? 'font-medium' : ''}`}
-                  >
-                    {r.label?.name ?? 'No tag'}
-                  </span>
-                  <span className="text-[12px] text-ink-4 tabular-nums">{part}</span>
-                  <span
-                    className={`ml-auto tabular-nums ${!stories && r.label && r.rate === best && rows.length > 2 ? 'font-medium text-(--insight-6)' : 'text-ink-2'}`}
-                  >
-                    {did}
-                  </span>
+                <span className={`truncate ${r.label ? 'text-ink' : 'text-ink-4'}`}>
+                  {r.label?.name ?? 'No tag'}
                 </span>
-                <span aria-hidden="true" className="block h-1.5 w-full rounded-full bg-surface">
+                <span className="max-md:hidden">
                   <span
-                    className={`bb-fill block h-full rounded-full transition-colors ${r.label ? 'bg-(--insight-4) group-hover:bg-(--insight-5)' : 'bg-track'}`}
-                    style={{ width: `${(r.share / most) * 100}%` }}
+                    className={`bb-fill block h-2 rounded-full ${r.label ? 'bg-(--insight-4)' : 'bg-track'}`}
+                    style={{ width: `${r.share * 100}%` }}
                   />
                 </span>
+                <span className="text-right text-ink-2 tabular-nums">{part}</span>
+                <span className="text-right text-ink-2 tabular-nums max-md:hidden">{r.count}</span>
+                <span className="text-right font-medium tabular-nums">{did}</span>
               </button>
             </li>
           )
@@ -613,6 +419,7 @@ export function PostMeta({ post, channels }: { post: InsightPost; channels: numb
         </span>
       )}
       {dayLabel(post.day)}
+      {post.kind === 'story' && ` ${post.time}`}
       {(post.kind === 'reel' || post.kind === 'carousel') && (
         <span title={KIND_NAME[post.kind]} className="opacity-80">
           {post.kind === 'reel' ? <ReelIcon size={12} /> : <CarouselIcon size={12} />}
@@ -622,143 +429,97 @@ export function PostMeta({ post, channels }: { post: InsightPost; channels: numb
   )
 }
 
-const COLUMNS: ReadonlyArray<{ by: SortKey; label: string; width: string }> = [
-  { by: 'rate', label: 'Engagement', width: 'w-[84px]' },
-  { by: 'reach', label: 'Reach', width: 'w-[64px]' },
-  { by: 'likes', label: 'Likes', width: 'w-[52px]' },
-  { by: 'comments', label: 'Comments', width: 'w-[78px]' },
-  { by: 'shares', label: 'Shares', width: 'w-[52px]' },
-  { by: 'saves', label: 'Saves', width: 'w-[52px]' },
-]
+/** The orders a list can stand in, and the counts a card holds under its main one. */
+const POST_CARD = {
+  orders: [
+    { value: 'date', label: 'Newest' },
+    { value: 'rate', label: 'Engagement rate' },
+    { value: 'reach', label: 'Reach' },
+    { value: 'likes', label: 'Likes' },
+    { value: 'comments', label: 'Comments' },
+    { value: 'shares', label: 'Shares' },
+    { value: 'saves', label: 'Saves' },
+  ] satisfies Choice<SortKey>[],
+  main: (p: InsightPost) => ['Engagement rate', said(engagementRate([p]), 'rate')] as const,
+  counts: [
+    ['Reach', (p: InsightPost) => said(p.metrics.reach, 'count')],
+    ['Likes', (p: InsightPost) => said(p.metrics.likes, 'count')],
+    ['Comments', (p: InsightPost) => said(p.metrics.comments, 'count')],
+    ['Shares', (p: InsightPost) => said(p.metrics.shares, 'count')],
+    ['Saves', (p: InsightPost) => said(p.metrics.saves, 'count')],
+  ] as const,
+}
+const STORY_CARD = {
+  orders: [
+    { value: 'date', label: 'Newest' },
+    { value: 'reach', label: 'Reach' },
+    { value: 'exits', label: 'Exit rate' },
+  ] satisfies Choice<SortKey>[],
+  main: (p: InsightPost) => ['Reach', said(p.metrics.reach, 'count')] as const,
+  counts: [
+    ['Views', (p: InsightPost) => said(p.metrics.views, 'count')],
+    ['Replies', (p: InsightPost) => said(p.metrics.replies, 'count')],
+    ['Taps forward', (p: InsightPost) => said(p.metrics.taps_forward, 'count')],
+    ['Exit rate', (p: InsightPost) => said(exitRate([p]), 'rate')],
+  ] as const,
+}
 
-/** How many posts a list starts with. */
-const FIRST = 20
+/** How many cards a list starts with: three rows of four. */
+const FIRST = 12
 
-/** Every post with its counts, sorted by a press on a column's name. */
-export function PostTable({ scene }: { scene: Scene }) {
+/** Every post, or story, as a card: its picture, its main number, then its counts. */
+export function Cards({ scene, stories }: { scene: Scene; stories: boolean }) {
   const [by, setBy] = React.useState<SortKey>('date')
-  const [up, setUp] = React.useState(false)
   const [all, setAll] = React.useState(false)
-  const rows = sorted(scene.posts, by, up)
-  const shown = all ? rows : rows.slice(0, FIRST)
-  const top = Math.max(...scene.posts.map((p) => engagementRate([p]) ?? 0), 0.0001)
-  const press = (k: SortKey) => {
-    setUp(k === by ? !up : false)
-    setBy(k)
-  }
-  const head = (k: SortKey, label: string, left = false) => (
-    <button
-      type="button"
-      onClick={() => press(k)}
-      className={`inline-flex items-center gap-1 text-[12px] transition-colors hover:text-ink ${by === k ? 'font-medium text-ink' : 'text-ink-4'} ${left ? '' : 'flex-row-reverse'}`}
-    >
-      {label}
-      <svg
-        width="7"
-        height="7"
-        viewBox="0 0 8 8"
-        aria-hidden="true"
-        className={by === k ? '' : 'opacity-0'}
-      >
-        <path d={up ? 'M4 1L7.2 6.6H0.8z' : 'M4 7L0.8 1.4h6.4z'} fill="currentColor" />
-      </svg>
-    </button>
-  )
-  const order = (k: SortKey) => (by !== k ? undefined : up ? 'ascending' : 'descending')
+  const card = stories ? STORY_CARD : POST_CARD
+  const rows = sorted(scene.posts, by)
   return (
-    <div className="flex flex-col">
-      <table className="w-full table-fixed border-collapse max-md:hidden">
-        <thead>
-          <tr className="border-b border-line">
-            <th aria-sort={order('date')} className="h-10 text-left font-normal">
-              {head('date', 'Post', true)}
-            </th>
-            <th className="w-[96px] text-left text-[12px] font-normal text-ink-4">Tags</th>
-            {COLUMNS.map((c) => (
-              <th
-                key={c.by}
-                aria-sort={order(c.by)}
-                className={`${c.width} text-right font-normal ${c.by === 'comments' || c.by === 'shares' ? 'max-lg:hidden' : ''}`}
-              >
-                {head(c.by, c.label)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((p) => {
-            const rate = engagementRate([p])
-            return (
-              <tr
-                key={`${p.channel} ${p.key}`}
-                className="border-b border-(--cal-line) transition-colors hover:bg-surface-2"
-              >
-                <td className="py-2.5 pr-4">
-                  <span className="flex items-center gap-3.5">
-                    <span className="relative size-12 shrink-0 overflow-hidden rounded-[8px]">
-                      <Cover post={p} />
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <PostName post={p} className="truncate text-[14px]" />
-                      <PostMeta post={p} channels={scene.channels.length} />
-                    </span>
-                  </span>
-                </td>
-                <td className="pr-3">
-                  <TagCell post={p} labels={scene.labels} />
-                </td>
-                <td className="text-right">
-                  <span className="inline-flex flex-col items-end gap-1">
-                    <span className="text-[14px] font-medium tabular-nums">
-                      {said(rate, 'rate')}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="flex h-[3px] w-14 justify-end rounded-full bg-surface"
-                    >
-                      <span
-                        className="h-full rounded-full bg-(--insight-4)"
-                        style={{ width: `${((rate ?? 0) / top) * 100}%` }}
-                      />
-                    </span>
-                  </span>
-                </td>
-                {COLUMNS.slice(1).map((c) => (
-                  <td
-                    key={c.by}
-                    className={`text-right text-[13.5px] text-ink-2 tabular-nums ${c.by === 'comments' || c.by === 'shares' ? 'max-lg:hidden' : ''}`}
-                  >
-                    {said(p.metrics[c.by], 'count')}
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      {/* A phone: each post on two lines, the rate at its end. */}
-      <ul className="hidden flex-col max-md:flex">
-        {shown.map((p) => (
-          <li
-            key={`${p.channel} ${p.key}`}
-            className="flex gap-3 border-b border-(--cal-line) py-3.5"
-          >
-            <span className="relative size-14 shrink-0 overflow-hidden rounded-[8px]">
-              <Cover post={p} />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex items-baseline gap-3">
-                <PostName post={p} className="min-w-0 flex-1 truncate text-[14px]" />
-                <span className="text-[14px] font-medium tabular-nums">
-                  {said(engagementRate([p]), 'rate')}
-                </span>
+    <Section
+      title={stories ? 'Stories' : 'Posts'}
+      side={
+        <Dropdown
+          size="sm"
+          align="right"
+          label="Order"
+          value={by}
+          choices={card.orders}
+          onChange={setBy}
+        />
+      }
+    >
+      <ul className="grid grid-cols-4 gap-x-6 gap-y-12 max-lg:grid-cols-3 max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-9">
+        {(all ? rows : rows.slice(0, FIRST)).map((p) => {
+          const [name, value] = card.main(p)
+          return (
+            <li key={`${p.channel} ${p.key}`} className="flex min-w-0 flex-col">
+              <span className="relative block aspect-[4/5] overflow-hidden rounded-[12px]">
+                <Cover post={p} sizes="264px" />
               </span>
-              <PostMeta post={p} channels={scene.channels.length} />
-              <Counts post={p} />
+              <span className="flex flex-col gap-0.5 pt-3">
+                {!stories && <PostName post={p} className="truncate text-[14px]" />}
+                <PostMeta post={p} channels={scene.channels.length} />
+              </span>
+              <dl className="flex flex-col pt-3 text-[13px] tabular-nums">
+                <div className="flex items-baseline justify-between gap-2 pb-2">
+                  <dt className="truncate font-medium">{name}</dt>
+                  <dd className="font-display text-[22px] leading-none tracking-[-0.03em]">
+                    {value}
+                  </dd>
+                </div>
+                {card.counts.map(([word, of]) => (
+                  <div
+                    key={word}
+                    className="flex justify-between gap-2 border-t border-(--cal-line) py-1.5"
+                  >
+                    <dt className="text-ink-3">{word}</dt>
+                    <dd>{of(p)}</dd>
+                  </div>
+                ))}
+              </dl>
               <TagCell post={p} labels={scene.labels} />
-            </span>
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
       {rows.length > FIRST && !all && (
         <button
@@ -769,28 +530,27 @@ export function PostTable({ scene }: { scene: Scene }) {
           Show all {rows.length}
         </button>
       )}
-    </div>
+    </Section>
   )
 }
 
-/** The counts a post has, in words: "4,210 reach · 180 likes". */
-export function Counts({ post }: { post: InsightPost }) {
-  const parts = (
-    [
-      ['reach', 'reach'],
-      ['likes', 'likes'],
-      ['comments', 'comments'],
-      ['shares', 'shares'],
-      ['saves', 'saves'],
-    ] as const
-  ).filter(([k]) => post.metrics[k] !== undefined)
+/** One titled block of the page. */
+export function Section({
+  title,
+  side,
+  children,
+}: {
+  title: string
+  side?: React.ReactNode
+  children: React.ReactNode
+}) {
   return (
-    <span className="flex flex-wrap gap-x-2.5 text-[12px] text-ink-3 tabular-nums">
-      {parts.map(([k, word]) => (
-        <span key={k} className="whitespace-nowrap">
-          {short(post.metrics[k]!)} <span className="text-ink-4">{word}</span>
-        </span>
-      ))}
-    </span>
+    <section aria-label={title} className="flex flex-col gap-6 max-md:gap-5">
+      <div className="flex min-h-8 items-center justify-between gap-4">
+        <h2 className="font-display text-[22px] tracking-[-0.025em] max-md:text-[19px]">{title}</h2>
+        {side}
+      </div>
+      {children}
+    </section>
   )
 }

@@ -9,9 +9,16 @@ import { Dropdown } from '@/features/brand/replies/dropdown'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 
 import { useInsights } from './insights-store'
-import { POST_MEASURES, STORY_MEASURES, said, series, type MeasureId, type Period } from './model'
-import { Move, figureOf } from './parts'
-import { sceneOf } from './scene'
+import {
+  POST_MEASURES,
+  STORY_MEASURES,
+  said,
+  type Measure,
+  type MeasureId,
+  type Period,
+} from './model'
+import { Move, figureOf, type Figure } from './parts'
+import { sceneOf, type Scene } from './scene'
 
 /** Every brand on the same numbers, sorted by a press on one; a brand's name opens it. */
 export function AllBrands({ period, show }: { period: Period; show: 'posts' | 'stories' }) {
@@ -35,7 +42,7 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
       return of(b) - of(a)
     })
   const grid =
-    'grid grid-cols-[minmax(180px,1.5fr)_minmax(120px,1fr)_repeat(5,minmax(92px,0.8fr))] items-center gap-5 max-lg:grid-cols-[minmax(150px,1.5fr)_repeat(5,minmax(80px,1fr))] max-md:grid-cols-[minmax(0,1fr)_auto]'
+    'grid grid-cols-[minmax(150px,1.8fr)_repeat(5,minmax(80px,1fr))] items-center gap-5 max-md:grid-cols-[minmax(0,1fr)_auto]'
   return (
     <div className="flex flex-col">
       {/* A phone has room for one number: this chooses it. */}
@@ -51,7 +58,6 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
       </div>
       <div className={`${grid} h-10 border-b border-line max-md:hidden`}>
         <span />
-        <span className="max-lg:hidden" />
         {measures.map((m) => (
           <button
             key={m.id}
@@ -65,6 +71,19 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
           </button>
         ))}
       </div>
+      {rows.length > 1 && rows.every((r) => r.scene) && (
+        <div role="group" aria-label="All brands" className={`${grid} border-b border-line py-5`}>
+          <span className="text-[15px] font-medium">All brands</span>
+          <Cells
+            figures={together(
+              rows.map((r) => r.scene!),
+              period,
+              measures,
+            )}
+            lead={lead.id}
+          />
+        </div>
+      )}
       <ul aria-label="Brands" className="flex flex-col">
         {rows.map(({ brand, mine, scene, figures }) => (
           <li key={brand.id} className="border-b border-(--cal-line)">
@@ -80,28 +99,7 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
                   <span className="truncate text-[15px] font-medium">{brand.name}</span>
                 </span>
                 {scene && figures ? (
-                  <>
-                    <span aria-hidden="true" className="flex h-8 items-end gap-[2px] max-lg:hidden">
-                      <Spark
-                        values={series(lead, scene.posts, scene.days, period, scene.everyTag).map(
-                          (s) => s.value,
-                        )}
-                      />
-                    </span>
-                    {figures.map(({ measure: m, now, move }) => (
-                      <span
-                        key={m.id}
-                        className={`flex flex-col items-end gap-1 ${m.id === lead.id ? '' : 'max-md:hidden'}`}
-                      >
-                        <span
-                          className={`tabular-nums ${m.id === lead.id ? 'font-display text-[22px] leading-none tracking-[-0.03em]' : 'text-[14px] text-ink-2'}`}
-                        >
-                          {said(now, m.unit)}
-                        </span>
-                        {m.id === lead.id && <Move move={move} className="text-[12px]" />}
-                      </span>
-                    ))}
-                  </>
+                  <Cells figures={figures} lead={lead.id} />
                 ) : mine.failed ? (
                   <span className="text-[13px] text-ink-4">Did not load</span>
                 ) : (
@@ -116,17 +114,37 @@ export function AllBrands({ period, show }: { period: Period; show: 'posts' | 's
   )
 }
 
-/** A brand's number over the period, as a shape: its steps, on its own scale. */
-function Spark({ values }: { values: Array<number | undefined> }) {
-  const known = values.filter((v) => v !== undefined)
-  const max = Math.max(...known, 0)
-  // A level (followers) barely moves against zero: its own range is drawn instead.
-  const min = known.length > 1 && Math.min(...known) > max * 0.8 ? Math.min(...known) * 0.995 : 0
-  return values.map((v, i) => (
+/** A row's numbers, each with how it moved under it. A phone shows the chosen one alone. */
+const Cells = ({ figures, lead }: { figures: Figure[]; lead: MeasureId }) =>
+  figures.map(({ measure: m, now, move }) => (
     <span
-      key={i}
-      className="max-w-[8px] min-w-px flex-1 rounded-t-[2px] bg-(--insight-3)"
-      style={{ height: v && max > min ? `${Math.max(4, ((v - min) / (max - min)) * 100)}%` : 0 }}
-    />
+      key={m.id}
+      className={`flex flex-col items-end gap-1 self-start ${m.id === lead ? '' : 'max-md:hidden'}`}
+    >
+      <span className={`text-[16px] tabular-nums ${m.id === lead ? 'font-medium' : 'text-ink-2'}`}>
+        {said(now, m.unit)}
+      </span>
+      <Move move={move} className="text-[12px]" />
+    </span>
   ))
+
+/** Every brand's posts counted as one; the followers are each brand's own, added up. */
+function together(scenes: Scene[], period: Period, measures: Measure[]): Figure[] {
+  const known = scenes.filter((s) => s.posts.length > 0)
+  const one: Scene = {
+    period,
+    posts: scenes.flatMap((s) => s.posts),
+    ...(known.every((s) => s.postsBefore) && {
+      postsBefore: scenes.flatMap((s) => s.postsBefore ?? []),
+    }),
+    everyTag: [],
+    days: [],
+    labels: [],
+    channels: [],
+  }
+  return measures.map((m) => {
+    if (m.id !== 'followers') return figureOf(m, one)
+    const all = scenes.map((s) => figureOf(m, s).now).filter((n) => n !== undefined)
+    return { measure: m, now: all.length > 0 ? all.reduce((a, b) => a + b, 0) : undefined }
+  })
 }

@@ -7,17 +7,12 @@ import {
   daysIn,
   engagementRate,
   engagementsOf,
+  exitRate,
   followersAt,
   followersGained,
   isDay,
-  keptOf,
-  keptOver,
-  largestDrop,
   percent,
   periodOf,
-  runsOf,
-  runsWith,
-  series,
   short,
   sorted,
   spanLabel,
@@ -165,35 +160,9 @@ describe('tags', () => {
 })
 
 describe('sorting', () => {
-  it('puts a post without the count last, both ways round', () => {
+  it('puts a post without the count last', () => {
     const [a, b, c] = [post({ metrics: { saves: 1 } }), post({}), post({ metrics: { saves: 5 } })]
     expect(sorted([a, b, c], 'saves')).toEqual([c, a, b])
-    expect(sorted([a, b, c], 'saves', true)).toEqual([a, c, b])
-  })
-})
-
-describe('the chart', () => {
-  const posts = POST_MEASURES.find((m) => m.id === 'posts')!
-  it('steps by day, by week, then by month, and covers the period exactly', () => {
-    for (const [from, to, steps] of [
-      ['2026-10-01', '2026-10-06', 6],
-      ['2026-07-09', '2026-10-06', 14], // Thu – Sun, 12 weeks, Mon – Tue
-      ['2025-10-07', '2026-10-06', 13],
-    ] as const) {
-      const out = series(posts, [], [], { from, to })
-      expect(out).toHaveLength(steps)
-      expect([out[0]!.from, out.at(-1)!.to]).toEqual([from, to])
-    }
-  })
-  it('counts each post in one step only', () => {
-    const all = [
-      post({ day: '2026-07-12' }),
-      post({ day: '2026-07-13' }),
-      post({ day: '2026-10-06' }),
-    ]
-    const out = series(posts, all, [], { from: '2026-07-09', to: '2026-10-06' })
-    expect(out.map((s) => s.count).reduce((a, b) => a + b)).toBe(3)
-    expect(out.slice(0, 2).map((s) => s.count)).toEqual([1, 1])
   })
 })
 
@@ -232,58 +201,25 @@ describe('followers gained', () => {
     expect(followersGained(days, now, before)).toBe(100)
     expect(followersGained(days.slice(1, 2), now, before)).toBeUndefined()
   })
-  it('stand in the chart until the next count', () => {
-    const followers = POST_MEASURES.find((m) => m.id === 'followers')!
-    const days = [{ channel: 'ig' as const, day: '2026-10-01', metrics: { followers: 100 } }]
-    expect(
-      series(followers, [], days, { from: '2026-10-01', to: '2026-10-03' }).map((s) => s.value),
-    ).toEqual([100, 100, 100])
-  })
 })
 
-describe('a day’s stories', () => {
-  it('keep their order inside one minute, whatever order they came in', () => {
-    const at = (s: string, reach: number) => ({
-      ...story('09:00', reach),
-      at: `2026-10-01T01:00:${s}Z`,
-    })
-    const [run] = runsOf([at('40', 400), at('20', 700), at('05', 1000)])
-    expect(run!.frames.map((f) => f.metrics.reach)).toEqual([1000, 700, 400])
+describe('stories', () => {
+  // Three stories as BrandWatch prints them: 21.62%, 18.45% and 18.24%.
+  const seen = [
+    [444, 96, 0.2162],
+    [103, 19, 0.1845],
+    [170, 31, 0.1824],
+  ] as const
+  it('count exits over the people reached, as BrandWatch does', () => {
+    for (const [reach, exits, rate] of seen)
+      expect(exitRate([post({ kind: 'story', metrics: { reach, exits } })])).toBeCloseTo(rate, 4)
+    expect(exitRate([story('09:00', 100)])).toBeUndefined()
   })
-  it('show whole for a tag, since the tagged ones alone do not say who stayed', () => {
-    const all = [story('09:00', 100), story('10:00', 80), story('11:00', 40)]
-    const [run] = runsWith(all, [all[1]!])
-    expect(run!.frames).toHaveLength(3)
-    expect(runsWith(all, [])).toEqual([])
-  })
-  it('run in the order they went out, the newest day first', () => {
-    const runs = runsOf([
-      story('12:00', 80),
-      story('09:00', 100),
-      story('10:00', 50, '2026-10-02'),
-      post({}),
-    ])
-    expect(runs.map((r) => [r.day, r.frames.map((f) => f.time)])).toEqual([
-      ['2026-10-02', ['10:00']],
-      ['2026-10-01', ['09:00', '12:00']],
-    ])
-  })
-  it('say how many stayed to the last, and where most left', () => {
-    const [run] = runsOf([story('09:00', 100), story('10:00', 90), story('11:00', 60)])
-    expect(keptOf(run!)).toBeCloseTo(0.6)
-    expect(largestDrop(run!)).toBe(1)
-  })
-  it('say nothing of a single story or an unknown reach, and never more than all', () => {
-    expect(keptOf(runsOf([story('09:00', 100)])[0]!)).toBeUndefined()
-    const unknown = runsOf([story('09:00'), story('10:00', 5)])[0]!
-    expect(keptOf(unknown)).toBeUndefined()
-    expect(largestDrop(unknown)).toBeUndefined()
-    const grew = runsOf([story('09:00', 100), story('10:00', 300)])
-    expect(keptOf(grew[0]!)).toBe(1)
-    expect(largestDrop(grew[0]!)).toBeUndefined()
-    expect(keptOver([...grew, ...runsOf([story('09:00', 100), story('10:00', 50)])])).toBeCloseTo(
-      0.75,
+  it('sort by it too', () => {
+    const posts = seen.map(([reach, exits]) =>
+      post({ kind: 'story', day: '2026-10-01', metrics: { reach, exits } }),
     )
+    expect(sorted(posts, 'exits').map((p) => p.metrics.reach)).toEqual([444, 103, 170])
   })
 })
 

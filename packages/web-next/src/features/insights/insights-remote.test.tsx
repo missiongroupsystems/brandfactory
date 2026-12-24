@@ -77,10 +77,10 @@ describe('Insights on the core', () => {
       'GET',
       '/brands/casa-vostra/insights?from=2026-09-25&to=2026-10-06',
     )
-    const row = within(screen.getByRole('table')).getAllByRole('row')[1]!
-    expect(row).toHaveTextContent('5.0%')
-    expect(within(row).getAllByRole('cell').at(-1)).toHaveTextContent('–')
-    expect(within(row).getByRole('link', { name: /Crust day/ })).toHaveAttribute(
+    const posts = screen.getByRole('region', { name: 'Posts' })
+    expect(posts).toHaveTextContent('5.0%')
+    expect(within(posts).getByText('Saves').nextElementSibling).toHaveTextContent('–')
+    expect(within(posts).getByRole('link', { name: /Crust day/ })).toHaveAttribute(
       'href',
       'https://www.instagram.com/reel/ABC1/',
     )
@@ -101,7 +101,7 @@ describe('Insights on the core', () => {
       'href',
       '/brand/connections',
     )
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
   })
 
   it('offers a second try when the numbers did not load', async () => {
@@ -111,7 +111,7 @@ describe('Insights on the core', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     })
-    expect(screen.getByRole('table')).toHaveTextContent('Crust day')
+    expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
   })
 
   it('saves a post’s tags at once, and puts them back when the core refuses', async () => {
@@ -119,8 +119,8 @@ describe('Insights on the core', () => {
     await open()
     let refuse: (e: Error) => void = () => undefined
     request.mockImplementationOnce(() => new Promise((_, no) => (refuse = no)))
-    const table = within(screen.getByRole('table'))
-    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     await act(async () => {})
     expect(request).toHaveBeenLastCalledWith(
@@ -128,23 +128,23 @@ describe('Insights on the core', () => {
       '/brands/casa-vostra/insights/posts/ig/ABC1/labels',
       { labels: ['l1', 'l2'] },
     )
-    expect(table.getByRole('button', { name: 'Tags: Food, Staff' })).toBeInTheDocument()
+    expect(posts.getByRole('button', { name: 'Tags: Food, Staff' })).toBeInTheDocument()
     await act(async () => refuse(new Error('no')))
-    expect(table.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
+    expect(posts.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
     expect(report).toHaveBeenCalledWith('The tag was not saved. No.')
   })
   it('goes back to what the core holds when two saves in a row are refused', async () => {
     request.mockResolvedValueOnce(LIST)
     await open()
     request.mockRejectedValue(new Error('no'))
-    const table = within(screen.getByRole('table'))
-    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Staff' }))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Food' }))
-    expect(table.getByRole('button', { name: 'Tags: Staff' })).toBeInTheDocument()
+    expect(posts.getByRole('button', { name: 'Tags: Staff' })).toBeInTheDocument()
     await act(async () => {})
     await act(async () => {})
-    expect(table.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
+    expect(posts.getByRole('button', { name: 'Tags: Food' })).toBeInTheDocument()
   })
 
   it('keeps a tag pressed while a new one is on its way', async () => {
@@ -154,8 +154,8 @@ describe('Insights on the core', () => {
     request.mockImplementation((method: string) =>
       method === 'POST' ? new Promise((ok) => (made = ok)) : Promise.resolve({}),
     )
-    const table = within(screen.getByRole('table'))
-    fireEvent.click(table.getByRole('button', { name: 'Tags: Food' }))
+    const posts = within(screen.getByRole('region', { name: 'Posts' }))
+    fireEvent.click(posts.getByRole('button', { name: 'Tags: Food' }))
     fireEvent.change(screen.getByRole('textbox', { name: 'Find or add a tag' }), {
       target: { value: 'New' },
     })
@@ -178,6 +178,6 @@ describe('Insights on the core', () => {
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Last month' }))
     })
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
   })
 })

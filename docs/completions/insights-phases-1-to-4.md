@@ -44,15 +44,15 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
 - Each number is compared with the time before it: as many days, or the calendar month before. Where
   the record does not reach back that far nothing is compared, since every number would look like a
   rise: `since` holds the first day per channel, for posts and for stories.
-- Stories: a day is a run of frames in their order. The band under them is each frame's reach, so it
-  narrows where people left, and the frame that lost the most says how many left.
+- The page reads as BrandWatch does: the key numbers, the tags, then a card for each post or story
+  with its picture and counts. A story's exit rate is exits ÷ reach, which its own screens give.
 - A press on a tag shows that tag everywhere on the page. A post's tags change in place.
-- On All brands: a row per brand on the same numbers.
+- On All brands: a row for all of them together, then a row per brand.
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the
   core.
 
-Three layouts were drawn; the owner picked C (2026-12-24): the tags stay at the left as the filter,
-and the posts have the page. The other two and `?look=` are deleted.
+Three fuller layouts were drawn first; the owner turned them down (2026-12-24) for BrandWatch's
+hierarchy. Marketing's own dashboard could not be read yet: the order follows BrandWatch's templates.
 
 ## Phase 4 — BrandWatch's history
 
