@@ -30,8 +30,9 @@ import {
   startLabel,
   versusSpan,
   type Span,
+  type Versus,
 } from './periods'
-import { Fold, PhoneBest, PhoneScope, PhoneVerdict } from './phone'
+import { Fold, PhoneBest, PhoneScope, PhoneVerdict, type Against } from './phone'
 import { ScopeBar } from './scope-bar'
 
 /**
@@ -106,6 +107,7 @@ export function InsightsPage() {
     ]),
   )
   const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
+  const against = { versus: view.versus, whole, first, onVersus: (v: Versus) => go({ versus: v }) }
   return (
     <div data-greys className="flex min-h-svh flex-col">
       <AppHeader />
@@ -116,12 +118,9 @@ export function InsightsPage() {
             period={whole}
             first={first}
             channels={channels ?? []}
-            gauges={gauges}
-            gauge={gauge}
-            onGauge={setBy}
             go={go}
             arranging={arranging && !all && !bare}
-            onArrange={all || bare || (!list && !arranging) ? undefined : setArranging}
+            onDone={() => setArranging(false)}
           />
         )}
         {!phone && (
@@ -180,6 +179,7 @@ export function InsightsPage() {
             gauges={gauges}
             gauge={gauge}
             onBy={setBy}
+            against={against}
           />
         ) : (
           <OneBrand
@@ -194,7 +194,17 @@ export function InsightsPage() {
             arranging={arranging}
             by={by}
             onBy={setBy}
+            against={against}
           />
+        )}
+        {phone && !all && !bare && list && period && !arranging && (
+          <button
+            type="button"
+            onClick={() => setArranging(true)}
+            className="mt-4 h-11 self-center px-5 text-[14px] font-medium text-ink-4"
+          >
+            Arrange
+          </button>
         )}
       </main>
     </div>
@@ -262,6 +272,7 @@ function OneBrand({
   arranging,
   by,
   onBy,
+  against,
 }: {
   list?: InsightList
   failed: boolean
@@ -274,6 +285,8 @@ function OneBrand({
   /** The number the page is read by, where one was pressed. */
   by: GaugeId | null
   onBy: (id: GaugeId) => void
+  /** On a phone: the dates of the average, and their choice. */
+  against: Against
 }) {
   const today = todayDate()
   const [tag, setTag] = React.useState<string | null>(null)
@@ -389,7 +402,9 @@ function OneBrand({
         cards={
           phone
             ? {
-                verdict: <PhoneVerdict {...verdict} />,
+                verdict: (
+                  <PhoneVerdict {...verdict} gauges={gauges} onGauge={onBy} against={against} />
+                ),
                 best: <PhoneBest {...best} />,
                 topics: topicsHere && (
                   <Fold title={topicsSay(every, each)}>

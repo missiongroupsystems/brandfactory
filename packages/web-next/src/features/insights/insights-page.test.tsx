@@ -298,13 +298,11 @@ describe('Insights on a phone', () => {
       removeEventListener: vi.fn(),
     })
   })
-  const change = () => press(/: change$/)
-  const line = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  const item = (name: string) => fireEvent.click(screen.getByRole('menuitemradio', { name }))
 
   it('shows one answer and one number to a post, the rest closed', async () => {
     await open()
     expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Engagement is /)
-    expect(screen.queryByRole('radio')).toBeNull()
     expect(posts()).toHaveLength(4)
     expect(within(posts()[0]!).queryByText('Likes')).toBeNull()
     const topics = screen.getByRole('button', { name: /^Best topic: / })
@@ -317,35 +315,47 @@ describe('Insights on a phone', () => {
 
   it('shows all platforms until one is chosen', async () => {
     await open()
-    change()
-    expect(screen.getByRole('button', { name: /^Platform.*All platforms$/ })).toBeInTheDocument()
-    line(/^Platform/)
-    line(/^Facebook$/)
-    expect(screen.getByRole('button', { name: /Facebook posts, against/i })).toBeInTheDocument()
+    press('Platform: All platforms')
+    item('Facebook')
+    expect(screen.getByRole('button', { name: 'Platform: Facebook' })).toBeInTheDocument()
   })
 
-  it('has every choice behind the title', async () => {
+  it('opens each choice from the words it changes', async () => {
     await open()
-    change()
     fireEvent.click(screen.getByRole('radio', { name: 'Stories' }))
-    line(/^Judged by/)
-    line(/^Exit rate$/)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Reach is /)
+    // The number and the dates of the average are with the chart, which opens from the answer.
+    expect(screen.queryByRole('button', { name: /^Read the page by/ })).toBeNull()
+    press(/the periods around it$/)
+    press('Read the page by: Reach per story')
+    item('Exit rate')
     expect(card('Against the average').getByRole('heading')).toHaveTextContent(/people leave/)
-    change()
-    line(/^Compared with/)
+    press('Average of 12 months before: change')
+    expect(screen.getByRole('dialog', { name: /^Compared with/ })).toBeInTheDocument()
     press('14 Sep 2025')
     press('20 Aug 2026')
     press('Apply')
     await settle()
     expect(window.location.search).toBe('?at=2026-09-01&with=2025-09-14..2026-08-20&show=stories')
-    change()
-    line(/^Arrange the page/)
+  })
+
+  it('has the dates alone behind the title', async () => {
+    await open()
+    press('September 2026: change the dates')
+    const sheet = within(screen.getByRole('dialog', { name: 'Dates' }))
+    fireEvent.click(sheet.getByRole('radio', { name: 'Week' }))
+    await settle()
+    expect(window.location.search).toMatch(/by=week/)
+    expect(sheet.queryByRole('radio', { name: 'Stories' })).toBeNull()
+  })
+
+  it('moves and hides its parts from the foot of the page', async () => {
+    await open()
+    press('Arrange')
     press('Hide Topics')
     press('Done')
     expect(screen.queryByRole('button', { name: /^(Best topic|Topics)/ })).toBeNull()
-    change()
-    line(/^Arrange the page/)
+    press('Arrange')
     press('Show Topics')
   })
 })

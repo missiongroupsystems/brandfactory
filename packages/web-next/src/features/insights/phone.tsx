@@ -4,7 +4,7 @@ import * as React from 'react'
 
 import { BrandMark } from '@/components/brand-mark'
 import { Segmented } from '@/components/controls'
-import { CheckIcon, ChevronIcon } from '@/components/icons'
+import { ChevronIcon } from '@/components/icons'
 import { PlatformLogo } from '@/components/platform-logos'
 import { Dropdown } from '@/features/brand/replies/dropdown'
 import { Popover, anchorOf, type Anchor } from '@/features/brand/popover'
@@ -24,7 +24,7 @@ import {
 import { Mark, Opened, TONE, barsOf, leftWords, things, verdictOf, whyNone } from './cards'
 import type { Channel, InsightLabel, InsightPost } from './model'
 import { calm, useCount } from '@/components/finger'
-import { CHANNEL_NAME, Cover, KIND_NAME } from './parts'
+import { CHANNEL_NAME, Cover, KIND_NAME, radioKeys } from './parts'
 import {
   STEPS,
   asPeriod,
@@ -35,85 +35,116 @@ import {
   versusSpan,
   type By,
   type Span,
+  type Versus,
 } from './periods'
 import { Calendar } from './range-picker'
 
 /**
  * Insights on a phone, which is a page of its own and not the laptop's in one column: one answer,
- * the best posts as photos to swipe, the rest closed to a line each, and every choice behind the
- * title, as on Schedule.
+ * the best posts as photos to swipe, the rest closed to a line each. There is no menu of settings: a
+ * choice opens from the words it changes, and holds nothing else.
  */
 
 /** The page's title, as the other pages have it on a phone. */
-const TITLE = 'font-display text-[28px] leading-none tracking-[-0.03em]'
+const TITLE = 'font-display leading-tight tracking-[-0.03em]'
 export const ANSWER = 'font-display text-[21px] leading-tight tracking-[-0.025em] text-balance'
 const PANEL = 'rounded-[22px] bg-surface'
-
-type Room = 'dates' | 'versus' | 'channel' | 'gauge'
 
 /** Takes the focus when it appears in place of what had it. */
 const takeFocus = (el: HTMLElement | null) => el?.focus({ preventScroll: true })
 
-/** What the page shows, in two lines; a press opens every choice. */
+/** Words that open a sheet of their own; the sheet goes back down before it is gone. */
+function Opens({
+  name,
+  sheet,
+  className,
+  back = false,
+  words,
+  children,
+}: {
+  /** What a press does, for a screen reader. */
+  name: string
+  sheet: string
+  className: string
+  /** Whether the focus comes here when it appears. */
+  back?: boolean
+  words: React.ReactNode
+  children: (close: () => void) => React.ReactNode
+}) {
+  const [at, setAt] = React.useState<Anchor | null>(null)
+  const [leaving, setLeaving] = React.useState(false)
+  const gone = () => {
+    setAt(null)
+    setLeaving(false)
+  }
+  React.useEffect(() => {
+    if (!leaving) return
+    const wait = window.setTimeout(gone, 230)
+    return () => window.clearTimeout(wait)
+  }, [leaving])
+  const close = () => (calm() ? gone() : setLeaving(true))
+  return (
+    <>
+      <button
+        type="button"
+        ref={back ? takeFocus : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={at !== null}
+        aria-label={name}
+        onClick={(e) => setAt(anchorOf(e.currentTarget))}
+        className={`flex min-h-11 max-w-full items-center text-left ${className}`}
+      >
+        {words}
+      </button>
+      {at && (
+        <Popover
+          anchor={at}
+          label={sheet}
+          plain
+          soft
+          leaving={leaving}
+          onClose={close}
+          onPulled={gone}
+        >
+          {children(close)}
+        </Popover>
+      )}
+    </>
+  )
+}
+
+/** What the page is about: the dates as its title, then posts or stories, and whose. */
 export function PhoneScope({
   view,
   period,
   first,
   channels,
-  gauges,
-  gauge,
-  onGauge,
   go,
   arranging,
-  onArrange,
+  onDone,
 }: {
   view: InsightsView
   period: Span
   /** The first day anything is known for. */
   first?: string
   channels: Channel[]
-  gauges: Gauge[]
-  gauge: Gauge
-  onGauge: (id: GaugeId) => void
   go: (next: Partial<InsightsView>) => void
   arranging: boolean
-  /** Absent where there are no cards to arrange. */
-  onArrange?: (on: boolean) => void
+  onDone: () => void
 }) {
   const today = todayDate()
-  const [at, setAt] = React.useState<Anchor | null>(null)
-  const [room, setRoom] = React.useState<Room | null>(null)
-  /** What was left last, so the focus goes back to it. */
-  const [left, setLeft] = React.useState<Room | 'arrange' | null>(null)
-  const floor = oldest(today)
-  const min = first && first > floor && first <= today ? first : floor
-  const versus = versusName(view.versus, today)
-  const [leaving, setLeaving] = React.useState(false)
-  const wait = React.useRef(0)
-  const gone = () => {
-    window.clearTimeout(wait.current)
-    setAt(null)
-    setRoom(null)
-    setLeft(null)
-    setLeaving(false)
-  }
-  /** The sheet goes back down before it is gone. */
-  const close = () => {
-    if (leaving) return
-    if (calm()) return gone()
-    setLeaving(true)
-    wait.current = window.setTimeout(gone, 230)
-  }
+  /** Whether the cards were just arranged: the title then has the focus. */
+  const [back, setBack] = React.useState(false)
   if (arranging)
     return (
       <div className="flex items-center justify-between pt-1 pb-5">
-        <h1 className={TITLE}>Arrange</h1>
+        <h1 className={`text-[28px] ${TITLE}`}>Arrange</h1>
         <button
           type="button"
           ref={takeFocus}
           onClick={() => {
-            setLeft('arrange')
-            onArrange?.(false)
+            setBack(true)
+            onDone()
           }}
           className="h-10 rounded-full bg-ink px-5 text-[14px] font-medium text-page"
         >
@@ -121,240 +152,172 @@ export function PhoneScope({
         </button>
       </div>
     )
-  const what = `${view.on ? `${CHANNEL_NAME[view.on]} ` : ''}${view.show}`
+  const name = spanName(period, today)
   const accounts = [...new Set([...(view.on ? [view.on] : []), ...channels])]
-  const names: Record<Room, string> = {
-    dates: 'Dates',
-    versus: 'Compared with',
-    channel: 'Platform',
-    gauge: 'Judged by',
-  }
   return (
-    <>
+    <div className="flex flex-col items-start pb-3">
       <h1 className="sr-only">Insights</h1>
-      <button
-        type="button"
-        ref={left === 'arrange' ? takeFocus : undefined}
-        aria-haspopup="dialog"
-        aria-expanded={at !== null}
-        aria-label={`${spanName(period, today)}, ${what}, against ${versus}: change`}
-        onClick={(e) => setAt(anchorOf(e.currentTarget))}
-        className={`mb-3 flex min-h-11 max-w-full items-center gap-2.5 self-start text-left ${TITLE}`}
+      <Opens
+        name={`${name}: change the dates`}
+        sheet="Dates"
+        back={back}
+        className={`gap-2.5 ${view.by === 'custom' ? 'text-[22px]' : 'text-[28px]'} ${TITLE}`}
+        words={
+          <>
+            <span className="text-balance">{name}</span>
+            <span className="shrink-0 text-ink-4">
+              <ChevronIcon size={13} />
+            </span>
+          </>
+        }
       >
-        <span className="truncate">{spanName(period, today)}</span>
-        {view.on && (
-          <span className="shrink-0">
-            <PlatformLogo platform={view.on} size={20} />
-          </span>
+        {(close) => (
+          <div className="flex flex-col gap-1 pt-1">
+            <Segmented<By>
+              pill
+              label="Show a"
+              options={STEPS}
+              value={view.by === 'custom' ? null : view.by}
+              onChange={(by) => by !== 'custom' && go(switchTo(by, period, today))}
+            />
+            <Calendar
+              key={`${period.from} ${period.to}`}
+              span={period}
+              min={earliest(first, today)}
+              today={today}
+              onPick={(s) => {
+                go(asPeriod(s, today))
+                close()
+              }}
+            />
+          </div>
         )}
-        <span className="shrink-0 text-ink-4">
-          <ChevronIcon size={13} />
-        </span>
-      </button>
-      {at && (
-        <Popover
-          anchor={at}
-          label="What to show"
-          plain
-          soft
-          leaving={leaving}
-          onClose={close}
-          onPulled={gone}
-        >
-          {room ? (
-            <div key={room} className="bb-month-next flex flex-col">
-              <button
-                type="button"
-                ref={takeFocus}
-                onClick={() => {
-                  setLeft(room)
-                  setRoom(null)
-                }}
-                className="-ml-1 flex h-12 items-center gap-2.5 self-start text-[16px] font-medium"
-              >
-                <span aria-hidden="true" className="rotate-90 text-ink-3">
-                  <ChevronIcon size={13} />
-                </span>
-                <span className="sr-only">Back from </span>
-                {names[room]}
-              </button>
-              {room === 'dates' && (
-                <Calendar
-                  span={period}
-                  min={min}
-                  today={today}
-                  onPick={(s) => {
-                    go(asPeriod(s, today))
-                    close()
-                  }}
-                />
-              )}
-              {room === 'versus' && (
-                <Calendar
-                  span={versusSpan(view.versus, period, today)}
-                  min={min}
-                  today={today}
-                  onPick={(s) => {
-                    go({ versus: s })
-                    close()
-                  }}
-                  onReset={
-                    view.versus === 'year'
-                      ? undefined
-                      : () => {
-                          go({ versus: 'year' })
-                          close()
-                        }
-                  }
-                />
-              )}
-              {room === 'channel' && (
-                <Choices
-                  label="Platform"
-                  value={view.on ?? ''}
-                  choices={[
-                    { value: '', label: 'All platforms' },
-                    ...accounts.map((c) => ({ value: c, label: CHANNEL_NAME[c] })),
-                  ]}
-                  onPick={(c) => {
-                    go({ on: (c || undefined) as Channel | undefined })
-                    close()
-                  }}
-                />
-              )}
-              {room === 'gauge' && (
-                <Choices
-                  label="Judged by"
-                  value={gauge.id}
-                  choices={gauges.map((g) => ({ value: g.id, label: g.label }))}
-                  onPick={(id) => {
-                    onGauge(id as GaugeId)
-                    close()
-                  }}
-                />
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2.5 pt-1">
-              <Segmented
-                pill
-                label="Posts or stories"
-                options={[
-                  { value: 'posts', label: 'Posts' },
-                  { value: 'stories', label: 'Stories' },
-                ]}
-                value={view.show}
-                onChange={(show) => go({ show })}
-              />
-              <Segmented<By>
-                pill
-                label="Show a"
-                options={STEPS}
-                value={view.by === 'custom' ? null : view.by}
-                onChange={(by) => by !== 'custom' && go(switchTo(by, period, today))}
-              />
-              <ul className="flex flex-col divide-y divide-line pt-1">
-                <Line
-                  name={names.dates}
-                  value={spanName(period, today)}
-                  back={left === 'dates'}
-                  onOpen={() => setRoom('dates')}
-                />
-                <Line
-                  name={names.versus}
-                  value={versus}
-                  back={left === 'versus'}
-                  onOpen={() => setRoom('versus')}
-                />
-                {accounts.length > 1 || view.on ? (
-                  <Line
-                    name={names.channel}
-                    value={view.on ? CHANNEL_NAME[view.on] : 'All platforms'}
-                    back={left === 'channel'}
-                    onOpen={() => setRoom('channel')}
-                  />
-                ) : null}
-                <Line
-                  name={names.gauge}
-                  value={gauge.label}
-                  back={left === 'gauge'}
-                  onOpen={() => setRoom('gauge')}
-                />
-                {onArrange && (
-                  <Line
-                    name="Arrange the page"
-                    onOpen={() => {
-                      close()
-                      onArrange(true)
-                    }}
-                  />
-                )}
-              </ul>
-            </div>
+      </Opens>
+      <div className="flex w-full items-center justify-between">
+        <div role="radiogroup" aria-label="Posts or stories" className="flex gap-5">
+          {(['posts', 'stories'] as const).map((show) => (
+            <button
+              key={show}
+              type="button"
+              role="radio"
+              aria-checked={view.show === show}
+              tabIndex={view.show === show ? 0 : -1}
+              onKeyDown={radioKeys}
+              onClick={() => go({ show })}
+              className={`h-11 text-[15px] font-medium transition-colors ${view.show === show ? 'text-ink' : 'text-ink-4'}`}
+            >
+              {show === 'posts' ? 'Posts' : 'Stories'}
+            </button>
+          ))}
+        </div>
+        {(accounts.length > 1 || view.on) && (
+          <Dropdown
+            bare
+            align="right"
+            label="Platform"
+            value={view.on ?? ''}
+            choices={[
+              { value: '', label: 'All platforms' },
+              ...accounts.map((c) => ({
+                value: c,
+                label: CHANNEL_NAME[c],
+                mark: <PlatformLogo platform={c} size={15} />,
+              })),
+            ]}
+            onChange={(c) => go({ on: c || undefined })}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** The first day a calendar offers: the first with numbers, or the oldest there can be. */
+const earliest = (first: string | undefined, today: string) =>
+  first && first > oldest(today) && first <= today ? first : oldest(today)
+
+export interface Against {
+  versus: Versus
+  whole: Span
+  first?: string
+  onVersus: (v: Versus) => void
+}
+
+/** The dates the average is of; a press opens the calendar for them. */
+export function AgainstDates({
+  versus,
+  whole,
+  first,
+  onVersus,
+  dashed = false,
+}: Against & {
+  /** Under a chart it is the key to the dashed line. */
+  dashed?: boolean
+}) {
+  const today = todayDate()
+  const name = versusName(versus, today)
+  return (
+    <Opens
+      name={`Average of ${name}: change`}
+      sheet="Compared with the average of"
+      className="gap-1.5 text-[13.5px] text-ink-3"
+      words={
+        <>
+          {dashed && (
+            <span
+              aria-hidden="true"
+              className="mr-1 w-5 shrink-0 border-t border-dashed border-ink-3"
+            />
           )}
-        </Popover>
-      )}
-    </>
+          <span className="truncate">
+            Average of <span className="font-medium">{name}</span>
+          </span>
+          <span className="shrink-0 text-ink-4">
+            <ChevronIcon size={10} />
+          </span>
+        </>
+      }
+    >
+      {(close) => {
+        const pick = (v: Versus) => {
+          onVersus(v)
+          close()
+        }
+        return (
+          <>
+            <p className="pt-1 text-[16px] font-medium">Compared with the average of</p>
+            <Calendar
+              span={versusSpan(versus, whole, today)}
+              min={earliest(first, today)}
+              today={today}
+              onPick={pick}
+              onReset={versus === 'year' ? undefined : () => pick('year')}
+            />
+          </>
+        )
+      }}
+    </Opens>
   )
 }
 
-function Line({
-  name,
-  value,
-  back = false,
-  onOpen,
+/** The number the page is read by. */
+export function GaugeChoice({
+  gauges,
+  gauge,
+  onGauge,
 }: {
-  name: string
-  value?: string
-  /** Whether its room was just left: it has the focus again. */
-  back?: boolean
-  onOpen: () => void
+  gauges: Gauge[]
+  gauge: Gauge
+  onGauge: (id: GaugeId) => void
 }) {
   return (
-    <li>
-      <button
-        type="button"
-        ref={back ? takeFocus : undefined}
-        onClick={onOpen}
-        className="flex h-[54px] w-full items-center gap-3 text-left text-[15px]"
-      >
-        <span className="flex-1 whitespace-nowrap">{name}</span>
-        {value && <span className="truncate text-ink-3">{value}</span>}
-        <span aria-hidden="true" className="-rotate-90 text-ink-4">
-          <ChevronIcon size={11} />
-        </span>
-      </button>
-    </li>
-  )
-}
-
-function Choices({
-  label,
-  value,
-  choices,
-  onPick,
-}: {
-  label: string
-  value: string
-  choices: { value: string; label: string }[]
-  onPick: (value: string) => void
-}) {
-  return (
-    <ul aria-label={label} className="flex flex-col divide-y divide-line">
-      {choices.map((c) => (
-        <li key={c.value}>
-          <button
-            type="button"
-            aria-pressed={c.value === value}
-            onClick={() => onPick(c.value)}
-            className="flex h-[54px] w-full items-center justify-between text-left text-[15px]"
-          >
-            {c.label}
-            {c.value === value && <CheckIcon size={13} />}
-          </button>
-        </li>
-      ))}
-    </ul>
+    <Dropdown
+      bare
+      label="Read the page by"
+      value={gauge.id}
+      choices={gauges.map((g) => ({ value: g.id, label: g.label }))}
+      onChange={onGauge}
+    />
   )
 }
 
@@ -363,19 +326,25 @@ export function PhoneVerdict({
   board,
   whole,
   gauge,
+  gauges,
+  onGauge,
   onSpan,
+  against: dates,
 }: {
   board: Board
   whole: Span
   gauge: Gauge
+  gauges: Gauge[]
+  onGauge: (id: GaugeId) => void
   onSpan: (s: Span) => void
+  against: Against
 }) {
   const [open, setOpen] = React.useState(false)
   const { now, usual, a } = stand(gauge, board)
   const n = useCount(now, gauge.id)
   const { bars, top } = barsOf(board, whole, gauge, usual)
   return (
-    <section aria-label="Against the average" className="flex flex-col pb-3">
+    <section aria-label="Against the average" className="flex flex-col">
       <h2 className={ANSWER}>{verdictOf(board, gauge)}</h2>
       <button
         type="button"
@@ -406,8 +375,18 @@ export function PhoneVerdict({
         </span>
       </button>
       <Unfold open={open}>
-        <div className={`${PANEL} mt-2 p-5`}>
-          <Trend board={board} whole={whole} gauge={gauge} usual={usual} onSpan={onSpan} />
+        <div className={`${PANEL} mt-2 flex flex-col px-5 pt-2.5 pb-2`}>
+          <Trend
+            board={board}
+            whole={whole}
+            gauge={gauge}
+            usual={usual}
+            onSpan={onSpan}
+            choice={<GaugeChoice gauges={gauges} gauge={gauge} onGauge={onGauge} />}
+          />
+          <div className="pt-2">
+            <AgainstDates {...dates} dashed />
+          </div>
         </div>
       </Unfold>
       {board.left.length > 0 && (
@@ -450,12 +429,15 @@ function Trend({
   gauge,
   usual,
   onSpan,
+  choice,
 }: {
   board: Board
   whole: Span
   gauge: Gauge
   usual?: number
   onSpan: (s: Span) => void
+  /** The choice of the number, over the chart it changes. */
+  choice: React.ReactNode
 }) {
   const today = todayDate()
   const { bars, top } = barsOf(board, whole, gauge, usual)
@@ -472,13 +454,14 @@ function Trend({
   const compared = (s: Span) =>
     !!board.versus && s.to >= board.versus.from && s.from <= board.versus.to
   return (
-    <div className="flex flex-col gap-4">
-      <p className="flex items-baseline justify-between text-[14px] text-ink-3 tabular-nums">
-        {read && spanName(read.span, today)}
-        <span className="text-[17px] font-semibold text-ink">
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between gap-3">
+        {choice}
+        <span className="text-[17px] font-semibold tabular-nums">
           {read?.n === undefined ? '–' : gauge.say(read.n)}
         </span>
-      </p>
+      </div>
+      <p className="-mt-2 pb-4 text-[13.5px] text-ink-4">{read && spanName(read.span, today)}</p>
       <div
         ref={root}
         onPointerDown={(e) => setHeld(under(e))}
@@ -552,13 +535,18 @@ export function PhoneBest({
   const [order, setOrder] = React.useState<Order>('best')
   const [open, setOpen] = React.useState<InsightPost | null>(null)
   const [at, setAt] = React.useState(0)
+  /** Whether *See all* or its way back was pressed: the button that takes its place has the focus. */
+  const [turned, setTurned] = React.useState(false)
   const reel = React.useRef<HTMLUListElement>(null)
   const rows = ranked(posts, gauge, all ? order : 'best')
-  // Other posts, or another order: the reel starts again at the best.
   const these = `${gauge.id} ${rows
     .slice(0, LEAD)
     .map((p) => `${p.channel} ${p.key}`)
     .join(' ')}`
+  // Other posts, or another order: the reel starts again at the best.
+  React.useEffect(() => {
+    if (reel.current) reel.current.scrollLeft = 0
+  }, [these])
   // The card in front is whole; one that leaves turns smaller, and its picture lags behind it.
   React.useEffect(() => {
     const ul = reel.current
@@ -652,9 +640,11 @@ export function PhoneBest({
         {!all && posts.length > LEAD && (
           <button
             type="button"
+            ref={turned ? takeFocus : undefined}
             onClick={() => {
               setAt(0)
               setAll(!all)
+              setTurned(true)
             }}
             className="h-10 shrink-0 text-[14px] font-medium text-ink-3"
           >
@@ -682,7 +672,6 @@ export function PhoneBest({
       ) : (
         <ul
           ref={reel}
-          key={these}
           className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none]"
         >
           {few.map((p) => (
@@ -694,7 +683,7 @@ export function PhoneBest({
                 <button
                   type="button"
                   onClick={() => setOpen(p)}
-                  className="bb-give relative block aspect-square w-full overflow-hidden rounded-[26px] bg-tile text-left"
+                  className="bb-give relative block aspect-[10/9] w-full overflow-hidden rounded-[26px] bg-tile text-left"
                 >
                   <span data-lag="" className="absolute inset-0">
                     <Cover post={p} sizes="90vw" />
@@ -721,9 +710,11 @@ export function PhoneBest({
       {all && (
         <button
           type="button"
+          ref={turned ? takeFocus : undefined}
           onClick={() => {
             setAt(0)
             setAll(!all)
+            setTurned(true)
           }}
           className="h-11 self-center rounded-full bg-surface px-5 text-[14px] font-medium"
         >

@@ -15,7 +15,7 @@ import type { Loaded } from './insights-store'
 import type { InsightPost } from './model'
 import { radioKeys } from './parts'
 import type { Span } from './periods'
-import { ANSWER, PhoneBest } from './phone'
+import { ANSWER, AgainstDates, GaugeChoice, PhoneBest, type Against } from './phone'
 
 /** Every brand against its own average, the best first, and the best posts of them all. */
 export function AllBrands({
@@ -26,6 +26,7 @@ export function AllBrands({
   gauges,
   gauge,
   onBy,
+  against: dates,
 }: {
   view: InsightsView
   period: Span
@@ -34,6 +35,8 @@ export function AllBrands({
   gauges: Gauge[]
   gauge: Gauge
   onBy: (id: GaugeId) => void
+  /** On a phone: the dates of the averages, and their choice. */
+  against: Against
 }) {
   const { brands } = useBrand()
   const pick = usePickBrand()
@@ -89,16 +92,17 @@ export function AllBrands({
     <div className="flex flex-col gap-4 max-md:gap-3">
       <section
         aria-label="Brands against their average"
-        className={phone ? 'flex flex-col gap-5 pb-3' : `${CARD} flex flex-col gap-5`}
+        className={phone ? 'flex flex-col gap-1' : `${CARD} flex flex-col gap-5`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 max-md:gap-y-0.5">
           <h2 className={phone ? ANSWER : HEAD}>
             {known.length > 0
               ? `${up} of ${known.length} brands ${up === 1 ? 'is' : 'are'} doing better than average`
               : 'Brands'}
           </h2>
-          {/* On a phone this is in the sheet, with all the other choices. */}
-          {!phone && (
+          {phone ? (
+            <GaugeChoice gauges={gauges} gauge={gauge} onGauge={onBy} />
+          ) : (
             <div
               role="radiogroup"
               aria-label="Read the page by"
@@ -162,6 +166,7 @@ export function AllBrands({
             </li>
           ))}
         </ul>
+        {phone && <AgainstDates {...dates} />}
         {left.length > 0 && <p className="text-[12.5px] text-ink-3">{left.join(' ')}</p>}
       </section>
       {every.length > 0 &&

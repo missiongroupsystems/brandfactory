@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.102.3** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and every choice behind the title. No pack or server change. The page's 67 tests pass.
+- **2.102.3** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and each choice behind the words it changes. No pack or server change. The page's 69 tests pass.
 - **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
 - **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
@@ -231,18 +231,20 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **On a phone** the page is its own. The four best posts are photos to swipe, each with its number on
   a small frosted panel. The answer stands over them; a press on its number opens the chart, which a
   finger reads bar by bar. Topics and accounts are closed to a line. The dates are the title, as on
-  Schedule, and open every choice in one sheet, which a finger can pull away. A version all in glass
-  was turned down: it did not fit the other pages. Less motion and less transparency are honoured.
+  Schedule. There is no menu of settings: the title opens the calendar, one light line has *Posts*,
+  *Stories* and the platform, and the chart has the number it draws and the dates of its average.
+  *Arrange* stands at the foot. A sheet goes away under a finger. Two versions were turned down: one
+  all in glass, which did not fit the other pages, and one with every choice in a sheet. Less motion and less transparency are honoured.
 - **Arrange** moves the cards by a finger, a mouse or the keys, and hides one. This browser keeps it.
 - **Stories** have the same page, by reach. The exit rate is exits ÷ reach: three stories on
   BrandWatch's own screen give that formula (21.62%, 18.45%, 18.24%), and a test holds them.
 - **All brands.** Each brand against its own average, and the best posts of them all.
 - **Removed.** The side column, the story bands, the list of posts and `?look=`.
 - **Still open.** Marketing's own dashboard is not shared with the technical login yet.
-- **Three reviews of the whole change** found 0 high, 3 medium and 7 low in the last. Fixed on the
+- **Four reviews** found 0 high and 1 medium in the last: long dates lost their end in the title. Fixed on the
   phone: a new number read by no longer counts through values that mean nothing, *See all* no longer
   widens the page, and the swiped photos start again at the best when the posts change.
-- **Checks.** The page's 67 tests pass, with one for the counting number; typecheck, lint, format and `next build` pass. Looked at in
+- **Checks.** The page's 69 tests pass, with one for the counting number; typecheck, lint, format and `next build` pass. Looked at in
   Chromium at 1440, 1024, 768, 393 and 320 px, and in WebKit at 393 px.
 
 ## 2.102.2 — 2026-12-24

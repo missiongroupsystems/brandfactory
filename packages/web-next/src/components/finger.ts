@@ -34,6 +34,9 @@ const AWAY = 110
  */
 export function useDragDown(sheet: () => HTMLElement | null, onAway: () => void) {
   const drag = React.useRef<{ y: number; at: number } | null>(null)
+  const wait = React.useRef(0)
+  // Closed some other way while it leaves, it must not close what opens next.
+  React.useEffect(() => () => window.clearTimeout(wait.current), [])
   const move = (y: number, how: string) => {
     const el = sheet()
     if (!el) return
@@ -54,10 +57,12 @@ export function useDragDown(sheet: () => HTMLElement | null, onAway: () => void)
       const dark = sheet()?.previousElementSibling
       if (dark instanceof HTMLElement) {
         dark.style.animation = 'none'
+        // Read, so that the browser has a value to fade from.
+        void getComputedStyle(dark).opacity
         dark.style.transition = 'opacity 220ms ease'
         dark.style.opacity = '0'
       }
-      window.setTimeout(onAway, calm() ? 0 : 220)
+      wait.current = window.setTimeout(onAway, calm() ? 0 : 220)
     } else move(0, 'transform 460ms cubic-bezier(.22,1.3,.36,1)')
   }
   return {
