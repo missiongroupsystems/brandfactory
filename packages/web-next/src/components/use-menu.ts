@@ -27,7 +27,7 @@ export function useMenu(
     const opener = node?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
     const items = () => [...(menu?.querySelectorAll<HTMLElement>(ITEM) ?? [])]
     // A menu of choices starts on the one in use.
-    ;(menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus()
+    ;(items().find((i) => i.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus()
     const away = (e: PointerEvent) => {
       if (!node?.contains(e.target as Node) && !menu?.contains(e.target as Node)) close()
     }

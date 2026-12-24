@@ -254,6 +254,16 @@ describe('what is on show', () => {
     expect(sceneOf(tiktok, period, at).postsBefore).toBeUndefined()
   })
 
+  it('does not call a sum a rise where the time before lacks the counts', () => {
+    const thin = [
+      ...posts,
+      post({ day: '2026-09-26', metrics: { likes: 50 } }),
+      post({ day: '2026-09-27', metrics: { likes: 50 } }),
+    ]
+    const scene = sceneOf(list({ posts: thin }), period, { tag: null, show: 'posts' })
+    expect(figureOf(reach, scene)).toEqual({ measure: reach, now: 300 })
+  })
+
   it('keeps the time before for a brand that posted nothing now, so a total shows the fall', () => {
     const quiet = list({ posts: [post({ day: period.before.from })] })
     const scene = sceneOf(quiet, period, { tag: null, show: 'posts' })

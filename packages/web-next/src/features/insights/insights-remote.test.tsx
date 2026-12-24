@@ -109,6 +109,25 @@ describe('Insights on the core', () => {
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
   })
 
+  it('leads with what is known where there is no reach, and says since when it counts', async () => {
+    const one = { ...LIST.posts[0]!, metrics: { likes: 40, comments: 10 } }
+    request.mockResolvedValue({ ...LIST, posts: [one] })
+    await open()
+    const first = screen.getByRole('region', { name: 'Key numbers' }).querySelector('dl > div')
+    expect(first).toHaveTextContent('Engagements50')
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('1 post since 2 Oct')
+  })
+
+  it('does not say that nothing went out before the numbers start', async () => {
+    request.mockResolvedValue({
+      ...LIST,
+      posts: [],
+      since: { posts: { ig: '2026-10-20' }, stories: {} },
+    })
+    await open()
+    expect(screen.getByText('The numbers start on 20 Oct.')).toBeInTheDocument()
+  })
+
   it('offers a second try when the numbers did not load', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     request.mockRejectedValueOnce(new Error('down')).mockResolvedValue(LIST)

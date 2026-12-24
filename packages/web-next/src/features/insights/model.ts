@@ -267,8 +267,17 @@ export interface Measure {
   more?: boolean
   /** A rise that is not good news: exits. */
   lower?: boolean
+  /** For a sum: the count it adds up. A sum moves only where nearly every post has the count. */
+  of?: (p: InsightPost) => number | undefined
   value: (posts: InsightPost[], days: InsightDay[], span: Span) => number | undefined
 }
+
+/**
+ * Whether two sums may stand beside each other: a post with no count yet is missing from its sum,
+ * and the difference would read as a rise or a fall.
+ */
+export const counted = (posts: InsightPost[], of: (p: InsightPost) => number | undefined) =>
+  posts.filter((p) => of(p) !== undefined).length >= posts.length * 0.9
 
 export const POST_MEASURES: Measure[] = [
   {
@@ -283,6 +292,7 @@ export const POST_MEASURES: Measure[] = [
     label: 'Reach',
     hint: 'Accounts reached, each post added up',
     unit: 'count',
+    of: metric('reach'),
     value: (posts) => total(posts, metric('reach')),
   },
   {
@@ -291,6 +301,7 @@ export const POST_MEASURES: Measure[] = [
     hint: 'Likes, comments, shares and saves',
     more: true,
     unit: 'count',
+    of: engagementsOf,
     value: (posts) => total(posts, engagementsOf),
   },
   {
@@ -324,6 +335,7 @@ export const STORY_MEASURES: Measure[] = [
     hint: 'Every time a story was seen',
     more: true,
     unit: 'count',
+    of: metric('views'),
     value: (posts) => total(posts, metric('views')),
   },
   {
@@ -332,6 +344,7 @@ export const STORY_MEASURES: Measure[] = [
     hint: 'Messages sent from a story',
     more: true,
     unit: 'count',
+    of: metric('replies'),
     value: (posts) => total(posts, metric('replies')),
   },
   {

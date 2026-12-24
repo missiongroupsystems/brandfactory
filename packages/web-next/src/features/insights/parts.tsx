@@ -15,12 +15,14 @@ import { makeTag, setTags } from './insights-store'
 import {
   NO_TAG,
   change,
+  counted,
   engagementRate,
   exitRate,
   followersGained,
   said,
   short,
   sorted,
+  spanLabel,
   tagMix,
   type InsightLabel,
   type InsightPost,
@@ -62,6 +64,9 @@ export function figureOf(measure: Measure, scene: Scene): Figure {
       move: { up: gained > 0, text: short(Math.abs(gained)), good: gained > 0 },
     }
   }
+  const { of } = measure
+  if (of && !(counted(scene.posts, of) && counted(scene.postsBefore ?? [], of)))
+    return { measure, now }
   const by = change(now, before)
   if (by === undefined || Math.abs(by) < 0.005) return { measure, now }
   const up = by > 0
@@ -71,7 +76,7 @@ export function figureOf(measure: Measure, scene: Scene): Figure {
     // Ten times and more is a small start, not a number worth its digits.
     move: {
       up,
-      text: Math.abs(by) >= 10 ? '10×' : `${Math.round(Math.abs(by) * 100)}%`,
+      text: Math.abs(by) >= 10 ? 'over 10×' : `${Math.round(Math.abs(by) * 100)}%`,
       good: up !== (measure.lower === true),
     },
   }
@@ -164,6 +169,11 @@ interface TagProps {
   stories: boolean
 }
 const idOf = (r: TagShare) => r.label?.id ?? NO_TAG
+/** A tag's name; two groups may each have a tag of one name, and those say their group. */
+const tagName = (l: InsightLabel, labels: InsightLabel[]) =>
+  l.group && labels.some((x) => x.id !== l.id && x.name === l.name)
+    ? `${l.group} ${l.name}`
+    : l.name
 const part = (r: TagShare) => `${Math.round(r.share * 100)}%`
 
 /**
@@ -171,22 +181,29 @@ const part = (r: TagShare) => `${Math.round(r.share * 100)}%`
  * its numbers with it; a second press shows all again.
  */
 export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
+  const row = React.useRef<HTMLDivElement>(null)
   const rows = tagMix(posts, labels)
+  const order = rows.map(idOf).join()
+  // The chosen chip is brought into the row's view: nothing else says that the page is filtered.
+  React.useEffect(() => {
+    const chip = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!row.current || !chip) return
+    const box = row.current.getBoundingClientRect()
+    const at = chip.getBoundingClientRect()
+    const edge = 16
+    if (at.left < box.left + edge) row.current.scrollLeft += at.left - box.left - edge
+    else if (at.right > box.right - edge) row.current.scrollLeft += at.right - box.right + edge
+  }, [tag, order])
   const used = rows.filter((r) => r.label).sort((a, b) => b.count - a.count)
   if (used.length === 0) return null
   // The chosen tag always has a chip. One that is not among the most used stands first: at the
   // end, a phone would not show that anything is filtered.
   const most = used.slice(0, CHIPS)
   const chips = [...rows.filter((r) => idOf(r) === tag && !most.includes(r)), ...most]
-  // Two groups may each have a tag of one name: those two say their group.
-  const nameOf = ({ label: l }: TagShare) =>
-    !l
-      ? 'No tag'
-      : l.group && labels.some((x) => x.id !== l.id && x.name === l.name)
-        ? `${l.group} ${l.name}`
-        : l.name
+  const nameOf = ({ label: l }: TagShare) => (l ? tagName(l, labels) : 'No tag')
   return (
     <div
+      ref={row}
       role="group"
       aria-label="Tags"
       className="-mx-10 flex gap-2 overflow-x-auto px-10 [scrollbar-width:none] max-md:-mx-4 max-md:px-4 [&::-webkit-scrollbar]:hidden"
@@ -199,7 +216,11 @@ export function Tags({ posts, labels, tag, onTag, stories }: TagProps) {
             type="button"
             aria-pressed={on}
             aria-label={`${nameOf(r)}: ${part(r)} of ${stories ? 'stories' : 'posts'}`}
-            onClick={() => onTag(on ? null : idOf(r))}
+            onClick={() => {
+              flushSync(() => onTag(on ? null : idOf(r)))
+              // A chip that stood here only while it was chosen is gone: the focus goes on.
+              if (on && !most.includes(r)) row.current?.querySelector('button')?.focus()
+            }}
             className={`flex h-9 shrink-0 items-center gap-2 rounded-full px-4 text-[13.5px] transition-colors ${on ? 'bg-ink text-page' : 'bg-surface text-ink hover:bg-track'}`}
           >
             {nameOf(r)}
@@ -333,7 +354,9 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={mine.length > 0 ? `Tags: ${mine.map((l) => l.name).join(', ')}` : 'Add a tag'}
+        aria-label={
+          mine.length > 0 ? `Tags: ${mine.map((l) => tagName(l, labels)).join(', ')}` : 'Add a tag'
+        }
         onClick={(e) => {
           setName('')
           setAt(placeFor(e.currentTarget))
@@ -346,7 +369,7 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
             key={l.id}
             className="truncate rounded-full bg-surface px-2.5 py-[3px] text-[12px] text-ink-2 transition-colors group-hover/tag:bg-paper group-hover/tag:text-ink"
           >
-            {l.name}
+            {tagName(l, labels)}
           </span>
         ))}
         {mine.length === 0 && (
@@ -407,7 +430,7 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
                     <span className="flex w-3.5 justify-center">
                       {on && <CheckIcon size={11} />}
                     </span>
-                    <span className="truncate">{l.name}</span>
+                    <span className="truncate">{tagName(l, labels)}</span>
                   </button>
                 )
               })}
@@ -538,6 +561,12 @@ export function Posts({ scene, stories }: { scene: Scene; stories: boolean }) {
       <div className="flex min-h-9 items-center justify-between gap-4 pb-2">
         <h2 className="text-[15px] font-medium">
           {n} {stories ? (n === 1 ? 'story' : 'stories') : n === 1 ? 'post' : 'posts'}
+          {scene.first && scene.first > scene.period.from && (
+            <span className="font-normal text-ink-4">
+              {' '}
+              since {spanLabel({ from: scene.first, to: scene.first })}
+            </span>
+          )}
         </h2>
         <Dropdown
           size="sm"
@@ -605,7 +634,13 @@ function Row({
   const words = story
     ? `${dayLabel(post.day)}, ${post.time}`
     : caption.split('\n')[0]!.trim() || KIND_NAME[post.kind]
-  const main = kind.counts.find((c) => c.by === by) ?? kind.counts[0]!
+  // By date, the main number is the first one this post has.
+  const main =
+    kind.counts.find((c) =>
+      by === 'date' ? c.of(post) !== said(undefined, 'count') : c.by === by,
+    ) ?? kind.counts[0]!
+  // The line has room for the first words alone: longer ones stand whole in the open post.
+  const whole = !!caption && (story || caption.length > 60 || caption.includes('\n'))
   return (
     <li className="border-t border-(--cal-line)">
       <button
@@ -618,7 +653,9 @@ function Row({
           <Cover post={post} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={`text-[15px] ${open ? 'line-clamp-3 wrap-anywhere' : 'truncate'}`}>
+          <span
+            className={`text-[15px] ${open && !whole ? 'line-clamp-3 wrap-anywhere' : 'truncate'}`}
+          >
             {words}
           </span>
           {(!story || named) && (
@@ -658,8 +695,7 @@ function Row({
                 </div>
               ))}
           </dl>
-          {/* The line above has room for the first words alone. */}
-          {caption && (story || caption.length > 60 || caption.includes('\n')) && (
+          {whole && (
             <p className="max-w-[60ch] text-[14px] leading-relaxed wrap-anywhere whitespace-pre-line text-ink-2">
               {caption}
             </p>

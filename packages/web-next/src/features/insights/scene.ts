@@ -21,6 +21,8 @@ export interface Scene {
   everyTag: InsightPost[]
   days: InsightDay[]
   labels: InsightLabel[]
+  /** The first day anything is known for, on the channels shown. */
+  first?: string
   /** The channels with any of these posts or stories, over both spans. */
   channels: Channel[]
 }
@@ -47,6 +49,7 @@ export function sceneOf(
     ...(full && { postsBefore: tagged(before, tag) }),
     days: on ? list.days.filter((d) => d.channel === on) : list.days,
     labels: list.labels,
+    first: on ? since[on] : Object.values(since).sort()[0],
     channels: CHANNELS.filter((c) => kind.some((p) => p.channel === c)),
   }
 }

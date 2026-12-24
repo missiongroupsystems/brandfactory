@@ -19,6 +19,7 @@ import {
   POST_MEASURES,
   STORY_MEASURES,
   periodOf,
+  spanLabel,
   tagged,
   type Channel,
   type InsightList,
@@ -49,16 +50,22 @@ export function InsightsPage() {
     window.history.replaceState(null, '', insightsUrl(v, new URLSearchParams(address)))
   }
   const all = useAllHere()
-  const { brand } = useBrand()
+  const { brand, brands } = useBrand()
   const period = periodOf(view.period, todayDate(), view)
-  const got = useInsights(all ? [] : [brand.id], { from: period.before.from, to: period.to })[
-    brand.id
-  ]
+  const lists = useInsights(all ? brands.map((b) => b.id) : [brand.id], {
+    from: period.before.from,
+    to: period.to,
+  })
+  const got = all ? undefined : lists[brand.id]
   const list = got?.list
   const scene = list && sceneOf(list, period, { ...view, on: undefined, tag: null })
   const channels = scene?.channels ?? []
-  const compared =
-    all || (list && sceneOf(list, period, { ...view, tag: null }).postsBefore?.length)
+  const compared = Object.values(lists).some(
+    (l) =>
+      l.list &&
+      sceneOf(l.list, period, { ...view, on: all ? undefined : view.on, tag: null }).postsBefore
+        ?.length,
+  )
   const pick = !all && (channels.length > 1 || view.on) && (
     <Channels
       channels={view.on && !channels.includes(view.on) ? [view.on, ...channels] : channels}
@@ -91,7 +98,7 @@ export function InsightsPage() {
             <PeriodMenu
               period={period}
               first={firstDay(list)}
-              compared={!!compared}
+              compared={compared}
               on={all ? undefined : view.on}
               onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
             >
@@ -204,6 +211,12 @@ function OneBrand({
   const every = now && sceneOf(now.list, now.period, { ...show, tag: null })
   if (!every || (!list && every.posts.length === 0))
     return <LoadingDots label="Loading the numbers" className="py-24" />
+  if (every.first && every.first > now.period.to)
+    return (
+      <p className="text-[15px] text-ink-3">
+        The numbers start on {spanLabel({ from: every.first, to: every.first })}.
+      </p>
+    )
   const what = view.show === 'stories' ? 'story' : 'post'
   if (
     view.on &&
@@ -241,6 +254,18 @@ function OneBrand({
   const scene = some ? sceneOf(now.list, now.period, { ...show, tag }) : every
   const stories = view.show === 'stories'
   const figures = (stories ? STORY_MEASURES : POST_MEASURES).map((m) => figureOf(m, scene))
+  const shown = figures.filter((f) => !f.measure.more)
+  const rest = figures.filter((f) => f.measure.more)
+  // Where the platform gave no main number, the first one that is known leads.
+  if (shown[0]!.now === undefined) {
+    const known = figures.find((f) => f.now !== undefined && f.now > 0)
+    if (known) {
+      for (const list of [shown, rest])
+        if (list.includes(known)) list.splice(list.indexOf(known), 1)
+      rest.unshift(shown.shift()!)
+      shown.unshift(known)
+    }
+  }
   const tags = {
     posts: scene.everyTag,
     labels: scene.labels,
@@ -254,10 +279,10 @@ function OneBrand({
       className={`bb-swap flex flex-col gap-10 max-md:gap-6 transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
     >
       <section aria-label="Key numbers" className="flex flex-col gap-8 max-md:gap-6">
-        <Numbers figures={figures.filter((f) => !f.measure.more)} />
+        <Numbers figures={shown} />
         <Tags {...tags} />
         <More>
-          <Numbers figures={figures.filter((f) => f.measure.more)} lead={false} />
+          <Numbers figures={rest} lead={false} />
           <TagTable {...tags} />
         </More>
       </section>
