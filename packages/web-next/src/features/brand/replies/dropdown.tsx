@@ -3,13 +3,15 @@
 import * as React from 'react'
 
 import { CheckIcon, ChevronIcon } from '@/components/icons'
-import { useMenu } from '@/components/use-menu'
+import { phoneNav, useMenu } from '@/components/use-menu'
 
 export interface Choice<T extends string | number> {
   value: T
   label: string
   /** A quiet figure at the item's end: a count. */
   note?: string | number
+  /** A small picture before the words: a platform's logo. */
+  mark?: React.ReactNode
 }
 
 /**
@@ -24,6 +26,7 @@ export function Dropdown<T extends string | number>({
   prefix,
   size = 'md',
   align = 'left',
+  bare = false,
 }: {
   /** The control's name, for a screen reader and a test: "Sentiment". */
   label: string
@@ -34,6 +37,8 @@ export function Dropdown<T extends string | number>({
   prefix?: string
   size?: 'sm' | 'md'
   align?: 'left' | 'right'
+  /** Words and a chevron alone, with no edge: a quiet choice in a line of text. */
+  bare?: boolean
 }) {
   const [open, setOpen] = React.useState(false)
   // The menu opens upward when the box that clips it (a scrolling pane, or the window) has no
@@ -44,7 +49,7 @@ export function Dropdown<T extends string | number>({
     const button = root.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
     if (button) {
       const rect = button.getBoundingClientRect()
-      let floor = window.innerHeight
+      let floor = window.innerHeight - phoneNav()
       let ceiling = 0
       for (let el = button.parentElement; el; el = el.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
@@ -104,9 +109,14 @@ export function Dropdown<T extends string | number>({
             show()
           }
         }}
-        className={`flex items-center gap-2 rounded-full border bg-page text-ink transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'} ${size === 'sm' ? 'h-8 px-3 text-[12.5px]' : 'h-[42px] px-4 text-[14px]'}`}
+        className={
+          bare
+            ? 'flex h-11 items-center gap-1.5 text-[14px] whitespace-nowrap text-ink-3'
+            : `flex items-center gap-2 rounded-full border bg-page text-ink transition-colors hover:border-line-strong ${open ? 'border-line-strong' : 'border-line'} ${size === 'sm' ? 'h-8 px-3 text-[12.5px]' : 'h-[42px] px-4 text-[14px]'}`
+        }
       >
         {prefix && <span className="text-ink-4">{prefix}</span>}
+        {chosen?.mark}
         <span className="font-medium">{chosen?.label}</span>
         <span className="text-ink-4">
           <ChevronIcon open={open} size={10} />
@@ -136,6 +146,7 @@ export function Dropdown<T extends string | number>({
               <span className="flex w-3.5 justify-center text-ink">
                 {c.value === value && <CheckIcon size={11} />}
               </span>
+              {c.mark}
               <span className="flex-1">{c.label}</span>
               {c.note !== undefined && (
                 <span className="pl-4 font-mono text-[11px] text-ink-4 tabular-nums">{c.note}</span>

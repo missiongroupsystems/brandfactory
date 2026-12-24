@@ -90,6 +90,28 @@
   --pc-fb-love: #f33e58;
 }
 
+/* The grey bars of Insights keep the warm greys, which the owner likes in a chart. */
+:root {
+  --bar: #a3a39c;
+  --bar-far: #e2e2dc;
+}
+/*
+ * All else on Insights is drawn in pure greys: on large panels and a calendar the warm ones above read
+ * as green. On the root, so that the header, the calendar and the sheets over the page have them too
+ * while it is on show.
+ */
+:root:has([data-greys]) {
+  --ink-2: #545454;
+  --ink-3: #6b6b6b;
+  --ink-4: #888888;
+  --ink-5: #a1a1a1;
+  --paper: #f1f1f1;
+  --surface: #f4f4f4;
+  --surface-2: #f7f7f7;
+  --tile: #eeeeee;
+  --track: #e2e2e2;
+}
+
 /*
  * ── Brand switcher ───────────────────────────────────────────────────────────────────────────
  * One colour per brand, for its initial square (data/brands.ts names them). Casa Vostra's
@@ -201,4 +223,14 @@
   --sent-pos: var(--insight-5);
   --sent-neu: #c4c4bc;
   --sent-neg: #8f3b36;
+}
+
+/* The frosted panel over a post's picture (`bb-glass`). */
+:root {
+  --glass: rgba(255, 255, 255, 0.76);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: #ffffff;
+  }
 }

@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.102.4** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and each choice behind the words it changes. No pack or server change. The page's 69 tests pass.
 - **2.102.3** — 2026-12-24 — `claude/project-thread-z0qvt5`: the late review of 2.101.1 to 2.102.2: a cancelled test shoot is dropped, one key can't serve staging and production, and Edit details keeps one line on a phone.
 - **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
 - **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
@@ -204,6 +205,49 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.102.4 — 2026-12-24
+
+- **Why.** The owner turned down four earlier layouts: too full, then numbers with no meaning. They
+  asked for large cards with thumbnails and the stats below, cards that move, a day, week or month,
+  and a comparison with the average of any dates.
+- **The comparison.** The period stands against the average of the posts from the 12 months before it,
+  or from any days picked on a calendar. An average is fair across lengths of time: a rate is all
+  engagements ÷ all reach, a count is per post, and how often the brand posts is per week. The page
+  says how many posts the average is of, and from when.
+- **The cards.** Each answers one question. _Is it better than average?_ in words, with twelve periods
+  side by side and the average across them; a press on a bar goes there. _Which posts did it?_ the four
+  best, large, each with its numbers and how far it is from the average; a press opens the rest, and
+  another shows every post. _Which topics work?_ a bar per tag; a press shows that tag alone. _Which
+  account?_ each against its own average.
+- **The calendar** has the first day on the left and the last on the right. A press on the first day
+  hands over to the right side. A press on a month's name shows the year's months. No quick choices.
+  Each week's highlight is a pill that closes round the first and last day.
+- **Platforms.** The choice stands left, beside the title, and starts on _All platforms_.
+- **Greys.** Insights uses pure greys (`tokens.css`, `data-greys`); the shared ones have a green cast.
+  The charts' bars and the green for good news are as before.
+- **An account connected late.** One known for under half of the dates compared with is left out of
+  the answer, and the page says so. Otherwise the average is over the days all accounts share. Either
+  way a new account does not read as a change in the posts.
+- **On a phone** the page is its own. The four best posts are photos to swipe, each with its number on
+  a small frosted panel. The answer stands over them; a press on its number opens the chart, which a
+  finger reads bar by bar. Topics and accounts are closed to a line. The dates are the title, as on
+  Schedule. There is no menu of settings: the title opens the calendar, one light line has _Posts_,
+  _Stories_ and the platform, and the chart has the number it draws and the dates of its average.
+  _Arrange_ stands at the foot. A sheet goes away under a finger. Two versions were turned down: one
+  all in glass, which did not fit the other pages, and one with every choice in a sheet. Less motion and less transparency are honoured.
+- **Arrange** moves the cards by a finger, a mouse or the keys, and hides one. This browser keeps it.
+- **Stories** have the same page, by reach. The exit rate is exits ÷ reach: three stories on
+  BrandWatch's own screen give that formula (21.62%, 18.45%, 18.24%), and a test holds them.
+- **All brands.** Each brand against its own average, and the best posts of them all.
+- **Removed.** The side column, the story bands, the list of posts and `?look=`.
+- **Still open.** Marketing's own dashboard is not shared with the technical login yet.
+- **Six reviews.** The last found nothing high or medium in the page. Among what they fixed: a new
+  number no longer counts through values that mean nothing, *See all* no longer widens the page, the
+  swiped photos start again at the best when the posts change, and a menu at the foot of the screen is
+  no longer cut.
+- **Checks.** The page's 69 tests pass, with one for the counting number; typecheck, lint, format and `next build` pass. Looked at in
+  Chromium at 1440, 1024, 768, 393 and 320 px, and in WebKit at 393 px.
 
 ## 2.102.3 — 2026-12-24
 

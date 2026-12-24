@@ -1,5 +1,5 @@
 /**
- * The demo's Insights: fourteen months of posts, stories and followers for its three brands, made
+ * The demo's Insights: twenty-one months of posts, stories and followers for its three brands, made
  * up by a rule from fixed seeds, so every visit shows the same numbers. No real account's count
  * is in it, and a brand on the core never shows it (`features/insights/insights-store.ts`).
  */
@@ -24,7 +24,7 @@ export const DEMO_LABELS: InsightLabel[] = [
   'Offers',
 ].map((name) => ({ id: name.toLowerCase(), group: '', name, colour: null }))
 
-const DAYS = 425
+const DAYS = 644
 
 /** A caption, its picture and its tags; `pull` is how well the subject does against the rest. */
 interface Subject {

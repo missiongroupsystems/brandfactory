@@ -91,6 +91,21 @@
     transform: translateY(10px);
   }
 }
+/* A calendar's days come in from the side their month is on. */
+@keyframes bb-month {
+  from {
+    transform: translateX(var(--bb-from));
+    opacity: 0;
+  }
+}
+@utility bb-month-next {
+  --bb-from: 28px;
+  animation: bb-month 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@utility bb-month-prev {
+  --bb-from: -28px;
+  animation: bb-month 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 /* A phone's bottom sheet slides up from under the screen. */
 @keyframes bb-sheet-up {
   from {
@@ -768,4 +783,32 @@
   .bb-conv-wait .bb-conv-arc {
     animation: none !important;
   }
+}
+
+/*
+ * ── Insights on a phone ──────────────────────────────────────────────────────────────────────
+ * bb-glass: the frosted panel that holds a post's number over its picture, and nothing else.
+ */
+@utility bb-glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+/* A card gives a little under the finger. */
+@utility bb-give {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+  &:active {
+    transform: scale(0.97);
+  }
+}
+/* A chart's bar grows from its foot; --bb-i is its place in the row. */
+@keyframes bb-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@utility bb-grow {
+  transform-origin: bottom;
+  animation: bb-grow 620ms calc(var(--bb-i, 0) * 24ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
