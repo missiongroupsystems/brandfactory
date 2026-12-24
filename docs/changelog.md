@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.102.3** — 2026-12-24 — `claude/project-thread-z0qvt5`: the late review of 2.101.1 to 2.102.2: a cancelled test shoot is dropped, one key can't serve staging and production, and Edit details keeps one line on a phone.
 - **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
 - **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
@@ -203,6 +204,21 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.102.3 — 2026-12-24
+
+- **Why.** 2.101.1, 2.102.1 and 2.102.2 were merged before anyone but their author had reviewed
+  them. The review found nothing serious; these are its small findings.
+- **Workflows.** `launchpad` refuses a key that staging and production share. `launchpad-shoot`
+  drops its shoot in a step of its own, which runs after a cancel or a failure too, and its public
+  log names the brand by id.
+- **Setup.** `launchpad-setup.ts` reads the agent's row back, since with no row the route refuses
+  everybody in the words the workflow's check accepts, and waits three seconds at most for the
+  table's lock.
+- **Shoot page.** On a phone, *Edit details* stays on one line beside the line about invites.
+
+No pack change and no new test: `launchpad-setup.test.ts` runs the setup twice. The full count is
+in CI.
 
 ## 2.102.2 — 2026-12-24
 
