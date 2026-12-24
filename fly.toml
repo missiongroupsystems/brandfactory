@@ -36,6 +36,10 @@
 #                          TAGS_DAILY_USD (default 1) caps its spend per UTC day, counted in
 #                          the process (a restart starts at 0): the key's own credit limit is
 #                          the hard cap.
+#   INSIGHTS_AS            the principal the insights job runs as, else META_WEBHOOK_AS
+#                          (packages/connect/src/brandbase/insights-job.ts). It needs insight.read,
+#                          insight.cover, media.create, account.meta_list and brand.list.
+#                          INSIGHTS_JOB=off stops the job.
 
 app            = "brandfactory"
 primary_region = "sin"

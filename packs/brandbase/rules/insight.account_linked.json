@@ -1,0 +1,7 @@
+{
+  "id": "insight.account_linked",
+  "sql": "select exists (select 1 from brandbase.accounts a where a.brand_id = :brand and a.platform = 'instagram' and a.account_id = :account and a.details ->> 'via' = 'meta') as ok",
+  "status": 409,
+  "code": "NOT_LINKED",
+  "message": "this is not the account the brand linked through Meta"
+}

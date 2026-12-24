@@ -7,23 +7,25 @@ const ITEM = '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox
 /**
  * An open menu under `root`: the focus goes to its checked item or its first, Up and Down step through the items
  * round the ends, Escape or a press outside closes it, and the focus goes back to the button that
- * opened it.
+ * opened it. A menu drawn elsewhere on the page (a portal) is named by `panel`.
  */
 export function useMenu(
   open: boolean,
   close: () => void,
   root: React.RefObject<HTMLElement | null>,
+  panel: React.RefObject<HTMLElement | null> = root,
 ) {
   React.useEffect(() => {
     if (!open) return
     const node = root.current
+    const menu = panel.current
     // Safari does not focus a button on a click: the opener is found, not taken from the focus.
     const opener = node?.querySelector<HTMLElement>('[aria-haspopup="menu"]')
-    const items = () => [...(node?.querySelectorAll<HTMLElement>(ITEM) ?? [])]
+    const items = () => [...(menu?.querySelectorAll<HTMLElement>(ITEM) ?? [])]
     // A menu of choices starts on the one in use.
-    ;(node?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus()
+    ;(menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0])?.focus()
     const away = (e: PointerEvent) => {
-      if (!node?.contains(e.target as Node)) close()
+      if (!node?.contains(e.target as Node) && !menu?.contains(e.target as Node)) close()
     }
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return close()
@@ -45,5 +47,5 @@ export function useMenu(
       const at = document.activeElement
       if (!at || at === document.body || node?.contains(at)) opener?.focus()
     }
-  }, [open, close, root])
+  }, [open, close, root, panel])
 }

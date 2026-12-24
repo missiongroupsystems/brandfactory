@@ -1,14 +1,14 @@
-import { redirect } from 'next/navigation'
+import type { Metadata } from 'next'
+import * as React from 'react'
 
-import { fromAddress, insightsUrl } from '@/features/insights/views'
+import { InsightsPage } from '@/features/insights/insights-page'
 
-/** Insights became Feed (2.50.0): an old link lands on the same view and platform, and no more. */
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string; on?: string }>
-}) {
-  const { view, on } = await searchParams
-  const named = fromAddress(new URLSearchParams({ view: view ?? '', on: on ?? '' }))
-  redirect(insightsUrl(named.view ?? 'feed', named.on))
+export const metadata: Metadata = { title: 'Insights · brand base' }
+
+export default function Page() {
+  return (
+    <React.Suspense>
+      <InsightsPage />
+    </React.Suspense>
+  )
 }

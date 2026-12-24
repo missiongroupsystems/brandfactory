@@ -55,7 +55,9 @@ described below; it is not deployed.
   (`creator-tags.ts`): every five minutes it tags up to five creators with an OpenRouter model,
   as `TAGS_AS` (else `META_WEBHOOK_AS`); off without the key. `TAGS_DAILY_USD` (default 1) caps the
   spend per UTC day, `TAGS_MODEL` (default `deepseek/deepseek-v4.1-flash`) and `TAGS_PROVIDERS`
-  pick the model and its hosts. `pnpm -F @brandfactory/connect serve` starts it with the core's
+  pick the model and its hosts. The insights job (`insights-job.ts`) reads each linked Instagram
+  account's stories, posts and day every 20 minutes for the Insights page, as `INSIGHTS_AS` (else
+  `META_WEBHOOK_AS`); `INSIGHTS_JOB=off` stops it. `pnpm -F @brandfactory/connect serve` starts it with the core's
   own variables too.
 
 ## The brand rule

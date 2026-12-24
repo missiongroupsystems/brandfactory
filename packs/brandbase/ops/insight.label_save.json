@@ -1,0 +1,31 @@
+{
+  "name": "insight.label_save",
+  "description": "Adds a tag to the list the brand's company puts on posts, in a group (or none), or renames or moves one by its id. Every member of the company may. One name once in a group, whatever its case: a new tag already there answers with that one.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "name"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "group": {
+        "type": "string",
+        "maxLength": 60
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "\\S"
+      }
+    }
+  },
+  "before": ["brand.reachable", "insight.label_found"],
+  "returns": "one",
+  "sql": "with b as (select org_id from brandbase.brands where id = :brand),\nmoved as (\n  update brandbase.insight_labels l set name = btrim(:name::text), grp = coalesce(btrim(:group::text), l.grp)\n  from b where :id::uuid is not null and l.id = :id::uuid and l.org_id = b.org_id returning l.*\n),\nmade as (\n  insert into brandbase.insight_labels as l (org_id, grp, name)\n  select b.org_id, coalesce(btrim(:group::text), ''), btrim(:name::text) from b where :id::uuid is null\n  on conflict (org_id, lower(grp), lower(name)) do update set name = l.name\n  returning l.*\n)\nselect jsonb_build_object('id', x.id, 'group', x.grp, 'name', x.name, 'colour', x.colour) as result from (select * from moved union all select * from made) x"
+}

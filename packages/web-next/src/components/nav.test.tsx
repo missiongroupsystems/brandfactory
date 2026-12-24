@@ -43,15 +43,27 @@ describe('the Bubbles link', () => {
 })
 
 describe('the feed', () => {
-  it('is the Feed section, not a page of its own: no Posted or Insights link, and Feed is current there', async () => {
+  it('has a link of its own beside Insights, and no Posted link; Feed is current there', async () => {
     at.path = '/feed'
     await nav('')
-    expect(screen.queryAllByRole('link', { name: /Posted|Insights/ })).toEqual([])
+    expect(screen.queryAllByRole('link', { name: /Posted/ })).toEqual([])
+    for (const l of screen.getAllByRole('link', { name: 'Insights' }))
+      expect(l).not.toHaveAttribute('aria-current')
     const links = screen.getAllByRole('link', { name: 'Feed' })
     expect(links).toHaveLength(2)
     for (const l of links) expect(l).toHaveAttribute('aria-current', 'page')
     for (const l of screen.getAllByRole('link', { name: 'Schedule' }))
       expect(l).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('Insights', () => {
+  it('is in the header and the tab bar, and current on its page', async () => {
+    at.path = '/insights'
+    await nav('')
+    const links = screen.getAllByRole('link', { name: 'Insights' })
+    expect(links).toHaveLength(2)
+    for (const l of links) expect(l).toHaveAttribute('aria-current', 'page')
   })
 })
 
