@@ -230,7 +230,12 @@ function OneBrand({
         </button>
       </p>
     )
-  if (starts) return <p className="text-[15px] text-ink-3">The numbers start on {starts}.</p>
+  if (starts)
+    return (
+      <p className="text-[15px] text-ink-3">
+        {view.on ? `${CHANNEL_NAME[view.on]}’s` : 'The'} numbers start on {starts}.
+      </p>
+    )
   if (every.posts.length === 0) {
     const { since, days } = now.list
     const none = days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0

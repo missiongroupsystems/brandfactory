@@ -152,5 +152,6 @@ function together(scenes: Scene[], period: Period, measures: Measure[]): Figure[
     labels: [],
     channels: [],
   }
-  return measures.map((m) => figureOf(m, one))
+  const none = scenes.every((s) => s.first && s.first > period.to)
+  return measures.map((m) => (none ? { measure: m, now: undefined } : figureOf(m, one)))
 }
