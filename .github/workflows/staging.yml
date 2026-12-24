@@ -414,13 +414,15 @@ jobs:
           [ -n "$agent" ] || { echo "the setup named no agent"; exit 1; }
           printf 'LAUNCHPAD_SECRET=%s\nLAUNCHPAD_AS=%s\nLAUNCHPAD_WEB_URL=%s\n' "$LAUNCHPAD_KEY" "$agent" "$LAUNCHPAD_WEB" |
             flyctl secrets import -a "$APP"
-          # Asked as an address nobody has: 503 is not set up, 401 the wrong key, 403 is right.
+          # Asked as an address nobody has. 503 is not set up, 401 the wrong key. Right is a 403 whose
+          # code is `refused`: the finder ran and found nobody. A 403 with any other code is the
+          # finder itself refused, and would answer the same for everybody.
           for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -K - "https://$APP.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
-            [ "$code" = 403 ] && { echo "Launchpad is set up"; exit 0; }
+            answer=$(curl -s -w ' %{http_code}' -K - "https://$APP.fly.dev/launchpad/calendars?user=nobody%40example.com" <<<"header = \"x-launchpad-secret: $LAUNCHPAD_KEY\"" || true)
+            [[ "$answer" == *'"code":"refused"'*" 403" ]] && { echo "Launchpad is set up"; exit 0; }
             sleep 6
           done
-          echo "Launchpad's route answered $code"; exit 1
+          echo "Launchpad's route answered ${answer##* }"; exit 1
 
       - name: Deploy
         if: inputs.task == 'deploy'
