@@ -464,7 +464,7 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
 
 // ── Posts ────────────────────────────────────────────────────────────────────────────────────
 
-const KIND_NAME = {
+export const KIND_NAME = {
   photo: 'Photo',
   carousel: 'Carousel',
   reel: 'Reel',
@@ -504,7 +504,7 @@ const plain = (label: string, name: string, by?: SortKey): Count => ({
   of: (p) => said(p.metrics[name], 'count'),
 })
 /** The orders a list can stand in, and what is known of each post: its main number first. */
-const POST = {
+export const POST = {
   orders: [
     { value: 'date', label: 'Newest' },
     { value: 'rate', label: 'Engagement rate' },
@@ -523,7 +523,7 @@ const POST = {
     plain('Saves', 'saves', 'saves'),
   ] satisfies Count[] as Count[],
 }
-const STORY = {
+export const STORY = {
   orders: [
     { value: 'date', label: 'Newest' },
     { value: 'reach', label: 'Reach' },

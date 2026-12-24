@@ -26,6 +26,7 @@ import {
   type Period,
 } from './model'
 import { CHANNEL_NAME, More, Numbers, Posts, TagTable, Tags, figureOf, radioKeys } from './parts'
+import { LookView, type Look } from './looks'
 import { PeriodMenu } from './period-menu'
 import { sceneOf } from './scene'
 
@@ -73,39 +74,76 @@ export function InsightsPage() {
       onPick={(on) => go({ on })}
     />
   )
+  const asked = params.get('look')
+  const look: Look | null = !all && (asked === 'a' || asked === 'b' || asked === 'c') ? asked : null
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[960px] flex-col px-10 pt-6 pb-24 max-md:px-4 max-md:pt-2 max-md:pb-28">
-        <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
-          Insights
-        </h1>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-8 pb-10 max-md:pt-5 max-md:pb-7">
-          <div className="w-[196px] max-md:w-[172px]">
-            <Segmented
-              pill
-              label="Posts or stories"
-              options={[
-                { value: 'posts', label: 'Posts' },
-                { value: 'stories', label: 'Stories' },
-              ]}
-              value={view.show}
-              onChange={(show) => go({ show })}
-            />
-          </div>
-          {pick && <div className="max-md:hidden">{pick}</div>}
-          <div className="ml-auto">
-            <PeriodMenu
-              period={period}
-              first={firstDay(list)}
-              compared={compared}
-              on={all ? undefined : view.on}
-              onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
-            >
-              {pick}
-            </PeriodMenu>
-          </div>
-        </div>
+        {look ? (
+          <>
+            <div className="flex items-center justify-between gap-4 pb-8 max-md:pt-3 max-md:pb-5">
+              <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
+                Insights
+              </h1>
+              <PeriodMenu
+                period={period}
+                first={firstDay(list)}
+                compared={compared}
+                on={view.on}
+                onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
+              >
+                {pick}
+              </PeriodMenu>
+            </div>
+            {look !== 'b' && (
+              <div className="mb-5 w-[260px] max-md:mb-4 max-md:w-full">
+                <Segmented
+                  pill
+                  label="Posts or stories"
+                  options={[
+                    { value: 'posts', label: 'Posts' },
+                    { value: 'stories', label: 'Stories' },
+                  ]}
+                  value={view.show}
+                  onChange={(show) => go({ show })}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <h1 className="font-display text-[56px] leading-none tracking-[-0.035em] max-md:text-[34px]">
+              Insights
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-8 pb-10 max-md:pt-5 max-md:pb-7">
+              <div className="w-[196px] max-md:w-[172px]">
+                <Segmented
+                  pill
+                  label="Posts or stories"
+                  options={[
+                    { value: 'posts', label: 'Posts' },
+                    { value: 'stories', label: 'Stories' },
+                  ]}
+                  value={view.show}
+                  onChange={(show) => go({ show })}
+                />
+              </div>
+              {pick && <div className="max-md:hidden">{pick}</div>}
+              <div className="ml-auto">
+                <PeriodMenu
+                  period={period}
+                  first={firstDay(list)}
+                  compared={compared}
+                  on={all ? undefined : view.on}
+                  onPick={(id, span) => go({ period: id, from: span?.from, to: span?.to })}
+                >
+                  {pick}
+                </PeriodMenu>
+              </div>
+            </div>
+          </>
+        )}
         {all ? (
           <AllBrands period={period} show={view.show} />
         ) : (
@@ -117,6 +155,8 @@ export function InsightsPage() {
             period={period}
             view={view}
             onAll={() => go({ on: undefined })}
+            look={look}
+            onShow={(show) => go({ show })}
           />
         )}
       </main>
@@ -180,6 +220,8 @@ function OneBrand({
   period,
   view,
   onAll,
+  look,
+  onShow,
 }: {
   list?: InsightList
   failed: boolean
@@ -188,6 +230,8 @@ function OneBrand({
   view: InsightsView
   /** Shows every channel again. */
   onAll: () => void
+  look: Look | null
+  onShow: (show: 'posts' | 'stories') => void
 }) {
   const [tag, setTag] = React.useState<string | null>(null)
   // While another period loads, the one on screen stays, dimmed, so the page does not jump.
@@ -278,6 +322,17 @@ function OneBrand({
     onTag: setTag,
     stories,
   }
+  if (look)
+    return (
+      <LookView
+        look={look}
+        scene={scene}
+        stories={stories}
+        tag={some ? tag : null}
+        onTag={setTag}
+        onShow={onShow}
+      />
+    )
   return (
     <div
       aria-busy={!list}
