@@ -51,8 +51,8 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the
   core.
 
-Three layouts share the parts, C shown and A and B behind `?look=a|b`, until the owner picks one; the other two are
-deleted then.
+Three layouts were drawn; the owner picked C (2026-12-24): the tags stay at the left as the filter,
+and the posts have the page. The other two and `?look=` are deleted.
 
 ## Phase 4 — BrandWatch's history
 

@@ -37,17 +37,6 @@ export const CHANNEL_NAME = {
   li: 'LinkedIn',
 } as const
 
-export function Heading({ children, note }: { children: React.ReactNode; note?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <h2 className="font-display text-[22px] tracking-[-0.025em] max-md:text-[19px]">
-        {children}
-      </h2>
-      {note && <span className="text-[12.5px] text-ink-4">{note}</span>}
-    </div>
-  )
-}
-
 // ── Numbers ──────────────────────────────────────────────────────────────────────────────────
 
 export interface Figure {
@@ -198,18 +187,7 @@ function Tip({ at, title, lines }: { at: number; title: string; lines: string[] 
  * amount, so they draw as a line on a scale of their own. The step under the pointer says its
  * number, and the arrow keys walk the steps.
  */
-export function Chart({
-  measure,
-  steps,
-  height = 'h-[220px]',
-  axis = true,
-}: {
-  measure: Measure
-  steps: Bucket[]
-  /** The plot's height, as a class. */
-  height?: string
-  axis?: boolean
-}) {
+export function Chart({ measure, steps }: { measure: Measure; steps: Bucket[] }) {
   const [at, setAt] = React.useState<number | null>(null)
   const line = measure.level === true
   const known = steps.map((s) => s.value).filter((v) => v !== undefined)
@@ -231,122 +209,91 @@ export function Chart({
   return (
     <figure className="flex flex-col gap-2">
       <figcaption className="sr-only">{measure.label} over the period</figcaption>
-      <div className="flex gap-3">
-        {axis && (
-          <div
-            aria-hidden="true"
-            className={`relative w-9 shrink-0 text-right text-[11px] text-ink-4 tabular-nums ${height}`}
-          >
-            {(line ? [max, min] : [top, top / 2]).map(
-              (v, i, all) =>
-                (i === 0 || v !== all[0]) && (
-                  <span
-                    key={i}
-                    className="absolute right-0 translate-y-1/2 leading-none"
-                    style={{ bottom: `${y(v)}%` }}
-                  >
-                    {said(v, measure.unit)}
-                  </span>
-                ),
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={`${measure.label} over the period`}
+        aria-valuemin={1}
+        aria-valuemax={n}
+        aria-valuenow={(at ?? n - 1) + 1}
+        aria-valuetext={(() => {
+          const s = step ?? steps[n - 1]!
+          return `${stepName(s, n)}: ${said(s.value, measure.unit)}`
+        })()}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+          e.preventDefault()
+          const by = e.key === 'ArrowRight' ? 1 : -1
+          setAt((i) => Math.min(n - 1, Math.max(0, i === null ? (by > 0 ? 0 : n - 1) : i + by)))
+        }}
+        onBlur={() => setAt(null)}
+        onPointerLeave={() => setAt(null)}
+        className="relative h-[120px] rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ink/20"
+      >
+        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-line-strong" />
+        {line ? (
+          <>
+            <svg
+              key={measure.id}
+              aria-hidden="true"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="bb-trace absolute inset-0 size-full overflow-visible"
+            >
+              <polyline
+                points={points.join(' ')}
+                fill="none"
+                stroke="var(--insight-5)"
+                strokeWidth="2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            {step?.value !== undefined && (
+              <span
+                aria-hidden="true"
+                className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-(--insight-5) shadow-[0_0_0_2px_var(--page)]"
+                style={{ left: `${x(at!)}%`, bottom: `${y(step.value)}%` }}
+              />
             )}
+          </>
+        ) : (
+          <div aria-hidden="true" className="absolute inset-0 flex items-end">
+            {steps.map((s, i) => (
+              <span key={s.from} className="flex h-full flex-1 items-end justify-center px-px">
+                <span
+                  className="bb-grow w-full max-w-[14px] rounded-t-[4px] transition-colors duration-150"
+                  style={{
+                    height: `${s.value ? Math.max(1.5, y(s.value)) : 0}%`,
+                    background: at === null || at === i ? 'var(--insight-5)' : 'var(--insight-3)',
+                    animationDelay: `${Math.min(i * 12, 300)}ms`,
+                  }}
+                />
+              </span>
+            ))}
           </div>
         )}
-        <div
-          role="slider"
-          tabIndex={0}
-          aria-label={`${measure.label} over the period`}
-          aria-valuemin={1}
-          aria-valuemax={n}
-          aria-valuenow={(at ?? n - 1) + 1}
-          aria-valuetext={(() => {
-            const s = step ?? steps[n - 1]!
-            return `${stepName(s, n)}: ${said(s.value, measure.unit)}`
-          })()}
-          onKeyDown={(e) => {
-            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-            e.preventDefault()
-            const by = e.key === 'ArrowRight' ? 1 : -1
-            setAt((i) => Math.min(n - 1, Math.max(0, i === null ? (by > 0 ? 0 : n - 1) : i + by)))
-          }}
-          onBlur={() => setAt(null)}
-          onPointerLeave={() => setAt(null)}
-          className={`relative min-w-0 flex-1 rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-ink/20 ${height}`}
-        >
-          {axis &&
-            !line &&
-            [50, 100].map((v) => (
-              <span
-                key={v}
-                aria-hidden="true"
-                className="absolute inset-x-0 h-px bg-(--cal-line)"
-                style={{ bottom: `${v}%` }}
-              />
-            ))}
-          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-px bg-line-strong" />
-          {line ? (
-            <>
-              <svg
-                key={measure.id}
-                aria-hidden="true"
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                className="bb-trace absolute inset-0 size-full overflow-visible"
-              >
-                <polyline
-                  points={points.join(' ')}
-                  fill="none"
-                  stroke="var(--insight-5)"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
-              {step?.value !== undefined && (
-                <span
-                  aria-hidden="true"
-                  className="absolute size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-(--insight-5) shadow-[0_0_0_2px_var(--page)]"
-                  style={{ left: `${x(at!)}%`, bottom: `${y(step.value)}%` }}
-                />
-              )}
-            </>
-          ) : (
-            <div aria-hidden="true" className="absolute inset-0 flex items-end">
-              {steps.map((s, i) => (
-                <span key={s.from} className="flex h-full flex-1 items-end justify-center px-px">
-                  <span
-                    className="bb-grow w-full max-w-[14px] rounded-t-[4px] transition-colors duration-150"
-                    style={{
-                      height: `${s.value ? Math.max(1.5, y(s.value)) : 0}%`,
-                      background: at === null || at === i ? 'var(--insight-5)' : 'var(--insight-3)',
-                      animationDelay: `${Math.min(i * 12, 300)}ms`,
-                    }}
-                  />
-                </span>
-              ))}
-            </div>
-          )}
-          {/* The whole column answers the pointer, not only its bar. */}
-          <div aria-hidden="true" className="absolute inset-0 flex">
-            {steps.map((s, i) => (
-              <span key={s.from} onPointerEnter={() => setAt(i)} className="h-full flex-1" />
-            ))}
-          </div>
-          {step && (
-            <Tip
-              at={x(at!)}
-              title={stepName(step, n)}
-              lines={[
-                `${said(step.value, measure.unit)} ${measure.label.toLowerCase()}`,
-                ...(line || measure.id === 'posts' || measure.id === 'stories'
-                  ? []
-                  : [`${step.count} ${postWord(measure, step.count)}`]),
-              ]}
-            />
-          )}
+        {/* The whole column answers the pointer, not only its bar. */}
+        <div aria-hidden="true" className="absolute inset-0 flex">
+          {steps.map((s, i) => (
+            <span key={s.from} onPointerEnter={() => setAt(i)} className="h-full flex-1" />
+          ))}
         </div>
+        {step && (
+          <Tip
+            at={x(at!)}
+            title={stepName(step, n)}
+            lines={[
+              `${said(step.value, measure.unit)} ${measure.label.toLowerCase()}`,
+              ...(line || measure.id === 'posts' || measure.id === 'stories'
+                ? []
+                : [`${step.count} ${postWord(measure, step.count)}`]),
+            ]}
+          />
+        )}
       </div>
-      <div aria-hidden="true" className={`flex text-[11px] text-ink-4 ${axis ? 'pl-12' : ''}`}>
+      <div aria-hidden="true" className="flex text-[11px] text-ink-4">
         {steps.map((s, i) => (
           <span key={s.from} className="relative h-4 flex-1">
             {named(i) && (
@@ -380,14 +327,12 @@ export function Tags({
   tag,
   onTag,
   stories = false,
-  tall = false,
 }: {
   posts: InsightPost[]
   labels: InsightLabel[]
   tag: string | null
   onTag: (tag: string | null) => void
   stories?: boolean
-  tall?: boolean
 }) {
   const rows = tagMix(posts, labels)
   const most = Math.max(...rows.map((r) => r.share), 0.01)
@@ -414,11 +359,11 @@ export function Tags({
                 aria-pressed={on}
                 aria-label={`${r.label?.name ?? 'No tag'}: ${part} of ${stories ? 'stories' : 'posts'}, ${did} ${stories ? 'average reach' : 'engagement rate'}`}
                 onClick={() => onTag(on ? null : id)}
-                className={`group flex w-full flex-col gap-1.5 text-left transition-opacity ${tall ? 'py-3' : 'py-2'} ${tag !== null && !on ? 'opacity-45 hover:opacity-80' : ''}`}
+                className={`group flex w-full flex-col gap-1.5 text-left transition-opacity py-2 ${tag !== null && !on ? 'opacity-45 hover:opacity-80' : ''}`}
               >
                 <span className="flex w-full items-baseline gap-2 text-[13.5px]">
                   <span
-                    className={`truncate ${r.label ? 'text-ink' : 'text-ink-4'} ${on ? 'font-medium' : ''} ${tall ? 'text-[16px]' : ''}`}
+                    className={`truncate ${r.label ? 'text-ink' : 'text-ink-4'} ${on ? 'font-medium' : ''}`}
                   >
                     {r.label?.name ?? 'No tag'}
                   </span>
@@ -677,20 +622,20 @@ export function PostMeta({ post, channels }: { post: InsightPost; channels: numb
   )
 }
 
-const COLUMNS: ReadonlyArray<{ by: SortKey; label: string; width: string; narrow: string }> = [
-  { by: 'rate', label: 'Engagement', width: 'w-[108px]', narrow: 'w-[84px]' },
-  { by: 'reach', label: 'Reach', width: 'w-[84px]', narrow: 'w-[64px]' },
-  { by: 'likes', label: 'Likes', width: 'w-[72px]', narrow: 'w-[52px]' },
-  { by: 'comments', label: 'Comments', width: 'w-[88px]', narrow: 'w-[78px]' },
-  { by: 'shares', label: 'Shares', width: 'w-[72px]', narrow: 'w-[52px]' },
-  { by: 'saves', label: 'Saves', width: 'w-[72px]', narrow: 'w-[52px]' },
+const COLUMNS: ReadonlyArray<{ by: SortKey; label: string; width: string }> = [
+  { by: 'rate', label: 'Engagement', width: 'w-[84px]' },
+  { by: 'reach', label: 'Reach', width: 'w-[64px]' },
+  { by: 'likes', label: 'Likes', width: 'w-[52px]' },
+  { by: 'comments', label: 'Comments', width: 'w-[78px]' },
+  { by: 'shares', label: 'Shares', width: 'w-[52px]' },
+  { by: 'saves', label: 'Saves', width: 'w-[52px]' },
 ]
 
 /** How many posts a list starts with. */
 const FIRST = 20
 
 /** Every post with its counts, sorted by a press on a column's name. */
-export function PostTable({ scene, narrow = false }: { scene: Scene; narrow?: boolean }) {
+export function PostTable({ scene }: { scene: Scene }) {
   const [by, setBy] = React.useState<SortKey>('date')
   const [up, setUp] = React.useState(false)
   const [all, setAll] = React.useState(false)
@@ -728,16 +673,12 @@ export function PostTable({ scene, narrow = false }: { scene: Scene; narrow?: bo
             <th aria-sort={order('date')} className="h-10 text-left font-normal">
               {head('date', 'Post', true)}
             </th>
-            <th
-              className={`${narrow ? 'w-[96px]' : 'w-[150px]'} text-left text-[12px] font-normal text-ink-4`}
-            >
-              Tags
-            </th>
+            <th className="w-[96px] text-left text-[12px] font-normal text-ink-4">Tags</th>
             {COLUMNS.map((c) => (
               <th
                 key={c.by}
                 aria-sort={order(c.by)}
-                className={`${narrow ? c.narrow : c.width} text-right font-normal ${c.by === 'comments' || c.by === 'shares' ? 'max-lg:hidden' : ''}`}
+                className={`${c.width} text-right font-normal ${c.by === 'comments' || c.by === 'shares' ? 'max-lg:hidden' : ''}`}
               >
                 {head(c.by, c.label)}
               </th>

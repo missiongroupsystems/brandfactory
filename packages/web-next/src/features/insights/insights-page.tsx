@@ -15,7 +15,7 @@ import { todayDate } from '@/lib/dates'
 import { insightsUrl, viewIn, type InsightsView } from './address'
 import { AllBrands } from './all-brands'
 import { useInsights } from './insights-store'
-import { Desk, Ledger, Story, type Look } from './looks'
+import { Ledger } from './ledger'
 import {
   daysIn,
   periodOf,
@@ -28,8 +28,6 @@ import {
 import { CHANNEL_NAME, radioKeys } from './parts'
 import { PeriodMenu } from './period-menu'
 import { sceneOf } from './scene'
-
-const LOOKS = { a: Desk, b: Story, c: Ledger }
 
 /**
  * Insights: how the brand's posts and its stories did over a period, beside the time before it,
@@ -46,7 +44,6 @@ export function InsightsPage() {
     setSeen(address)
     setView(viewIn(params))
   }
-  const look = (params.get('look') ?? 'c') as Look
   const go = (next: Partial<InsightsView>) => {
     const v = { ...view, ...next }
     setView(v)
@@ -113,7 +110,6 @@ export function InsightsPage() {
             retry={() => got?.retry()}
             period={period}
             view={view}
-            look={LOOKS[look] ? look : 'c'}
           />
         )}
       </main>
@@ -176,14 +172,12 @@ function OneBrand({
   retry,
   period,
   view,
-  look,
 }: {
   list?: InsightList
   failed: boolean
   retry: () => void
   period: Period
   view: InsightsView
-  look: Look
 }) {
   const [tag, setTag] = React.useState<string | null>(null)
   // While another period loads, the one on screen stays, dimmed, so the page does not jump.
@@ -230,13 +224,12 @@ function OneBrand({
   // A tag no post here has (another period, or a tag that is gone) filters nothing.
   const some = tagged(every.posts, tag).length > 0
   const scene = some ? sceneOf(now.list, now.period, { ...show, tag }) : every
-  const Look = LOOKS[look]
   return (
     <div
       aria-busy={!list}
       className={`bb-swap transition-opacity duration-200 ${list ? '' : 'opacity-40'}`}
     >
-      <Look scene={scene} show={view.show} tag={some ? tag : null} onTag={setTag} />
+      <Ledger scene={scene} show={view.show} tag={some ? tag : null} onTag={setTag} />
     </div>
   )
 }
