@@ -148,7 +148,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
             type="button"
             aria-expanded={editing}
             onClick={() => setEditing((e) => !e)}
-            className="font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
+            className="shrink-0 whitespace-nowrap font-medium text-ink-3 transition-colors hover:text-ink pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
           >
             {editing ? 'Done' : 'Edit details'}
           </button>
@@ -159,7 +159,7 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
             </span>
           ) : (
             <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
-              <span className="size-1.5 rounded-full shadow-[inset_0_0_0_1px_var(--ink-4)]" />
+              <span className="size-1.5 shrink-0 rounded-full shadow-[inset_0_0_0_1px_var(--ink-4)]" />
               Invites open once this brand is on Launchpad&rsquo;s calendar
             </span>
           )}

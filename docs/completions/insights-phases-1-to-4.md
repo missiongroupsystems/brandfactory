@@ -65,6 +65,8 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
 - **Known and left.** The chart draws each period as it was, so the bars before a second account joined
   can stand higher or lower than those after. The average, and the darker bars that make it, start
   where all accounts share the days.
+- On a laptop a person who hides the first card keeps the number last chosen in it until a reload; the
+  other cards say which it is. On a phone that card stays.
 - `arrange.tsx` keeps a person's order of the cards, and the hidden ones, in that browser.
 - On All brands: each brand against its own average, then the best posts of them all.
 - The demo's numbers are made by a seeded rule (`data/insights-demo.ts`) and are never shown on the

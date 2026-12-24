@@ -6,7 +6,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.102.3** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and each choice behind the words it changes. No pack or server change. The page's 69 tests pass.
+- **2.102.4** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and each choice behind the words it changes. No pack or server change. The page's 69 tests pass.
+- **2.102.3** — 2026-12-24 — `claude/project-thread-z0qvt5`: the late review of 2.101.1 to 2.102.2: a cancelled test shoot is dropped, one key can't serve staging and production, and Edit details keeps one line on a phone.
 - **2.102.2** — 2026-12-24 — `claude/project-thread-z0qvt5`: a Staging workflow task, `launchpad-shoot`, sends a made-up shoot through Launchpad and drops it. No pack or app change.
 - **2.102.1** — 2026-12-24 — `claude/project-thread-z0qvt5`: the `launchpad` workflow task passes only when the finder ran and found nobody, not on any 403. No pack or app change.
 - **2.102.0** — 2026-12-24 — `claude/project-thread-siya56`: an Insights page (`/insights`, in the nav after Feed): each post's engagement rate and counts, the company's tags with their share and rate, a chart, a period with the one before it, stories day by day with where people left, and a row per brand on All brands (pack 1.43.0, migration `0045_insights.sql`, additive). A job reads stories, posts and followers from Meta every 20 minutes. Feed loses its three rows on invented figures. 2833 tests by count: 2446 pass, 387 skipped without a Postgres server.
@@ -205,7 +206,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.102.3 — 2026-12-24
+## 2.102.4 — 2026-12-24
 
 - **Why.** The owner turned down four earlier layouts: too full, then numbers with no meaning. They
   asked for large cards with thumbnails and the stats below, cards that move, a day, week or month,
@@ -241,12 +242,27 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **All brands.** Each brand against its own average, and the best posts of them all.
 - **Removed.** The side column, the story bands, the list of posts and `?look=`.
 - **Still open.** Marketing's own dashboard is not shared with the technical login yet.
-- **Five reviews** found 0 high and 2 medium in the last: a menu cut off at the foot of the screen, and
-  a card that took two choices with it when hidden (on a phone it now stays). Fixed on the
-  phone: a new number read by no longer counts through values that mean nothing, _See all_ no longer
-  widens the page, and the swiped photos start again at the best when the posts change.
+- **Six reviews.** The last found nothing high or medium in the page. Among what they fixed: a new
+  number no longer counts through values that mean nothing, *See all* no longer widens the page, the
+  swiped photos start again at the best when the posts change, and a menu at the foot of the screen is
+  no longer cut.
 - **Checks.** The page's 69 tests pass, with one for the counting number; typecheck, lint, format and `next build` pass. Looked at in
   Chromium at 1440, 1024, 768, 393 and 320 px, and in WebKit at 393 px.
+
+## 2.102.3 — 2026-12-24
+
+- **Why.** 2.101.1, 2.102.1 and 2.102.2 were merged before anyone but their author had reviewed
+  them. The review found nothing serious; these are its small findings.
+- **Workflows.** `launchpad` refuses a key that staging and production share. `launchpad-shoot`
+  drops its shoot in a step of its own, which runs after a cancel or a failure too, and its public
+  log names the brand by id.
+- **Setup.** `launchpad-setup.ts` reads the agent's row back, since with no row the route refuses
+  everybody in the words the workflow's check accepts, and waits three seconds at most for the
+  table's lock.
+- **Shoot page.** On a phone, *Edit details* stays on one line beside the line about invites.
+
+No pack change and no new test: `launchpad-setup.test.ts` runs the setup twice. The full count is
+in CI.
 
 ## 2.102.2 — 2026-12-24
 
@@ -448,7 +464,6 @@ No pack, app or test change.
   the swap.
 
 ---
-
 ## 2.99.4 — 2026-12-22
 
 - **Why.** The owner asked for Google's real four-colour logo on Google events in the calendar, in place of the one-colour G. Branch `claude/google-g-calendar`.
@@ -472,10 +487,10 @@ Checks: schedule tests pass (167); lint passes; typecheck gives only the `Layout
   - the server takes Instagram or Facebook (`makeOn`: Make or our own Meta app), and that
     platform is one of the brand's own (`brand.platforms`);
   - the person is an owner or admin of the brand's company (a brand now keeps its `orgId`).
-    Otherwise the amber note says "Publishing not set up". Its card says "An owner or admin of the
-    company sets up publishing." to a member, and "The BrandBase team sets up publishing for this
-    brand." where the brand cannot link an account itself. "Connect an account" also shows only to
-    an owner or admin on the core. The Story note ("Make can't post Stories yet") is unchanged.
+  Otherwise the amber note says "Publishing not set up". Its card says "An owner or admin of the
+  company sets up publishing." to a member, and "The BrandBase team sets up publishing for this
+  brand." where the brand cannot link an account itself. "Connect an account" also shows only to
+  an owner or admin on the core. The Story note ("Make can't post Stories yet") is unchanged.
 - **Platforms on a reload.** A reload of `/platforms` that fails keeps the last answer; only a 404
   (a core with no host beside it) clears it. Before, a brief network error on a refocus took every
   platform away and showed the team-only note by mistake.
@@ -612,7 +627,6 @@ Checks: schedule tests pass (167); lint passes; typecheck gives only the `Layout
 - **Tests.** 2650 tests by count: connect 384, web 1239, the pack's own 58, core 937 (566 pass, 370
   skipped without a Postgres server, 1 fails only on Node 22: `text.test.ts`), bubbles 32. The
   pack's cases in `packs.test.ts` are 336 of core's.
-
 ## 2.96.2 — 2026-12-18
 
 - **Why.** The owner asked for AI reply drafts for every review on production that has none
@@ -866,7 +880,6 @@ format:check and the web-next build pass. Only web-next changed, so only its tes
   text, and `flawOf` with a sign-off. 2604 tests by count: 2240 pass, 364 skipped without a Postgres server (three slow connect tests timed out once under load and pass alone).
 
 ---
-
 ## 2.93.1 — 2026-12-07
 
 - **Why.** A review of the staging setup. Staging signs in with production's Supabase Auth, so a
@@ -1117,7 +1130,6 @@ format:check and the web-next build pass. Only web-next changed, so only its tes
 - **Checks.** Playwright on static data at 1440 × 900 and iPhone 15, each of the three looks,
   then the pick at 1440 × 900: at rest, the menu open, after an add, the remove on hover, after a
   remove, a creator with no brands. Gate: typecheck, lint, format:check and the build pass; 2326 tests by count: 1978 pass, 348 skipped without a Postgres server (two connect tests that timed out under machine load pass alone). After the merge with main: web-next 1135 and the pack tests 324 pass (320 skipped), with typecheck, lint and format:check.
-
 ## 2.88.0 — 2026-12-03
 
 - **Why.** The owner: "All brands should be consistent throughout the website. You should be able
@@ -1260,8 +1272,8 @@ format:check and the web-next build pass. Only web-next changed, so only its tes
 - **Caps.** `REVIEWS_DAILY_USD` a day in all, at most half of it for one brand, counted from the
   ledger after a restart; `REVIEWS_DRAFTS_PER_REVIEW` AI drafts a review, one at a time.
 - **Release.** `release` 1.30.0, `deploy`, then `agent-loadout` with `account.read
-account.google_list account.retoken review.upsert review.synced review.draft_due
-review.draft_add review.spend_add review.spend_today` for the webhook's principal, which the job
+  account.google_list account.retoken review.upsert review.synced review.draft_due
+  review.draft_add review.spend_add review.spend_today` for the webhook's principal, which the job
   runs as (leave `REVIEWS_AS` unset); nothing shows before the owner sets the Google client.
 - **Checks.** Playwright on a local core with a fake Google, at 1440 × 900, on a Pixel 7 and an
   iPhone 15; two fixes from the screenshots (the refusal's reason on its own line, the Google
@@ -1746,7 +1758,7 @@ review.draft_add review.spend_add review.spend_today` for the webhook's principa
   redirect and the file; files on disk are served with `immutable`. On the core the list starts
   its first rows' pictures loading as soon as the roster is known (`preloadPictures`), and a row
   shows its initials until its picture has loaded, which then fades in (`ProfilePicture
-placeholder`). Pictures already copied stay at full size until they are read again: run
+  placeholder`). Pictures already copied stay at full size until they are read again: run
   `import-profiles` with a fresh read, or wait for the 30-day re-read.
 - **Where a list opens** (`placeList`, `usePlace` in `components/suggest.tsx`). Down when the list
   fits, or when four rows and a half do (capped). Otherwise, for a field that asks (`scroll`:
@@ -1780,7 +1792,7 @@ placeholder`). Pictures already copied stay at full size until they are read aga
   `.profile_list`, `.profile_name`, and the internal `.picture_due`, `.picture_file`,
   `.picture_set`, `.profile_file`, `.profile_set`. Tests: `tests/influencers.json` (8 cases).
 - **Import.** `pnpm -F @brandfactory/pack-brandbase import-roster --org <company> --csv <dir>
-[--names <file>]` reads the old project's exports. It writes by slug and handle, so it can run
+  [--names <file>]` reads the old project's exports. It writes by slug and handle, so it can run
   again. It links a person only where a brand's saved collaborators hold their handle, and it
   names saved handles from the researched list (high and medium confidence only). The exports stay
   out of git because they hold private notes. It was not run against production.
@@ -1886,7 +1898,6 @@ placeholder`). Pictures already copied stay at full size until they are read aga
 - **CI.** Bubbles' test "stops a turn whose runtime is still starting" raced a 30 ms wait against
   the fake runtime's start and failed on CI; the fake runtime now takes `FAKE_INIT_DELAY`, and the
   test starts it in 1 s.
-
 ## 2.70.0 — 2026-11-18
 
 - **Why.** The owner demos the Meta Inbox on production on 19 Nov, and the team reported "DMs do
@@ -2059,7 +2070,7 @@ placeholder`). Pictures already copied stay at full size until they are read aga
   so at install it was exempt; the CLI now migrates as `core_login`, and this was the first pack
   migrate since the move.
 - **Production** (run by the owner as `postgres`, 6 Nov): `REVOKE pack_admin, pack_migrator,
-pack_runtime FROM postgres GRANTED BY postgres`, the grants migrations 0001 and 0004 made to
+  pack_runtime FROM postgres GRANTED BY postgres`, the grants migrations 0001 and 0004 made to
   their installer. Not enough alone: `supabase_admin` also grants each pack role to `postgres`
   with ADMIN only, and we cannot remove that.
 - **Change** (`packages/core/src/migrate.ts`): the check counts a membership only with INHERIT or
@@ -2126,9 +2137,9 @@ pack_runtime FROM postgres GRANTED BY postgres`, the grants migrations 0001 and 
 - **Why.** Phase 5 of `docs/executing/meta-direct-plan.md`: counts for the accounts linked
   through our own Meta app, within what the permissions allow and what Meta still serves.
 - **Server** (`packages/connect/src/brandbase/meta-insights.ts`): `GET
-/brands/:brand/meta/:platform/posts` reads the account as the person (the brand walls), opens
+  /brands/:brand/meta/:platform/posts` reads the account as the person (the brand walls), opens
   the Page token and answers `{ posts }` in the TikTok videos' shape, with `cache-control:
-no-store`. Instagram: `/{ig}/media` (likes, comments, permalink, cover) and each post's
+  no-store`. Instagram: `/{ig}/media` (likes, comments, permalink, cover) and each post's
   `views` from `/{id}/insights` (`impressions` is deprecated for media after 2 July 2024); a post
   whose views do not load keeps its other counts. Facebook: `/{page}/posts` with reactions,
   comments and shares; no views, as `post_impressions` is deprecated above v25. Links and covers
@@ -2257,7 +2268,7 @@ no-store`. Instagram: `/{ig}/media` (likes, comments, permalink, cover) and each
     and the Page's webhooks on and off (`subscribed_apps`).
   - `meta-routes.ts`: `POST /brands/:brand/meta/connect`, `POST /meta/callback` (the Pages and a
     sealed ten-minute choice; the Page tokens reach the browser only inside it), `POST
-/meta/select` (the `facebook` row and the `instagram` row, each with the Page token sealed to
+    /meta/select` (the `facebook` row and the `instagram` row, each with the Page token sealed to
     it, `details.via = 'meta'`; the Instagram account of a Page linked before goes first, and the
     old Page's webhooks turn off), `DELETE /brands/:brand/meta` (forgets first, so only an owner or
     admin reaches Meta, then turns the webhooks off). A Page whose webhooks do not turn on still
@@ -2277,7 +2288,6 @@ no-store`. Instagram: `/{ig}/media` (likes, comments, permalink, cover) and each
   Facebook's screens before the 403; `webhooks: false` is not shown to the person.
 - **Tests:** fourteen in `meta.test.ts`, three in `meta-return.test.tsx`, two in
   `meta-remote.test.tsx`; the `/platforms` tests expect `meta`.
-
 ## 2.62.5 — 2026-11-03
 
 `fix/legal-gaps`. The owner asked whether Terms and Privacy were complete. They were enough for TikTok's review but missed common items, now added:
@@ -2471,7 +2481,7 @@ Checked on desktop and phone screenshots. 757 web tests pass.
   `query_to_xml('select s'||'et_config(''role'',''none'',…)')`, a word no text check can see, and
   leave `pack_migrator` for the session's login: the installer, which owns the core. Reproduced: it
   read `packs.principals` and committed. Now a pack's migrations run from their own login (`core
-setup-migrator`; `core migrate <pack>` needs `MIGRATOR_DATABASE_URL` and refuses a login that
+  setup-migrator`; `core migrate <pack>` needs `MIGRATOR_DATABASE_URL` and refuses a login that
   holds more). The login holds `pack_migrator` and a new `pack_recorder`, which reads and records a
   pack's migrations through two functions of core 0014 and never a core migration. The same
   migration now gets "permission denied for table principals", and one that leaves an object its
@@ -2539,7 +2549,7 @@ setup-migrator`; `core migrate <pack>` needs `MIGRATOR_DATABASE_URL` and refuses
   rollback (a review ran it: the next caller got `stolen: victim`).
 - **The clean** (`src/db.ts`, `cleanText`), after every commit and rollback, before the
   connection goes back: `reset role; reset all; discard temp; close all; discard sequences;
-unlisten *`, advisory locks where the login may release them, and a check that every statement
+  unlisten *`, advisory locks where the login may release them, and a check that every statement
   made by SQL is one the server made, with the stamp Postgres gave it, and that every statement
   the driver made is still there and still the driver's. A connection that fails it is dropped.
   The clean runs after the answer, so no call waits for it, and an idle session's last statement
@@ -2662,7 +2672,7 @@ unlisten *`, advisory locks where the login may release them, and a check that e
   core). The `0001` revokes do not stop it: `RESET ROLE` is a statement, not `set_config`. Three
   reviews (Opus) found more ways to the same end: a comment splitting `SET ROLE`, a function made
   and called within one migration and then handed to another owner, and a function whose `SET
-standard_conforming_strings = off` makes plain strings decode backslashes while it runs.
+  standard_conforming_strings = off` makes plain strings decode backslashes while it runs.
 - **Refused in a migration's text.** `E'…'` strings (`src/sql.ts`: the tokenizer marks them),
   `standard_conforming_strings` and `backslash_quote`, and `OWNER TO`. Plain strings and dollar
   quotes take no escapes, so the raw text is now what Postgres stores; `apply` sets
@@ -2837,7 +2847,7 @@ standard_conforming_strings = off` makes plain strings decode backslashes while 
   the same, from the accounts each brand has worked with, per brand and per platform. Both were
   free text with suggestions from the demo's data, so on the core they offered nothing.
 - **Pack 1.14.0, migration `0024_brand_locations.sql`.** `brands.locations text[] NOT NULL
-DEFAULT '{}'`: labels only, in the order they were added, each once whatever its case. The
+  DEFAULT '{}'`: labels only, in the order they were added, each once whatever its case. The
   location stays in Brand Base: no sender passes it to Instagram or Facebook yet (the Graph API
   takes a Page id for a place, not a name), as before this release. `GRANT UPDATE (locations)` to the runtime role,
   so the brand's update rule (every member of its company) holds. Seed, only where the brand
@@ -2861,10 +2871,10 @@ DEFAULT '{}'`: labels only, in the order they were added, each once whatever its
   save shows ticked at the top, with no ×. Up and Down move; Escape and Tab close back on the
   field, and Escape does not close the phone's sheet. `publish/locations-store.ts` reads `brand.locations` from the
   state on the core and writes through `POST /brands/:id/locations` and `DELETE
-/brands/:id/locations/:label` (`core-routes.ts`); the demo starts on `placesOf` (the venue and
+  /brands/:id/locations/:label` (`core-routes.ts`); the demo starts on `placesOf` (the venue and
   tagged places, now plain labels) and keeps changes until a reload.
 - **Migration `0025_brand_collaborators.sql`.** `brands.collaborators jsonb NOT NULL DEFAULT
-'{}'`: lists by platform (`ig`, `tt`, `fb`), handles ("@name", lower case) on Instagram and
+  '{}'`: lists by platform (`ig`, `tt`, `fb`), handles ("@name", lower case) on Instagram and
   TikTok and Page names on Facebook, in the order they were added, each once whatever its case.
   `GRANT UPDATE (collaborators)` to the runtime role. Seed, only where the brand exists and has
   none yet: the six brands' accounts from a web search of their public posts (Instagram Collab
@@ -2882,7 +2892,7 @@ DEFAULT '{}'`: labels only, in the order they were added, each once whatever its
   rest resting at three. Add account takes a handle as Instagram spells it (`handleOf`), saves it
   for the brand and ticks it when there is room. `publish/collaborators-store.ts` reads
   `brand.collaborators` and writes through `POST /brands/:id/collaborators` and `DELETE
-/brands/:id/collaborators/:platform/:handle`; the demo starts on its collaboration accounts.
+  /brands/:id/collaborators/:platform/:handle`; the demo starts on its collaboration accounts.
   Both menus sit in the details card under the caption (2.51.0).
 - **Production (outline).** Migrations 0024 and 0025 are not applied to production.
   1. Check out the branch (not yet merged into `main`); `pnpm install`.
@@ -3210,12 +3220,12 @@ DEFAULT '{}'`: labels only, in the order they were added, each once whatever its
 - **Production.** In this order, with `DATABASE_URL` for `brandbase-db` and a `core login`:
   1. Make a key: `openssl rand -base64 32 | pbcopy`, keep it in the password manager, then
      `fly secrets set --stage MAKE_READINGS_SECRET="$(pbpaste)" MAKE_READINGS_AS=<owner uid>/make
--a brandfactory >/dev/null && echo OK; pbcopy </dev/null`. The owner is a Mission Group owner
+     -a brandfactory >/dev/null && echo OK; pbcopy </dev/null`. The owner is a Mission Group owner
      (`brandbase.org_members`, role `owner`).
   2. `core publish packs/brandbase`, `core test brandbase 1.13.0` (214/214), `core migrate
-brandbase 1.13.0` (applies 0022; 1.12.1 runs on it unchanged).
+     brandbase 1.13.0` (applies 0022; 1.12.1 runs on it unchanged).
   3. `core principal <owner uid>/make --agent-of <owner uid>`, then `core loadout <owner uid>/make
-brandbase post.sync post.sync_cover media.create`.
+     brandbase post.sync post.sync_cover media.create`.
   4. Deploy the core (`fly deploy -a brandfactory`): `packages/connect` changed.
   5. `core promote brandbase 1.13.0`, then `core loadout <owner uid> brandbase all`: the agent
      needs its moves in its person's loadout too.
@@ -3536,7 +3546,6 @@ brandbase post.sync post.sync_cover media.create`.
   "Pinterest was not connected.". New post's "Not available yet" pill is a different label and
   stays.
 - **Gate:** typecheck, lint, format, build; tests 1236 (220 skipped without a Postgres server); reviewed by Sonnet (clean).
-
 ## 2.40.0 — 2026-10-23
 
 - **Why.** The header and the profile showed only initials; people asked for their own photo.
@@ -3629,7 +3638,6 @@ brandbase post.sync post.sync_cover media.create`.
   month shown past next year opens the picker on the nearest end.
 - **Gate:** typecheck, lint, format, build; tests 1166 (955 run, 211 skipped: no Postgres server).
   Playwright on a stub core: the picker open on the desktop and the phone, and a jump to May 2023.
-
 ## 2.38.4 — 2026-10-23
 
 - **Why.** In production a simple question on a brand got no answer. Bubbles' log: two model
@@ -3658,7 +3666,6 @@ brandbase post.sync post.sync_cover media.create`.
 - **Gate:** typecheck, lint, format, build; tests 1162, all run on a throwaway Postgres.
 - **Not done.** `brand.state` sends a brand's whole history to the model on most questions:
   about $0.02 a question before the host's cache. A narrower read for Bubbles is a pack change.
-
 ## 2.38.3 — 2026-10-23
 
 - **Why.** The moodboard's empty state on the core lost its fan of photos in 2.35.2, when the demo
@@ -3674,7 +3681,6 @@ brandbase post.sync post.sync_cover media.create`.
   board shows its pins and no fan.
 - **Gate:** typecheck, lint, format, build; tests 1160 (949 run, 211 skipped: no Postgres server). Screenshots on a stub core, desktop
   and phone, match the version before 2.35.2.
-
 ## 2.38.2 — 2026-10-23
 
 - **Why.** New post's amber pill on the core said "Won’t publish" with "Posts go out once
@@ -3746,7 +3752,7 @@ brandbase post.sync post.sync_cover media.create`.
 - **Why.** The team starts on production on 23 Oct; the Pinterest app and its Fly secrets exist,
   so the moodboard's Pinterest source can be real while Meta and TikTok wait for review.
 - **Core.** A move marked `internal` is called only by code beside the core (`call(…, {internal:
-true})`): a screen gets 404 `OP_NOT_FOUND`, an agent 403 `NOT_A_PERSON`, MCP lists none. A move's
+  true})`): a screen gets 404 `OP_NOT_FOUND`, an agent 403 `NOT_A_PERSON`, MCP lists none. A move's
   `secret` input fields stay out of the call log. `serveCore(extend)` lets a host add routes;
   `main.ts` runs it bare.
 - **brandbase 1.7.0.** `brandbase.accounts` (migration 0015, walled like 0013): one account per
@@ -3835,6 +3841,7 @@ true})`): a screen gets 404 `OP_NOT_FOUND`, an agent 403 `NOT_A_PERSON`, MCP lis
   result reads "Planned for <slot>. Nothing is sent yet.", as a planned post does not go out by
   itself once an account connects. A test in `posted-remote.test.tsx` fails without the caption
   fix.
+
 
 ## 2.35.6 — 2026-10-22
 
@@ -4085,7 +4092,7 @@ sign-up page with a confirmation email; the owner dropped it the same day for th
   comes back into view the account loads again, so a person added meanwhile comes through, and
   one removed goes to the waiting page.
 - **Adding a member is still by hand:** the dashboard step, then `core principal`, `core
-loadout`, and SQL into `brandbase.users` and `brandbase.org_members`; the plan writes each
+  loadout`, and SQL into `brandbase.users` and `brandbase.org_members`; the plan writes each
   out, lists the smallest build (a principal on first sign-in, `company.add_member`, a People
   row in the switcher) and recommends it next. No Supabase setting needs to change for this
   flow; the password minimum may be set to 8 to match the form.
@@ -4231,7 +4238,7 @@ Plan and as built: `docs/completions/company-access-plan.md`,
 - **The core needs a superuser to install, and says so.** `migrateCore` refuses a first install
   as a login that is not a superuser, before any statement runs, with a message that names the
   reason. On Supabase it used to fail inside migration 0001 (`permission denied for function
-lo_import`, at the grant back of a function already closed to PUBLIC).
+  lo_import`, at the grant back of a function already closed to PUBLIC).
 - **And checks what 0001 is for, on every run.** After the migrations, `migrateCore` fails if a
   pack role can call any function on 0001's list (the list `sqlProblem` refuses), naming them:
   a database installed some other way, or a grant made since, stops there.
@@ -4605,7 +4612,7 @@ build`.
 ## 2.17.0 — 2026-10-17
 
 - **Command line.** `pnpm -F @brandfactory/core core migrate | login | publish | test | promote |
-principal | loadout`. Promotion acts for the person whose token the command verifies; a
+  principal | loadout`. Promotion acts for the person whose token the command verifies; a
   Supabase service key is refused.
 - **Server.** `pnpm -F @brandfactory/core start`: the core on Postgres or PGlite; the dev sign-in
   and a pinned clock are refused in production or on a database off this machine.

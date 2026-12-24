@@ -475,11 +475,13 @@ jobs:
         working-directory: packs/brandbase
         env:
           LAUNCHPAD_KEY: ${{ secrets.LAUNCHPAD_CALENDAR_SECRET }}
+          OTHER_KEY: ${{ secrets.STAGING_LAUNCHPAD_CALENDAR_SECRET }}
           LAUNCHPAD_WEB: https://branding.missionsystems.ai
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           set -euo pipefail
           [[ "$LAUNCHPAD_KEY" =~ ^[A-Za-z0-9_-]{32,128}$ ]] || { echo "set the secret LAUNCHPAD_CALENDAR_SECRET: 32 to 128 letters, digits, - and _"; exit 1; }
+          [ "$LAUNCHPAD_KEY" != "$OTHER_KEY" ] || { echo "staging and production must have different Launchpad keys"; exit 1; }
           agent=$(pnpm -s exec tsx demo/launchpad-setup.ts)
           [ -n "$agent" ] || { echo "the setup named no agent"; exit 1; }
           printf 'LAUNCHPAD_SECRET=%s\nLAUNCHPAD_AS=%s\nLAUNCHPAD_WEB_URL=%s\n' "$LAUNCHPAD_KEY" "$agent" "$LAUNCHPAD_WEB" |

@@ -201,16 +201,8 @@ export function InsightsPage() {
             by={by}
             onBy={setBy}
             against={against}
+            onArrange={() => setArranging(true)}
           />
-        )}
-        {phone && !all && !bare && channels && period && !arranging && (
-          <button
-            type="button"
-            onClick={() => setArranging(true)}
-            className="mt-4 h-11 self-center px-5 text-[14px] font-medium text-ink-4"
-          >
-            Arrange
-          </button>
         )}
       </main>
     </div>
@@ -279,6 +271,7 @@ function OneBrand({
   by,
   onBy,
   against,
+  onArrange,
 }: {
   list?: InsightList
   failed: boolean
@@ -293,6 +286,7 @@ function OneBrand({
   onBy: (id: GaugeId) => void
   /** On a phone: the dates of the average, and their choice. */
   against: Against
+  onArrange: () => void
 }) {
   const today = todayDate()
   const [tag, setTag] = React.useState<string | null>(null)
@@ -431,6 +425,15 @@ function OneBrand({
               }
         }
       />
+      {phone && !arranging && (
+        <button
+          type="button"
+          onClick={onArrange}
+          className="mx-auto mt-4 block h-11 px-5 text-[14px] font-medium text-ink-4"
+        >
+          Arrange
+        </button>
+      )}
     </div>
   )
 }

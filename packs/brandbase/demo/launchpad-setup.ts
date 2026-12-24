@@ -26,6 +26,8 @@ export async function setUpLaunchpad(db: Db, migrator: Db, environment: string) 
     throw new Error('the live version has no launchpad.person: release 1.40.0 or later first')
   const [real] = await migrator.transaction(async (tx) => {
     await tx.exec('set local role pack_migrator')
+    // Every read of the brand's people waits behind this table's lock: give up rather than hold them.
+    await tx.exec("set local lock_timeout = '3s'")
     // The table forces its row rules on its owner too, and has none for a write: lifted for this
     // one row, inside the transaction, and put back before it ends.
     await tx.exec('alter table brandbase.launchpad_readers no force row level security')
@@ -33,6 +35,11 @@ export async function setUpLaunchpad(db: Db, migrator: Db, environment: string) 
       'insert into brandbase.launchpad_readers (agent) values ($1) on conflict do nothing',
       [LAUNCHPAD_AGENT],
     )
+    // Read back: with no row the route refuses everybody, in the words the workflow's check wants.
+    const listed = await tx.query('select 1 from brandbase.launchpad_readers where agent = $1', [
+      LAUNCHPAD_AGENT,
+    ])
+    if (listed.length !== 1) throw new Error('launchpad_readers does not hold the agent')
     await tx.exec('alter table brandbase.launchpad_readers force row level security')
     const forced = await tx.query<{ forced: boolean }>(
       `select relforcerowsecurity as forced from pg_class
