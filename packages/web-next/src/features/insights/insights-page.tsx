@@ -91,6 +91,7 @@ export function InsightsPage() {
   // Before the numbers start there are no cards, so nothing to arrange.
   const start = view.on ? boards[0]?.since[view.on] : boards[0]?.first
   const bare = !!list && (!period || !start || start > period.to)
+  const failed = !all && !list && got?.failed === true
   const pick = !all && ((channels?.length ?? 0) > 1 || view.on) && (
     <Channels
       channels={
@@ -125,7 +126,7 @@ export function InsightsPage() {
             first={first}
             channels={channels ?? []}
             go={go}
-            arranging={arranging && !all && !bare}
+            arranging={arranging && !all && !bare && !failed}
             onDone={() => setArranging(false)}
           />
         )}
@@ -146,7 +147,7 @@ export function InsightsPage() {
                   onChange={(show) => go({ show })}
                 />
               </div>
-              {!all && !bare && (
+              {!all && !bare && !failed && (
                 <button
                   type="button"
                   aria-pressed={arranging}
@@ -191,7 +192,7 @@ export function InsightsPage() {
           <OneBrand
             key={`${brand.id} ${view.show}`}
             list={list}
-            failed={got?.failed === true}
+            failed={failed}
             retry={() => got?.retry()}
             whole={whole}
             versus={versus}
@@ -304,15 +305,7 @@ function OneBrand({
       held.view !== view)
   )
     setHeld(shown)
-  if (!list && failed)
-    return (
-      <p className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
-        The numbers did not load.
-        <button type="button" onClick={retry} className="font-medium text-ink underline">
-          Try again
-        </button>
-      </p>
-    )
+  if (!list && failed) return <Failed retry={retry} after={!!held.list} />
   const now = list ? shown : held
   if (!now.list) return <LoadingDots label="Loading the numbers" className="py-24" />
   const pick = {
@@ -435,5 +428,29 @@ function OneBrand({
         </button>
       )}
     </div>
+  )
+}
+
+function Failed({
+  retry,
+  after,
+}: {
+  retry: () => void
+  /** Cards stood here before. */
+  after: boolean
+}) {
+  const again = React.useRef<HTMLButtonElement>(null)
+  // It can take the place of the button in use, such as Done: the keyboard goes on from here.
+  React.useEffect(() => {
+    if (after && document.activeElement === document.body)
+      again.current?.focus({ preventScroll: true })
+  }, [after])
+  return (
+    <p role="alert" className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
+      The numbers did not load.
+      <button ref={again} type="button" onClick={retry} className="font-medium text-ink underline">
+        Try again
+      </button>
+    </p>
   )
 }

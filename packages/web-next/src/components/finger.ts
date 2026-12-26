@@ -17,7 +17,7 @@ export function useCount(value: number | undefined, of = ''): number | undefined
     let frame = 0
     const step = (now: number) => {
       const t = Math.min(1, Math.max(0, now - start) / 800)
-      at.current = { n: from + (value - from) * (1 - (1 - t) ** 4), of }
+      at.current = { n: t < 1 ? from + (value - from) * (1 - (1 - t) ** 4) : value, of }
       setShown(at.current)
       if (t < 1) frame = requestAnimationFrame(step)
     }

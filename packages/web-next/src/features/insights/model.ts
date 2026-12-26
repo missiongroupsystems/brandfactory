@@ -168,5 +168,6 @@ export function short(n: number): string {
 /** 0.0523 → "5.2%". A whole number of percent past 20, where a tenth says nothing. */
 export function percent(r: number): string {
   const p = r * 100
+  if (p > 0 && p < 0.05) return '<0.1%'
   return `${p >= 20 ? Math.round(p) : p.toFixed(1)}%`
 }

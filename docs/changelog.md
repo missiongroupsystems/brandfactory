@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.102.6** — 2026-12-26 — `claude/project-thread-siya56`: four small findings of the seventh Insights review: tiny rates say "<0.1%", and a best topic is named only when it does better than the others. No pack change.
 - **2.102.5** — 2026-12-24 — `claude/project-thread-siya56`: Insights shows an average below 10 with its tenth, so 0.2 engagements per post no longer reads as 0. No pack change.
 - **2.102.4** — 2026-12-24 — `claude/project-thread-siya56`: Insights is cards around one comparison: a day, week, month or any dates against the average of the posts from any other dates, picked on a calendar. The four best posts stand large with their numbers under them; topics and accounts show as bars against the average; a person moves or hides the cards. A phone has a page of its own: photos to swipe, one answer, and each choice behind the words it changes. No pack or server change. The page's 69 tests pass.
 - **2.102.3** — 2026-12-24 — `claude/project-thread-z0qvt5`: the late review of 2.101.1 to 2.102.2: a cancelled test shoot is dropped, one key can't serve staging and production, and Edit details keeps one line on a phone.
@@ -204,6 +205,21 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.64.0** — 2026-10-07 — Schedule gets Month, Week and Day views and a stage filter beside Layers; a new post opens a full-page composer that writes one post for every platform (Brandwatch makes one per network); Ideate's views become Current ideas and Moodboard (Pinterest, Instagram, TikTok in one board). No migration. 3456 tests.
 - **1.63.0** — 2026-10-07 — BrandBase's Ideate and Insights pages are redesigned from scratch. Ideate has two views: ideas shelved by format (reels at 9:16, carousels at 4:5) and the imported Pinterest boards as a masonry board; a Shoot brief project board plans each idea (status columns, drag to move, date and time) and the calendar follows it. Stories join reels and carousels. Insights leads with four headline numbers, then Overview, Posts and Creators tabs, every chart titled and every mark hoverable. No migration. 3424 tests.
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
+
+---
+
+## 2.102.6 — 2026-12-26
+
+- **Why.** The seventh review looked at what changed after the sixth: 2.102.5 and the phone's Arrange
+  button. It found nothing high or medium, and four small things.
+- **Tiny rates.** A rate or a pace above zero that would round to 0 says "<0.1%" or "<0.1", as a count
+  does since 2.102.5.
+- **Best topic.** The heading names one only when another topic has a number and none shows the same. A
+  new account with no engagement read "Best topic: Food" with every topic at 0.
+- **The counting number** on a phone keeps its tenth on the way, so the words beside it stand still.
+- **Arrange** is not offered over "The numbers did not load". The keyboard goes to Try again when the
+  button it was on is gone.
+- **Tests.** One more (1,380 in web-next). The full gate is clean.
 
 ---
 

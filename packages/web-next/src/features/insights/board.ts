@@ -86,7 +86,7 @@ const pace = (what: 'Posts' | 'Stories', by: By): Gauge => ({
     `Fewer ${what.toLowerCase()} than average`,
     `About as many ${what.toLowerCase()} as on average`,
   ],
-  say: (n) => (n >= 100 ? short(n) : n.toFixed(1)),
+  say: (n) => (n >= 100 || (n > 0 && n < 0.05) ? short(n) : n.toFixed(1)),
 })
 
 /**
