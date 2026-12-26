@@ -305,7 +305,7 @@ function OneBrand({
       held.view !== view)
   )
     setHeld(shown)
-  if (!list && failed) return <Failed retry={retry} />
+  if (!list && failed) return <Failed retry={retry} after={!!held.list} />
   const now = list ? shown : held
   if (!now.list) return <LoadingDots label="Loading the numbers" className="py-24" />
   const pick = {
@@ -431,14 +431,22 @@ function OneBrand({
   )
 }
 
-function Failed({ retry }: { retry: () => void }) {
+function Failed({
+  retry,
+  after,
+}: {
+  retry: () => void
+  /** Cards stood here before. */
+  after: boolean
+}) {
   const again = React.useRef<HTMLButtonElement>(null)
   // It can take the place of the button in use, such as Done: the keyboard goes on from here.
   React.useEffect(() => {
-    if (document.activeElement === document.body) again.current?.focus({ preventScroll: true })
-  }, [])
+    if (after && document.activeElement === document.body)
+      again.current?.focus({ preventScroll: true })
+  }, [after])
   return (
-    <p className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
+    <p role="alert" className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
       The numbers did not load.
       <button ref={again} type="button" onClick={retry} className="font-medium text-ink underline">
         Try again

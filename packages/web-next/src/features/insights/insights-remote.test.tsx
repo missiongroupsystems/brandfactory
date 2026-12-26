@@ -154,6 +154,8 @@ describe('Insights on the core', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     request.mockRejectedValueOnce(new Error('down')).mockResolvedValue(LIST)
     await open()
+    // Nobody was anywhere yet: the page does not move the keyboard.
+    expect(document.body).toHaveFocus()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     })
