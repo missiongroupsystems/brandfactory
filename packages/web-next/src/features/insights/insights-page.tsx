@@ -91,6 +91,7 @@ export function InsightsPage() {
   // Before the numbers start there are no cards, so nothing to arrange.
   const start = view.on ? boards[0]?.since[view.on] : boards[0]?.first
   const bare = !!list && (!period || !start || start > period.to)
+  const failed = !all && !list && got?.failed === true
   const pick = !all && ((channels?.length ?? 0) > 1 || view.on) && (
     <Channels
       channels={
@@ -125,7 +126,7 @@ export function InsightsPage() {
             first={first}
             channels={channels ?? []}
             go={go}
-            arranging={arranging && !all && !bare}
+            arranging={arranging && !all && !bare && !failed}
             onDone={() => setArranging(false)}
           />
         )}
@@ -146,7 +147,7 @@ export function InsightsPage() {
                   onChange={(show) => go({ show })}
                 />
               </div>
-              {!all && !bare && (
+              {!all && !bare && !failed && (
                 <button
                   type="button"
                   aria-pressed={arranging}
@@ -191,7 +192,7 @@ export function InsightsPage() {
           <OneBrand
             key={`${brand.id} ${view.show}`}
             list={list}
-            failed={got?.failed === true}
+            failed={failed}
             retry={() => got?.retry()}
             whole={whole}
             versus={versus}

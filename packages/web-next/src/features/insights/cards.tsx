@@ -510,7 +510,13 @@ export function topicsSay(board: Board, gauge: Gauge) {
   const named = tagRows(board, gauge).filter((r) => r.label)
   // One lucky post is no pattern: the headline needs two.
   const best = named.find((r) => r.over > 1 && r.value !== undefined)
-  return best && named.length > 1 ? `Best topic: ${tagName(best.label!, board.labels)}` : 'Topics'
+  // Nor is a topic the best when another reads the same, or none has a number to compare.
+  const others = named.flatMap((r) =>
+    r === best || r.value === undefined ? [] : gauge.say(r.value),
+  )
+  return best && others.length > 0 && !others.includes(gauge.say(best.value!))
+    ? `Best topic: ${tagName(best.label!, board.labels)}`
+    : 'Topics'
 }
 
 /** Each tag's bar against the average line. A press shows that tag alone, all over the page. */

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BrandProvider } from '@/features/schedule/posts-store'
@@ -227,6 +227,28 @@ describe('Insights on the core', () => {
     })
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
+    // No card is there to move.
+    expect(screen.queryByRole('button', { name: 'Arrange' })).toBeNull()
+  })
+
+  it('names a best topic only when it does better than the others', async () => {
+    const of = (key: string, label: string, likes: number) => ({
+      ...LIST.posts[0]!,
+      key,
+      labels: [label],
+      metrics: { reach: 1000, likes, comments: 0 },
+    })
+    const topics = () => within(screen.getByRole('region', { name: 'Topics' })).getByRole('heading')
+    const said = async (food: number) => {
+      const posts = [of('A', 'l1', food), of('B', 'l1', food), of('C', 'l2', 0), of('D', 'l2', 0)]
+      request.mockResolvedValue({ ...LIST, posts })
+      await open()
+      const text = topics().textContent
+      cleanup()
+      return text
+    }
+    expect(await said(0)).toBe('Topics')
+    expect(await said(40)).toBe('Best topic: Food')
   })
 
   it('asks for nothing new when a person steps back', async () => {

@@ -419,7 +419,7 @@ describe('words', () => {
     ])
   })
   it('give a small rate its tenth', () => {
-    expect([0.0523, 0.684].map(percent)).toEqual(['5.2%', '68%'])
+    expect([0, 0.0002, 0.0523, 0.684].map(percent)).toEqual(['0.0%', '<0.1%', '5.2%', '68%'])
   })
 })
 

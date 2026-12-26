@@ -324,6 +324,9 @@ export function GaugeChoice({
   )
 }
 
+/** A small number on its way to another keeps its tenth, so the words beside it stand still. */
+const counting = (said: string) => said.replace('<', '').replace(/^\d$/, '$&.0')
+
 /** The answer and its number; a press opens the periods around it. */
 export function PhoneVerdict({
   board,
@@ -356,7 +359,11 @@ export function PhoneVerdict({
         onClick={() => setOpen(!open)}
         className="bb-give flex min-h-11 items-center gap-1.5 pt-1 text-left text-[15px] text-ink-3 tabular-nums"
       >
-        {n !== undefined && <span className="font-semibold text-ink">{gauge.say(n)}</span>}
+        {n !== undefined && (
+          <span className="font-semibold text-ink">
+            {n === now ? gauge.say(n) : counting(gauge.say(n))}
+          </span>
+        )}
         <Mark a={a} />
         <span className="flex-1">
           {usual === undefined ? whyNone(board, gauge) : `average ${gauge.say(usual)}`}
