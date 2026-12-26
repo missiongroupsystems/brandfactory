@@ -217,7 +217,8 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Best topic.** The heading names one only when another topic has a number and none shows the same. A
   new account with no engagement read "Best topic: Food" with every topic at 0.
 - **The counting number** on a phone keeps its tenth on the way, so the words beside it stand still.
-- **Arrange** is not offered over "The numbers did not load".
+- **Arrange** is not offered over "The numbers did not load". The keyboard goes to Try again when the
+  button it was on is gone.
 - **Tests.** One more (1,380 in web-next). The full gate is clean.
 
 ---

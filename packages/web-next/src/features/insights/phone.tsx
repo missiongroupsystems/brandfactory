@@ -325,7 +325,7 @@ export function GaugeChoice({
 }
 
 /** A small number on its way to another keeps its tenth, so the words beside it stand still. */
-const counting = (said: string) => said.replace('<', '').replace(/^\d$/, '$&.0')
+const counting = (said: string) => said.replace(/^\d$/, '$&.0')
 
 /** The answer and its number; a press opens the periods around it. */
 export function PhoneVerdict({

@@ -305,15 +305,7 @@ function OneBrand({
       held.view !== view)
   )
     setHeld(shown)
-  if (!list && failed)
-    return (
-      <p className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
-        The numbers did not load.
-        <button type="button" onClick={retry} className="font-medium text-ink underline">
-          Try again
-        </button>
-      </p>
-    )
+  if (!list && failed) return <Failed retry={retry} />
   const now = list ? shown : held
   if (!now.list) return <LoadingDots label="Loading the numbers" className="py-24" />
   const pick = {
@@ -436,5 +428,21 @@ function OneBrand({
         </button>
       )}
     </div>
+  )
+}
+
+function Failed({ retry }: { retry: () => void }) {
+  const again = React.useRef<HTMLButtonElement>(null)
+  // It can take the place of the button in use, such as Done: the keyboard goes on from here.
+  React.useEffect(() => {
+    if (document.activeElement === document.body) again.current?.focus({ preventScroll: true })
+  }, [])
+  return (
+    <p className="flex items-baseline gap-3 pt-4 text-[15px] text-ink-3">
+      The numbers did not load.
+      <button ref={again} type="button" onClick={retry} className="font-medium text-ink underline">
+        Try again
+      </button>
+    </p>
   )
 }

@@ -222,13 +222,16 @@ describe('Insights on the core', () => {
     request.mockResolvedValueOnce(LIST)
     await open()
     request.mockRejectedValue(new Error('down'))
+    const arrange = screen.getByRole('button', { name: 'Arrange' })
+    arrange.focus()
+    fireEvent.click(arrange)
     await act(async () => {
       fireEvent.click(screen.getByRole('radio', { name: 'Month' }))
     })
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
     expect(screen.queryByRole('region', { name: 'Posts' })).toBeNull()
     // No card is there to move.
-    expect(screen.queryByRole('button', { name: 'Arrange' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^(Arrange|Done)$/ })).toBeNull()
   })
 
   it('names a best topic only when it does better than the others', async () => {
