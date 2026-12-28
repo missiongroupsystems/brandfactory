@@ -45,6 +45,7 @@ const LIST: InsightList = {
   labels: [
     { id: 'l1', group: '', name: 'Food', colour: null },
     { id: 'l2', group: '', name: 'Staff', colour: null },
+    { id: 'l3', group: '', name: 'Space', colour: null },
   ],
   since: { posts: { ig: '2026-10-02' }, stories: {} },
 }
@@ -244,8 +245,8 @@ describe('Insights on the core', () => {
       metrics: { reach: 1000, likes, comments: 0 },
     })
     const topics = () => within(screen.getByRole('region', { name: 'Topics' })).getByRole('heading')
-    const said = async (food: number) => {
-      const posts = [of('A', 'l1', food), of('B', 'l1', food), of('C', 'l2', 0), of('D', 'l2', 0)]
+    const said = async (food: number, ...more: ReturnType<typeof of>[]) => {
+      const posts = [of('A', 'l1', food), of('B', 'l1', food), of('C', 'l2', 0), ...more]
       request.mockResolvedValue({ ...LIST, posts })
       await open()
       const text = topics().textContent
@@ -254,6 +255,24 @@ describe('Insights on the core', () => {
     }
     expect(await said(0)).toBe('Topics')
     expect(await said(40)).toBe('Best topic: Food')
+    // One post that did better: Food is not the best, and one post is no pattern.
+    const space = of('D', 'l3', 90)
+    expect(await said(40, space)).toBe('Topics')
+  })
+
+  it('says a post in words when it has no picture, and leaves out a number no card has', async () => {
+    const bare = {
+      ...LIST.posts[0]!,
+      cover: null,
+      caption: 'New on the menu\nToday',
+      permalink: '',
+    }
+    request.mockResolvedValue({ ...LIST, posts: [{ ...bare, metrics: { reach: 100, likes: 9 } }] })
+    await open()
+    const cards = within(screen.getByRole('region', { name: 'Posts' }))
+    expect(cards.getAllByText('New on the menu')).toHaveLength(1)
+    expect(cards.getByText('Likes')).toBeInTheDocument()
+    expect(cards.queryByText('Comments')).toBeNull()
   })
 
   it('asks for nothing new when a person steps back', async () => {

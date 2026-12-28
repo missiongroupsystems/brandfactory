@@ -182,6 +182,14 @@ describe('the engagement rate', () => {
     ).toBeCloseTo(0.02)
     expect(engagementRate([post({ metrics: { likes: 3 } })])).toBeUndefined()
   })
+  it('counts reposts where BrandWatch gives them, and leaves its engagements as they are', () => {
+    const p = post({ metrics: { engagements: 95, interactions: 100, reach: 1000 } })
+    expect(engagementRate([p])).toBeCloseTo(0.1)
+    expect(engagementsOf(p)).toBe(95)
+    // Read again by the platform after the import: BrandWatch's number is the older one.
+    const later = post({ metrics: { engagements: 400, interactions: 20, reach: 5000 } })
+    expect(engagementRate([later])).toBeCloseTo(0.08)
+  })
 })
 
 describe('tags', () => {

@@ -27,7 +27,7 @@ import {
 } from './board'
 import { COUNTS, Detail } from './detail'
 import { short, within, type InsightLabel, type InsightPost } from './model'
-import { CHANNEL_NAME, Cover, KIND_NAME, radioKeys, tagName } from './parts'
+import { CHANNEL_NAME, Cover, radioKeys, tagName, titleOf } from './parts'
 import { row, soFar, spanLabel, spanName, startLabel, type Span } from './periods'
 
 export const CARD = 'rounded-[18px] border border-line bg-page p-6'
@@ -317,6 +317,7 @@ export function BestPosts({
   const [order, setOrder] = React.useState<Order>('best')
   const [open, setOpen] = React.useState<InsightPost | null>(null)
   const rows = ranked(posts, gauge, all ? order : 'best')
+  const cards = all ? rows : rows.slice(0, LEAD)
   const what = show === 'stories' ? 'stories' : 'posts'
   // A tag set in the detail changes the post: the one on show is read again from the list.
   const shown =
@@ -351,7 +352,7 @@ export function BestPosts({
         </p>
       ) : (
         <ul className="grid grid-cols-4 gap-x-5 gap-y-8 max-lg:gap-x-4">
-          {(all ? rows : rows.slice(0, LEAD)).map((p) => (
+          {cards.map((p) => (
             <li key={`${p.channel} ${p.key}`} className="min-w-0">
               <PostCard
                 post={p}
@@ -359,6 +360,7 @@ export function BestPosts({
                 usual={usualOf(p)}
                 gauge={gauge}
                 named={named}
+                beside={cards}
                 brand={brandOf?.(p)}
                 onOpen={() => setOpen(p)}
               />
@@ -403,6 +405,7 @@ function PostCard({
   usual,
   gauge,
   named,
+  beside,
   brand,
   onOpen,
 }: {
@@ -411,16 +414,20 @@ function PostCard({
   usual: InsightPost[]
   gauge: Gauge
   named: boolean
+  /** Every card shown: one row of them has one height and the same numbers. */
+  beside: InsightPost[]
   brand?: { id: string; name: string }
   onOpen: () => void
 }) {
   const a = against(gauge, gauge.of?.([post]), gauge.of?.(usual))
   const story = show === 'stories'
-  const words = story ? '' : post.caption.trim().split('\n')[0]!.trim() || KIND_NAME[post.kind]
+  // With no picture on any of them, no tall box stands empty.
+  const pictured = beside.some((p) => p.cover)
+  const words = story ? '' : titleOf(post)
   return (
     <button type="button" onClick={onOpen} className="group/post flex w-full flex-col text-left">
       <span
-        className={`relative w-full overflow-hidden rounded-[14px] bg-tile ${story ? 'aspect-[3/4]' : 'aspect-[4/5]'}`}
+        className={`relative w-full overflow-hidden rounded-[14px] bg-tile ${!pictured ? 'aspect-[3/2]' : story ? 'aspect-[3/4]' : 'aspect-[4/5]'}`}
       >
         <span className="absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover/post:scale-[1.03]">
           <Cover post={post} sizes="260px" />
@@ -452,6 +459,8 @@ function PostCard({
       <span className="flex flex-col">
         {COUNTS[gauge.id === 'engagements' ? 'blind' : show].card.map((c) => {
           const n = c.of([post])
+          // A number none of them has is no row at all.
+          if (n === undefined && beside.every((p) => c.of([p]) === undefined)) return null
           const lead =
             c.label === gauge.label ||
             (gauge.id === 'reach' && c.label === 'Reach') ||
@@ -508,8 +517,9 @@ const ROWS = 6
 
 export function topicsSay(board: Board, gauge: Gauge) {
   const named = tagRows(board, gauge).filter((r) => r.label)
-  // One lucky post is no pattern: the headline needs two.
-  const best = named.find((r) => r.over > 1 && r.value !== undefined)
+  // The first row or none: one lucky post is no pattern, and what stands under it is not the best.
+  const [first] = named
+  const best = first && first.over > 1 && first.value !== undefined ? first : undefined
   // Nor is a topic the best when another reads the same, or none has a number to compare.
   const others = named.flatMap((r) =>
     r === best || r.value === undefined ? [] : gauge.say(r.value),

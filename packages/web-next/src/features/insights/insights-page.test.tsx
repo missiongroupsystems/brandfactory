@@ -305,7 +305,7 @@ describe('Insights on a phone', () => {
     expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Engagement is /)
     expect(posts()).toHaveLength(4)
     expect(within(posts()[0]!).queryByText('Likes')).toBeNull()
-    const topics = screen.getByRole('button', { name: /^Best topic: / })
+    const topics = screen.getByRole('button', { name: /^(Best topic: .*|Topics)$/ })
     expect(topics).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('region', { name: 'Topics' })).toBeNull()
     fireEvent.click(topics)

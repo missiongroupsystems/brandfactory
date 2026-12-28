@@ -81,13 +81,17 @@ export function engagementsOf(p: InsightPost): number | undefined {
 /**
  * The engagement rate, the one place it is worked out: engagements ÷ accounts reached. Over many
  * posts it is all their engagements ÷ all their reach (so a small post does not weigh as much as
- * a large one), counting only posts that have both.
+ * a large one), counting only posts that have both. BrandWatch's own rate counts reposts, which its
+ * engagements leave out: the two together are its `interactions`.
  */
 export function engagementRate(posts: InsightPost[]): number | undefined {
   let did = 0
   let saw = 0
   for (const p of posts) {
-    const e = engagementsOf(p)
+    const { interactions } = p.metrics
+    const own = engagementsOf(p)
+    // The platform may have read the post again since: a larger number of its own is the newer one.
+    const e = interactions === undefined ? own : Math.max(interactions, own ?? 0)
     if (e === undefined || !p.metrics.reach) continue
     did += e
     saw += p.metrics.reach

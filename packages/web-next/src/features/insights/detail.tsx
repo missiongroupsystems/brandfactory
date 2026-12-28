@@ -139,12 +139,13 @@ export function Detail({
         aria-modal="true"
         aria-label={`${name}, ${dayLabel(post.day)}`}
         tabIndex={-1}
-        className="relative flex max-h-[min(640px,88svh)] w-full max-w-[820px] overflow-hidden rounded-[22px] bg-page shadow-sheet outline-none max-md:bb-sheet-up max-md:max-h-[92svh] max-md:flex-col max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-t-[28px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]"
+        className={`relative flex max-h-[min(640px,88svh)] w-full ${post.cover ? 'max-w-[820px]' : 'max-w-[480px]'} overflow-hidden rounded-[22px] bg-page shadow-sheet outline-none max-md:bb-sheet-up max-md:max-h-[92svh] max-md:flex-col max-md:overflow-y-auto max-md:overscroll-contain max-md:rounded-t-[28px] max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]`}
       >
         <div
-          className={`relative shrink-0 bg-tile max-md:h-[42svh] max-md:overflow-hidden ${story ? 'md:aspect-[9/16] md:h-[600px]' : 'md:w-[380px]'}`}
+          className={`relative shrink-0 max-md:overflow-hidden ${story ? 'md:aspect-[9/16] md:h-[600px]' : 'md:w-[380px]'} ${post.cover ? 'bg-tile max-md:h-[42svh]' : 'max-md:h-10 md:hidden'}`}
         >
-          <Cover post={post} sizes="(max-width: 767px) 100vw, 380px" />
+          {/* The words stand beside it in full, so a post without a picture has none here. */}
+          {post.cover && <Cover post={post} sizes="(max-width: 767px) 100vw, 380px" />}
           {phone && (
             // Only the top of the picture pulls: from the rest of it a finger scrolls the sheet.
             <span
@@ -152,7 +153,9 @@ export function Detail({
               {...pull}
               className="absolute inset-x-0 top-0 flex h-24 touch-none justify-center pt-2.5"
             >
-              <span className="h-[5px] w-10 rounded-full bg-page/80 shadow-soft" />
+              <span
+                className={`h-[5px] w-10 rounded-full ${post.cover ? 'bg-page/80 shadow-soft' : 'bg-track'}`}
+              />
             </span>
           )}
         </div>
