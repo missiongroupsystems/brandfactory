@@ -163,6 +163,65 @@ describe('Insights on the core', () => {
     expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
   })
 
+  it('hides a post at once and shows it again, and puts it back when the core refuses', async () => {
+    const without = {
+      ...LIST,
+      posts: [],
+      hidden: LIST.posts,
+      since: { posts: {}, stories: {} },
+    }
+    request.mockResolvedValueOnce(LIST)
+    await open()
+    expect(screen.queryByRole('button', { name: /hidden$/ })).toBeNull()
+    request.mockRejectedValueOnce(new Error('no')).mockResolvedValueOnce(LIST)
+    const hide = () => {
+      unfold()
+      fireEvent.click(screen.getByRole('button', { name: 'Hide from Insights' }))
+    }
+    hide()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Posts' })).not.toHaveTextContent('Crust day')
+    expect(screen.getByRole('button', { name: '1 post hidden' })).toBeInTheDocument()
+    await act(async () => {})
+    expect(report).toHaveBeenCalledWith('The post was not hidden. No.')
+    expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
+
+    request.mockResolvedValueOnce({}).mockResolvedValue(without)
+    hide()
+    expect(screen.getByRole('button', { name: '1 post hidden' })).toBeInTheDocument()
+    await act(async () => {})
+    expect(request).toHaveBeenCalledWith(
+      'PUT',
+      '/brands/casa-vostra/insights/posts/ig/ABC1/hidden',
+      { hidden: true },
+    )
+    // Nothing else is known of the brand now, and the way back is still there.
+    fireEvent.click(screen.getByRole('button', { name: '1 post hidden' }))
+    request.mockResolvedValueOnce({}).mockResolvedValue(LIST)
+    fireEvent.click(screen.getByRole('button', { name: /^Show Crust day/ }))
+    await act(async () => {})
+    expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
+    expect(screen.queryByRole('button', { name: /hidden$/ })).toBeNull()
+  })
+
+  it('keeps the dates of a hidden first post within reach, so that it can be shown again', async () => {
+    request.mockResolvedValue({
+      ...LIST,
+      hidden: [{ ...LIST.posts[0]!, key: 'T1', at: '2026-08-20T02:00:00Z', day: '2026-08-20' }],
+    })
+    await open()
+    fireEvent.click(screen.getByRole('radio', { name: 'Month' }))
+    await act(async () => {})
+    const earlier = () => screen.getByRole('button', { name: 'Earlier' })
+    for (let i = 0; i < 2; i++) {
+      expect(earlier()).toBeEnabled()
+      fireEvent.click(earlier())
+      await act(async () => {})
+    }
+    expect(screen.getByRole('button', { name: '1 post hidden' })).toBeInTheDocument()
+    expect(earlier()).toBeDisabled()
+  })
+
   it('saves a post’s tags at once, and puts them back when the core refuses', async () => {
     request.mockResolvedValueOnce(LIST)
     await open()

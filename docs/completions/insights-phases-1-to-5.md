@@ -62,7 +62,7 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
   open the calendar; the chart opens from the answer, reads under a finger, and has the number it
   draws and the dates of its average. A finger pulls a sheet away (`components/finger.ts`). It keeps the plain surfaces and the bar of pages that the other pages
   have: a version in glass, over the colours of the front post, was turned down because it did not
-  fit them. What is left is `bb-glass`, the panel that holds a number over a photo.
+  fit them. A number over a photo stands on a plain white panel.
 - **Known and left.** The chart draws each period as it was, so the bars before a second account joined
   can stand higher or lower than those after. The average, and the darker bars that make it, start
   where all accounts share the days.
@@ -84,8 +84,31 @@ no replies to a story and no pictures. BrandWatch's labels carry a brand's prefi
 drops the prefix, so each brand's Food is one tag. No BrandWatch data goes in this repository, which
 is public.
 
+It went live on 28 December 2026 for the eight brands BrandBase has: 8,208 posts, stories and videos,
+4,620 pictures and the accounts' figures by day. Two in five have no picture, as BrandWatch keeps
+none: a card then shows the post's first words, or the platform's mark.
+
+## Phase 5 — a post left out
+
+A test post counts as any other, and eleven of them halved Casa Vostra's reach per post for November.
+"Hide from Insights" in a post's detail leaves it out of every number, for everyone; "N posts hidden"
+under the page lists those of its dates, each with Show. Nothing is deleted: `insight_hidden` holds
+only the post's key, as its tags do, so another import or reading leaves it hidden. `insight.list`
+returns those posts apart (`hidden`), and `since` passes over them, so a platform whose posts are all
+hidden is no choice any more.
+
+A review of the page with the real history (the owner's "adv visual review loop") changed these:
+
+- The platforms stand in one order, `CHANNELS`, whichever is chosen and whatever the dates.
+- A post is compared with its own platform's posts, as the accounts card does. It had two scores.
+- The number of a bar that ends just under the average stands in the bar, off the average's line.
+- Topics with no tag takes one line, not half of a tall row, and a post says "Add a tag".
+- On a phone a count says what it counts ("869 reach"), a post with no rate shows its likes, and the
+  panel over a picture is solid.
+- A card without a picture shows as many words as fit.
+
 ## Owed
 
-- BrandWatch's history on production, its pictures, and the accounts' figures by day (phase 4).
+- Facebook's history, from Meta Business Suite: the Pages were never in BrandWatch's export.
 - `instagram_manage_insights` on the Meta app and a new sign-in for each brand, for stories to arrive.
 - The job's principal needs the new moves (production's `agent-loadout` task).

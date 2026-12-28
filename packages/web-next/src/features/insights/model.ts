@@ -50,6 +50,8 @@ export type Since = Partial<Record<Channel, string>>
 
 export interface InsightList {
   posts: InsightPost[]
+  /** The posts a person left out: in no number, and shown only to be put back. */
+  hidden?: InsightPost[]
   days: InsightDay[]
   labels: InsightLabel[]
   /**
@@ -173,5 +175,5 @@ export function short(n: number): string {
 export function percent(r: number): string {
   const p = r * 100
   if (p > 0 && p < 0.05) return '<0.1%'
-  return `${p >= 20 ? Math.round(p) : p.toFixed(1)}%`
+  return `${p >= 99.95 ? Math.round(p) : p.toFixed(1)}%`
 }

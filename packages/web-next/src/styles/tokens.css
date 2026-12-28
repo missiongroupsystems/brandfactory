@@ -224,13 +224,3 @@
   --sent-neu: #c4c4bc;
   --sent-neg: #8f3b36;
 }
-
-/* The frosted panel over a post's picture (`bb-glass`). */
-:root {
-  --glass: rgba(255, 255, 255, 0.76);
-}
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: #ffffff;
-  }
-}

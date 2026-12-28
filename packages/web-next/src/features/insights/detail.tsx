@@ -6,12 +6,14 @@ import { createPortal } from 'react-dom'
 import { ArrowUpRightIcon, CloseIcon } from '@/components/icons'
 import { PlatformLogo } from '@/components/platform-logos'
 import { usePhone } from '@/components/use-phone'
+import { useBrand } from '@/features/schedule/posts-store'
 import { dayLabel } from '@/lib/dates'
 
 import { average, engagementRate, engagementsOf, exitRate, metric, percent, short } from './model'
 import type { InsightLabel, InsightPost } from './model'
+import { setHidden } from './insights-store'
 import { useDragDown } from '@/components/finger'
-import { CHANNEL_NAME, Cover, KIND_NAME, TagCell } from './parts'
+import { CHANNEL_NAME, Cover, KIND_NAME, TagCell, restOnPage } from './parts'
 
 interface Count {
   label: string
@@ -87,6 +89,8 @@ export function Detail({
   labels: InsightLabel[]
   onClose: () => void
 }) {
+  const { brand } = useBrand()
+  const [whole, setWhole] = React.useState(false)
   const panel = React.useRef<HTMLDivElement>(null)
   const close = React.useEffectEvent(onClose)
   const phone = usePhone()
@@ -114,6 +118,8 @@ export function Detail({
       document.body.style.overflow = overflow
       window.removeEventListener('keydown', key, true)
       if (opener?.isConnected) opener.focus({ preventScroll: true })
+      // Its card is gone: the post was hidden.
+      else restOnPage()
     }
   }, [])
   const story = post.kind === 'story'
@@ -123,6 +129,8 @@ export function Detail({
     .filter((r) => r.now !== undefined)
   const compared = rows.some((r) => r.average !== undefined)
   const caption = post.caption.trim()
+  // A long caption leaves the numbers in view: the rest of it opens on a press.
+  const long = caption.length > 260 || caption.split('\n').length > 6
   const name = story ? 'Story' : KIND_NAME[post.kind]
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6 max-md:items-end max-md:p-0">
@@ -167,9 +175,22 @@ export function Detail({
             {name}, {dayLabel(post.day)} at {post.time}
           </div>
           {caption && (
-            <p className="text-[16px] leading-relaxed wrap-anywhere whitespace-pre-line">
-              {caption}
-            </p>
+            <div className="flex flex-col items-start gap-1">
+              <p
+                className={`text-[16px] leading-relaxed wrap-anywhere whitespace-pre-line ${long && !whole ? 'line-clamp-5' : ''}`}
+              >
+                {caption}
+              </p>
+              {long && !whole && (
+                <button
+                  type="button"
+                  onClick={() => setWhole(true)}
+                  className="h-8 text-[13.5px] font-medium text-ink-4 transition-colors hover:text-ink"
+                >
+                  More
+                </button>
+              )}
+            </div>
           )}
           <TagCell post={post} labels={labels} />
           <table className="w-full border-collapse text-[14px] tabular-nums">
@@ -198,17 +219,29 @@ export function Detail({
               ))}
             </tbody>
           </table>
-          {post.permalink && (
-            <a
-              href={post.permalink}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 self-start text-[13.5px] font-medium text-ink-2 transition-colors hover:text-ink"
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-[13.5px] font-medium">
+            {post.permalink && (
+              <a
+                href={post.permalink}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 text-ink-2 transition-colors hover:text-ink"
+              >
+                Open on {CHANNEL_NAME[post.channel]}
+                <ArrowUpRightIcon />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                void setHidden(brand.id, post, true)
+              }}
+              className="text-ink-4 transition-colors hover:text-ink"
             >
-              Open on {CHANNEL_NAME[post.channel]}
-              <ArrowUpRightIcon />
-            </a>
-          )}
+              Hide from Insights
+            </button>
+          </div>
         </div>
         <button
           type="button"

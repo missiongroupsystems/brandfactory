@@ -43,7 +43,7 @@ describe('Insights in the demo', () => {
     await open()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Insights')
     expect(
-      card('Against the average').getByRole('heading', {
+      card('Overview').getByRole('heading', {
         name: /^Engagement is (above|below|about) average$/,
       }),
     ).toBeInTheDocument()
@@ -60,7 +60,7 @@ describe('Insights in the demo', () => {
   it('reads the whole page by the number that is pressed', async () => {
     await open()
     fireEvent.click(gauge(/^Reach per post/))
-    expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Reach is /)
+    expect(card('Overview').getByRole('heading')).toHaveTextContent(/^Reach is /)
     const reach = posts().map((p) =>
       Number(
         within(p)
@@ -161,13 +161,13 @@ describe('Insights in the demo', () => {
     press('Show this month')
     await settle()
     expect(window.location.search).toBe('')
-    expect(card('Against the average').getByRole('heading')).toBeInTheDocument()
+    expect(card('Overview').getByRole('heading')).toBeInTheDocument()
   })
 
   it('shows one topic all over the page, and all again on a second press', async () => {
     await open()
     fireEvent.click(card('Topics').getByRole('button', { name: /^Food/ }))
-    const all = () => card('Against the average').queryByRole('button', { name: /^Only Food/ })
+    const all = () => card('Overview').queryByRole('button', { name: /^Only Food/ })
     const some = Number(screen.getByRole('button', { name: /^See all/ }).textContent!.match(/\d+/))
     fireEvent.click(all()!)
     expect(all()).toBeNull()
@@ -230,11 +230,11 @@ describe('Insights in the demo', () => {
     press('Done')
     expect(screen.getByRole('region', { name: 'Topics' })).toBeInTheDocument()
     press('Arrange')
-    for (const c of ['Against the average', 'Best posts', 'Topics', 'Accounts']) press(`Hide ${c}`)
+    for (const c of ['Overview', 'Best posts', 'Topics', 'Accounts']) press(`Hide ${c}`)
     press('Done')
     expect(screen.getByText(/^Every card is hidden/)).toBeInTheDocument()
     press('Arrange')
-    for (const c of ['Against the average', 'Best posts', 'Topics', 'Accounts']) press(`Show ${c}`)
+    for (const c of ['Overview', 'Best posts', 'Topics', 'Accounts']) press(`Show ${c}`)
   })
 
   it('puts each brand against its own average on All brands, and a pick opens that brand', async () => {
@@ -250,7 +250,7 @@ describe('Insights in the demo', () => {
       fireEvent.click(list.getByRole('button', { name: /^Temper/ }))
     })
     expect(screen.queryByRole('list', { name: 'Brands' })).toBeNull()
-    expect(screen.getByRole('region', { name: 'Against the average' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Overview' })).toBeInTheDocument()
   })
 })
 
@@ -263,6 +263,19 @@ describe('the platforms', () => {
     expect(all).toHaveAttribute('aria-checked', 'false')
     expect(window.location.search).toContain('on=fb')
     expect(screen.queryByRole('region', { name: 'Accounts' })).toBeNull()
+  })
+  it('stay in their order whichever is chosen', async () => {
+    await open()
+    const names = () =>
+      within(screen.getByRole('radiogroup', { name: 'Platform' }))
+        .getAllByRole('radio')
+        .map((r) => r.getAttribute('aria-label') ?? r.textContent)
+    const order = names()
+    expect(order).toEqual(['All platforms', 'Instagram', 'Facebook'])
+    for (const name of ['Facebook', 'Instagram']) {
+      fireEvent.click(screen.getByRole('radio', { name }))
+      expect(names()).toEqual(order)
+    }
   })
 })
 
@@ -302,7 +315,7 @@ describe('Insights on a phone', () => {
 
   it('shows one answer and one number to a post, the rest closed', async () => {
     await open()
-    expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Engagement is /)
+    expect(card('Overview').getByRole('heading')).toHaveTextContent(/^Engagement is /)
     expect(posts()).toHaveLength(4)
     expect(within(posts()[0]!).queryByText('Likes')).toBeNull()
     const topics = screen.getByRole('button', { name: /^(Best topic: .*|Topics)$/ })
@@ -317,19 +330,24 @@ describe('Insights on a phone', () => {
     await open()
     press('Platform: All platforms')
     item('Facebook')
-    expect(screen.getByRole('button', { name: 'Platform: Facebook' })).toBeInTheDocument()
+    press('Platform: Facebook')
+    expect(screen.getAllByRole('menuitemradio').map((i) => i.textContent)).toEqual([
+      'All platforms',
+      'Instagram',
+      'Facebook',
+    ])
   })
 
   it('opens each choice from the words it changes', async () => {
     await open()
     fireEvent.click(screen.getByRole('radio', { name: 'Stories' }))
-    expect(card('Against the average').getByRole('heading')).toHaveTextContent(/^Reach is /)
+    expect(card('Overview').getByRole('heading')).toHaveTextContent(/^Reach is /)
     // The number and the dates of the average are with the chart, which opens from the answer.
     expect(screen.queryByRole('button', { name: /^Read the page by/ })).toBeNull()
     press(/the periods around it$/)
     press('Read the page by: Reach per story')
     item('Exit rate')
-    expect(card('Against the average').getByRole('heading')).toHaveTextContent(/people leave/)
+    expect(card('Overview').getByRole('heading')).toHaveTextContent(/people leave/)
     press('Average of 12 months before: change')
     expect(screen.getByRole('dialog', { name: /^Compared with/ })).toBeInTheDocument()
     press('14 Sep 2025')
@@ -354,7 +372,7 @@ describe('Insights on a phone', () => {
     press('Arrange')
     press('Hide Topics')
     // The number and the dates of the average are chosen there, so it stays.
-    expect(screen.queryByRole('button', { name: 'Hide Against the average' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hide Overview' })).toBeNull()
     press('Done')
     expect(screen.queryByRole('button', { name: /^(Best topic|Topics)/ })).toBeNull()
     press('Arrange')

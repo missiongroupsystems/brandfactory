@@ -303,6 +303,10 @@ describe('against the average', () => {
       { from, to: '2026-08-31' },
     )
     expect(b.left).toEqual([])
+    // Each post stands beside its own platform's posts, as in the accounts card.
+    expect(new Set(usualFor(b, seen('2026-09-05', 1)).map((p) => p.channel))).toEqual(
+      new Set(['ig']),
+    )
     expect(b.versus).toEqual({ from: '2025-12-01', to: '2026-08-31' })
     for (const id of ['rate', 'reach', 'pace']) expect(stand(gauge(id), b).a?.side).toBe('same')
   })
@@ -427,7 +431,7 @@ describe('words', () => {
     ])
   })
   it('give a small rate its tenth', () => {
-    expect([0, 0.0002, 0.0523, 0.684].map(percent)).toEqual(['0.0%', '<0.1%', '5.2%', '68%'])
+    expect([0, 0.0002, 0.0523, 0.684].map(percent)).toEqual(['0.0%', '<0.1%', '5.2%', '68.4%'])
   })
 })
 

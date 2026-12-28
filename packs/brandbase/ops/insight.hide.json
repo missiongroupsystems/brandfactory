@@ -1,0 +1,28 @@
+{
+  "name": "insight.hide",
+  "description": "Leaves one post, reel or story out of a brand's insights, by its channel and key, or puts it back with `hidden` false. The post itself is untouched, here and on its platform, and it stays out when it is read or imported again. Every member of the company may.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "channel", "key", "hidden"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "channel": {
+        "enum": ["ig", "fb", "tt", "li"]
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.:-]{1,200}$"
+      },
+      "hidden": {
+        "type": "boolean"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "returns": "one",
+  "sql": "with put as (\n  insert into brandbase.insight_hidden (brand_id, channel, key) select :brand, :channel, :key where :hidden::boolean\n  on conflict do nothing returning 1\n),\noff as (\n  delete from brandbase.insight_hidden h where not :hidden::boolean and h.brand_id = :brand and h.channel = :channel and h.key = :key returning 1\n)\nselect jsonb_build_object('key', :key::text, 'hidden', :hidden::boolean, 'changed', (select count(*) from put) + (select count(*) from off)) as result"
+}
