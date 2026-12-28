@@ -418,7 +418,7 @@
       ]
     },
     {
-      "name": "drops it when the idea leaves from its own page",
+      "name": "drops it when the idea leaves from the idea's page",
       "steps": [
         {
           "call": "idea.create",
@@ -1589,6 +1589,89 @@
       ]
     },
     {
+      "name": "takes a deleted shoot's comments and share link with it when Launchpad deletes it",
+      "steps": [
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i2",
+            "format": "reel",
+            "hook": "i2"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "New shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"]
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "m1",
+            "title": "New shoot",
+            "origin": "manual",
+            "ideaIds": ["i2"]
+          }
+        },
+        {
+          "sql": "insert into brandbase.comments (id, brand_id, kind, target_id, parent_id, name, text) values ('t1', 'casa', 'shoot', 's1', null, 'Ana', 'Hi'), ('t2', 'casa', 'shoot', 's1', 't1', 'Casa', 'Yes'), ('t3', 'casa', 'shoot', 'm1', null, 'Ana', 'Other'), ('t4', 'casa', 'idea', 's1', null, 'Ana', 'Idea')"
+        },
+        {
+          "sql": "insert into brandbase.share_links (token, brand_id, kind, target_id) values ('k1', 'casa', 'shoot', 's1'), ('k2', 'casa', 'shoot', 'm1')"
+        },
+        {
+          "call": "launchpad.shoot_drop",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "ifVersion": 1
+          },
+          "expect": {
+            "result": {
+              "deleted": "shoot:s1"
+            }
+          }
+        },
+        {
+          "sql": "select (select string_agg(id, ',' order by id) from brandbase.comments) as talk, (select string_agg(token, ',') from brandbase.share_links) as links",
+          "expect": {
+            "rows": [
+              {
+                "talk": "t3,t4",
+                "links": "k2"
+              }
+            ]
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.ideas",
+          "expect": {
+            "rows": [
+              {
+                "n": 2
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "takes an emptied shoot's comments and share link when its last idea joins another shoot",
       "steps": [
         {
@@ -2008,7 +2091,7 @@
       ]
     },
     {
-      "name": "takes an emptied shoot's comments and share link when its last idea leaves from its own page",
+      "name": "takes an emptied shoot's comments and share link when its last idea leaves from the idea's page",
       "steps": [
         {
           "call": "idea.create",
@@ -2077,7 +2160,7 @@
       ]
     },
     {
-      "name": "keeps a planned shoot with someone on it when its last idea leaves from its own page",
+      "name": "keeps a planned shoot with someone on it when its last idea leaves from the idea's page",
       "steps": [
         {
           "call": "idea.create",

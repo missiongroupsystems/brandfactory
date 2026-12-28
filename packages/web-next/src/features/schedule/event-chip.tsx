@@ -11,9 +11,9 @@ import { useBrand } from './posts-store'
 import { openTeamEvent } from './team-events'
 
 /**
- * A calendar event in its source's colours (`calendar-look.tsx`). A shoot, a Mission
- * event and a Google event open their detail (a shoot's is a link too, so a new tab opens its call
- * sheet), and the team's own event opens in its editor; a city event or a holiday is a label.
+ * A calendar event in its source's colours (`calendar-look.tsx`). A shoot, a Mission event and a
+ * Google event open their detail (a shoot's is a link too, so a new tab opens its call sheet), and
+ * the team's own event opens in its editor; a city event or a holiday is a label.
  */
 export function EventChip({
   event,

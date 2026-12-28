@@ -14,8 +14,7 @@ import {
   type Shoot,
 } from '@/data/shoots'
 
-import { dropComments } from '@/features/share/comments-store'
-import { clockTime, todayDate } from '@/lib/dates'
+import { clockTime, clockToday, todayDate } from '@/lib/dates'
 import {
   demoOf,
   newId,
@@ -23,9 +22,9 @@ import {
   push,
   quietly,
   remote,
-  RemoteError,
   request,
   sent,
+  timezoneOf,
 } from '@/lib/remote'
 
 import { freeShootDay, moveStart } from './model'
@@ -43,14 +42,11 @@ const usualCrew = (brandId: BrandId): CrewMember[] => demoOf(USUAL_CREW, brandId
  * An idea is in one shoot at most: joining a shoot takes it out of the one it was in.
  */
 
-/** Who got the Lark invite: names, as the crew lists them. */
-type Invited = Record<string, string[]>
 /** What each invited person answered, by shoot and name. */
 type Replies = Record<string, Record<string, Reply>>
 
 interface State {
   shoots: Record<BrandId, Shoot[]>
-  invited: Invited
   replies: Replies
   /** The brands a Launchpad calendar read in the last day, by id. */
   linked: Record<string, boolean>
@@ -63,7 +59,7 @@ function initial(): State {
         Object.keys(SHOOTS_BY_BRAND).map((id) => [id, [] as Shoot[]]),
       ) as State['shoots'])
     : { ...SHOOTS_BY_BRAND }
-  return { shoots, invited: {}, replies: {}, linked: {} }
+  return { shoots, replies: {}, linked: {} }
 }
 
 let state: State = initial()
@@ -175,11 +171,6 @@ export function useLaunchpadLinked(brandId: BrandId): boolean {
   return remote ? linked === true : true
 }
 
-/** The names a shoot's invite went to. */
-export function useInvited(shootId: string): string[] {
-  return useState().invited[shootId] ?? []
-}
-
 const NO_REPLIES: Record<string, Reply> = {}
 
 /** The answers to a shoot's invite, by name. */
@@ -201,10 +192,7 @@ const planned = new Set<string>()
 const emptied = (brandId: BrandId, s: Shoot) =>
   s.ideaIds.length === 0 &&
   planned.has(s.id) &&
-  !s.crew.some(
-    (c) =>
-      state.invited[s.id]?.includes(c.name) || !usualCrew(brandId).some((u) => u.name === c.name),
-  )
+  !s.crew.some((c) => c.invited || !usualCrew(brandId).some((u) => u.name === c.name))
 
 /**
  * Takes ideas out of whatever shoot holds them. A planned shoot left with no ideas goes too, so
@@ -387,49 +375,42 @@ export function leaveShoot(brandId: BrandId, ideaId: string) {
 /**
  * Deletes a shoot for good, once the server has: its crew, comments and share link go with it and
  * its ideas stay. Launchpad sees it at its next read, calls the meeting off and tells everyone
- * invited. `gone` runs just before the shoot leaves the screen. Returns the refusal, or null.
+ * invited. `gone` runs just before the shoot leaves the screen. Returns the refusal, or null; a
+ * refusal reloads the brand, so a shoot a colleague deleted first leaves then.
  */
 export async function dropShoot(
   brandId: BrandId,
   id: string,
   gone?: () => void,
 ): Promise<string | null> {
-  const refused = await sent(brandId, () =>
-    request('DELETE', `/brands/${brandId}/shoots/${id}`).catch((err: unknown) => {
-      // Gone already: a colleague deleted it, or the answer to this delete was lost.
-      if (!(err instanceof RemoteError && err.status === 404)) throw err
-    }),
-  )
+  const refused = await sent(brandId, () => request('DELETE', `/brands/${brandId}/shoots/${id}`))
   if (refused !== null) return refused
   gone?.()
-  const { [id]: _invited, ...invited } = state.invited
-  const { [id]: _replies, ...replies } = state.replies
-  delete crewIds[id]
-  planned.delete(id)
-  set({
-    ...state,
-    shoots: { ...state.shoots, [brandId]: state.shoots[brandId].filter((s) => s.id !== id) },
-    invited,
-    replies,
-  })
-  dropComments('shoot', id)
+  update(brandId, (list) => list.filter((s) => s.id !== id))
   return null
 }
 
 /**
- * The people Launchpad tells when a shoot is called off: those invited, by the email it wrote to.
- * None where no Launchpad calendar reads the brand, or once the shoot is over: that meeting stays.
+ * Whether Launchpad holds a meeting for the shoot, which it calls off once the shoot is deleted or
+ * nobody on it is invited. An invite went out only while Launchpad read the brand, so it is not
+ * asked again here. A shoot that is over keeps its meeting.
  */
-export function useTold(brandId: BrandId, shoot: Shoot): string[] {
-  const invited = useInvited(shoot.id)
-  const linked = useLaunchpadLinked(brandId)
-  const today = todayDate()
-  const over = shoot.date < today || (remote && shoot.date === today && shoot.end <= clockTime())
-  if (!linked || over) return []
-  return shoot.crew
-    .filter((c) => invited.includes(c.name) && (c.email || !remote))
-    .map((c) => c.name)
+export function hasMeeting(brandId: BrandId, shoot: Shoot): boolean {
+  if (!shoot.crew.some((c) => c.invited)) return false
+  if (!remote) return shoot.date >= todayDate()
+  const zone = timezoneOf(brandId)
+  const today = clockToday(new Date(), zone)
+  return shoot.date > today || (shoot.date === today && shoot.end > clockTime(zone))
 }
+
+/** The people Launchpad tells, by the email it wrote to. In the demo nobody has one. */
+export const toldOf = (shoot: Shoot) => shoot.crew.filter((c) => c.invited && (c.email || !remote))
+
+/** A person's id on the server, by their place in the crew: a reload may move their place. */
+export const crewIdAt = (id: string, index: number): string | undefined => crewIds[id]?.[index]
+
+/** Where that person is in the crew now, or -1 once they have left it. */
+export const crewPlace = (id: string, crewId: string) => crewIds[id]?.indexOf(crewId) ?? -1
 
 export type ShootEdit = Partial<Pick<Shoot, 'title' | 'date' | 'start' | 'end' | 'place'>>
 
@@ -484,7 +465,11 @@ export function sendInvites(brandId: BrandId, id: string) {
   const shoot = state.shoots[brandId].find((s) => s.id === id)
   if (!shoot) return
   const names = shoot.crew.map((c) => c.name)
-  set({ ...state, invited: { ...state.invited, [id]: names } })
+  update(brandId, (list) =>
+    list.map((s) =>
+      s.id === id ? { ...s, crew: s.crew.map((c) => ({ ...c, invited: true })) } : s,
+    ),
+  )
   if (remote) {
     // The answers come from Launchpad, read on the next load; nothing is invented here.
     send(brandId, 'POST', `/${id}/invites`)
@@ -492,7 +477,8 @@ export function sendInvites(brandId: BrandId, id: string) {
   }
   setTimeout(() => {
     // A reset in between (a test) un-invites everyone: no answer arrives then.
-    const asked = names.filter((n) => state.invited[id]?.includes(n) && REPLY_OF[n])
+    const now = state.shoots[brandId].find((s) => s.id === id)?.crew ?? []
+    const asked = names.filter((n) => REPLY_OF[n] && now.some((c) => c.name === n && c.invited))
     if (asked.length === 0) return
     const answers = Object.fromEntries(asked.map((n) => [n, REPLY_OF[n]!]))
     set({ ...state, replies: { ...state.replies, [id]: { ...state.replies[id], ...answers } } })
@@ -508,12 +494,10 @@ export function resetShoots() {
 if (remote) {
   onState((brandId, s) => {
     const list = s.shoots as ServerShoot[]
-    const invited: Invited = { ...state.invited }
     const replies: Replies = { ...state.replies }
     for (const shoot of list) {
       crewIds[shoot.id] = shoot.crew.map((c) => c.id)
       if (shoot.origin === 'planned') planned.add(shoot.id)
-      invited[shoot.id] = shoot.crew.filter((c) => c.invitedAt).map((c) => c.name)
       replies[shoot.id] = Object.fromEntries(
         shoot.crew.flatMap((c) => (c.reply ? [[c.name, c.reply]] : [])),
       )
@@ -537,6 +521,7 @@ if (remote) {
                     name: c.name,
                     role: c.role,
                     email: c.email ?? null,
+                    invited: c.invitedAt !== null,
                   })),
                   ideaIds: sh.ideaIds,
                 },
@@ -544,7 +529,6 @@ if (remote) {
             : []
         }),
       },
-      invited,
       replies,
       linked: {
         ...state.linked,

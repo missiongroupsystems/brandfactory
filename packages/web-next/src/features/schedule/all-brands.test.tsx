@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_LAYERS, WEEKS } from '@/data/demo'
@@ -82,8 +82,10 @@ describe('a shoot pressed on the calendar', () => {
     const dialog = card()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     expect(within(dialog).getByText('Delete this shoot?')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' })
+    await waitFor(() => expect(cancel).toHaveFocus())
+    fireEvent.click(cancel)
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toHaveFocus()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))

@@ -14,8 +14,8 @@ its pull request 271.
   Mission or a Google event opens in: when, where, who comes, "Delete" and "Open shoot"
   (`shoot/shoot-detail.tsx`). The chip is still a link, so a new tab opens the page.
 - **The question says who is told**: "Launchpad calls off its meeting and tells the 4 people
-  invited." It counts people invited who have an email, only while Launchpad reads the brand and the
-  shoot is not over (`useTold`); a shoot over keeps its meeting, so nobody is told.
+  invited." There is a meeting to call off while anyone is invited and the shoot is not over, on the
+  brand's own clock (`hasMeeting`); the count is those invited who have an email (`toldOf`).
 - **The shoot leaves the screen once the server has deleted it** (`dropShoot`); a refusal is said and
   leaves it as it was.
 - Its crew, comments, replies and share link go with it. Its ideas stay.
@@ -26,6 +26,9 @@ its pull request 271.
   nobody on its crew: `idea.drop`, `shoot.add_idea`, `shoot.create`, `shoot.on_day` and
   `shoot.remove_idea`.
 - Taking the last invited person off the crew calls the meeting off in Launchpad, so it asks first.
+  Each person carries whether they are invited, so two with one name are told apart.
+- `idea.drop`, `shoot.remove_idea` and `shoot.add_crew` now take the brand's lock, as the other moves
+  that empty a shoot do: a person added at that moment cannot be lost with the shoot.
 - Bubbles says which shoot and how many are invited, and waits for a yes (`bubbles.md`). This is an
   instruction to the model, not a check in code.
 

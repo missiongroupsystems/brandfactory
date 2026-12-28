@@ -229,16 +229,6 @@ export function shareUrl(kind: ShareKind, id: string, origin: string): string {
   return `${origin}/share/${kind}/${id}`
 }
 
-/** What a deleted idea or shoot had: its comments and its link go with it. */
-export function dropComments(kind: ShareKind, id: string) {
-  const key = `${kind}:${id}`
-  const { [key]: _comments, ...rest } = comments
-  const { [key]: _token, ...left } = tokens
-  comments = rest
-  tokens = left
-  notify()
-}
-
 /** For tests. */
 export function resetComments() {
   comments = { ...GUEST_COMMENTS }

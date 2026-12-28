@@ -2,7 +2,6 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WEEKS } from '@/data/demo'
-import { addComment, useComments } from '@/features/share/comments-store'
 
 import {
   addCrew,
@@ -10,6 +9,7 @@ import {
   addShoot,
   dropShoot,
   editShoot,
+  hasMeeting,
   leaveShoot,
   planShoot,
   removeIdeaFromShoot,
@@ -18,14 +18,17 @@ import {
   sendInvites,
   shootIdeaOn,
   shootOfIdea,
-  useInvited,
   useReplies,
   useShoots,
-  useTold,
 } from './shoots-store'
 
 const BRAND = 'casa-vostra'
 const shoots = () => renderHook(() => useShoots(BRAND)).result.current
+const invitedTo = (id: string) =>
+  shoots()
+    .find((s) => s.id === id)!
+    .crew.filter((c) => c.invited)
+    .map((c) => c.name)
 
 beforeEach(() => resetShoots())
 
@@ -90,7 +93,7 @@ describe('the Lark invites', () => {
   it('go to the whole crew, and someone added later is not invited yet', () => {
     sendInvites(BRAND, 'cv-shoot-raffles')
     addCrew(BRAND, 'cv-shoot-raffles', { name: 'Ana Lee', role: 'Photographer' })
-    const invited = renderHook(() => useInvited('cv-shoot-raffles')).result.current
+    const invited = invitedTo('cv-shoot-raffles')
     expect(invited).toEqual(['Nat Lim', 'Jules Tan', 'Chef Marco', 'Chef Dani'])
     expect(invited).not.toContain('Ana Lee')
   })
@@ -132,14 +135,7 @@ describe('a shoot that must not go by accident', () => {
 })
 
 describe('deleting a shoot', () => {
-  const told = (id: string) => {
-    const shoot = shoots().find((s) => s.id === id)!
-    return renderHook(() => useTold(BRAND, shoot)).result.current
-  }
-
-  it('takes its invites and comments with it, and leaves its ideas and the other shoots', async () => {
-    sendInvites(BRAND, 'cv-shoot-raffles')
-    addComment('shoot', 'cv-shoot-raffles', 'Ana', 'Hi')
+  it('leaves its ideas and the other shoots', async () => {
     const others = shoots().filter((s) => s.id !== 'cv-shoot-raffles')
     const gone = vi.fn()
     await act(async () => {
@@ -148,17 +144,15 @@ describe('deleting a shoot', () => {
     expect(gone).toHaveBeenCalledOnce()
     expect(shoots()).toEqual(others)
     expect(shootOfIdea(shoots(), 'cv-dough')).toBeUndefined()
-    expect(renderHook(() => useInvited('cv-shoot-raffles')).result.current).toEqual([])
-    expect(renderHook(() => useComments('shoot', 'cv-shoot-raffles')).result.current).toEqual([])
   })
 
-  it('tells those invited, and nobody once the shoot is over', () => {
-    expect(told('cv-shoot-raffles')).toEqual([])
+  it('has a meeting to call off once someone is invited, until it is over', () => {
+    const has = () => hasMeeting(BRAND, shoots().find((s) => s.id === 'cv-shoot-raffles')!)
+    expect(has()).toBe(false)
     sendInvites(BRAND, 'cv-shoot-raffles')
-    addCrew(BRAND, 'cv-shoot-raffles', { name: 'Ana Lee', role: 'Photographer' })
-    expect(told('cv-shoot-raffles')).toEqual(['Nat Lim', 'Jules Tan', 'Chef Marco', 'Chef Dani'])
+    expect(has()).toBe(true)
     editShoot(BRAND, 'cv-shoot-raffles', { date: '2026-10-01' })
-    expect(told('cv-shoot-raffles')).toEqual([])
+    expect(has()).toBe(false)
   })
 })
 

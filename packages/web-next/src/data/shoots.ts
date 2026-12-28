@@ -14,6 +14,8 @@ export interface CrewMember {
   role: string
   /** Where Launchpad sends their invite; with none they are named on the meeting, not invited. */
   email?: string | null
+  /** Send invites named them: Launchpad keeps a meeting while anyone on the crew has this. */
+  invited?: boolean
 }
 
 export interface Shoot {

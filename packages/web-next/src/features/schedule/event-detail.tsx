@@ -31,10 +31,10 @@ export function whenOf(e: {
 }
 
 /**
- * The detail of a Mission event, a Google event or a shoot, mounted once on the calendar: what it is, when,
- * where, and which source it comes from. A Mission event that a Google event copies says "Also in
- * Google Calendar", quietly. A shoot says who comes, and opens or deletes from there. A dialog on
- * a wide screen, a sheet on a phone.
+ * The detail of a Mission event, a Google event or a shoot, mounted once on the calendar: what it
+ * is, when, where, and which source it comes from. A Mission event that a Google event copies says
+ * "Also in Google Calendar", quietly. A shoot says who comes, and opens or deletes from there. A
+ * dialog on a wide screen, a sheet on a phone.
  */
 export function EventDetail() {
   const open = useDetail()
@@ -53,6 +53,7 @@ export function EventDetail() {
   if (shoot) {
     const detail = (
       <ShootDetail
+        key={shoot.id}
         brandId={open.brandId as BrandId}
         shoot={shoot}
         brandName={brandName}

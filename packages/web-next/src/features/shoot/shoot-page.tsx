@@ -26,6 +26,10 @@ import { ShareButton } from '@/features/share/share-button'
 import { RemoveLast, ShootMenu } from './delete-shoot'
 import { moveStart, pastCrew, pastPlaces, replySummary, setEnd, SHOOT_TIMES } from './model'
 import {
+  crewIdAt,
+  crewPlace,
+  hasMeeting,
+  toldOf,
   addCrew,
   addIdeaToShoot,
   editShoot,
@@ -35,11 +39,9 @@ import {
   setCrewEmail,
   setIdeaOrder,
   shootOfIdea,
-  useInvited,
   useLaunchpadLinked,
   useReplies,
   useShoots,
-  useTold,
 } from './shoots-store'
 import { shotCount, ShotList } from './shot-list'
 
@@ -335,14 +337,14 @@ const OTHER = 'other'
  */
 function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; linked: boolean }) {
   const { brand } = useBrand()
-  const invited = useInvited(shoot.id)
   const replies = useReplies(shoot.id)
-  const asked = shoot.crew.map((c) => c.name).filter((n) => invited.includes(n))
+  const asked = shoot.crew.filter((c) => c.invited).map((c) => c.name)
   const waiting = shoot.crew.length - asked.length
-  // The last person Launchpad invited: taking them off calls the meeting off, so it asks first.
-  const told = useTold(brand.id, shoot)
-  const [removing, setRemoving] = React.useState<number | null>(null)
-  const last = removing === null ? undefined : shoot.crew[removing]
+  // The last person invited: taking them off calls the meeting off, so it asks first. Held by id on
+  // the core, where a reload may change who is at a place.
+  const [removing, setRemoving] = React.useState<{ index: number; id?: string } | null>(null)
+  const at = !removing ? -1 : removing.id ? crewPlace(shoot.id, removing.id) : removing.index
+  const last = shoot.crew[at]
   const [name, setName] = React.useState('')
   const [role, setRole] = React.useState<string>(ROLES[0])
   const [typed, setTyped] = React.useState('')
@@ -415,7 +417,7 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
       </div>
       <ul className="flex flex-col">
         {shoot.crew.map((c, i) => {
-          const status = STATUS[invited.includes(c.name) ? (replies[c.name] ?? 'waiting') : 'none']
+          const status = STATUS[c.invited ? (replies[c.name] ?? 'waiting') : 'none']
           return (
             <li
               key={`${c.name}-${i}`}
@@ -436,7 +438,7 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
                 <CrewEmail
                   email={c.email ?? null}
                   name={c.name}
-                  invited={invited.includes(c.name)}
+                  invited={c.invited ?? false}
                   onSave={(next) => setCrewEmail(brand.id, shoot.id, i, next)}
                 />
               </span>
@@ -448,8 +450,8 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
                   type="button"
                   aria-label={`Remove ${c.name}`}
                   onClick={() =>
-                    told.length === 1 && told[0] === c.name
-                      ? setRemoving(i)
+                    c.invited && asked.length === 1 && hasMeeting(brand.id, shoot)
+                      ? setRemoving({ index: i, id: crewIdAt(shoot.id, i) })
                       : removeCrew(brand.id, shoot.id, i)
                   }
                   className={`flex size-6 items-center justify-center rounded-full text-ink-4 transition-opacity hover:text-ink ${editingCrew ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover/crew:pointer-events-auto group-hover/crew:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'}`}
@@ -461,12 +463,13 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
           )
         })}
       </ul>
-      {removing !== null && last && (
+      {last && (
         <RemoveLast
           name={last.name}
+          told={toldOf(shoot).includes(last)}
           onCancel={() => setRemoving(null)}
           onRemove={() => {
-            removeCrew(brand.id, shoot.id, removing)
+            removeCrew(brand.id, shoot.id, at)
             setRemoving(null)
           }}
         />

@@ -12,9 +12,21 @@ import { Dialog } from '@/features/schedule/event-form'
 import { report } from '@/lib/remote'
 
 import { deletionWords } from './model'
-import { dropShoot, useTold } from './shoots-store'
+import { dropShoot, hasMeeting, toldOf } from './shoots-store'
 
 const BUTTON = 'bb-press h-9 rounded-full px-4 text-[13px] font-medium max-md:h-11 max-md:px-5'
+
+/** Whether the component is still on the screen when an answer comes back. */
+export function useOnScreen() {
+  const here = React.useRef(false)
+  React.useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+  return here
+}
 
 /** A question with the safe answer first: it takes the focus. */
 export function Question({
@@ -34,7 +46,11 @@ export function Question({
   onYes: () => void
 }) {
   const cancel = React.useRef<HTMLButtonElement>(null)
-  React.useEffect(() => cancel.current?.focus(), [])
+  // A frame later: the dialog around it first notes what had the focus, to give it back.
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => cancel.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [])
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[14px] leading-[1.45] text-ink">
@@ -45,8 +61,9 @@ export function Question({
         <button
           ref={cancel}
           type="button"
+          disabled={busy}
           onClick={onCancel}
-          className={`${BUTTON} text-ink-2 hover:bg-surface`}
+          className={`${BUTTON} text-ink-2 hover:bg-surface disabled:opacity-60`}
         >
           Cancel
         </button>
@@ -76,7 +93,6 @@ export function DeleteQuestion({
   /** Called just before the shoot leaves the screen. */
   onDeleted: () => void
 }) {
-  const told = useTold(brandId, shoot)
   const [busy, setBusy] = React.useState(false)
   async function remove() {
     if (busy) return
@@ -89,7 +105,7 @@ export function DeleteQuestion({
   return (
     <Question
       title="Delete this shoot?"
-      words={deletionWords(told.length, shoot.ideaIds.length)}
+      words={deletionWords(hasMeeting(brandId, shoot), toldOf(shoot).length, shoot.ideaIds.length)}
       yes="Delete"
       busy={busy}
       onCancel={onCancel}
@@ -112,6 +128,7 @@ export function ShootMenu({
   const [asking, setAsking] = React.useState(false)
   const root = React.useRef<HTMLSpanElement>(null)
   const router = useRouter()
+  const here = useOnScreen()
   const close = React.useCallback(() => {
     setOpen(false)
     setAsking(false)
@@ -145,6 +162,8 @@ export function ShootMenu({
               shoot={shoot}
               onCancel={close}
               onDeleted={() => {
+                // Gone to another page while the server deleted it: they stay there.
+                if (!here.current) return
                 onDeleted()
                 router.push('/')
               }}
@@ -168,10 +187,13 @@ export function ShootMenu({
 /** The last person invited comes off: Launchpad calls the meeting off, so it asks first. */
 export function RemoveLast({
   name,
+  told,
   onCancel,
   onRemove,
 }: {
   name: string
+  /** Whether Launchpad has an email to tell them by. */
+  told: boolean
   onCancel: () => void
   onRemove: () => void
 }) {
@@ -179,7 +201,7 @@ export function RemoveLast({
   const title = `Remove ${name}?`
   const body = (
     <Question
-      words="They are the only one invited: Launchpad calls off the meeting and tells them. The shoot stays here."
+      words={`They are the only one invited: Launchpad calls off the meeting${told ? ' and tells them' : ''}. The shoot stays here.`}
       yes="Remove"
       onCancel={onCancel}
       onYes={onRemove}

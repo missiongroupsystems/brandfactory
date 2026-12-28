@@ -80,13 +80,13 @@ export function replySummary(invited: string[], replies: Record<string, Reply>):
 }
 
 /**
- * What deleting a shoot does, said before it: who is told, and that its ideas stay. `told` counts
- * the people Launchpad tells; none once the shoot is over, whose meeting stays.
+ * What deleting a shoot does, said before it: its meeting in Launchpad, if it has one, and how many
+ * people hear of it; and that its ideas stay.
  */
-export function deletionWords(told: number, ideas: number): string {
+export function deletionWords(meeting: boolean, told: number, ideas: number): string {
   return [
-    told > 0 &&
-      `Launchpad calls off its meeting and tells the ${told === 1 ? 'person' : `${told} people`} invited.`,
+    meeting &&
+      `Launchpad calls off its meeting${told === 0 ? '' : ` and tells the ${told === 1 ? 'person' : `${told} people`} invited`}.`,
     ideas === 1 ? 'Its idea stays.' : ideas > 1 && 'Its ideas stay.',
     'This cannot be undone.',
   ]

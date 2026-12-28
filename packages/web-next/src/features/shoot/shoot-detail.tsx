@@ -8,9 +8,9 @@ import type { Shoot } from '@/data/shoots'
 import { dayLabel } from '@/features/ideate/calendar-slot'
 import { useBrand } from '@/features/schedule/posts-store'
 
-import { DeleteQuestion } from './delete-shoot'
+import { DeleteQuestion, useOnScreen } from './delete-shoot'
 import { replySummary, timeRange } from './model'
-import { useInvited, useReplies } from './shoots-store'
+import { useReplies } from './shoots-store'
 
 /**
  * A shoot pressed on the calendar: when and where it is, who comes, and the two things to do from
@@ -30,20 +30,26 @@ export function ShootDetail({
 }) {
   const router = useRouter()
   const { brand, setBrandId } = useBrand()
-  const invited = useInvited(shoot.id)
   const replies = useReplies(shoot.id)
   const [asking, setAsking] = React.useState(false)
+  const here = useOnScreen()
+  // Back from the question, the focus is on Delete again.
+  const back = React.useRef(false)
   if (asking) {
     return (
       <DeleteQuestion
         brandId={brandId}
         shoot={shoot}
-        onCancel={() => setAsking(false)}
-        onDeleted={close}
+        onCancel={() => {
+          back.current = true
+          setAsking(false)
+        }}
+        // Another card may be open by the time the server has deleted this one.
+        onDeleted={() => here.current && close()}
       />
     )
   }
-  const asked = shoot.crew.map((c) => c.name).filter((n) => invited.includes(n))
+  const asked = shoot.crew.filter((c) => c.invited).map((c) => c.name)
   const people = shoot.crew.length
   const who =
     asked.length > 0
@@ -63,6 +69,10 @@ export function ShootDetail({
       </div>
       <div className="flex items-center justify-between">
         <button
+          ref={(el) => {
+            if (el && back.current) el.focus()
+            back.current = false
+          }}
           type="button"
           onClick={() => setAsking(true)}
           className="-ml-3 h-9 rounded-full px-3 text-[13px] text-fail-ink transition-colors hover:bg-surface max-md:h-11"
