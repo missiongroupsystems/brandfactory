@@ -11,9 +11,9 @@ import { useBrand } from './posts-store'
 import { openTeamEvent } from './team-events'
 
 /**
- * A calendar event in its source's colours (`calendar-look.tsx`). A shoot's event is a link to its
- * call sheet, the team's own event opens in its editor, and a Mission or Google event opens its
- * detail; a city event or a holiday is a label.
+ * A calendar event in its source's colours (`calendar-look.tsx`). A shoot, a Mission event and a
+ * Google event open their detail (a shoot's is a link too, so a new tab opens its call sheet), and
+ * the team's own event opens in its editor; a city event or a holiday is a label.
  */
 export function EventChip({
   event,
@@ -75,6 +75,12 @@ export function EventChip({
       href={`/shoot/${event.shootId}`}
       title={title}
       aria-label={event.text}
+      aria-haspopup="dialog"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        openDetail({ brandId, kind: 'shoot', id: event.shootId! })
+      }}
       className={`${className} transition-[filter] hover:brightness-95`}
       style={colours}
     >

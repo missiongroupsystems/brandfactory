@@ -35,7 +35,7 @@
       }
     }
   },
-  "before": ["brand.reachable", "shoot.found", "shoot.crew_id_free"],
+  "before": ["brand.reachable", "shoot.lock_brand", "shoot.found", "shoot.crew_id_free"],
   "returns": "one",
   "sql": "with added as (\n  insert into brandbase.crew (id, shoot_id, brand_id, name, role, email, position)\n  select :crewId, :id, :brand, btrim(:name), btrim(:role), lower(nullif(btrim(:email::text), '')), coalesce((select max(position) + 1 from brandbase.crew where shoot_id = :id), 0)\n  where not exists (select 1 from brandbase.crew where id = :crewId and shoot_id = :id)\n  returning *\n)\nselect brandbase.shoot_json(to_jsonb(s), coalesce((select jsonb_agg(z.c) from (\n  select to_jsonb(c) as c from brandbase.crew c where c.shoot_id = s.id\n  union all select to_jsonb(a) from added a) z), '[]')) as result\nfrom brandbase.shoots s where s.id = :id and s.brand_id = :brand"
 }

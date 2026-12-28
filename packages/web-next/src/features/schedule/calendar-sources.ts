@@ -154,11 +154,11 @@ export function withSources(weeks: Week[], sources: Sources, missionShown = true
 
 // ── The detail ─────────────────────────────────────────────────────────────────────────────
 
-/** The Mission or Google event open in its detail. */
+/** The Mission event, Google event or shoot open in its detail. */
 export type Detail = {
   brandId: string
-  kind: 'mission' | 'google'
-  /** The Mission event's id, or the Google event's key (`googleKey`). */
+  kind: 'mission' | 'google' | 'shoot'
+  /** The Mission event's or the shoot's id, or the Google event's key (`googleKey`). */
   id: string
 } | null
 

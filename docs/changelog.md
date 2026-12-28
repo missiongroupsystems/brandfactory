@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.104.0** — 2026-12-28 — `claude/project-thread-z0qvt5`: a shoot can be deleted from its page and from the calendar, after one question that says who is told, and one with people on it no longer goes by accident (pack 1.45.0, no migration).
 - **2.103.0** — 2026-12-28 — `claude/project-thread-siya56`: a post can be hidden from Insights and shown again (pack 1.44.0, migration `0046_insight_hidden.sql`, additive), the platforms keep one order, and a visual review with the real history fixed fifteen things.
 - **2.102.7** — 2026-12-28 — `claude/project-thread-siya56`: Insights is ready for BrandWatch's history: its engagement rate counts reposts as marketing's does, and a best topic is the first row or none. No pack change.
 - **2.102.6** — 2026-12-26 — `claude/project-thread-siya56`: four small findings of the seventh Insights review: tiny rates say "<0.1%", and a best topic is named only when it does better than the others. No pack change.
@@ -209,6 +210,25 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.104.0 — 2026-12-28
+
+**Deleting a shoot** (pack 1.45.0, no migration)
+
+- "Delete shoot…" in a quiet menu on the shoot's page. On the calendar, a pressed shoot opens a card
+  with its day, place and people, "Open shoot" and "Delete". Both ask once and say who is told.
+- Launchpad then calls the meeting off, and everyone invited is told: colleagues in Launchpad, outside
+  people by Google.
+- A deleted shoot takes its comments, replies and share link with it; its ideas stay.
+
+**A shoot with people on it no longer goes by accident**
+
+- A planned shoot whose last idea leaves goes only if nobody is on its crew. Before, moving an idea to
+  another day could delete a shoot people were invited to, and call its meeting off.
+- Taking the last invited person off asks first, for the same reason. Bubbles asks before a delete.
+
+New: 12 pack cases and 15 page tests; web-next's 1,400 tests and the pack's 366 pass. The record is
+`docs/completions/shoot-delete-phases-1-to-1.md`.
 
 ## 2.103.0 — 2026-12-28
 

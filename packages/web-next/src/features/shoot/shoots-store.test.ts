@@ -7,6 +7,9 @@ import {
   addCrew,
   addIdeaToShoot,
   addShoot,
+  dropShoot,
+  editShoot,
+  hasMeeting,
   leaveShoot,
   planShoot,
   removeIdeaFromShoot,
@@ -15,13 +18,17 @@ import {
   sendInvites,
   shootIdeaOn,
   shootOfIdea,
-  useInvited,
   useReplies,
   useShoots,
 } from './shoots-store'
 
 const BRAND = 'casa-vostra'
 const shoots = () => renderHook(() => useShoots(BRAND)).result.current
+const invitedTo = (id: string) =>
+  shoots()
+    .find((s) => s.id === id)!
+    .crew.filter((c) => c.invited)
+    .map((c) => c.name)
 
 beforeEach(() => resetShoots())
 
@@ -86,7 +93,7 @@ describe('the Lark invites', () => {
   it('go to the whole crew, and someone added later is not invited yet', () => {
     sendInvites(BRAND, 'cv-shoot-raffles')
     addCrew(BRAND, 'cv-shoot-raffles', { name: 'Ana Lee', role: 'Photographer' })
-    const invited = renderHook(() => useInvited('cv-shoot-raffles')).result.current
+    const invited = invitedTo('cv-shoot-raffles')
     expect(invited).toEqual(['Nat Lim', 'Jules Tan', 'Chef Marco', 'Chef Dani'])
     expect(invited).not.toContain('Ana Lee')
   })
@@ -111,6 +118,41 @@ describe('a shoot added by hand', () => {
     })
     leaveShoot(BRAND, 'cv-blindfold')
     expect(shoots().some((s) => s.id === id)).toBe(true)
+  })
+})
+
+describe('a shoot that must not go by accident', () => {
+  it('keeps a planned shoot with someone added or invited when its last idea leaves', () => {
+    const added = planShoot(BRAND, WEEKS, ['cv-blindfold'])
+    addCrew(BRAND, added, { name: 'Ana Lee', role: 'Photographer' })
+    leaveShoot(BRAND, 'cv-blindfold')
+    expect(shoots().find((s) => s.id === added)).toMatchObject({ ideaIds: [] })
+    const invited = planShoot(BRAND, WEEKS, ['cv-dough'])
+    sendInvites(BRAND, invited)
+    addIdeaToShoot(BRAND, added, 'cv-dough')
+    expect(shoots().find((s) => s.id === invited)).toMatchObject({ ideaIds: [] })
+  })
+})
+
+describe('deleting a shoot', () => {
+  it('leaves its ideas and the other shoots', async () => {
+    const others = shoots().filter((s) => s.id !== 'cv-shoot-raffles')
+    const gone = vi.fn()
+    await act(async () => {
+      expect(await dropShoot(BRAND, 'cv-shoot-raffles', gone)).toBeNull()
+    })
+    expect(gone).toHaveBeenCalledOnce()
+    expect(shoots()).toEqual(others)
+    expect(shootOfIdea(shoots(), 'cv-dough')).toBeUndefined()
+  })
+
+  it('has a meeting to call off once someone is invited, until it is over', () => {
+    const has = () => hasMeeting(BRAND, shoots().find((s) => s.id === 'cv-shoot-raffles')!)
+    expect(has()).toBe(false)
+    sendInvites(BRAND, 'cv-shoot-raffles')
+    expect(has()).toBe(true)
+    editShoot(BRAND, 'cv-shoot-raffles', { date: '2026-10-01' })
+    expect(has()).toBe(false)
   })
 })
 

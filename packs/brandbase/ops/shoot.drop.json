@@ -1,6 +1,6 @@
 {
   "name": "shoot.drop",
-  "description": "Deletes a shoot and its crew.",
+  "description": "Deletes a shoot for good, with its crew, comments and share link; its ideas stay. If people were invited, Launchpad calls its meeting off and tells them. Ask the person first, and say who will be told.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -18,5 +18,5 @@
   },
   "before": ["brand.reachable", "shoot.found"],
   "returns": "one",
-  "sql": "delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand returning jsonb_build_object('deleted', s.id) as result"
+  "sql": "with gone as (delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand returning s.id),\ntalk as (delete from brandbase.comments c using gone x where c.kind = 'shoot' and c.target_id = x.id and c.brand_id = :brand),\nlinks as (delete from brandbase.share_links l using gone x where l.kind = 'shoot' and l.target_id = x.id and l.brand_id = :brand)\nselect jsonb_build_object('deleted', g.id) as result from gone g"
 }
