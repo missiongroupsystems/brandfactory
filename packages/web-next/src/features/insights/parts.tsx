@@ -230,6 +230,13 @@ export const KIND_NAME = {
   text: 'Text',
 } as const
 
+/** The first line of what a post says, or nothing. */
+export const firstLine = (post: InsightPost) => post.caption.trim().split('\n')[0]!.trim()
+
+/** What stands under a cover: its first line, unless the cover already says it. */
+export const titleOf = (post: InsightPost) =>
+  (post.cover && firstLine(post)) || KIND_NAME[post.kind]
+
 export function Cover({ post, sizes = '64px' }: { post: InsightPost; sizes?: string }) {
   const [failed, setFailed] = React.useState(false)
   return post.cover && !failed ? (
@@ -237,9 +244,19 @@ export function Cover({ post, sizes = '64px' }: { post: InsightPost; sizes?: str
       <Media src={post.cover} sizes={sizes} />
     </span>
   ) : (
-    // No picture was kept: the first words stand in for it.
-    <span className="absolute inset-0 flex items-center justify-center bg-tile text-ink-4">
-      <PlatformLogo platform={post.channel} size={14} />
+    // No picture was kept: the first words stand in for it. One that fails to load keeps the mark
+    // alone, since its words are already beside it.
+    <span className="absolute inset-0 bg-surface p-4 text-ink-4 max-md:p-5">
+      {!post.cover && firstLine(post) ? (
+        <span className="line-clamp-4 font-display text-[17px] leading-[1.3] tracking-[-0.01em] wrap-anywhere text-ink-2 max-lg:line-clamp-2 max-md:line-clamp-3">
+          {firstLine(post)}
+        </span>
+      ) : (
+        // A phone enlarges the box of a picture, so there the mark keeps off the corner.
+        <span className={post.cover ? 'flex h-full items-center justify-center' : 'flex'}>
+          <PlatformLogo platform={post.channel} size={18} />
+        </span>
+      )}
     </span>
   )
 }

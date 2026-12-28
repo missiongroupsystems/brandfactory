@@ -24,7 +24,7 @@ import {
 import { Mark, Opened, TONE, barsOf, leftWords, things, verdictOf, whyNone } from './cards'
 import type { Channel, InsightLabel, InsightPost } from './model'
 import { calm, useCount } from '@/components/finger'
-import { CHANNEL_NAME, Cover, KIND_NAME, radioKeys } from './parts'
+import { CHANNEL_NAME, Cover, radioKeys, titleOf } from './parts'
 import {
   STEPS,
   asPeriod,
@@ -615,11 +615,7 @@ export function PhoneBest({
       <>
         <span className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-2">
           {brand && <BrandMark brandId={brand.id} size={16} />}
-          <span className="truncate">
-            {p.kind === 'story'
-              ? dayLabel(p.day)
-              : p.caption.trim().split('\n')[0]!.trim() || KIND_NAME[p.kind]}
-          </span>
+          <span className="truncate">{p.kind === 'story' ? dayLabel(p.day) : titleOf(p)}</span>
         </span>
         <span className="flex items-baseline gap-2 tabular-nums">
           <span className={`font-display font-semibold tracking-[-0.03em] ${size}`}>
@@ -682,7 +678,9 @@ export function PhoneBest({
                 onClick={() => setOpen(p)}
                 className="bb-give flex w-full flex-col text-left"
               >
-                <span className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-tile">
+                <span
+                  className={`relative ${rows.some((x) => x.cover) ? 'aspect-[4/5]' : 'aspect-[3/2]'} w-full overflow-hidden rounded-[18px] bg-tile`}
+                >
                   <Cover post={p} sizes="50vw" />
                 </span>
                 <span className="px-1 pt-2.5">{words(p, 'text-[14px]')}</span>
@@ -704,9 +702,9 @@ export function PhoneBest({
                 <button
                   type="button"
                   onClick={() => setOpen(p)}
-                  className="bb-give relative block aspect-[10/9] w-full overflow-hidden rounded-[26px] bg-tile text-left"
+                  className={`bb-give relative block w-full overflow-hidden rounded-[26px] bg-tile text-left ${few.some((x) => x.cover) ? 'aspect-[10/9]' : 'aspect-[16/10]'}`}
                 >
-                  <span data-lag="" className="absolute inset-0">
+                  <span data-lag={p.cover ? '' : undefined} className="absolute inset-0">
                     <Cover post={p} sizes="90vw" />
                   </span>
                   <span className="bb-glass absolute inset-x-2.5 bottom-2.5 rounded-[18px] px-4 py-2.5">

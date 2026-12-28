@@ -49,7 +49,8 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
   A channel known for less than half of the dates compared with is not judged (`Board.left`), and
   the page says so; its posts are still shown.
 - The engagement rate has one definition, `engagementRate` in `model.ts`: engagements ÷ accounts
-  reached. **To confirm against BrandWatch's own formula** when its dashboard can be read. A story's
+  reached, reposts included where BrandWatch gives them (`interactions`), as its own rate does,
+  unless the platform has since counted more. A story's
   exit rate is exits ÷ reach, which its own screens give.
 - `cards.tsx` holds the four cards, each the answer to one question: better than average, which posts,
   which topics, which account. The number pressed in the first card is the one all of them read by.
@@ -77,14 +78,14 @@ the comparison, the size of the pictures and a reason for each number.
 
 ## Phase 4 — BrandWatch's history
 
-The server takes it (`insight.import`). The export waits for access to marketing's dashboards: the
-technical account sees none. BrandWatch's labels carry a brand's prefix (`CLT_Food`); the import
+The server takes it (`insight.import`). The export of 28 December 2026 has every post
+and story of 11 Instagram accounts since 28 September 2024, the furthest back BrandWatch keeps; it gives
+no replies to a story and no pictures. BrandWatch's labels carry a brand's prefix (`CLT_Food`); the import
 drops the prefix, so each brand's Food is one tag. No BrandWatch data goes in this repository, which
 is public.
 
 ## Owed
 
-- The owner's yes to the page before it goes live.
-- BrandWatch's formulas, periods and history (phase 4).
+- BrandWatch's history on production, its pictures, and the accounts' figures by day (phase 4).
 - `instagram_manage_insights` on the Meta app and a new sign-in for each brand, for stories to arrive.
 - The job's principal needs the new moves (production's `agent-loadout` task).
