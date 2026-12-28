@@ -227,7 +227,7 @@ One line each — full write-ups are under the matching `##` heading further dow
   another day could delete a shoot people were invited to, and call its meeting off.
 - Taking the last invited person off asks first, for the same reason. Bubbles asks before a delete.
 
-New: 12 pack cases and 14 page tests; web-next's 1,399 tests and the pack's 366 pass. The record is
+New: 12 pack cases and 15 page tests; web-next's 1,400 tests and the pack's 366 pass. The record is
 `docs/completions/shoot-delete-phases-1-to-1.md`.
 
 ## 2.103.0 — 2026-12-28

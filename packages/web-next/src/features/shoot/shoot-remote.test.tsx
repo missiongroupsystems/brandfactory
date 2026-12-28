@@ -182,7 +182,7 @@ describe('the last person invited, on the core', () => {
     reply: null,
   })
   type Person = ReturnType<typeof person>
-  const load = (crew: Person[]) => {
+  const load = (crew: Person[], seen: string | null = '2026-12-01T00:00:00Z') => {
     const shoot = {
       id: 's1',
       title: 'Bar',
@@ -194,7 +194,11 @@ describe('the last person invited, on the core', () => {
       ideaIds: [],
       crew,
     }
-    act(() => states.forEach((read) => read(id, { ...demoAsCore(id), shoots: [shoot] })))
+    act(() =>
+      states.forEach((read) =>
+        read(id, { ...demoAsCore(id), brand: { id, launchpadSeenAt: seen }, shoots: [shoot] }),
+      ),
+    )
   }
   const open = (crew: Person[]) => {
     load(crew)
@@ -214,6 +218,17 @@ describe('the last person invited, on the core', () => {
     remove('Bob')
     const question = screen.getByRole('dialog', { name: 'Remove Bob?' })
     expect(question).toHaveTextContent('Launchpad calls off the meeting. The shoot stays here.')
+  })
+
+  it('names no meeting for a brand Launchpad never read, whose invites are older than that', () => {
+    open([person('a', 'Ann', 'ann@example.com', true)])
+    load([person('a', 'Ann', 'ann@example.com', true)], null)
+    fireEvent.click(screen.getByRole('button', { name: 'Shoot actions' }))
+    fireEvent.click(screen.getByRole('menuitem'))
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('Launchpad')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    remove('Ann')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('tells two people with one name apart', () => {

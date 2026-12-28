@@ -50,6 +50,8 @@ interface State {
   replies: Replies
   /** The brands a Launchpad calendar read in the last day, by id. */
   linked: Record<string, boolean>
+  /** The brands a Launchpad calendar ever read, by id. */
+  met: Record<string, boolean>
 }
 
 function initial(): State {
@@ -59,7 +61,7 @@ function initial(): State {
         Object.keys(SHOOTS_BY_BRAND).map((id) => [id, [] as Shoot[]]),
       ) as State['shoots'])
     : { ...SHOOTS_BY_BRAND }
-  return { shoots, replies: {}, linked: {} }
+  return { shoots, replies: {}, linked: {}, met: {} }
 }
 
 let state: State = initial()
@@ -392,15 +394,19 @@ export async function dropShoot(
 
 /**
  * Whether Launchpad holds a meeting for the shoot, which it calls off once the shoot is deleted or
- * nobody on it is invited. An invite went out only while Launchpad read the brand, so it is not
- * asked again here. A shoot that is over keeps its meeting.
+ * nobody on it is invited. A brand Launchpad never read has none: its invites are from before
+ * Launchpad sent them. One it stopped reading may still have: it calls them off when it is back. A
+ * shoot that is over keeps its meeting.
  */
 export function hasMeeting(brandId: BrandId, shoot: Shoot): boolean {
   if (!shoot.crew.some((c) => c.invited)) return false
   if (!remote) return shoot.date >= todayDate()
   const zone = timezoneOf(brandId)
   const today = clockToday(new Date(), zone)
-  return shoot.date > today || (shoot.date === today && shoot.end > clockTime(zone))
+  return (
+    state.met[brandId] === true &&
+    (shoot.date > today || (shoot.date === today && shoot.end > clockTime(zone)))
+  )
 }
 
 /** The people Launchpad tells, by the email it wrote to. In the demo nobody has one. */
@@ -437,7 +443,12 @@ export function setCrewEmail(brandId: BrandId, id: string, index: number, email:
 export function addCrew(brandId: BrandId, id: string, person: CrewMember) {
   const crewId = newId()
   crewIds[id] = [...(crewIds[id] ?? []), crewId]
-  send(brandId, 'POST', `/${id}/crew`, { id: crewId, ...person })
+  send(brandId, 'POST', `/${id}/crew`, {
+    id: crewId,
+    name: person.name,
+    role: person.role,
+    email: person.email ?? null,
+  })
   update(brandId, (list) =>
     list.map((s) => (s.id === id ? { ...s, crew: [...s.crew, person] } : s)),
   )
@@ -502,6 +513,7 @@ if (remote) {
         shoot.crew.flatMap((c) => (c.reply ? [[c.name, c.reply]] : [])),
       )
     }
+    const seen = (s.brand as { launchpadSeenAt?: unknown } | undefined)?.launchpadSeenAt
     set({
       shoots: {
         ...state.shoots,
@@ -532,11 +544,9 @@ if (remote) {
       replies,
       linked: {
         ...state.linked,
-        [brandId]: (() => {
-          const seen = (s.brand as { launchpadSeenAt?: unknown } | undefined)?.launchpadSeenAt
-          return typeof seen === 'string' && Date.now() - Date.parse(seen) < LINKED_MS
-        })(),
+        [brandId]: typeof seen === 'string' && Date.now() - Date.parse(seen) < LINKED_MS,
       },
+      met: { ...state.met, [brandId]: typeof seen === 'string' },
     })
   })
 }

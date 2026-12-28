@@ -14,7 +14,8 @@ its pull request 271.
   Mission or a Google event opens in: when, where, who comes, "Delete" and "Open shoot"
   (`shoot/shoot-detail.tsx`). The chip is still a link, so a new tab opens the page.
 - **The question says who is told**: "Launchpad calls off its meeting and tells the 4 people
-  invited." There is a meeting to call off while anyone is invited and the shoot is not over, on the
+  invited." There is a meeting to call off while anyone is invited, Launchpad has ever read the brand
+  and the shoot is not over, on the
   brand's own clock (`hasMeeting`); the count is those invited who have an email (`toldOf`).
 - **The shoot leaves the screen once the server has deleted it** (`dropShoot`); a refusal is said and
   leaves it as it was.
