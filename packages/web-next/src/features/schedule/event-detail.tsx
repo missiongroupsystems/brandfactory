@@ -3,6 +3,9 @@
 import { GoogleG } from '@/components/platform-logos'
 import { Sheet } from '@/components/sheet'
 import { usePhone } from '@/components/use-phone'
+import type { BrandId } from '@/data/brands'
+import { ShootDetail } from '@/features/shoot/shoot-detail'
+import { useShoots } from '@/features/shoot/shoots-store'
 import { dayNumber, MONTH_SHORT, monthOf, WEEKDAY, weekdayOf } from '@/lib/dates'
 
 import { SOURCE_NAME, SourceMark } from './calendar-look'
@@ -28,14 +31,16 @@ export function whenOf(e: {
 }
 
 /**
- * The detail of a Mission or a Google event, mounted once on the calendar: what it is, when,
+ * The detail of a Mission event, a Google event or a shoot, mounted once on the calendar: what it is, when,
  * where, and which source it comes from. A Mission event that a Google event copies says "Also in
- * Google Calendar", quietly. A dialog on a wide screen, a sheet on a phone.
+ * Google Calendar", quietly. A shoot says who comes, and opens or deletes from there. A dialog on
+ * a wide screen, a sheet on a phone.
  */
 export function EventDetail() {
   const open = useDetail()
   const phone = usePhone()
   const sources = useSources(open?.brandId ?? '')
+  const shoots = useShoots((open?.brandId ?? '') as BrandId)
   const { brands } = useBrand()
   // On All brands, the detail names the event's brand too.
   const all = useCalendarPlace().all && brands.length > 1
@@ -43,6 +48,27 @@ export function EventDetail() {
   const close = () => openDetail(null)
   const mission = open.kind === 'mission' ? missionOf(sources, open.id) : undefined
   const google = open.kind === 'google' ? googleOf(sources, open.id) : undefined
+  const shoot = open.kind === 'shoot' ? shoots.find((s) => s.id === open.id) : undefined
+  const brandName = all ? brands.find((b) => b.id === open.brandId)?.name : undefined
+  if (shoot) {
+    const detail = (
+      <ShootDetail
+        brandId={open.brandId as BrandId}
+        shoot={shoot}
+        brandName={brandName}
+        close={close}
+      />
+    )
+    return phone ? (
+      <Sheet title={shoot.title} onClose={close}>
+        {detail}
+      </Sheet>
+    ) : (
+      <Dialog title={shoot.title} onClose={close}>
+        {detail}
+      </Dialog>
+    )
+  }
   // An event gone meanwhile (the next read): nothing to show.
   if (!mission && !google) return null
   const calendar = google && sources.calendars.find((c) => c.id === google.calendar)
@@ -56,7 +82,7 @@ export function EventDetail() {
           <SourceMark source={source} size={16} />
           {SOURCE_NAME[source]}
           {calendar && ` · ${calendar.name}`}
-          {all && ` · ${brands.find((b) => b.id === open.brandId)?.name ?? ''}`}
+          {brandName && ` · ${brandName}`}
         </span>
         <p className="text-[14px] text-ink-2">
           {whenOf(mission ?? google!)}

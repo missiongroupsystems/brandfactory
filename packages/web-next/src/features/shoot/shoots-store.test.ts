@@ -2,11 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { WEEKS } from '@/data/demo'
+import { addComment, useComments } from '@/features/share/comments-store'
 
 import {
   addCrew,
   addIdeaToShoot,
   addShoot,
+  dropShoot,
+  editShoot,
   leaveShoot,
   planShoot,
   removeIdeaFromShoot,
@@ -18,6 +21,7 @@ import {
   useInvited,
   useReplies,
   useShoots,
+  useTold,
 } from './shoots-store'
 
 const BRAND = 'casa-vostra'
@@ -111,6 +115,50 @@ describe('a shoot added by hand', () => {
     })
     leaveShoot(BRAND, 'cv-blindfold')
     expect(shoots().some((s) => s.id === id)).toBe(true)
+  })
+})
+
+describe('a shoot that must not go by accident', () => {
+  it('keeps a planned shoot with someone added or invited when its last idea leaves', () => {
+    const added = planShoot(BRAND, WEEKS, ['cv-blindfold'])
+    addCrew(BRAND, added, { name: 'Ana Lee', role: 'Photographer' })
+    leaveShoot(BRAND, 'cv-blindfold')
+    expect(shoots().find((s) => s.id === added)).toMatchObject({ ideaIds: [] })
+    const invited = planShoot(BRAND, WEEKS, ['cv-dough'])
+    sendInvites(BRAND, invited)
+    addIdeaToShoot(BRAND, added, 'cv-dough')
+    expect(shoots().find((s) => s.id === invited)).toMatchObject({ ideaIds: [] })
+  })
+})
+
+describe('deleting a shoot', () => {
+  const told = (id: string) => {
+    const shoot = shoots().find((s) => s.id === id)!
+    return renderHook(() => useTold(BRAND, shoot)).result.current
+  }
+
+  it('takes its invites and comments with it, and leaves its ideas and the other shoots', async () => {
+    sendInvites(BRAND, 'cv-shoot-raffles')
+    addComment('shoot', 'cv-shoot-raffles', 'Ana', 'Hi')
+    const others = shoots().filter((s) => s.id !== 'cv-shoot-raffles')
+    const gone = vi.fn()
+    await act(async () => {
+      expect(await dropShoot(BRAND, 'cv-shoot-raffles', gone)).toBeNull()
+    })
+    expect(gone).toHaveBeenCalledOnce()
+    expect(shoots()).toEqual(others)
+    expect(shootOfIdea(shoots(), 'cv-dough')).toBeUndefined()
+    expect(renderHook(() => useInvited('cv-shoot-raffles')).result.current).toEqual([])
+    expect(renderHook(() => useComments('shoot', 'cv-shoot-raffles')).result.current).toEqual([])
+  })
+
+  it('tells those invited, and nobody once the shoot is over', () => {
+    expect(told('cv-shoot-raffles')).toEqual([])
+    sendInvites(BRAND, 'cv-shoot-raffles')
+    addCrew(BRAND, 'cv-shoot-raffles', { name: 'Ana Lee', role: 'Photographer' })
+    expect(told('cv-shoot-raffles')).toEqual(['Nat Lim', 'Jules Tan', 'Chef Marco', 'Chef Dani'])
+    editShoot(BRAND, 'cv-shoot-raffles', { date: '2026-10-01' })
+    expect(told('cv-shoot-raffles')).toEqual([])
   })
 })
 

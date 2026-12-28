@@ -80,6 +80,21 @@ export function replySummary(invited: string[], replies: Record<string, Reply>):
 }
 
 /**
+ * What deleting a shoot does, said before it: who is told, and that its ideas stay. `told` counts
+ * the people Launchpad tells; none once the shoot is over, whose meeting stays.
+ */
+export function deletionWords(told: number, ideas: number): string {
+  return [
+    told > 0 &&
+      `Launchpad calls off its meeting and tells the ${told === 1 ? 'person' : `${told} people`} invited.`,
+    ideas === 1 ? 'Its idea stays.' : ideas > 1 && 'Its ideas stay.',
+    'This cannot be undone.',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
  * Who came to the brand's shoots, as the crew field offers them: the most shoots first, each with
  * the role they had last, then the people of earlier months. It reads the live shoots, so a
  * person added today is offered on the next shoot.

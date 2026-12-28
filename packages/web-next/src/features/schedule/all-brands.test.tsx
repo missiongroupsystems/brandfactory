@@ -2,11 +2,13 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_LAYERS, WEEKS } from '@/data/demo'
+import { resetShoots } from '@/features/shoot/shoots-store'
 
 import { AllBrands } from './all-brands'
 import { ALL_STAGES } from './calendar-items'
-import { resetSources, sourcesOf } from './calendar-sources'
+import { openDetail, resetSources, sourcesOf } from './calendar-sources'
 import { useCalendarPlace, type CalendarMode } from './calendar-view'
+import { EventDetail } from './event-detail'
 import { BrandProvider } from './posts-store'
 
 const push = vi.fn()
@@ -14,6 +16,14 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push, replace: vi.fn() }),
 }))
+
+// jsdom has no media queries: a wide screen.
+window.matchMedia ??= () =>
+  ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }) as unknown as MediaQueryList
 
 /** The view as the schedule page draws it, the hidden brands from the calendar's place. */
 function View({ view }: { view: CalendarMode }) {
@@ -41,6 +51,47 @@ const draw = (view: CalendarMode) =>
 
 // Temper's post on Thursday 8 October in the demo.
 const TEMPER_POST = 'The pour that starts the in-between.'
+
+describe('a shoot pressed on the calendar', () => {
+  afterEach(() => {
+    act(() => openDetail(null))
+    resetShoots()
+  })
+  const card = () => {
+    render(
+      <BrandProvider>
+        <View view="week" />
+        <EventDetail />
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getByText('Shoot · Raffles City'))
+    return screen.getByRole('dialog', { name: 'Raffles City' })
+  }
+
+  it('opens a card that says when and who, and opens its page', () => {
+    const dialog = card()
+    expect(within(dialog).getByText('Wed 7 Oct · 12:00–17:00')).toBeInTheDocument()
+    expect(within(dialog).getByText('4 people, not invited yet')).toBeInTheDocument()
+    expect(push).not.toHaveBeenCalledWith('/shoot/cv-shoot-raffles')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open shoot' }))
+    expect(push).toHaveBeenCalledWith('/shoot/cv-shoot-raffles')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('deletes it after one question, and Cancel deletes nothing', async () => {
+    const dialog = card()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    expect(within(dialog).getByText('Delete this shoot?')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText('Shoot · Raffles City')).toBeNull()
+  })
+})
 
 describe('the calendar of all brands', () => {
   it('draws each day with every brand’s items, the city’s events once, and opens a post on its brand', () => {

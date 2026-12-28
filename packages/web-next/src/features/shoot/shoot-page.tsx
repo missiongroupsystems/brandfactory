@@ -23,6 +23,7 @@ import { Comments } from '@/features/share/comments'
 import { demoOf } from '@/lib/remote'
 import { ShareButton } from '@/features/share/share-button'
 
+import { RemoveLast, ShootMenu } from './delete-shoot'
 import { moveStart, pastCrew, pastPlaces, replySummary, setEnd, SHOOT_TIMES } from './model'
 import {
   addCrew,
@@ -38,6 +39,7 @@ import {
   useLaunchpadLinked,
   useReplies,
   useShoots,
+  useTold,
 } from './shoots-store'
 import { shotCount, ShotList } from './shot-list'
 
@@ -54,12 +56,14 @@ import { shotCount, ShotList } from './shot-list'
 export function ShootPage({ id }: { id: string }) {
   const { brand } = useBrand()
   const shoot = useShoots(brand.id).find((s) => s.id === id)
+  // Deleted here on purpose: the page goes back to the calendar, not to "not here".
+  const [deleted, setDeleted] = React.useState(false)
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader />
       <main className="mx-auto w-full max-w-[1440px] px-10 pb-24 max-md:px-4 max-md:pt-2 max-md:pb-[calc(96px+env(safe-area-inset-bottom))]">
-        {shoot ? (
-          <CallSheet key={id} shoot={shoot} />
+        {deleted ? null : shoot ? (
+          <CallSheet key={id} shoot={shoot} onDeleted={() => setDeleted(true)} />
         ) : (
           <>
             <BackLink />
@@ -106,7 +110,7 @@ const initials = (name: string) =>
 /** The sheet's one column; the feedback beside the shot list sits in the margin to its right. */
 const COLUMN = 'max-w-[680px]'
 
-function CallSheet({ shoot }: { shoot: Shoot }) {
+function CallSheet({ shoot, onDeleted }: { shoot: Shoot; onDeleted: () => void }) {
   const { brand } = useBrand()
   const { ideas } = useIdeas(brand.id)
   // A shoot just planned from Ideate opens with its details out: it still needs a name and a day.
@@ -127,7 +131,10 @@ function CallSheet({ shoot }: { shoot: Shoot }) {
     <article className="flex flex-col gap-12 max-md:gap-7">
       <div className="flex items-center justify-between gap-3">
         <BackLink />
-        <ShareButton kind="shoot" id={shoot.id} />
+        <span className="flex items-center gap-1">
+          <ShareButton kind="shoot" id={shoot.id} />
+          <ShootMenu brandId={brand.id} shoot={shoot} onDeleted={onDeleted} />
+        </span>
       </div>
 
       <header className={`${COLUMN} flex flex-col gap-4 max-md:gap-3`}>
@@ -332,6 +339,10 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
   const replies = useReplies(shoot.id)
   const asked = shoot.crew.map((c) => c.name).filter((n) => invited.includes(n))
   const waiting = shoot.crew.length - asked.length
+  // The last person Launchpad invited: taking them off calls the meeting off, so it asks first.
+  const told = useTold(brand.id, shoot)
+  const [removing, setRemoving] = React.useState<number | null>(null)
+  const last = removing === null ? undefined : shoot.crew[removing]
   const [name, setName] = React.useState('')
   const [role, setRole] = React.useState<string>(ROLES[0])
   const [typed, setTyped] = React.useState('')
@@ -436,7 +447,11 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
                 <button
                   type="button"
                   aria-label={`Remove ${c.name}`}
-                  onClick={() => removeCrew(brand.id, shoot.id, i)}
+                  onClick={() =>
+                    told.length === 1 && told[0] === c.name
+                      ? setRemoving(i)
+                      : removeCrew(brand.id, shoot.id, i)
+                  }
                   className={`flex size-6 items-center justify-center rounded-full text-ink-4 transition-opacity hover:text-ink ${editingCrew ? 'opacity-100' : 'pointer-events-none opacity-0 group-hover/crew:pointer-events-auto group-hover/crew:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'}`}
                 >
                   <CloseIcon />
@@ -446,6 +461,16 @@ function Crew({ shoot, invite, linked }: { shoot: Shoot; invite: () => void; lin
           )
         })}
       </ul>
+      {removing !== null && last && (
+        <RemoveLast
+          name={last.name}
+          onCancel={() => setRemoving(null)}
+          onRemove={() => {
+            removeCrew(brand.id, shoot.id, removing)
+            setRemoving(null)
+          }}
+        />
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()

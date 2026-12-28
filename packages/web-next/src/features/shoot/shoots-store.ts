@@ -14,7 +14,19 @@ import {
   type Shoot,
 } from '@/data/shoots'
 
-import { demoOf, newId, onState, push, quietly, remote, request } from '@/lib/remote'
+import { dropComments } from '@/features/share/comments-store'
+import { clockTime, todayDate } from '@/lib/dates'
+import {
+  demoOf,
+  newId,
+  onState,
+  push,
+  quietly,
+  remote,
+  RemoteError,
+  request,
+  sent,
+} from '@/lib/remote'
 
 import { freeShootDay, moveStart } from './model'
 
@@ -182,17 +194,30 @@ export function useReplies(shootId: string): Record<string, Reply> {
 const planned = new Set<string>()
 
 /**
+ * Whether a shoot left with no ideas goes: one planned from them, with nobody on it but the crew
+ * every shoot starts with. Someone added or invited keeps it, as the server does: their meeting
+ * must not be called off because an idea moved. The team deletes it on purpose (`dropShoot`).
+ */
+const emptied = (brandId: BrandId, s: Shoot) =>
+  s.ideaIds.length === 0 &&
+  planned.has(s.id) &&
+  !s.crew.some(
+    (c) =>
+      state.invited[s.id]?.includes(c.name) || !usualCrew(brandId).some((u) => u.name === c.name),
+  )
+
+/**
  * Takes ideas out of whatever shoot holds them. A planned shoot left with no ideas goes too, so
  * moving an idea to another day does not leave an empty shoot behind; a shoot from Lark stays.
  */
-const without = (shoots: Shoot[], ideaIds: string[]) =>
+const without = (brandId: BrandId, shoots: Shoot[], ideaIds: string[]) =>
   shoots
     .map((s) =>
       s.ideaIds.some((i) => ideaIds.includes(i))
         ? { ...s, ideaIds: s.ideaIds.filter((i) => !ideaIds.includes(i)) }
         : s,
     )
-    .filter((s) => s.ideaIds.length > 0 || !planned.has(s.id))
+    .filter((s) => !emptied(brandId, s))
 
 /**
  * A new shoot for ideas picked on the ideas page, at the brand's own room with its usual crew,
@@ -216,7 +241,7 @@ export function planShoot(
     ideaIds,
   }
   planned.add(id)
-  update(brandId, (list) => [...without(list, ideaIds), shoot])
+  update(brandId, (list) => [...without(brandId, list, ideaIds), shoot])
   send(brandId, 'POST', '', {
     id,
     title: shoot.title,
@@ -292,7 +317,7 @@ export function shootIdeaOn(
   }
   if (!there.ideaIds.includes(ideaId)) {
     update(brandId, (list) =>
-      without(list, [ideaId]).map((s) =>
+      without(brandId, list, [ideaId]).map((s) =>
         s.id === there.id ? { ...s, ideaIds: [...s.ideaIds, ideaId] } : s,
       ),
     )
@@ -314,7 +339,7 @@ export function addIdeaToShoot(brandId: BrandId, shootId: string, ideaId: string
         const rest = s.ideaIds.filter((i) => i !== ideaId)
         return s.id === shootId ? { ...s, ideaIds: [...rest, ideaId] } : { ...s, ideaIds: rest }
       })
-      .filter((s) => s.ideaIds.length > 0 || !planned.has(s.id)),
+      .filter((s) => !emptied(brandId, s)),
   )
 }
 
@@ -356,7 +381,54 @@ export function removeIdeaFromShoot(brandId: BrandId, shootId: string, ideaId: s
 export function leaveShoot(brandId: BrandId, ideaId: string) {
   const from = shootOfIdea(state.shoots[brandId], ideaId)
   if (from) send(brandId, 'DELETE', `/${from.id}/ideas/${ideaId}?leave=1`)
-  update(brandId, (list) => without(list, [ideaId]))
+  update(brandId, (list) => without(brandId, list, [ideaId]))
+}
+
+/**
+ * Deletes a shoot for good, once the server has: its crew, comments and share link go with it and
+ * its ideas stay. Launchpad sees it at its next read, calls the meeting off and tells everyone
+ * invited. `gone` runs just before the shoot leaves the screen. Returns the refusal, or null.
+ */
+export async function dropShoot(
+  brandId: BrandId,
+  id: string,
+  gone?: () => void,
+): Promise<string | null> {
+  const refused = await sent(brandId, () =>
+    request('DELETE', `/brands/${brandId}/shoots/${id}`).catch((err: unknown) => {
+      // Gone already: a colleague deleted it, or the answer to this delete was lost.
+      if (!(err instanceof RemoteError && err.status === 404)) throw err
+    }),
+  )
+  if (refused !== null) return refused
+  gone?.()
+  const { [id]: _invited, ...invited } = state.invited
+  const { [id]: _replies, ...replies } = state.replies
+  delete crewIds[id]
+  planned.delete(id)
+  set({
+    ...state,
+    shoots: { ...state.shoots, [brandId]: state.shoots[brandId].filter((s) => s.id !== id) },
+    invited,
+    replies,
+  })
+  dropComments('shoot', id)
+  return null
+}
+
+/**
+ * The people Launchpad tells when a shoot is called off: those invited, by the email it wrote to.
+ * None where no Launchpad calendar reads the brand, or once the shoot is over: that meeting stays.
+ */
+export function useTold(brandId: BrandId, shoot: Shoot): string[] {
+  const invited = useInvited(shoot.id)
+  const linked = useLaunchpadLinked(brandId)
+  const today = todayDate()
+  const over = shoot.date < today || (remote && shoot.date === today && shoot.end <= clockTime())
+  if (!linked || over) return []
+  return shoot.crew
+    .filter((c) => invited.includes(c.name) && (c.email || !remote))
+    .map((c) => c.name)
 }
 
 export type ShootEdit = Partial<Pick<Shoot, 'title' | 'date' | 'start' | 'end' | 'place'>>

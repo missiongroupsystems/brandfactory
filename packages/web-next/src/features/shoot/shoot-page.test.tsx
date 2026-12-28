@@ -10,11 +10,12 @@ import { BrandProvider } from '@/features/schedule/posts-store'
 import { pastCrew } from './model'
 import { NewShootForm } from './new-shoot'
 import { ShootPage } from './shoot-page'
-import { resetShoots, shootOfIdea, useShoots } from './shoots-store'
+import { removeCrew, resetShoots, sendInvites, shootOfIdea, useShoots } from './shoots-store'
 
+const push = vi.fn()
 vi.mock('next/navigation', () => ({
   usePathname: () => '/shoot/cv-shoot-raffles',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
 }))
 
 // jsdom has no Web Animations, so the list runs as it does under reduced motion.
@@ -307,5 +308,50 @@ describe('ideas on the shoot', () => {
     )
     fireEvent.click(within(shotList()).getByRole('button', { name: 'Remove from shoot' }))
     expect(shoots().find((s) => s.id === 'cv-shoot-raffles')?.ideaIds).toEqual([])
+  })
+})
+
+describe('deleting the shoot', () => {
+  const ask = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Shoot actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete shoot…' }))
+    return screen.getByRole('dialog', { name: 'Delete this shoot?' })
+  }
+
+  it('says who is told, then goes back to the calendar without "not here"', async () => {
+    sendInvites('casa-vostra', 'cv-shoot-raffles')
+    open()
+    const question = ask()
+    expect(question).toHaveTextContent('calls off its meeting and tells the')
+    expect(question).toHaveTextContent('Its ideas stay. This cannot be undone.')
+    await act(async () => {
+      fireEvent.click(within(question).getByRole('button', { name: 'Delete' }))
+    })
+    expect(push).toHaveBeenCalledWith('/')
+    expect(shoots().some((s) => s.id === 'cv-shoot-raffles')).toBe(false)
+    expect(screen.queryByText(/This shoot is not here/)).toBeNull()
+  })
+
+  it('says nothing of Launchpad with nobody invited, and Escape keeps the shoot', () => {
+    open()
+    expect(ask()).not.toHaveTextContent('Launchpad')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(shoots().some((s) => s.id === 'cv-shoot-raffles')).toBe(true)
+  })
+
+  it('asks before the last person invited comes off, and not before the others', () => {
+    sendInvites('casa-vostra', 'cv-shoot-raffles')
+    const crew = () => shoots().find((s) => s.id === 'cv-shoot-raffles')!.crew
+    while (crew().length > 2) removeCrew('casa-vostra', 'cv-shoot-raffles', 2)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${crew()[0]!.name}` }))
+    expect(crew()).toHaveLength(1)
+    const last = crew()[0]!.name
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${last}` }))
+    expect(crew()).toHaveLength(1)
+    const question = screen.getByRole('dialog', { name: `Remove ${last}?` })
+    fireEvent.click(within(question).getByRole('button', { name: 'Remove' }))
+    expect(crew()).toHaveLength(0)
   })
 })
