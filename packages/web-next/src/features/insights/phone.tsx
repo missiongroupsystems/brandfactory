@@ -22,7 +22,7 @@ import {
   type Order,
 } from './board'
 import { Mark, Opened, TONE, barsOf, leftWords, things, verdictOf, whyNone } from './cards'
-import type { Channel, InsightLabel, InsightPost } from './model'
+import { short, type Channel, type InsightLabel, type InsightPost } from './model'
 import { calm, useCount } from '@/components/finger'
 import { CHANNEL_NAME, Cover, radioKeys, titleOf } from './parts'
 import {
@@ -156,7 +156,7 @@ export function PhoneScope({
       </div>
     )
   const name = spanName(period, today)
-  const accounts = [...new Set([...(view.on ? [view.on] : []), ...channels])]
+  const accounts = channels
   return (
     <div className="flex flex-col items-start pb-3">
       <h1 className="sr-only">Insights</h1>
@@ -350,7 +350,7 @@ export function PhoneVerdict({
   const n = useCount(now, gauge.id)
   const { bars, top } = barsOf(board, whole, gauge, usual)
   return (
-    <section aria-label="Against the average" className="flex flex-col">
+    <section aria-label="Overview" className="flex flex-col">
       <h2 className={ANSWER}>{verdictOf(board, gauge)}</h2>
       <button
         type="button"
@@ -530,6 +530,9 @@ function Trend({
 
 const LEAD = 4
 
+/** What a bare number counts; a rate says it by itself. */
+const UNIT: Partial<Record<Gauge['id'], string>> = { reach: 'reach', engagements: 'engagements' }
+
 /** The best posts, one at a time and a swipe apart; a press shows all the others. */
 export function PhoneBest({
   posts,
@@ -611,6 +614,9 @@ export function PhoneBest({
     const n = gauge.of?.([p])
     const a = against(gauge, n, gauge.of?.(usualOf(p)))
     const brand = brandOf?.(p)
+    // Not every post has the number the page is read by: its likes are better than a dash.
+    const likes = n === undefined ? p.metrics.likes : undefined
+    const unit = likes !== undefined ? 'likes' : n !== undefined ? UNIT[gauge.id] : undefined
     return (
       <>
         <span className="flex min-w-0 items-center gap-2 text-[13.5px] text-ink-2">
@@ -619,8 +625,9 @@ export function PhoneBest({
         </span>
         <span className="flex items-baseline gap-2 tabular-nums">
           <span className={`font-display font-semibold tracking-[-0.03em] ${size}`}>
-            {n === undefined ? '–' : gauge.say(n)}
+            {n !== undefined ? gauge.say(n) : likes !== undefined ? short(likes) : '–'}
           </span>
+          {unit && <span className="text-[13.5px] text-ink-2">{unit}</span>}
           {a && !all && (
             <span className={`text-[13.5px] font-medium ${TONE[a.tone]}`}>{ratioWords(a)}</span>
           )}
@@ -681,7 +688,7 @@ export function PhoneBest({
                 <span
                   className={`relative ${rows.some((x) => x.cover) ? 'aspect-[4/5]' : 'aspect-[3/2]'} w-full overflow-hidden rounded-[18px] bg-tile`}
                 >
-                  <Cover post={p} sizes="50vw" />
+                  <Cover post={p} sizes="50vw" tall={rows.some((x) => x.cover)} />
                 </span>
                 <span className="px-1 pt-2.5">{words(p, 'text-[14px]')}</span>
               </button>
@@ -705,9 +712,9 @@ export function PhoneBest({
                   className={`bb-give relative block w-full overflow-hidden rounded-[26px] bg-tile text-left ${few.some((x) => x.cover) ? 'aspect-[10/9]' : 'aspect-[16/10]'}`}
                 >
                   <span data-lag={p.cover ? '' : undefined} className="absolute inset-0">
-                    <Cover post={p} sizes="90vw" />
+                    <Cover post={p} sizes="90vw" tall={few.some((x) => x.cover)} />
                   </span>
-                  <span className="bb-glass absolute inset-x-2.5 bottom-2.5 rounded-[18px] px-4 py-2.5">
+                  <span className="bg-page absolute inset-x-2.5 bottom-2.5 rounded-[18px] px-4 py-2.5">
                     {words(p, 'text-[24px]')}
                   </span>
                 </button>

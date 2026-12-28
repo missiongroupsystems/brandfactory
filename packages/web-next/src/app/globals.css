@@ -785,15 +785,6 @@
   }
 }
 
-/*
- * ── Insights on a phone ──────────────────────────────────────────────────────────────────────
- * bb-glass: the frosted panel that holds a post's number over its picture, and nothing else.
- */
-@utility bb-glass {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-}
 /* A card gives a little under the finger. */
 @utility bb-give {
   transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);

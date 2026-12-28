@@ -131,8 +131,9 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
           </span>
         ))}
         {mine.length === 0 && (
-          <span className="flex size-[22px] items-center justify-center rounded-full text-ink-5 shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors group-hover/tag:text-ink">
-            <PlusIcon size={10} />
+          <span className="flex h-7 items-center gap-1.5 rounded-full bg-surface pr-3 pl-2.5 text-[12.5px] text-ink-2 transition-colors group-hover/tag:text-ink">
+            <PlusIcon size={9} />
+            Add a tag
           </span>
         )}
       </button>
@@ -219,6 +220,15 @@ export function TagCell({ post, labels }: { post: InsightPost; labels: InsightLa
   )
 }
 
+/** The keyboard goes on from the page itself, where the thing that was pressed is gone. */
+export function restOnPage() {
+  const main = document.querySelector('main')
+  if (!main) return
+  main.tabIndex = -1
+  main.style.outline = 'none'
+  main.focus({ preventScroll: true })
+}
+
 // ── Posts ────────────────────────────────────────────────────────────────────────────────────
 
 export const KIND_NAME = {
@@ -237,26 +247,44 @@ export const firstLine = (post: InsightPost) => post.caption.trim().split('\n')[
 export const titleOf = (post: InsightPost) =>
   (post.cover && firstLine(post)) || KIND_NAME[post.kind]
 
-export function Cover({ post, sizes = '64px' }: { post: InsightPost; sizes?: string }) {
+export function Cover({
+  post,
+  sizes = '64px',
+  tall = false,
+  small = false,
+}: {
+  post: InsightPost
+  sizes?: string
+  /** Whether its box has a picture's height: more of the words fit. */
+  tall?: boolean
+  /** A row's thumbnail: its words are beside it, so without a picture it is the mark alone. */
+  small?: boolean
+}) {
   const [failed, setFailed] = React.useState(false)
-  return post.cover && !failed ? (
-    <span className="absolute inset-0" onErrorCapture={() => setFailed(true)}>
-      <Media src={post.cover} sizes={sizes} />
+  if (post.cover && !failed)
+    return (
+      <span className="absolute inset-0" onErrorCapture={() => setFailed(true)}>
+        <Media src={post.cover} sizes={sizes} />
+      </span>
+    )
+  // No picture was kept: the first words stand in for it. One that fails to load has its words
+  // beside it already.
+  const words = !small && !post.cover && firstLine(post)
+  return words ? (
+    <span className="@container absolute inset-0 bg-surface">
+      <span className="block p-4 max-md:p-5 @max-[190px]:p-3.5">
+        <span
+          className={`font-display text-[17px] @max-[190px]:text-[15px] leading-[1.3] tracking-[-0.01em] wrap-anywhere text-ink-2 ${tall ? 'line-clamp-7 max-lg:line-clamp-5' : 'line-clamp-4 max-lg:line-clamp-2 max-md:line-clamp-3'}`}
+        >
+          {words}
+        </span>
+      </span>
     </span>
   ) : (
-    // No picture was kept: the first words stand in for it. One that fails to load keeps the mark
-    // alone, since its words are already beside it.
-    <span className="absolute inset-0 bg-surface p-4 text-ink-4 max-md:p-5">
-      {!post.cover && firstLine(post) ? (
-        <span className="line-clamp-4 font-display text-[17px] leading-[1.3] tracking-[-0.01em] wrap-anywhere text-ink-2 max-lg:line-clamp-2 max-md:line-clamp-3">
-          {firstLine(post)}
-        </span>
-      ) : (
-        // A phone enlarges the box of a picture, so there the mark keeps off the corner.
-        <span className={post.cover ? 'flex h-full items-center justify-center' : 'flex'}>
-          <PlatformLogo platform={post.channel} size={18} />
-        </span>
-      )}
+    <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface text-[12.5px] text-ink-4">
+      <PlatformLogo platform={post.channel} size={small ? 16 : 22} />
+      {/* Off the middle, for what stands over the foot of a card. */}
+      {!small && <span className="mb-8">No picture</span>}
     </span>
   )
 }

@@ -160,13 +160,20 @@ export interface Board {
   left: Channel[]
 }
 
+/**
+ * The platforms a brand can be read by, always in the same order and the same for all dates. One in
+ * the address that has nothing here keeps its own place too.
+ */
+export const platformsOf = (list: InsightList, show: 'posts' | 'stories', on?: Channel) =>
+  CHANNELS.filter((c) => c === on || list.since[show][c] !== undefined)
+
 /** The posts the page is judged by: those of the channels that can be compared. */
 export const judged = (b: Pick<Board, 'left'>, posts: InsightPost[]) =>
   b.left.length === 0 ? posts : posts.filter((p) => !b.left.includes(p.channel))
 
-/** The posts one post is put beside; none where its channel cannot be compared. */
+/** The posts one post is put beside: its own platform's, and none where that cannot be compared. */
 export const usualFor = (b: Board, p: InsightPost) =>
-  b.left.includes(p.channel) ? [] : judged(b, b.usual)
+  b.left.includes(p.channel) ? [] : b.usual.filter((u) => u.channel === p.channel)
 
 export function boardOf(
   list: InsightList,

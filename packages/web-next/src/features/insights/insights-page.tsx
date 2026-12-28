@@ -16,10 +16,28 @@ import { todayDate } from '@/lib/dates'
 import { insightsUrl, viewIn, type InsightsView } from './address'
 import { AllBrands } from './all-brands'
 import { Cards } from './arrange'
-import { boardOf, gaugesFor, usualFor, type GaugeId } from './board'
-import { Accounts, BestPosts, TagChip, Topics, Verdict, accountsSay, topicsSay } from './cards'
+import { boardOf, gaugesFor, platformsOf, usualFor, type GaugeId } from './board'
+import {
+  Accounts,
+  BestPosts,
+  TagChip,
+  Topics,
+  Verdict,
+  accountsSay,
+  tagged,
+  topicsSay,
+} from './cards'
+import { HiddenPosts } from './hidden'
 import { useInsights } from './insights-store'
-import { NO_TAG, type Channel, type InsightList, type InsightPost } from './model'
+import {
+  CHANNELS,
+  NO_TAG,
+  isStory,
+  type Channel,
+  type InsightList,
+  type InsightPost,
+  within,
+} from './model'
 import { CHANNEL_NAME, radioKeys, tagName } from './parts'
 import {
   askFrom,
@@ -82,7 +100,7 @@ export function InsightsPage() {
       )
     : []
   // While older days load, the platforms are the ones last known of this brand.
-  const known = all ? undefined : boards[0]?.channels
+  const known = all ? undefined : list && platformsOf(list, view.show, view.on)
   const [kept, setKept] = React.useState<{ of: string; channels: Channel[] }>()
   const of = `${brand.id} ${view.show}`
   if (known && (kept?.of !== of || kept.channels.join() !== known.join()))
@@ -94,9 +112,7 @@ export function InsightsPage() {
   const failed = !all && !list && got?.failed === true
   const pick = !all && ((channels?.length ?? 0) > 1 || view.on) && (
     <Channels
-      channels={
-        view.on && !channels?.includes(view.on) ? [view.on, ...(channels ?? [])] : channels!
-      }
+      channels={channels ?? CHANNELS.filter((c) => c === view.on)}
       on={view.on}
       onPick={(on) => go({ on })}
     />
@@ -124,7 +140,7 @@ export function InsightsPage() {
             view={view}
             period={whole}
             first={first}
-            channels={channels ?? []}
+            channels={channels ?? CHANNELS.filter((c) => c === view.on)}
             go={go}
             arranging={arranging && !all && !bare && !failed}
             onDone={() => setArranging(false)}
@@ -212,7 +228,13 @@ export function InsightsPage() {
 
 /** The first day anything of the brand's is known for. */
 const firstDay = (list?: InsightList) =>
-  list && [...Object.values(list.since.posts), ...Object.values(list.since.stories)].sort()[0]
+  list &&
+  [
+    ...Object.values(list.since.posts),
+    ...Object.values(list.since.stories),
+    // A hidden post is shown again from its own dates, so those stay within reach.
+    ...(list.hidden ?? []).map((p) => p.day),
+  ].sort()[0]
 
 /** All platforms, or one of them by its own mark; the chosen one says its name. */
 function Channels({
@@ -317,7 +339,16 @@ function OneBrand({
   }
   const every = boardOf(now.list, { ...pick, tag: null })
   const { since, days } = now.list
-  if (days.length + Object.keys({ ...since.posts, ...since.stories }).length === 0)
+  const hidden = (
+    <HiddenPosts
+      posts={within(now.list.hidden ?? [], every.period).filter(
+        (p) => isStory(p) === (pick.show === 'stories') && (!pick.on || p.channel === pick.on),
+      )}
+      show={pick.show}
+    />
+  )
+  const kept = days.length + (now.list.hidden ?? []).length
+  if (kept + Object.keys({ ...since.posts, ...since.stories }).length === 0)
     return (
       <p className="max-w-[46ch] pt-4 text-[15px] leading-relaxed text-ink-3">
         The numbers arrive once the brand&apos;s accounts are connected.{' '}
@@ -331,20 +362,23 @@ function OneBrand({
     const who = pick.on ? `${CHANNEL_NAME[pick.on]}’s` : 'The'
     const what = pick.show === 'stories' ? 'story numbers' : 'numbers'
     return (
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-4 text-[15px] text-ink-3">
-        {every.first
-          ? `${who} ${what} start on ${startLabel(every.first, today)}.`
-          : `There are no ${what}${pick.on ? ` from ${CHANNEL_NAME[pick.on]}` : ''} yet.`}
-        {pick.on && (
-          <button
-            type="button"
-            onClick={() => go({ on: undefined })}
-            className="font-medium text-ink underline"
-          >
-            Show all platforms
-          </button>
-        )}
-      </p>
+      <>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-4 text-[15px] text-ink-3">
+          {every.first
+            ? `${who} ${what} start on ${startLabel(every.first, today)}.`
+            : `There are no ${what}${pick.on ? ` from ${CHANNEL_NAME[pick.on]}` : ''} yet.`}
+          {pick.on && (
+            <button
+              type="button"
+              onClick={() => go({ on: undefined })}
+              className="font-medium text-ink underline"
+            >
+              Show all platforms
+            </button>
+          )}
+        </p>
+        {hidden}
+      </>
     )
   }
   // A tag that is on nothing here (it is gone, or belongs to other dates) filters nothing.
@@ -392,6 +426,8 @@ function OneBrand({
       )}
       <Cards
         arranging={arranging}
+        // One line of words would stand in a tall empty box.
+        wide={tagged(every, each) ? undefined : 'topics'}
         cards={
           phone
             ? {
@@ -418,6 +454,7 @@ function OneBrand({
               }
         }
       />
+      {!arranging && hidden}
       {phone && !arranging && (
         <button
           type="button"

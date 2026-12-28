@@ -148,6 +148,15 @@ const ROUTES: Route[] = [
       input: { ...body, brand: b, channel, key },
     }),
   ],
+  // A post left out of the insights, such as a test post, or put back (pack 1.44.0).
+  [
+    'PUT',
+    /^\/brands\/([^/]+)\/insights\/posts\/([^/]+)\/([^/]+)\/hidden$/,
+    ([b, channel, key], body) => ({
+      op: 'insight.hide',
+      input: { ...body, brand: b, channel, key },
+    }),
+  ],
   // The brand's Google reviews, read by the server's job from its Google Business Profile.
   ['GET', /^\/brands\/([^/]+)\/reviews$/, ([b]) => ({ op: 'review.list', input: { brand: b } })],
   [

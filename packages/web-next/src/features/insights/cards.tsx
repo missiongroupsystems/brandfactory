@@ -87,7 +87,7 @@ export function Verdict({
 }) {
   const { usual } = stand(gauge, board)
   return (
-    <section aria-label="Against the average" className="flex flex-col gap-5">
+    <section aria-label="Overview" className="flex flex-col gap-5">
       <div className="flex min-h-8 items-center gap-3">
         <h2 className={HEAD}>{verdictOf(board, gauge)}</h2>
         {tagLabel && <TagChip label={tagLabel} onClear={onClear} />}
@@ -192,6 +192,9 @@ export function barsOf(board: Board, whole: Span, gauge: Gauge, usual?: number) 
   return { bars, top: Math.max(usual ?? 0, ...bars.map((b) => b.n ?? 0)) * 1.12 || 1 }
 }
 
+/** The least height the chart's bars have, in pixels. */
+const PLOT = 160
+
 function Bars({
   board,
   whole,
@@ -225,6 +228,10 @@ function Bars({
           const chosen = span.from === whole.from && span.to === whole.to
           const inside = !!v && span.to >= v.from && span.from <= v.to
           const name = spanName(span, today)
+          // Over its own bar, so that it is never read as the average's; in it where the average's
+          // line is just above. A bar too low for that has it over the line, which stops behind it.
+          const under = usual !== undefined && n !== undefined && n < usual
+          const within = under && ((usual - n) / top) * PLOT < 20 && (n / top) * PLOT >= 24
           return (
             <button
               key={span.from}
@@ -235,12 +242,11 @@ function Bars({
               className="group/bar flex min-w-0 flex-1 flex-col items-center justify-end"
             >
               <span className="relative flex min-h-0 w-full flex-1 flex-col items-center justify-end">
-                {/* Over the bar, and over the average where the bar ends under it: never on the line. */}
                 <span
                   style={{
-                    bottom: `calc((100% - 18px) * ${Math.max(n ?? 0, usual ?? 0) / top} + 3px)`,
+                    bottom: `calc((100% - 18px) * ${(n ?? 0) / top} ${within ? '- 18px' : '+ 3px'})`,
                   }}
-                  className={`absolute z-20 text-[12px] leading-none font-medium whitespace-nowrap tabular-nums transition-opacity ${chosen ? '' : 'opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100'}`}
+                  className={`absolute z-20 text-[12px] leading-none font-medium whitespace-nowrap tabular-nums transition-opacity ${within && chosen ? 'rounded-[3px] bg-ink px-[3px] text-page' : under && !within ? 'bg-page px-[3px]' : ''} ${chosen ? '' : 'opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100'}`}
                 >
                   {n === undefined ? '' : gauge.say(n)}
                 </span>
@@ -430,7 +436,7 @@ function PostCard({
         className={`relative w-full overflow-hidden rounded-[14px] bg-tile ${!pictured ? 'aspect-[3/2]' : story ? 'aspect-[3/4]' : 'aspect-[4/5]'}`}
       >
         <span className="absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover/post:scale-[1.03]">
-          <Cover post={post} sizes="260px" />
+          <Cover post={post} sizes="260px" tall={pictured} />
         </span>
         {a && (
           <span
@@ -514,6 +520,9 @@ export function Bar({
 // ── Which topics work? ───────────────────────────────────────────────────────────────────────
 
 const ROWS = 6
+
+/** Whether anything here has a tag to tell topics by. */
+export const tagged = (board: Board, gauge: Gauge) => tagRows(board, gauge).some((r) => r.label)
 
 export function topicsSay(board: Board, gauge: Gauge) {
   const named = tagRows(board, gauge).filter((r) => r.label)

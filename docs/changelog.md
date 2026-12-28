@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.103.0** — 2026-12-28 — `claude/project-thread-siya56`: a post can be hidden from Insights and shown again (pack 1.44.0, migration `0046_insight_hidden.sql`, additive), the platforms keep one order, and a visual review with the real history fixed fifteen things.
 - **2.102.7** — 2026-12-28 — `claude/project-thread-siya56`: Insights is ready for BrandWatch's history: its engagement rate counts reposts as marketing's does, and a best topic is the first row or none. No pack change.
 - **2.102.6** — 2026-12-26 — `claude/project-thread-siya56`: four small findings of the seventh Insights review: tiny rates say "<0.1%", and a best topic is named only when it does better than the others. No pack change.
 - **2.102.5** — 2026-12-24 — `claude/project-thread-siya56`: Insights shows an average below 10 with its tenth, so 0.2 engagements per post no longer reads as 0. No pack change.
@@ -208,6 +209,28 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.103.0 — 2026-12-28
+
+**A post hidden from Insights** (pack 1.44.0, migration `0046_insight_hidden.sql`, additive)
+
+- `insight.hide` leaves a post out of a brand's insights, or puts it back. `insight.list` returns the
+  hidden ones apart, in `hidden`, and `since` passes over them. Nothing is deleted, and an import or a
+  reading leaves a hidden post hidden.
+- The page: "Hide from Insights" in a post's detail; "N posts hidden" under the cards, with Show.
+
+**From a visual review with BrandWatch's history on the page**
+
+- The platforms keep one order, on a laptop and on a phone, where the chosen one came first.
+- A post is compared with its own platform's posts; the number of a bar just under the average is off
+  the average's line; every rate has its tenth.
+- Topics without a tag takes one line, and a post says "Add a tag" in place of a bare plus.
+- A phone says what a count counts, shows likes where there is no rate, and its panel over a picture is
+  solid. A card without a picture shows as many words as fit, or "No picture".
+- A long caption in a post's detail is five lines with More, so the numbers stay in view.
+
+The page's 76 tests and the pack's 354 pass; the full count is in CI. New: a pack case for a hidden post, and page tests for hiding, for showing again, for a refusal, and
+for the platforms' order. Phase 5 of `docs/completions/insights-phases-1-to-5.md`.
 
 ## 2.102.7 — 2026-12-28
 

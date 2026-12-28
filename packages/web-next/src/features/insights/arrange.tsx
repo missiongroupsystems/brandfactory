@@ -26,7 +26,7 @@ import { CARD } from './cards'
 export type CardId = 'verdict' | 'best' | 'topics' | 'accounts'
 const ALL: CardId[] = ['verdict', 'best', 'topics', 'accounts']
 export const CARD_NAME: Record<CardId, string> = {
-  verdict: 'Against the average',
+  verdict: 'Overview',
   best: 'Best posts',
   topics: 'Topics',
   accounts: 'Accounts',
@@ -95,12 +95,16 @@ export function useLayout(): Layout {
 export function Cards({
   cards,
   arranging,
+  wide,
 }: {
+  /** One that takes a whole line here, though it could share it. */
+  wide?: CardId
   /** What each card holds; a card with nothing to say is left out. */
   cards: Partial<Record<CardId, React.ReactNode>>
   arranging: boolean
 }) {
   const { order, hidden } = useLayout()
+  const half = (id?: CardId) => !!id && id !== wide && HALF.has(id)
   const phone = usePhone()
   const there = order.filter((id) => cards[id])
   // On a phone the answer has the number and the dates that the other cards are read by: it stays.
@@ -116,9 +120,8 @@ export function Cards({
       {shown.map((id, i) => {
         // Two halves that follow each other share a line; one alone takes all of it.
         let run = 0
-        while (HALF.has(shown[i - 1 - run]!)) run++
-        const paired =
-          HALF.has(id) && (run % 2 === 1 || (shown[i + 1] !== undefined && HALF.has(shown[i + 1]!)))
+        while (half(shown[i - 1 - run])) run++
+        const paired = half(id) && (run % 2 === 1 || half(shown[i + 1]))
         return (
           <div
             key={id}

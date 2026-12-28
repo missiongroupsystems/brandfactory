@@ -969,6 +969,189 @@
       ]
     },
     {
+      "name": "a hidden post is out of the posts and of the first known day, stays out after another import, and comes back",
+      "steps": [
+        {
+          "sql": "insert into brandbase.posts (id, brand_id, format, hook, day, time, caption, channels, media, marked, permalink) values ('casa-ig-18000000000000009', 'casa', 'carousel', 'Crust', '2026-09-30', '20:00', 'Crust day', '{ig}', '[{\"src\": \"/files/x/a.jpg#photo\"}, {\"src\": \"/files/x/b.jpg#photo\"}]', 'posted', 'https://www.instagram.com/p/ABC1/'), ('casa-fb-1_2', 'casa', 'carousel', 'Crust', '2026-09-29', '12:00', '', '{fb}', '[]', 'posted', null)"
+        },
+        {
+          "sql": "insert into brandbase.post_readings (brand_id, channel, external_id, read_at, post_id, metrics) values ('casa', 'ig', '18000000000000009', '2026-10-05T12:00:00Z', 'casa-ig-18000000000000009', '{\"reach\": 1500, \"likes\": 70}'), ('casa', 'ig', '18000000000000009', '2026-10-04T12:00:00Z', 'casa-ig-18000000000000009', '{\"reach\": 900}'), ('casa', 'fb', '1_2', '2026-10-04T12:00:00Z', 'casa-fb-1_2', '{\"likes\": 4}'), ('casa', 'fb', '1_2_old', '2026-10-01T12:00:00Z', 'casa-fb-1_2', '{\"likes\": 1}')"
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "carousel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "saves": 9,
+                  "engagements": 20
+                },
+                "cover": "/files/bw/1.jpg"
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.hide",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "hidden": true
+          },
+          "expect": {
+            "result": {
+              "key": "ABC1",
+              "hidden": true,
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "insight.hide",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "hidden": true
+          },
+          "expect": {
+            "result": {
+              "changed": 0
+            }
+          }
+        },
+        {
+          "call": "insight.hide",
+          "input": {
+            "brand": "casa",
+            "channel": "fb",
+            "key": "1_2",
+            "hidden": true
+          },
+          "expect": {
+            "result": {
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "insight.import",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "posts": [
+              {
+                "externalId": "1790001",
+                "kind": "carousel",
+                "postedAt": "2026-09-30T20:00:00+08:00",
+                "caption": "Crust day",
+                "permalink": "https://www.instagram.com/reel/ABC1/",
+                "measuredAt": "2026-10-05T00:00:00Z",
+                "metrics": {
+                  "reach": 1000,
+                  "saves": 9,
+                  "engagements": 20
+                },
+                "cover": "/files/bw/1.jpg"
+              }
+            ]
+          },
+          "as": "owner"
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [],
+              "hidden": [
+                {
+                  "channel": "ig",
+                  "key": "ABC1",
+                  "cover": "/files/x/a.jpg#photo"
+                },
+                {
+                  "channel": "fb",
+                  "key": "1_2"
+                }
+              ],
+              "since": {
+                "posts": {},
+                "stories": {}
+              }
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.posts where id in ('casa-ig-18000000000000009', 'casa-fb-1_2')",
+          "expect": {
+            "rows": [
+              {
+                "n": 2
+              }
+            ]
+          }
+        },
+        {
+          "call": "insight.hide",
+          "input": {
+            "brand": "casa",
+            "channel": "ig",
+            "key": "ABC1",
+            "hidden": false
+          },
+          "expect": {
+            "result": {
+              "hidden": false,
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "insight.list",
+          "input": {
+            "brand": "casa",
+            "from": "2026-09-01",
+            "to": "2026-10-06"
+          },
+          "expect": {
+            "result": {
+              "posts": [
+                {
+                  "key": "ABC1"
+                }
+              ],
+              "hidden": [
+                {
+                  "key": "1_2"
+                }
+              ],
+              "since": {
+                "posts": {
+                  "ig": "2026-09-30"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "no move of the insights reaches a brand of another company",
       "steps": [
         {
@@ -1025,6 +1208,19 @@
             "channel": "ig",
             "key": "A",
             "cover": "/files/a"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "insight.hide",
+          "input": {
+            "brand": "temper",
+            "channel": "ig",
+            "key": "A",
+            "hidden": true
           },
           "expect": {
             "status": 404,

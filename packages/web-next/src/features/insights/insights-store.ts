@@ -68,18 +68,21 @@ async function load(brandId: string, span: Span) {
 
 function demoList(brandId: string, span: Span): InsightList {
   const all = demoInsights(brandId) ?? EMPTY
+  const posts = within(all.posts, span).map((p) => ({
+    ...p,
+    labels: demoTags.get(tagKey(p)) ?? p.labels,
+  }))
   return {
     ...all,
-    posts: within(all.posts, span).map((p) => ({
-      ...p,
-      labels: demoTags.get(tagKey(p)) ?? p.labels,
-    })),
+    posts: posts.filter((p) => !demoHidden.has(tagKey(p))),
+    hidden: posts.filter((p) => demoHidden.has(tagKey(p))),
     days: within(all.days, span),
     labels: demoLabels ?? all.labels,
   }
 }
 /** What a visitor of the demo changed, for this visit. */
 const demoTags = new Map<string, string[]>()
+const demoHidden = new Set<string>()
 let demoLabels: InsightLabel[] | undefined
 const tagKey = (p: Pick<InsightPost, 'channel' | 'key'>) => `${p.channel} ${p.key}`
 
@@ -122,6 +125,64 @@ export function useInsights(brandIds: string[], span: Span): Record<string, Load
       ]
     }),
   )
+}
+
+// ── Hidden posts ─────────────────────────────────────────────────────────────────────────────
+
+/** Whether the server is known to hide each post with such a save on its way. */
+const heldHidden = new Map<string, boolean>()
+
+/** Leaves a post out of the insights, or puts it back: shown at once, undone if it is refused. */
+export async function setHidden(brandId: string, post: InsightPost, hidden: boolean) {
+  const move = (to: boolean) =>
+    edit((list, b) => {
+      if (b !== brandId) return list
+      const other = (p: InsightPost) => tagKey(p) !== tagKey(post)
+      const now = [...list.posts, ...(list.hidden ?? [])].find((p) => !other(p))
+      // A list of other days does not have it.
+      if (!now) return list
+      const posts = list.posts.filter(other)
+      const out = (list.hidden ?? []).filter(other)
+      return to
+        ? { ...list, posts, hidden: [...out, now] }
+        : { ...list, posts: [...posts, now], hidden: out }
+    })
+  const was = !hidden
+  move(hidden)
+  if (!remote) {
+    if (hidden) demoHidden.add(tagKey(post))
+    else demoHidden.delete(tagKey(post))
+    return
+  }
+  const id = `${brandId} ${tagKey(post)} hidden`
+  if (!heldHidden.has(id)) heldHidden.set(id, was)
+  // A list asked for meanwhile waits for this, as it does for a tag.
+  const send = (saving.get(id) ?? Promise.resolve()).then(async () => {
+    await request(
+      'PUT',
+      `${base(brandId)}/posts/${post.channel}/${encodeURIComponent(post.key)}/hidden`,
+      { hidden },
+    )
+    heldHidden.set(id, hidden)
+  })
+  const quiet = send.catch(() => undefined)
+  saving.set(id, quiet)
+  try {
+    await send
+  } catch (err) {
+    if (saving.get(id) === quiet) move(heldHidden.get(id) ?? was)
+    report(`The post was not ${hidden ? 'hidden' : 'put back'}. ${sentence(err)}`)
+  } finally {
+    if (saving.get(id) === quiet) {
+      saving.delete(id)
+      heldHidden.delete(id)
+    }
+  }
+  // The first day each channel is known for may be another one now.
+  for (const key of Object.keys(entries)) {
+    const [b, from, to] = key.split(' ') as [string, string, string]
+    if (b === brandId) void load(b, { from, to })
+  }
 }
 
 // ── Tags ─────────────────────────────────────────────────────────────────────────────────────
