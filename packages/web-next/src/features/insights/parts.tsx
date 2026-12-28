@@ -252,7 +252,10 @@ export function Cover({ post, sizes = '64px' }: { post: InsightPost; sizes?: str
           {firstLine(post)}
         </span>
       ) : (
-        <PlatformLogo platform={post.channel} size={18} />
+        // A phone enlarges the box of a picture, so there the mark keeps off the corner.
+        <span className={post.cover ? 'flex h-full items-center justify-center' : 'flex'}>
+          <PlatformLogo platform={post.channel} size={18} />
+        </span>
       )}
     </span>
   )

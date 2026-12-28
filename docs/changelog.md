@@ -214,7 +214,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **Why.** BrandWatch's history of 11 Instagram accounts was tried on a local core: three accounts went in
   with no error, and the same import again changed nothing.
 - **The engagement rate** is BrandWatch's: its rate counts reposts and its engagements do not, and it gives
-  the two together as `interactions`. A post that has it is rated by it; the engagements shown stay as they
+  the two together as `interactions`. A post that has it is rated by it, unless the platform has since counted more; the engagements shown stay as they
   are. This confirms the formula: engagements ÷ reach, as nine of the eleven widgets of marketing's
   dashboard have it.
 - **Best topic** is named only when the first row of the list has two posts or more. With real tags it

@@ -49,7 +49,8 @@ no such sign-in: their posts still show, with the counts Make reads back, and no
   A channel known for less than half of the dates compared with is not judged (`Board.left`), and
   the page says so; its posts are still shown.
 - The engagement rate has one definition, `engagementRate` in `model.ts`: engagements ÷ accounts
-  reached, reposts included where BrandWatch gives them (`interactions`), as its own rate does. A story's
+  reached, reposts included where BrandWatch gives them (`interactions`), as its own rate does,
+  unless the platform has since counted more. A story's
   exit rate is exits ÷ reach, which its own screens give.
 - `cards.tsx` holds the four cards, each the answer to one question: better than average, which posts,
   which topics, which account. The number pressed in the first card is the one all of them read by.
