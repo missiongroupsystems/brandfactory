@@ -638,9 +638,22 @@ async function loadPlatforms() {
   }
 }
 
+/** The company Meta's app reviewers sign in to (packs/brandbase/demo/review-company.ts). */
+const REVIEW_COMPANY = 'meta-review'
+
+/**
+ * The companies the app shows. Meta's comments and messages are taken in as one of our people, who
+ * must belong to the reviewers' company for it to get any: that person works in another company, so
+ * its test brands stay out of their lists. The reviewer, in no other company, sees it as usual.
+ */
+export function shownCompanies(companies: Company[]): Company[] {
+  const others = companies.filter((c) => c.id !== REVIEW_COMPANY)
+  return others.length > 0 ? others : companies
+}
+
 export async function loadAll() {
   // The platforms first: the stores read them when each brand's state comes in.
-  const [brands, me] = await Promise.all([
+  const [reached, me] = await Promise.all([
     request<CoreBrand[]>('GET', '/brands'),
     request<{
       companies?: Company[]
@@ -648,6 +661,9 @@ export async function loadAll() {
     }>('GET', '/me'),
     loadPlatforms(),
   ])
+  const shown = shownCompanies(me.companies ?? [])
+  const hidden = new Set((me.companies ?? []).filter((c) => !shown.includes(c)).map((c) => c.id))
+  const brands = reached.filter((b) => !hidden.has(b.orgId))
   // One brand refused (gone meanwhile, or walled off) is not the account refused: it must not
   // read as "Not in a company yet" (`noAccess`).
   await Promise.all(
@@ -662,7 +678,7 @@ export async function loadAll() {
   const coreName = me.user?.name?.trim() ?? ''
   account = {
     brands,
-    companies: me.companies ?? [],
+    companies: shown,
     user: {
       name: sessionName() || coreName,
       email: me.user?.email || sessionEmail(),

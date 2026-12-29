@@ -350,7 +350,7 @@ jobs:
           echo "Secrets the server holds (names only):"
           flyctl secrets list -a brandfactory --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const x of JSON.parse(s))console.log(" ", x.Name ?? x.name)})'
           echo "Meta and Pinterest lines in the server log:"
-          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|pinterest" | tail -n 120 || echo "  none"
+          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|meta capture|pinterest" | tail -n 120 || echo "  none"
 
       # Read only, as the app reads it: the server may refresh a token that is due, as a page view
       # does. It prints the brand, the status and the error code, never a token, board or pin.
