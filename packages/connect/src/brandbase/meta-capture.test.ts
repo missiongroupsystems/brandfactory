@@ -519,6 +519,26 @@ describe('Instagram capture', () => {
     expect(dms(t.graph).at(-1)!.text).toMatch(/^Saved to Casa Vostra Raffles/)
   })
 
+  it('gives one tap to every post shared together after the server started again', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2'))
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [tap('mid-tap', idOf('mid-2'), 'casa')] }],
+    } as never)
+    await later.capture.idle()
+    expect((await t.pasted()).map((p) => p.id).sort()).toEqual(
+      [idOf('mid-1'), idOf('mid-2')].sort(),
+    )
+  })
+
   it('keeps the other DMs of a delivery that waits for a sharer’s name', async () => {
     const t = await setUp()
     t.state.busy = true

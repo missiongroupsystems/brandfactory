@@ -1942,7 +1942,8 @@
                 {
                   "brand": "casa"
                 }
-              ]
+              ],
+              "waiting": ["meta-s2"]
             }
           }
         },

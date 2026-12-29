@@ -35,14 +35,21 @@ const sentence = (err: unknown) => {
   return `${s[0]!.toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`
 }
 
+const LINK = /^(https?:\/\/)?(www\.)?instagram\.com\//i
+
 /** A username as Instagram spells it, from what a person types or pastes; null when it is none. */
 export function usernameOf(typed: string): string | null {
+  const link = LINK.test(typed.trim())
   const t = typed
     .trim()
-    .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '')
+    .replace(LINK, '')
+    // A story's link names whose it is.
+    .replace(link ? /^stories\/(?!highlights\/)/i : /$^/, '')
     .replace(/[/?#].*$/, '')
     .replace(/^@/, '')
     .toLowerCase()
+  // A link to a post names nobody.
+  if (link && /^(p|reels?|tv|stories|explore|share)$/.test(t)) return null
   return /^(?=.*[a-z0-9_])[a-z0-9._]{1,30}$/.test(t) ? t : null
 }
 

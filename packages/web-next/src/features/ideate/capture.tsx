@@ -192,7 +192,7 @@ export function CaptureLink({ under = false }: { under?: boolean }) {
   const saving = useSaving(brand.id)
   if (!saving) return null
   const { accounts, asking, manage } = saving
-  const here = accounts.filter((a) => a.brand === null || a.brand === brand.id)
+  const here = accounts.filter((a) => !a.dead && (a.brand === null || a.brand === brand.id))
   if (here.length === 0 && !manage) return null
   return (
     <p className={`text-[12.5px] leading-[1.6] text-ink-4 ${under ? 'px-4' : ''}`}>
@@ -208,9 +208,11 @@ export function CaptureLink({ under = false }: { under?: boolean }) {
         <Link href="/saving" className={LINK}>
           {accounts.length === 0
             ? 'Set up'
-            : asking.length > 0
-              ? `${asking.length} waiting`
-              : 'Manage'}
+            : accounts.some((a) => a.dead)
+              ? 'An account stopped working'
+              : asking.length > 0
+                ? `${asking.length} waiting`
+                : 'Manage'}
         </Link>
       ) : (
         'Ask an admin to add you.'

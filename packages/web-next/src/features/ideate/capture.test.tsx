@@ -88,6 +88,13 @@ describe('the save accounts on Shared', () => {
     expect(await screen.findByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/saving')
   })
 
+  it('names no account that stopped working, and tells an admin', async () => {
+    set({ accounts: [{ ...ONE, dead: true }] })
+    render(<CaptureLink />)
+    expect(await screen.findByRole('link', { name: 'An account stopped working' })).toBeVisible()
+    expect(screen.queryByText('@mission.saves')).toBeNull()
+  })
+
   it('links an admin to the page and tells a member who to ask', async () => {
     set({ accounts: [ONE], asking: [{ handle: 'guest', name: '' }] })
     const { unmount } = render(<CaptureLink />)
@@ -238,6 +245,9 @@ describe('the Save by DM page', () => {
     await waitFor(() => expect(field).toHaveValue(''))
     expect(changes()[0]!.call).toBe('PUT /brands/casa/saving/people/ana.cooks')
     expect(usernameOf('..')).toBeNull()
+    expect(usernameOf('https://www.instagram.com/reel/ABC123/')).toBeNull()
+    expect(usernameOf('instagram.com/stories/ana.cooks/123/')).toBe('ana.cooks')
+    expect(usernameOf('reel')).toBe('reel')
   })
 
   it('changes where an account saves among the company’s own brands, and shows a refusal', async () => {

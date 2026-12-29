@@ -118,14 +118,13 @@ export function saveFaces(meta: MetaApp, now: () => number, calls: Discovery = d
     once(
       `writer:${a.id}:${p.id}`,
       KEEP_MS,
-      { handle: p.handle, name: '', picture: null } as FacePerson,
+      { name: '', picture: null as string | null },
       async () => {
         const got = await meta.graph<{ name?: unknown; profile_pic?: unknown }>(`/${p.id}`, {
           fields: 'name,profile_pic',
           access_token: a.token,
         })
         return {
-          handle: p.handle,
           name: str(got.name).slice(0, 200),
           picture: address(got.profile_pic),
         }
@@ -169,7 +168,11 @@ export function saveFaces(meta: MetaApp, now: () => number, calls: Discovery = d
           .reverse()
           .map((w) => [w.p.handle, w]),
       )
-      const recent = await some([...once.values()].reverse(), 6, ({ a, p }) => writer(a, p))
+      const recent = await some([...once.values()].reverse(), 6, async ({ a, p }) => ({
+        // The username as the conversation has it now: people change theirs.
+        handle: p.handle,
+        ...(await writer(a, p)),
+      }))
       const faces = new Map(recent.map((r) => [r.handle, r.picture]))
       const reader = accounts[0]
       if (reader) {
