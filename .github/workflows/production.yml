@@ -18,7 +18,8 @@ name: Production
 #   meta     read only: the names of the server's secrets that Meta needs (never a value), and
 #            the last hour of the server's log lines about Meta's webhooks and Pinterest (counts, no one's words)
 #   pinterest  read only: as the release person, each brand's Pinterest setup read through the
-#            server (brand, HTTP status and error code only), then the server's Pinterest log lines
+#            server (brand, HTTP status, error code, and counts of its boards, pins and sections),
+#            then the server's Pinterest log lines
 #   reviews  read only: as the release person, each brand's Google reviews as the pack keeps them
 #            (brand, linked or not, the review count, the last read and its error code; never a
 #            review's words or a name), then the server's Google reviews log lines (counts)
@@ -368,7 +369,7 @@ jobs:
           flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|meta capture|pinterest" | tail -n 120 || echo "  none"
 
       # Read only, as the app reads it: the server may refresh a token that is due, as a page view
-      # does. It prints the brand, the status and the error code, never a token, board or pin.
+      # does. It prints the brand, the status, the error code and counts, never a token, board or pin.
       - name: Pinterest
         if: inputs.task == 'pinterest'
         working-directory: packages/core
@@ -392,7 +393,19 @@ jobs:
             for (const b of await res.json()) {
               const r = await fetch(base + "/brands/" + encodeURIComponent(b.id) + "/pinterest", { headers })
               const body = await r.json().catch(() => ({}))
-              rows.push({ brand: b.id, status: r.status, code: r.ok ? (body.account ? "linked" : "none") : String(body.code ?? "") })
+              const row = { brand: b.id, status: r.status, code: r.ok ? (body.account ? "linked" : "none") : String(body.code ?? "") }
+              // Counts of what Ideas shows, for a brand that reads a board: never a name or a pin.
+              if (r.ok && (body.boards ?? []).some((x) => x.picked)) {
+                const p = await fetch(base + "/brands/" + encodeURIComponent(b.id) + "/pinterest/pins", { headers })
+                const boards = p.ok ? (await p.json()).boards : []
+                const pins = boards.flatMap((x) => x.pins)
+                row.pinsStatus = p.status
+                row.boards = boards.length
+                row.pins = pins.length
+                row.inSection = pins.filter((x) => x.section).length
+                row.sections = boards.reduce((n, x) => n + (x.sections ?? []).length, 0)
+              }
+              rows.push(row)
             }
             console.table(rows)
           })().catch((e) => { console.error(e.message); process.exit(1) })'

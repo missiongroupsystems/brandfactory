@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.113.0** — 2026-12-29 — `claude/project-thread-7bvzop`: a Pinterest board split into sections (Interior, Food, Beverage) shows them as filters in Ideas. No pack change.
 - **2.112.0** — 2026-12-29 — `claude/project-thread-siya56`: marketing's Insights feedback: the comparison can be turned off, the numbers say when they were read and can be refreshed, every number is on the page, and a report exports as PDF or spreadsheet (pack 1.50.0, no migration).
 - **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
 - **2.110.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
@@ -221,6 +222,21 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.113.0 — 2026-12-29
+
+**A Pinterest board's sections in Ideas** (no pack change, no migration)
+
+- **Why.** Marketing splits a brand's Pinterest into Interior, Food and Beverage. Separate boards
+  already had a chip each; sections inside one board came in as one mixed pile.
+- **Choose a board, and its sections show under the chips**, in Pinterest's order: All, then each
+  section with a pin here. A board with no sections looks as before. A pin in no section is under All.
+- **Pinterest is asked for sections only when a pin is in one**, one more read per board (the app's
+  Trial access has a daily limit). If the sections do not load, the board still shows its pins.
+- The production task `pinterest` also counts each brand's boards, pins, pins in a section and sections.
+- Deploy the server. The web app and the old server work together, without sections.
+
+New: 1 test in connect, 1 in web-next. `docs/completions/pinterest-boards-phases-1-to-4.md`.
 
 ## 2.112.0 — 2026-12-29
 
@@ -3741,7 +3757,7 @@ Checked on desktop and phone screenshots. 757 web tests pass.
   Escape or a press elsewhere keeps the board. On the core with Pinterest connected, the "+" opens
   the board picker with checkboxes, Save, and a ↗ per row to open the board on Pinterest. The chip
   row never wraps: it scrolls, with a fade at an edge that has more. The static demo is unchanged.
-- **Docs.** `docs/completions/pinterest-boards-phases-1-to-3.md`, with the production steps.
+- **Docs.** `docs/completions/pinterest-boards-phases-1-to-4.md`, with the production steps.
 - **Checked** in a browser (Playwright, a local core with a stand-in Pinterest): connect, tick two
   boards, a chip's ×, its confirm state, the "+" picker with ↗, an overflowing row, remove a
   board; desktop and phone.

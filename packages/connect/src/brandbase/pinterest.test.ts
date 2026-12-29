@@ -38,7 +38,9 @@ function fakePinterest() {
   }
   /** The page size each board's pins were last read with. */
   const pageSizes: Record<string, number> = {}
-  /** Boards whose pins Pinterest answers with this error status. */
+  /** A board's sections, once the account splits it; the board's first pin is in the first. */
+  const sections: Record<string, { id: string; name: string }[]> = {}
+  /** What Pinterest answers with this error status: a board's pins, or its `sections:<id>`. */
   const failing = new Map<string, number>()
 
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -73,6 +75,11 @@ function fakePinterest() {
       return json({ code: 3, message: 'Authorization failed.' }, boardsStatus)
     }
     if (url === '/boards?page_size=250') return json({ items: BOARDS[acct] })
+    const parts = /^\/boards\/(\d+)\/sections\?page_size=250$/.exec(url)
+    if (parts && failing.has(`sections:${parts[1]}`)) {
+      return json({}, failing.get(`sections:${parts[1]}`))
+    }
+    if (parts && sections[parts[1]!]) return json({ items: sections[parts[1]!] })
     const read = /^\/boards\/(\d+)\/pins\?page_size=(\d+)$/.exec(url)
     if (read && failing.has(read[1]!)) return json({}, failing.get(read[1]!))
     if (read && BOARDS[acct]!.some((b) => b.id === read[1])) pageSizes[read[1]!] = +read[2]!
@@ -97,6 +104,7 @@ function fakePinterest() {
         items: [
           {
             id: 'p1',
+            board_section_id: sections['111']?.[0]?.id ?? null,
             title: 'Pasta by the window',
             link: 'https://example.com/pasta',
             media: {
@@ -125,6 +133,7 @@ function fakePinterest() {
     calls,
     pageSizes,
     failing,
+    sections,
     refuseRefresh: () => (refreshRefused = true),
     voidOlderTokens: () => (voidOlder = true),
     /** Pinterest answers the boards read with this status; null answers it again. */
@@ -302,6 +311,39 @@ describe('Pinterest', () => {
     logged.mockRestore()
   })
 
+  it("gives a board's sections that hold a pin, and asks for them only when a pin is in one", async () => {
+    const t = await setUp()
+    await connect(t, 'casa', 'code-casa')
+    await t.call('PUT', '/brands/casa/pinterest', { boardIds: ['111', '112'] })
+    const asked = () => t.pinterest.calls.filter((c) => c.includes('/sections'))
+    await t.call('GET', '/brands/casa/pinterest/pins')
+    expect(asked()).toEqual([])
+
+    t.pinterest.sections['111'] = [
+      { id: '901', name: 'Interior' },
+      { id: '902', name: 'Beverage' },
+    ]
+    const { data } = await t.call('GET', '/brands/casa/pinterest/pins')
+    // Beverage has no pin to show; the other board has no section, so it is not asked.
+    expect(data.boards[0].sections).toEqual([{ id: '901', name: 'Interior' }])
+    expect(data.boards[0].pins[0].section).toBe('901')
+    expect(data.boards[1].sections).toEqual([])
+    expect(asked()).toHaveLength(1)
+
+    // Sections that do not load leave the board and its pins.
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    t.pinterest.failing.set('sections:111', 500)
+    const without = await t.call('GET', '/brands/casa/pinterest/pins')
+    expect(without.data.boards[0]).toMatchObject({ sections: [], pins: [{ id: 'p1' }] })
+    logged.mockRestore()
+
+    // A token that died in between asks to connect again.
+    t.pinterest.failing.set('sections:111', 401)
+    expect((await t.call('GET', '/brands/casa/pinterest/pins')).data.code).toBe(
+      'PINTEREST_RECONNECT',
+    )
+  })
+
   it('refuses a sign-in finished by someone who lost the brand meanwhile', async () => {
     const t = await setUp()
     const started = await t.call('POST', '/brands/casa/pinterest/connect', {})
@@ -363,6 +405,7 @@ describe('Pinterest', () => {
           id: '111',
           name: 'Casa Vostra moodboard',
           url: 'https://www.pinterest.com/casa/casa-vostra-moodboard/',
+          sections: [],
           pins: [
             {
               id: 'p1',
@@ -371,6 +414,7 @@ describe('Pinterest', () => {
               image: 'https://i.pinimg.com/600x/p1.jpg',
               width: 600,
               height: 900,
+              section: null,
             },
           ],
         },

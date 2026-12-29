@@ -478,8 +478,9 @@ export function accountRoutes(
         return c.body(null, 204)
       })
 
-      // Each board the moodboard reads, in its order, with its newest pins. One read of the
-      // account's boards (for names and addresses) and one per board, so at most six reads: a
+      // Each board the moodboard reads, in its order, with its newest pins and the sections they are
+      // in. One read of the account's boards (for names and addresses), one per board, and one more
+      // for a board with a pin in a section, so at most eleven reads (six with no sections): a
       // board deleted on Pinterest since it was picked, or one whose pins do not load, is left
       // out. The page per board shrinks as boards are added, so a moodboard holds at most 250
       // pins.
@@ -507,10 +508,29 @@ export function accountRoutes(
             ),
           ),
         )
+        // Only the sections with a pin to show. A board whose sections do not load keeps its pins.
+        const sections = await ask(() =>
+          Promise.all(
+            boards.map(async (b, i) => {
+              const used = new Set(pins[i]?.map((p) => p.section))
+              used.delete(null)
+              if (used.size === 0) return []
+              try {
+                return (await pinterest.sections(access, b.id)).filter((s) => used.has(s.id))
+              } catch (err) {
+                if (err instanceof PinterestReconnect) throw err
+                console.error('pinterest sections did not load', brand, b.id, err)
+                return []
+              }
+            }),
+          ),
+        )
         return c.json({
           boards: boards.flatMap((b, i) => {
             const got = pins[i]
-            return got ? [{ id: b.id, name: b.name, url: b.url, pins: got }] : []
+            return got
+              ? [{ id: b.id, name: b.name, url: b.url, sections: sections[i], pins: got }]
+              : []
           }),
         })
       })

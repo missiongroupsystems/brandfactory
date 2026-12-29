@@ -136,6 +136,50 @@ describe('the moodboard’s Pinterest boards on the core', () => {
     expect(within(folders()).getByRole('tab', { name: /Salsa/ })).toBeVisible()
   })
 
+  it('splits a chosen board by its sections on Pinterest', async () => {
+    answers['/brands/casa-vostra/pinterest/pins'] = {
+      boards: [
+        {
+          ...TACOS,
+          sections: [
+            { id: '901', name: 'Interior' },
+            { id: '902', name: 'Food' },
+          ],
+          pins: [
+            { ...pin('p1', 'Tacos at dusk'), section: '902' },
+            { ...pin('p3', 'Tiled bar'), section: '901' },
+            { ...pin('p4', 'Loose pin'), section: null },
+          ],
+        },
+        SALSA,
+      ],
+    }
+    forgetLiveBoard('casa-vostra')
+    openMoodboard()
+    const tacos = await screen.findByRole('tab', { name: /Tacos/ })
+    // The sections belong to one board: none show on "All".
+    expect(screen.queryByRole('tablist', { name: 'Tacos sections' })).toBeNull()
+    fireEvent.click(tacos)
+    const sections = screen.getByRole('tablist', { name: 'Tacos sections' })
+    expect(
+      within(sections)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['All', 'Interior', 'Food'])
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+
+    fireEvent.click(within(sections).getByRole('tab', { name: 'Food' }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(screen.getByRole('checkbox', { name: /Tacos at dusk/ })).toBeVisible()
+
+    // A board with no sections has no second row, and a board opens on all of it.
+    fireEvent.click(screen.getByRole('tab', { name: /Salsa/ }))
+    expect(screen.queryByRole('tablist', { name: /sections/ })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: /Tacos/ }))
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
+    forgetLiveBoard('casa-vostra')
+  })
+
   it('opens the board picker from the "+", with the boards read now ticked, and saves the change', async () => {
     answers['/brands/casa-vostra/pinterest/pins'] = { boards: [SALSA] }
     answers['/brands/casa-vostra/pinterest'] = {
