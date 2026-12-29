@@ -127,6 +127,45 @@ export function useInsights(brandIds: string[], span: Span): Record<string, Load
   )
 }
 
+// ── Refresh ──────────────────────────────────────────────────────────────────────────────────
+
+/** What became of a refresh: `later` is the platform's own limit, or no answer. */
+export type Refreshed = 'read' | 'busy' | 'later' | 'sign-in' | 'failed'
+
+const SOON_MS = 45_000
+
+/** Has the server read the brand's Instagram now, then brings in what it found. */
+export async function refresh(brandId: string): Promise<Refreshed> {
+  let state: Refreshed = 'read'
+  if (remote) {
+    try {
+      const path = `${base(brandId)}/refresh`
+      state = (await request<{ state: Refreshed }>('POST', path)).state
+    } catch (err) {
+      console.error('insights refresh', err)
+      state = 'failed'
+    }
+  }
+  // Whatever came of it, some of the numbers may be newer than the ones on screen.
+  await reload(brandId)
+  // A run that was on its way already brings its numbers in a little later.
+  if (state === 'busy') {
+    await new Promise((r) => window.setTimeout(r, SOON_MS))
+    await reload(brandId)
+    return 'read'
+  }
+  return state
+}
+
+/** Asks again for every list held of a brand. */
+const reload = (brandId: string) =>
+  Promise.all(
+    Object.keys(entries).map((key) => {
+      const [b, from, to] = key.split(' ') as [string, string, string]
+      return b === brandId ? load(b, { from, to }) : undefined
+    }),
+  )
+
 // ── Hidden posts ─────────────────────────────────────────────────────────────────────────────
 
 /** Whether the server is known to hide each post with such a save on its way. */
@@ -179,10 +218,7 @@ export async function setHidden(brandId: string, post: InsightPost, hidden: bool
     }
   }
   // The first day each channel is known for may be another one now.
-  for (const key of Object.keys(entries)) {
-    const [b, from, to] = key.split(' ') as [string, string, string]
-    if (b === brandId) void load(b, { from, to })
-  }
+  void reload(brandId)
 }
 
 // ── Tags ─────────────────────────────────────────────────────────────────────────────────────

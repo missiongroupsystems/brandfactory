@@ -18,6 +18,11 @@ vi.mock('@/lib/remote', async (original) => ({
   onState: () => () => undefined,
   onAccount: () => () => undefined,
 }))
+const makeAccount = vi.hoisted(() => vi.fn())
+vi.mock('@/features/connections/make', async (original) => ({
+  ...(await original<object>()),
+  useMakeAccount: makeAccount,
+}))
 vi.mock('next/navigation', () => ({
   usePathname: () => '/insights',
   useRouter: () => ({ push: vi.fn() }),
@@ -421,5 +426,34 @@ describe('Insights on the core', () => {
       'false',
     )
     expect(screen.getByRole('button', { name: 'Add a tag' })).toBeInTheDocument()
+  })
+
+  it('says when the numbers were read, and how to refresh them where nothing is connected', async () => {
+    request.mockResolvedValue({ ...LIST, updatedAt: '2026-10-05T05:51:00.000Z' })
+    await open()
+    expect(screen.getByText('Updated 5 Oct at 13:51')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Connect Instagram to refresh' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Refresh the numbers' })).toBeNull()
+  })
+
+  it('reads the numbers now where Instagram is connected, and shows what came', async () => {
+    makeAccount.mockReturnValue({ name: '@casa', accountId: '1', via: 'meta' })
+    let at = '2026-10-05T05:51:00.000Z'
+    request.mockImplementation(async (method: string) => {
+      if (method === 'POST') {
+        at = '2026-10-06T04:00:00.000Z'
+        return { state: 'later' }
+      }
+      return { ...LIST, updatedAt: at }
+    })
+    await open()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh the numbers' }))
+    })
+    expect(request).toHaveBeenCalledWith('POST', '/brands/casa-vostra/insights/refresh')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Updated (today|6 Oct) at 12:00\. Not every number could be read now/,
+    )
+    makeAccount.mockReturnValue(null)
   })
 })

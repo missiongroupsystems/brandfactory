@@ -48,10 +48,12 @@ describe('Insights in the demo', () => {
       }),
     ).toBeInTheDocument()
     for (const g of [/^Engagement rate/, /^Reach per post/, /^Posts per week/])
-      expect(gauge(g)).toHaveTextContent(/\daverage|\d.*average/)
-    expect(screen.getByText(/^Average of \d+ posts, 1 Sep 2025 – 31 Aug 2026$/)).toBeVisible()
+      expect(gauge(g)).toHaveTextContent(/\d/)
+    expect(
+      screen.getByText(/^Average [\d.]+%, of \d+ posts, 1 Sep 2025 – 31 Aug 2026$/),
+    ).toBeVisible()
     expect(posts()).toHaveLength(4)
-    for (const n of ['Engagement rate', 'Reach', 'Likes', 'Comments'])
+    for (const n of ['Engagement rate', 'Reach', 'Views', 'Engagements', 'Likes', 'Comments'])
       expect(within(posts()[0]!).getByText(n).nextElementSibling).toHaveTextContent(/\d/)
     expect(card('Topics').getByRole('heading')).toHaveTextContent(/^Best topic: /)
     expect(card('Accounts').getAllByRole('listitem')).toHaveLength(2)
@@ -81,6 +83,113 @@ describe('Insights in the demo', () => {
     expect(posts()[0]!).toHaveTextContent(/(30|29|28|27) Sep/)
     press('Show the best 4')
     expect(posts()).toHaveLength(4)
+  })
+
+  it('compares with nothing once that is turned off, and says no more of it', async () => {
+    await open()
+    press('Stop comparing')
+    await settle()
+    expect(window.location.search).toBe('?at=2026-09-01&with=none')
+    expect(card('Overview').getByRole('heading')).toHaveTextContent(/^Engagement rate$/)
+    for (const name of ['Overview', 'Posts', 'Topics', 'Accounts'])
+      expect(screen.getByRole('region', { name })).not.toHaveTextContent(/average|compare|earlier/i)
+    fireEvent.click(within(posts()[0]!).getByRole('button'))
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/average/i)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    press('Compare with an average')
+    expect(window.location.search).toBe('?at=2026-09-01')
+  })
+
+  it('sorts by any number of a post, and adds the posts up', async () => {
+    await open()
+    press('Sort by: Engagement rate')
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Likes' }))
+    const likes = posts().map((p) =>
+      Number(within(p).getByText('Likes').nextElementSibling!.textContent!.replace(/,/g, '')),
+    )
+    expect(likes).toEqual([...likes].sort((a, b) => b - a))
+    expect(gauge(/^Likes per post/)).toHaveAttribute('aria-checked', 'true')
+    expect(card('Posts').getByLabelText('In total')).toHaveTextContent(
+      /^\d+ posts[\d.,km]+ views[\d.,km]+ engagements/,
+    )
+  })
+
+  it('shows reels alone, posts alone, or stories with them', async () => {
+    await open()
+    const count = () =>
+      Number(card('Posts').getByLabelText('In total').textContent!.match(/^\d+/)![0])
+    const feed = count()
+    const show = async (name: string) => {
+      fireEvent.click(screen.getByRole('radio', { name }))
+      await settle()
+    }
+    await show('Posts')
+    const still = count()
+    await show('Reels')
+    expect(window.location.search).toBe('?at=2026-09-01&show=reels')
+    expect(card('Reels').getByRole('heading')).toHaveTextContent('Best reels')
+    const reels = Number(card('Reels').getByLabelText('In total').textContent!.match(/^\d+/)![0])
+    expect(still + reels).toBe(feed)
+    await show('All')
+    expect(count()).toBeGreaterThan(feed)
+  })
+
+  it('exports the numbers a person picks as a spreadsheet, and the parts as a report', async () => {
+    const made: Blob[] = []
+    URL.createObjectURL = vi.fn((b: Blob) => (made.push(b), 'blob:x')) as never
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    window.print = vi.fn()
+    HTMLImageElement.prototype.decode = vi.fn().mockResolvedValue(undefined)
+    const go = () =>
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Export' }))
+    await open()
+    press('Export')
+    fireEvent.click(screen.getByRole('radio', { name: 'Spreadsheet' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Shares' }))
+    go()
+    const text = await new Promise<string>((r) => {
+      const f = new FileReader()
+      f.onload = () => r(f.result as string)
+      f.readAsText(made[0]!)
+    })
+    expect(text.replace('\ufeff', '').split('\r\n')[0]).toBe(
+      'Date,Time,Platform,Type,Caption,Tags,Engagement rate,Reach,Views,Engagements,Likes,Comments,Saves,Link',
+    )
+    expect(click).toHaveBeenCalled()
+    // The next time starts from what was picked.
+    press('Export')
+    expect(screen.getByRole('radio', { name: 'Spreadsheet' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'PDF report' }))
+    fireEvent.click(screen.getByRole('button', { name: /^All \d+ posts$/ }))
+    await act(async () => go())
+    const paper = document.querySelector('.bb-report')!
+    expect(paper).toHaveTextContent(/Casa Vostra.*Summary.*Best posts by engagement rate.*Topics/)
+    expect(paper).not.toHaveTextContent(/Every post|Shares/)
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalled())
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(document.querySelector('.bb-report')).toBeNull()
+    click.mockRestore()
+  })
+
+  it('exports the topic the page shows, and lets the report go where no end of the print comes', async () => {
+    window.print = vi.fn()
+    HTMLImageElement.prototype.decode = vi.fn().mockResolvedValue(undefined)
+    await open()
+    const title = document.title
+    fireEvent.click(card('Topics').getByRole('button', { name: /^Food/ }))
+    press('Export')
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText(/^Casa Vostra “Food” posts and reels, /)).toBeInTheDocument()
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Export' })))
+    const paper = document.querySelector('.bb-report')!
+    expect(paper).toHaveTextContent(/\d+ “Food” posts and reels/)
+    expect(paper).not.toHaveTextContent('Topics')
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalled())
+    expect(document.title).not.toBe(title)
+    act(() => void fireEvent.pointerDown(document.body))
+    expect(document.querySelector('.bb-report')).toBeNull()
+    expect(document.title).toBe(title)
   })
 
   it('goes to another period by an arrow, by a bar, and by day, week or month', async () => {
@@ -116,7 +225,9 @@ describe('Insights in the demo', () => {
     fireEvent.click(button(/^Apply$/))
     await settle()
     expect(window.location.search).toBe('?at=2026-09-01&with=2025-01-14..2025-12-09')
-    expect(screen.getByText(/^Average of \d+ posts, 14 Jan – 9 Dec 2025$/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/^Average [\d.]+%, of \d+ posts, 14 Jan – 9 Dec 2025$/),
+    ).toBeInTheDocument()
     press(/^Compared with the average of: 14 Jan – 9 Dec 2025/)
     press('Reset')
     expect(window.location.search).toBe('?at=2026-09-01')

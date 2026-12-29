@@ -5,7 +5,7 @@ import { launchpadCalendarRoutes, launchpadFromEnv } from './launchpad-calendar'
 import { creatorStats, startCreatorStats, statsFromEnv } from './creator-stats'
 import { creatorTags, startCreatorTags, tagsFromEnv } from './creator-tags'
 import { platformsFromEnv } from './env'
-import { insightsFromEnv, insightsJob, startInsights } from './insights-job'
+import { insightsFromEnv, insightsJob, insightsRoutes, startInsights } from './insights-job'
 import { reviewsJob, startReviews } from './google-reviews'
 import { calendarFromEnv, calendarJob, startCalendar } from './google-calendar-sync'
 import { socialConnector } from './make'
@@ -73,7 +73,8 @@ await serveCore((core) => {
     startPictures(pictureJob(core, platforms.meta, { as: hooks.as }))
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
-  if (insights && platforms.meta) startInsights(insightsJob(core, platforms.meta, insights))
+  const reads = insights && platforms.meta ? insightsJob(core, platforms.meta, insights) : undefined
+  if (reads) startInsights(reads)
   if (stats) startCreatorStats(creatorStats(core, platforms.meta, stats))
   // The spend ledger, read and written as the job's principal, which must reach every brand
   // with drafts: the day's spend after a restart counts from it. Without the principal, drafts
@@ -118,6 +119,8 @@ await serveCore((core) => {
     },
     routes: (app) => {
       app.route('/', accountRoutes(core, platforms, meta))
+      // Refresh on the Insights page: the same job, for one brand, now.
+      app.route('/', insightsRoutes(core, reads))
       // Each person's calendar feed, which Google Calendar and Lark read with no sign-in.
       app.route('/', calendarFeedRoutes(core))
       // Each brand's calendar in Launchpad's shared calendars, read and changed by Launchpad's
