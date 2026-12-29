@@ -25,6 +25,7 @@ import {
 } from './look-parts'
 import { MonthPicker } from './month-picker'
 import { NewMenu } from './new-menu'
+import { CalledOffPill } from './called-off-menu'
 import { PhoneFilters } from './phone-filters'
 import { useBrand } from './posts-store'
 import { storiesOf } from './stories'
@@ -303,6 +304,7 @@ export function LookAgenda({
             }}
           />
         )}
+        <CalledOffPill brandId={brand.id} compact />
         <PhoneFilters
           failed={failed}
           stages={stages}

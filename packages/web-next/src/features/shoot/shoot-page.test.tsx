@@ -10,7 +10,14 @@ import { BrandProvider } from '@/features/schedule/posts-store'
 import { pastCrew } from './model'
 import { NewShootForm } from './new-shoot'
 import { ShootPage } from './shoot-page'
-import { removeCrew, resetShoots, sendInvites, shootOfIdea, useShoots } from './shoots-store'
+import {
+  removeCrew,
+  resetShoots,
+  sendInvites,
+  setProblems,
+  shootOfIdea,
+  useShoots,
+} from './shoots-store'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -353,5 +360,39 @@ describe('deleting the shoot', () => {
     const question = screen.getByRole('dialog', { name: `Remove ${last}?` })
     fireEvent.click(within(question).getByRole('button', { name: 'Remove' }))
     expect(crew()).toHaveLength(0)
+  })
+})
+
+describe('what Launchpad could not do', () => {
+  it('says it in place of the calendar line, names who can mend it, and puts it away', () => {
+    act(() =>
+      setProblems('casa-vostra', [
+        {
+          shootId: 'cv-shoot-raffles',
+          problem: 'no_google',
+          who: 'Pranav',
+          title: null,
+          day: null,
+        },
+      ]),
+    )
+    open()
+    expect(
+      screen.getByText('Invites to people outside wait for Pranav to connect Google in Launchpad'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/On Launchpad/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Put away' }))
+    expect(screen.queryByText(/connect Google/)).toBeNull()
+    expect(screen.getByText(/On Launchpad/)).toBeInTheDocument()
+  })
+
+  it('shows nothing for another shoot’s problem', () => {
+    act(() =>
+      setProblems('casa-vostra', [
+        { shootId: 'other', problem: 'not_made', who: null, title: null, day: null },
+      ]),
+    )
+    open()
+    expect(screen.queryByText(/couldn’t update/)).toBeNull()
   })
 })

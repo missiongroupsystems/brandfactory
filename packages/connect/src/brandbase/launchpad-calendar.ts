@@ -67,6 +67,17 @@ const BRAND = /^[A-Za-z0-9_-]{1,80}$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
 const KEY = /^(post|event|shoot):([A-Za-z0-9_-]{1,80})$/
+
+/** What Launchpad may say it could not do for a shoot (`launchpad.problem`). */
+const PROBLEMS = new Set([
+  'not_made',
+  'no_google',
+  'google_refused',
+  'guests_off',
+  'meeting_deleted',
+  'cancel_stuck',
+])
+
 /** A full read's place: the first page's fingerprint and the last key sent. */
 const WINDOW_CURSOR = /^w~([0-9a-f]{32})~((?:post|event|shoot):[A-Za-z0-9_-]{1,80})$/
 /** A read after the full one: the fingerprint it ended on. */
@@ -448,6 +459,40 @@ export function launchpadCalendarRoutes(core: CoreDeps, cfg: LaunchpadCalendar |
           await move(person, 'launchpad.reply', { brand, id: key[2], email, reply: w.reply }).catch(
             (err: unknown) => asAnswer(err, person, brand),
           )
+          return c.json({ ok: true })
+        }),
+      )
+
+      // What Launchpad could not do for a shoot, or `problem: null` once it is mended. Kept by the
+      // shoot's key, so a shoot deleted here keeps it with the title and day Launchpad sends.
+      .post(
+        '/launchpad/problems',
+        limit,
+        handled(async (c) => {
+          const person = await personOf(c)
+          const brand = brandOf(c)
+          const w = await bodyOf(c)
+          const key = typeof w.key === 'string' ? KEY.exec(w.key) : null
+          const text = (v: unknown, max: number) =>
+            typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null
+          if (
+            !key ||
+            key[1] !== 'shoot' ||
+            (w.problem !== null && !PROBLEMS.has(w.problem as string))
+          ) {
+            throw new Answer(400, {
+              code: 'validation',
+              message: 'a shoot key and a known problem or null',
+            })
+          }
+          await move(person, 'launchpad.problem', {
+            brand,
+            key: key[0],
+            problem: w.problem,
+            who: text(w.who, 120),
+            title: text(w.title, 300),
+            day: typeof w.day === 'string' && isDay(w.day) ? w.day : null,
+          }).catch((err: unknown) => asAnswer(err, person, brand))
           return c.json({ ok: true })
         }),
       )
