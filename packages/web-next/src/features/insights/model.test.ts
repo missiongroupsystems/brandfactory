@@ -17,6 +17,7 @@ import {
   type Gauge,
 } from './board'
 import {
+  FEED,
   NO_TAG,
   engagementRate,
   engagementsOf,
@@ -24,12 +25,15 @@ import {
   followersAt,
   percent,
   short,
+  sinceOf,
   tagged,
+  wholeSince,
   type InsightLabel,
   type InsightList,
   type InsightPost,
   type Metrics,
 } from './model'
+import { countsIn, sheetOf } from './report-model'
 import {
   addMonths,
   asPeriod,
@@ -245,8 +249,8 @@ describe('against the average', () => {
   const period = spanAt('month', '2026-09-01')
   const versus = { from: '2026-06-01', to: '2026-08-31' } // 92 days
   const at = (posts: InsightPost[], more: Partial<InsightList> = {}, v: Span = versus) =>
-    boardOf(list({ posts, ...more }), { by: 'month', period, versus: v, show: 'posts', tag: null })
-  const gauge = (id: string): Gauge => gaugesFor('posts', 'month', []).find((g) => g.id === id)!
+    boardOf(list({ posts, ...more }), { by: 'month', period, versus: v, show: FEED, tag: null })
+  const gauge = (id: string): Gauge => gaugesFor(FEED, 'month', []).find((g) => g.id === id)!
   const seen = (day: string, reach: number, likes = 0, more: Partial<InsightPost> = {}) =>
     post({ day, metrics: { reach, likes }, ...more })
 
@@ -274,7 +278,7 @@ describe('against the average', () => {
       by: 'week',
       period: { from: '2026-10-05', to: today },
       versus: { from: '2026-09-28', to: '2026-10-04' },
-      show: 'posts',
+      show: FEED,
       tag: null,
     })
     expect(stand(gauge('pace'), b)).toEqual({ now: 1, usual: 1, a: undefined })
@@ -351,7 +355,7 @@ describe('against the average', () => {
     const [a, b, c] = [seen('2026-09-01', 100, 9), seen('2026-09-02', 100, 1), post({})]
     expect(ranked([c!, b!, a!], gauge('rate'))).toEqual([a, b, c])
     expect(ranked([c!, a!, b!], gauge('rate'), 'worst')).toEqual([b, a, c])
-    const exits = gaugesFor('stories', 'month', []).find((g) => g.id === 'exits')!
+    const exits = gaugesFor(['stories'], 'month', []).find((g) => g.id === 'exits')!
     const left = (n: number) => post({ kind: 'story', metrics: { reach: 100, exits: n } })
     const [few, many] = [left(3), left(30)]
     expect(ranked([many, few], exits)).toEqual([few, many])
@@ -390,7 +394,11 @@ describe('against the average', () => {
   })
   it('reads by engagements where a platform gives no reach', () => {
     const blind = [post({ metrics: { likes: 4 } })]
-    expect(gaugesFor('posts', 'month', blind).map((g) => g.id)).toEqual(['engagements', 'pace'])
+    expect(gaugesFor(FEED, 'month', blind).map((g) => g.id)).toEqual([
+      'engagements',
+      'likes',
+      'pace',
+    ])
   })
 })
 
@@ -437,11 +445,13 @@ describe('words', () => {
 
 describe('the address', () => {
   it('leaves the defaults out and comes back the same', () => {
-    expect(insightsUrl({ by: 'month', versus: 'year', show: 'posts' })).toBe('/insights')
+    expect(insightsUrl({ by: 'month', versus: 'year', show: FEED })).toBe('/insights')
     const span = { from: '2026-01-15', to: '2026-08-15' }
     const views: InsightsView[] = [
-      { by: 'week', at: '2026-09-07', versus: 'year', show: 'stories', on: 'ig' },
-      { by: 'custom', span, versus: span, show: 'posts' },
+      { by: 'week', at: '2026-09-07', versus: 'year', show: ['stories'], on: 'ig' },
+      { by: 'custom', span, versus: span, show: FEED },
+      { by: 'month', versus: 'none', show: ['posts', 'reels', 'stories'] },
+      { by: 'month', versus: 'none', show: ['reels'] },
     ]
     for (const v of views)
       expect(viewIn(new URLSearchParams(insightsUrl(v).split('?')[1]))).toEqual({
@@ -456,6 +466,35 @@ describe('the address', () => {
       viewIn(
         new URLSearchParams('by=x&on=yt&show=z&at=2026-02-31&dates=2026-03-01..2026-02-01&with=q'),
       ),
-    ).toEqual({ by: 'month', versus: 'year', show: 'posts' })
+    ).toEqual({ by: 'month', versus: 'year', show: FEED })
+  })
+})
+
+describe('the spreadsheet', () => {
+  it('never holds a formula, and quotes what would break a line', () => {
+    const board = boardOf(
+      list({
+        posts: [post({ caption: '=1+1, "a"\nb', metrics: { reach: 1000, likes: 45 } })],
+      }),
+      {
+        by: 'month',
+        period: { from: '2026-10-01', to: '2026-10-06' },
+        show: FEED,
+        tag: null,
+      },
+    )
+    const parts = [{ brand: { id: 'b', name: 'B' }, board }]
+    const sheet = sheetOf(parts, countsIn(parts))
+    expect(sheet).toContain(`"'=1+1, ""a""\nb"`)
+    expect(sheet).toContain('4.50%')
+  })
+})
+
+describe('the average with stories in the mix', () => {
+  it('starts where both are known', () => {
+    const l = { since: { posts: { ig: '2025-01-01' }, stories: { ig: '2026-03-01' } } } as const
+    expect(sinceOf(l, ['posts', 'reels', 'stories'])).toEqual({ ig: '2025-01-01' })
+    expect(wholeSince(l, ['posts', 'reels', 'stories'])).toEqual({ ig: '2026-03-01' })
+    expect(wholeSince(l, FEED)).toEqual({ ig: '2025-01-01' })
   })
 })

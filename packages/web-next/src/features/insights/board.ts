@@ -11,27 +11,34 @@ import {
   engagementsOf,
   exitRate,
   followersAt,
-  isStory,
   metric,
   percent,
   short,
+  showOf,
+  sinceOf,
   tagged,
+  wholeSince,
+  wordOf,
   within,
   type Channel,
   type InsightDay,
   type InsightLabel,
   type InsightList,
   type InsightPost,
+  type Show,
   type Since,
 } from './model'
 import { daysIn, type By, type Span } from './periods'
 
-export type GaugeId = 'rate' | 'reach' | 'engagements' | 'exits' | 'pace'
+export type GaugeId = 'rate' | 'reach' | 'views' | 'engagements' | 'likes' | 'exits' | 'pace'
 
 /** One way to tell how posts did. */
 export interface Gauge {
   id: GaugeId
+  /** Its name over many posts: "Reach per post". */
   label: string
+  /** Its name on one post: "Reach". */
+  one: string
   /** The answer when it is above, below and about the average. */
   words: [above: string, below: string, same: string]
   say: (n: number) => string
@@ -41,34 +48,39 @@ export interface Gauge {
   of?: (posts: InsightPost[]) => number | undefined
 }
 
+/** "Reach is above average", "Views are above average". */
+const answers = (what: string, verb: 'is' | 'are'): Gauge['words'] => [
+  `${what} ${verb} above average`,
+  `${what} ${verb} below average`,
+  `${what} ${verb} about average`,
+]
 const RATE: Gauge = {
   id: 'rate',
   label: 'Engagement rate',
-  words: [
-    'Engagement is above average',
-    'Engagement is below average',
-    'Engagement is about average',
-  ],
+  one: 'Engagement rate',
+  words: answers('Engagement', 'is'),
   say: percent,
   of: engagementRate,
 }
-const reach = (of: 'post' | 'story'): Gauge => ({
-  id: 'reach',
-  label: `Reach per ${of}`,
-  words: ['Reach is above average', 'Reach is below average', 'Reach is about average'],
+/** A count, as what one post had of it on average. */
+const each = (
+  id: GaugeId,
+  one: string,
+  verb: 'is' | 'are',
+  of: (p: InsightPost) => number | undefined,
+  noun: 'post' | 'reel' | 'story' = 'post',
+): Gauge => ({
+  id,
+  one,
+  label: `${one} per ${noun}`,
+  words: answers(one, verb),
   say: short,
-  of: (posts) => average(posts, metric('reach')),
+  of: (posts) => average(posts, of),
 })
-const ENGAGEMENTS: Gauge = {
-  id: 'engagements',
-  label: 'Engagements per post',
-  words: RATE.words,
-  say: short,
-  of: (posts) => average(posts, engagementsOf),
-}
 const EXITS: Gauge = {
   id: 'exits',
   label: 'Exit rate',
+  one: 'Exit rate',
   words: [
     'More people leave than average',
     'Fewer people leave than average',
@@ -78,25 +90,39 @@ const EXITS: Gauge = {
   lower: true,
   of: exitRate,
 }
-const pace = (what: 'Posts' | 'Stories', by: By): Gauge => ({
+const pace = (what: Show, by: By): Gauge => ({
   id: 'pace',
-  label: `${what} per ${by === 'day' ? 'day' : 'week'}`,
+  label: `${what[0]!.toUpperCase()}${what.slice(1)} per ${by === 'day' ? 'day' : 'week'}`,
+  one: 'How often',
   words: [
-    `More ${what.toLowerCase()} than average`,
-    `Fewer ${what.toLowerCase()} than average`,
-    `About as many ${what.toLowerCase()} as on average`,
+    `More ${what} than average`,
+    `Fewer ${what} than average`,
+    `About as many ${what} as on average`,
   ],
   say: (n) => (n >= 100 || (n > 0 && n < 0.05) ? short(n) : n.toFixed(1)),
 })
 
 /**
- * The numbers the page can be read by. A brand whose platforms give no reach has no rate: what
- * people did on a post stands in for it.
+ * The numbers the page can be read by, those its platforms give. Without reach there is no rate:
+ * what people did on a post then comes first.
  */
-export function gaugesFor(show: 'posts' | 'stories', by: By, posts: InsightPost[]): Gauge[] {
-  if (show === 'stories') return [reach('story'), EXITS, pace('Stories', by)]
+export function gaugesFor(shows: Show[], by: By, posts: InsightPost[]): Gauge[] {
+  const word = wordOf(shows)
+  const noun = word === 'stories' ? 'story' : word === 'reels' ? 'reel' : 'post'
+  const REACH = each('reach', 'Reach', 'is', metric('reach'), noun)
+  const VIEWS = each('views', 'Views', 'are', metric('views'), noun)
+  const ENGAGEMENTS = each('engagements', 'Engagements', 'are', engagementsOf, noun)
+  const LIKES = each('likes', 'Likes', 'are', metric('likes'), noun)
   const blind = posts.length > 0 && engagementRate(posts) === undefined
-  return blind ? [ENGAGEMENTS, pace('Posts', by)] : [RATE, reach('post'), pace('Posts', by)]
+  const all =
+    word === 'stories'
+      ? [REACH, VIEWS, EXITS]
+      : blind
+        ? [ENGAGEMENTS, REACH, VIEWS, LIKES]
+        : [RATE, REACH, VIEWS, ENGAGEMENTS, LIKES]
+  // Before anything went out there is no telling what the platforms give: the usual ones stand.
+  const given = all.filter((g, i) => i === 0 || posts.length === 0 || g.of!(posts) !== undefined)
+  return [...given, pace(word, by)]
 }
 
 /** The part of a span a channel's posts are known for. */
@@ -134,7 +160,10 @@ export interface Board {
   period: Span
   /** The dates compared with, from the first day all channels are known; undefined where none is. */
   versus?: Span
-  show: 'posts' | 'stories'
+  /** Whether a person turned the comparison off: nothing then says that there is none. */
+  alone: boolean
+  /** What is shown, in one word. */
+  show: Show
   posts: InsightPost[]
   /** The posts the average is taken over. */
   usual: InsightPost[]
@@ -164,8 +193,10 @@ export interface Board {
  * The platforms a brand can be read by, always in the same order and the same for all dates. One in
  * the address that has nothing here keeps its own place too.
  */
-export const platformsOf = (list: InsightList, show: 'posts' | 'stories', on?: Channel) =>
-  CHANNELS.filter((c) => c === on || list.since[show][c] !== undefined)
+export function platformsOf(list: InsightList, shows: Show[], on?: Channel) {
+  const since = sinceOf(list, shows)
+  return CHANNELS.filter((c) => c === on || since[c] !== undefined)
+}
 
 /** The posts the page is judged by: those of the channels that can be compared. */
 export const judged = (b: Pick<Board, 'left'>, posts: InsightPost[]) =>
@@ -184,27 +215,31 @@ export function boardOf(
     on,
     show,
     tag,
+    alone = false,
   }: {
     by: By
     period: Span
     versus?: Span
     on?: Channel
-    show: 'posts' | 'stories'
+    show: Show[]
     tag: string | null
+    alone?: boolean
   },
 ): Board {
-  const kind = list.posts.filter((p) => isStory(p) === (show === 'stories'))
+  const kind = list.posts.filter((p) => show.includes(showOf(p)))
   const mine = on ? kind.filter((p) => p.channel === on) : kind
-  const since = list.since[show]
+  const since = sinceOf(list, show)
+  /** What an average may start from. */
+  const whole = wholeSince(list, show)
   const first = on ? since[on] : Object.values(since).sort()[0]
   const everyTag = within(mine, period)
   const channels = CHANNELS.filter((c) => kind.some((p) => p.channel === c))
   // The days compared with that any channel with posts is known for.
-  const starts = channels.flatMap((c) => since[c] ?? []).sort()
-  const recorded = versus && known(versus, on ? first : (starts[0] ?? first))
+  const starts = channels.flatMap((c) => whole[c] ?? []).sort()
+  const recorded = versus && known(versus, on ? whole[on] : (starts[0] ?? first))
   // Half of the dates compared with is enough of a record.
   const fair = channels.filter((c) => {
-    const days = recorded && known(recorded, since[c])
+    const days = recorded && known(recorded, whole[c])
     return days && daysIn(days) * 2 >= daysIn(recorded)
   })
   const left =
@@ -213,14 +248,15 @@ export function boardOf(
       : channels.filter((c) => !fair.includes(c) && everyTag.some((p) => p.channel === c))
   // The average is over the days all of those share: a second account that joins half way would
   // otherwise change what the average is made of, and read as a change in the posts.
-  const shared = on ? [] : fair.flatMap((c) => since[c] ?? []).sort()
+  const shared = on ? [] : fair.flatMap((c) => whole[c] ?? []).sort()
   const against = recorded && known(recorded, shared.at(-1) ?? recorded.from)
   const usualEveryTag = against ? within(mine, against) : []
   return {
     by,
     period,
     versus: against,
-    show,
+    alone,
+    show: wordOf(show),
     everyTag,
     usualEveryTag,
     posts: tagged(everyTag, tag, list.labels),

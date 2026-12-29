@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto'
+import { Refused } from '@brandfactory/core/src/errors'
 import { call, type CoreDeps } from '@brandfactory/core/src/run'
-import { type Account, bound, PACK } from './accounts'
+import { Hono } from 'hono'
+import { type Account, bound, PACK, readAccount as readAccountOf } from './accounts'
 import { type Discovery, discovery } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
+import { viaMeta } from './meta-routes'
 import { copyPicture } from './readings'
 
 /**
- * The Insights page's readings (docs/completions/insights-phases-1-to-6.md): for each Instagram
+ * The Insights page's readings (docs/completions/insights-phases-1-to-7.md): for each Instagram
  * account a brand links by our own Meta app, its stories, its newest posts and reels and the
  * account's own day, each with its counts, kept by `insight.read`.
  *
@@ -24,6 +27,8 @@ import { copyPicture } from './readings'
 export const EVERY_MS = 20 * 60_000
 /** The calls an hour this job may make through one account, of about 200. */
 export const SHARE = 90
+/** Of Meta's 200 or so an hour: past this many calls of every job, a press reads nothing. */
+const ACCOUNT_MOST = 150
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
 /** A story is up this long. */
@@ -36,6 +41,10 @@ const POSTS = 50
 const COVERS = 60
 /** Items in a row Meta did not answer for, after which the account waits for the next run. */
 const MISSES = 5
+/** On a press of Refresh: what was read in the last few minutes is not read again, */
+const JUST_MS = 5 * 60_000
+/** and only so many of the newest posts are, so the press is answered soon. */
+const PRESSED = 20
 /** Reads older than this are forgotten: past a month nothing is read again anyway. */
 const FORGET_MS = 40 * DAY
 const RATE_LIMITED = new Set([4, 17, 32, 613, 80001, 80002])
@@ -177,6 +186,10 @@ export interface InsightsRun {
   failed: number
   /** Accounts left to the next run: a rate limit, the job's share, or a sign-in to renew. */
   later: number
+  /** Of `later`: the accounts whose sign-in is no longer good. */
+  signIn: number
+  /** Single stories, posts or lists Meta gave no answer for. */
+  missed: number
 }
 
 interface Linked extends Account {
@@ -215,12 +228,22 @@ export function insightsJob(
   const share = opts.share ?? SHARE
   /** When each brand's posts, stories and account were last read: a restart reads them again. */
   const readAt = new Map<string, number>()
-  let running = false
+  /** The brands a press reads now, or waits to; '' is the round over all of them. */
+  const going = new Set<string>()
+  let tail: Promise<unknown> = Promise.resolve()
 
   const move = (op: string, input: Record<string, unknown>) =>
     call(core, { authorization: undefined, as: config.as, internal: true, pack: PACK, op, input })
 
-  async function readAccount(a: Linked, zone: string, run: InsightsRun) {
+  async function readAccount(a: Linked, zone: string, run: InsightsRun, pressed = false) {
+    // A press has calls of its own, so the timed runs keep theirs: a story's last counts are never
+    // read again. It takes none that would leave the Inbox and the Feed too few.
+    const may = () =>
+      pressed
+        ? calls.used(a.accountId) < ACCOUNT_MOST &&
+          calls.take(a.accountId, Math.floor(share / 2), 'insights, pressed')
+        : calls.take(a.accountId, share, 'insights')
+    const fresh = (last: number) => now - last <= (pressed ? JUST_MS : HOUR - 5 * 60_000)
     const token = meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId))
     const now = core.now().getTime()
     const at = new Date(now).toISOString()
@@ -231,7 +254,7 @@ export function insightsJob(
     let covers = COVERS
 
     const get = async <T>(path: string, params: Record<string, string>) => {
-      if (!calls.take(a.accountId, share, 'insights')) throw new Stop('share')
+      if (!may()) throw new Stop('share')
       try {
         return await meta.graph<T>(path, { ...params, access_token: token })
       } catch (err) {
@@ -320,6 +343,7 @@ export function insightsJob(
       } catch (err) {
         if (!(err instanceof Later)) throw err
         console.warn('insights: left to the next run,', err.message)
+        run.missed++
         // Meta is down, not one item: each further try could wait out its whole timeout.
         if (++missed === MISSES) throw new Stop('no answers')
       }
@@ -338,7 +362,7 @@ export function insightsJob(
     const stories = (await listed(`/${a.accountId}/stories`, STORY_FIELDS, 100)).filter((s) => {
       const last = seen.get(s.id)
       const left = timeOf(s.timestamp)! + STORY_MS - now
-      return last === undefined || now - last > HOUR - 5 * 60_000 || left < LAST_CALL_MS
+      return last === undefined || !fresh(last) || left < LAST_CALL_MS
     })
     for (const story of stories) {
       await one(async () => {
@@ -361,7 +385,7 @@ export function insightsJob(
     }
 
     // The account's day, once an hour: yesterday too, as Meta settles a day's counts late.
-    if (now - (seen.get(a.accountId) ?? 0) > HOUR - 5 * 60_000) {
+    if (!fresh(seen.get(a.accountId) ?? 0)) {
       await one(async () => {
         const today = dayIn(new Date(now), zone)
         const before = dayIn(new Date(today.start - HOUR), zone)
@@ -391,11 +415,13 @@ export function insightsJob(
     }
 
     // The posts: each hour while new, once a day for a month, then left as they are.
-    const posts = (await listed(`/${a.accountId}/media`, MEDIA_FIELDS, POSTS)).filter((m) => {
+    const newest = pressed ? PRESSED : POSTS
+    const posts = (await listed(`/${a.accountId}/media`, MEDIA_FIELDS, newest)).filter((m) => {
       const age = now - timeOf(m.timestamp)!
       const last = seen.get(m.id)
       if (last === undefined) return true
-      return age < 3 * DAY ? now - last > HOUR - 5 * 60_000 : age < 31 * DAY && now - last > DAY
+      if (pressed) return age < 31 * DAY && !fresh(last)
+      return age < 3 * DAY ? !fresh(last) : age < 31 * DAY && now - last > DAY
     })
     for (const m of posts) {
       await one(async () => {
@@ -411,7 +437,8 @@ export function insightsJob(
     }
   }
 
-  async function run(): Promise<InsightsRun> {
+  /** One run over every account, or over one brand's when a person asks for it. */
+  async function run(only?: string): Promise<InsightsRun> {
     const counts: InsightsRun = {
       accounts: 0,
       stories: 0,
@@ -419,11 +446,13 @@ export function insightsJob(
       covers: 0,
       failed: 0,
       later: 0,
+      signIn: 0,
+      missed: 0,
     }
     const old = core.now().getTime() - FORGET_MS
     for (const [id, t] of readAt) if (t < old) readAt.delete(id)
     const linked = ((await move('account.meta_list', {})) as Linked[]).filter(
-      (a) => a.platform === 'instagram',
+      (a) => a.platform === 'instagram' && (!only || a.brand === only),
     )
     counts.accounts = linked.length
     if (linked.length === 0) return counts
@@ -432,8 +461,9 @@ export function insightsJob(
     )
     for (const a of linked) {
       try {
-        await readAccount(a, zones.get(a.brand) || 'Asia/Singapore', counts)
+        await readAccount(a, zones.get(a.brand) || 'Asia/Singapore', counts, !!only)
       } catch (err) {
+        if (err instanceof MetaReconnect) counts.signIn++
         if (err instanceof Stop || err instanceof MetaReconnect) counts.later++
         else counts.failed++
         // Its reason, never its account.
@@ -444,19 +474,27 @@ export function insightsJob(
   }
 
   return {
-    /** One run, unless one is on its way (then null). */
-    async once(): Promise<InsightsRun | null> {
-      if (running) return null
-      running = true
+    /** Whether a run that reads this brand is on its way. */
+    running: (brand: string) => going.has('') || going.has(brand),
+    /** One run after any other, unless the same one is on its way (then null). */
+    async once(only?: string): Promise<InsightsRun | null> {
+      const id = only ?? ''
+      if (going.has(id)) return null
+      going.add(id)
+      const before = tail
+      let done = () => {}
+      tail = new Promise<void>((r) => (done = r))
+      await before
       try {
-        const counts = await run()
+        const counts = await run(only)
         if (counts.accounts > 0) console.info('insights:', JSON.stringify(counts))
         return counts
       } catch (err) {
         console.error('insights: the run failed', (err as Error).message)
         return null
       } finally {
-        running = false
+        going.delete(id)
+        done()
       }
     },
   }
@@ -469,6 +507,29 @@ function keyOf(m: Media): string {
       text(m.permalink),
     )
   return code?.[1] ?? m.id
+}
+
+/**
+ * Refresh on the Insights page: reads the brand's Instagram now, at the cost of the account's same
+ * share of calls. The person must reach the brand. Answers what became of it: `read`, `busy` (a
+ * run is on its way, and brings the same numbers), `later` (Meta's limit, or no answer to some
+ * of it), `sign-in` (the brand's sign-in is no longer good) or `failed`; refused where no account is linked by our own Meta app, since nothing can be read.
+ */
+export function insightsRoutes(core: CoreDeps, job: ReturnType<typeof insightsJob> | undefined) {
+  return new Hono().post('/brands/:brand/insights/refresh', async (c) => {
+    const brand = c.req.param('brand')
+    const who = { authorization: c.req.header('authorization') }
+    const account = await readAccountOf(core, who, brand, 'instagram')
+    if (!job) throw new Refused(503, 'PLATFORM_OFF', 'Instagram is not read here')
+    if (!viaMeta(account)) {
+      throw new Refused(409, 'META_NOT_LINKED', 'connect Instagram on Connections first')
+    }
+    if (job.running(brand)) return c.json({ state: 'busy' })
+    const run = await job.once(brand)
+    if (!run || run.failed > 0) return c.json({ state: 'failed' })
+    if (run.signIn > 0) return c.json({ state: 'sign-in' })
+    return c.json({ state: run.later + run.missed > 0 || run.accounts === 0 ? 'later' : 'read' })
+  })
 }
 
 /** The loop: a first run soon after the start, then one every 20 minutes. Answers a stop. */

@@ -6,7 +6,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.112.0** — 2026-12-29 — `claude/project-thread-7bvzop`: a Pinterest board split into sections (Interior, Food, Beverage) shows them as filters in Ideas. No pack change.
+- **2.113.0** — 2026-12-29 — `claude/project-thread-7bvzop`: a Pinterest board split into sections (Interior, Food, Beverage) shows them as filters in Ideas. No pack change.
+- **2.112.0** — 2026-12-29 — `claude/project-thread-siya56`: marketing's Insights feedback: the comparison can be turned off, the numbers say when they were read and can be refreshed, every number is on the page, and a report exports as PDF or spreadsheet (pack 1.50.0, no migration).
 - **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
 - **2.110.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
 - **2.109.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.48.0, migration `0049_system.sql`).
@@ -222,7 +223,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.112.0 — 2026-12-29
+## 2.113.0 — 2026-12-29
 
 **A Pinterest board's sections in Ideas** (no pack change, no migration)
 
@@ -232,9 +233,25 @@ One line each — full write-ups are under the matching `##` heading further dow
   section with a pin here. A board with no sections looks as before. A pin in no section is under All.
 - **Pinterest is asked for sections only when a pin is in one**, one more read per board (the app's
   Trial access has a daily limit). If the sections do not load, the board still shows its pins.
+- The production task `pinterest` also counts each brand's boards, pins, pins in a section and sections.
 - Deploy the server. The web app and the old server work together, without sections.
 
 New: 1 test in connect, 1 in web-next. `docs/completions/pinterest-boards-phases-1-to-4.md`.
+
+## 2.112.0 — 2026-12-29
+
+**Marketing's feedback on Insights** (pack 1.50.0, no migration)
+
+- **Compare with nothing.** The average can be turned off, on a laptop and on a phone.
+- **"Updated 28 Dec at 16:46"**, and a Refresh for a brand whose Instagram is linked through our own Meta
+  app. Without one the line links to Connections, as nothing can be read yet.
+- **All the numbers.** Engagement rate, reach, views, engagements and likes per post beside the chart, six
+  numbers under each post, totals over the list, and a sort by the main ones.
+- **Feed, Posts, Reels, Stories or All.** Any dates up to 800 days were there already.
+- **Export** a PDF report or a spreadsheet, with the parts and numbers a person picks, for one brand or all.
+- Release the pack, then deploy.
+
+New: 9 tests in web-next, 3 in connect. `docs/completions/insights-phases-1-to-7.md`, phase 7.
 
 ## 2.111.0 — 2026-12-29
 

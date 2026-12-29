@@ -33,7 +33,7 @@ interface Pin {
   image: string
   width: number
   height: number
-  /** The section it is in; a server before 2.112.0 does not send it. */
+  /** The section it is in; a server before 2.113.0 does not send it. */
   section?: string | null
 }
 

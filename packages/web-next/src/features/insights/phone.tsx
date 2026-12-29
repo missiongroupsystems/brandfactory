@@ -21,8 +21,19 @@ import {
   type GaugeId,
   type Order,
 } from './board'
-import { Mark, Opened, TONE, barsOf, leftWords, things, verdictOf, whyNone } from './cards'
-import { short, type Channel, type InsightLabel, type InsightPost } from './model'
+import {
+  Mark,
+  Opened,
+  SortBy,
+  TONE,
+  Totals,
+  barsOf,
+  leftWords,
+  things,
+  verdictOf,
+  whyNone,
+} from './cards'
+import { SCOPES, short, showsIn, type Channel, type InsightLabel, type InsightPost } from './model'
 import { calm, useCount } from '@/components/finger'
 import { CHANNEL_NAME, Cover, radioKeys, titleOf } from './parts'
 import {
@@ -196,22 +207,26 @@ export function PhoneScope({
           </div>
         )}
       </Opens>
-      <div className="flex w-full items-center justify-between">
-        <div role="radiogroup" aria-label="Posts or stories" className="flex gap-5">
-          {(['posts', 'stories'] as const).map((show) => (
-            <button
-              key={show}
-              type="button"
-              role="radio"
-              aria-checked={view.show === show}
-              tabIndex={view.show === show ? 0 : -1}
-              onKeyDown={radioKeys}
-              onClick={() => go({ show })}
-              className={`h-11 text-[15px] font-medium transition-colors ${view.show === show ? 'text-ink' : 'text-ink-4'}`}
-            >
-              {show === 'posts' ? 'Posts' : 'Stories'}
-            </button>
-          ))}
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-3">
+        <div role="radiogroup" aria-label="What to show" className="flex gap-4">
+          {SCOPES.map((s, i) => {
+            const chosen = view.show.join() === s.value
+            const none = SCOPES.every((x) => x.value !== view.show.join())
+            return (
+              <button
+                key={s.value}
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                tabIndex={chosen || (none && i === 0) ? 0 : -1}
+                onKeyDown={radioKeys}
+                onClick={() => go({ show: showsIn(s.value) })}
+                className={`h-11 text-[15px] font-medium transition-colors ${chosen ? 'text-ink' : 'text-ink-4'}`}
+              >
+                {s.label}
+              </button>
+            )
+          })}
         </div>
         {(accounts.length > 1 || view.on) && (
           <Dropdown
@@ -259,6 +274,16 @@ export function AgainstDates({
 }) {
   const today = todayDate()
   const name = versusName(versus, today)
+  if (versus === 'none')
+    return (
+      <button
+        type="button"
+        onClick={() => onVersus('year')}
+        className="flex min-h-11 items-center text-[13.5px] font-medium text-ink-3"
+      >
+        Compare with an average
+      </button>
+    )
   return (
     <Opens
       name={`Average of ${name}: change`}
@@ -288,7 +313,16 @@ export function AgainstDates({
         }
         return (
           <>
-            <p className="pt-1 text-[16px] font-medium">Compared with the average of</p>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[16px] font-medium">Compared with the average of</p>
+              <button
+                type="button"
+                onClick={() => pick('none')}
+                className="h-11 shrink-0 text-[14px] font-medium text-ink-3"
+              >
+                Turn off
+              </button>
+            </div>
             <Calendar
               span={versusSpan(versus, whole, today)}
               min={earliest(first, today)}
@@ -349,13 +383,14 @@ export function PhoneVerdict({
   const { now, usual, a } = stand(gauge, board)
   const n = useCount(now, gauge.id)
   const { bars, top } = barsOf(board, whole, gauge, usual)
+  const beside = usual === undefined ? whyNone(board, gauge) : `average ${gauge.say(usual)}`
   return (
     <section aria-label="Overview" className="flex flex-col">
       <h2 className={ANSWER}>{verdictOf(board, gauge)}</h2>
       <button
         type="button"
         aria-expanded={open}
-        aria-label={`${now === undefined ? 'No number' : gauge.say(now)}, ${usual === undefined ? whyNone(board, gauge) : `average ${gauge.say(usual)}`}: the periods around it`}
+        aria-label={`${now === undefined ? 'No number' : gauge.say(now)}${beside && `, ${beside}`}: the periods around it`}
         onClick={() => setOpen(!open)}
         className="bb-give flex min-h-11 items-center gap-1.5 pt-1 text-left text-[15px] text-ink-3 tabular-nums"
       >
@@ -365,9 +400,7 @@ export function PhoneVerdict({
           </span>
         )}
         <Mark a={a} />
-        <span className="flex-1">
-          {usual === undefined ? whyNone(board, gauge) : `average ${gauge.say(usual)}`}
-        </span>
+        <span className="flex-1">{beside}</span>
         <span
           aria-hidden="true"
           className={`flex h-7 items-end gap-[3px] transition-opacity duration-300 ${open ? 'opacity-0' : ''}`}
@@ -531,7 +564,12 @@ function Trend({
 const LEAD = 4
 
 /** What a bare number counts; a rate says it by itself. */
-const UNIT: Partial<Record<Gauge['id'], string>> = { reach: 'reach', engagements: 'engagements' }
+const UNIT: Partial<Record<Gauge['id'], string>> = {
+  reach: 'reach',
+  views: 'views',
+  engagements: 'engagements',
+  likes: 'likes',
+}
 
 /** The best posts, one at a time and a swipe apart; a press shows all the others. */
 export function PhoneBest({
@@ -541,6 +579,8 @@ export function PhoneBest({
   usualOf,
   labelsOf,
   gauge,
+  gauges,
+  onGauge,
   named,
   brandOf,
 }: {
@@ -551,6 +591,8 @@ export function PhoneBest({
   usualOf: (p: InsightPost) => InsightPost[]
   labelsOf: (p: InsightPost) => InsightLabel[]
   gauge: Gauge
+  gauges: Gauge[]
+  onGauge: (id: GaugeId) => void
   /** Whether a post's platform is shown. */
   named: boolean
   brandOf?: (p: InsightPost) => { id: string; name: string } | undefined
@@ -642,23 +684,20 @@ export function PhoneBest({
   }
   return (
     <section
-      aria-label={show === 'stories' ? 'Stories' : 'Posts'}
+      aria-label={`${show[0]!.toUpperCase()}${show.slice(1)}`}
       className="flex flex-col gap-4 pb-3"
     >
-      <div className="flex min-h-10 items-center justify-between gap-3">
-        <h2 className={ANSWER}>{all ? things(posts.length, show) : `Best ${show}`}</h2>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={`whitespace-nowrap ${ANSWER}`}>
+          {all ? things(posts.length, show) : `Best ${show}`}
+        </h2>
         {all && (
-          <Dropdown
-            size="sm"
-            align="right"
-            label="Order"
-            value={order}
-            choices={[
-              { value: 'best', label: 'Best first' },
-              { value: 'worst', label: 'Weakest first' },
-              { value: 'newest', label: 'Newest first' },
-            ]}
-            onChange={setOrder}
+          <SortBy
+            gauge={gauge}
+            gauges={gauges}
+            onGauge={onGauge}
+            order={order}
+            onOrder={setOrder}
           />
         )}
         {!all && posts.length > LEAD && (
@@ -676,6 +715,7 @@ export function PhoneBest({
           </button>
         )}
       </div>
+      {all && <Totals posts={posts} show={show} counted />}
       {all ? (
         <ul className="bb-swap grid grid-cols-2 gap-x-3 gap-y-6">
           {rows.map((p) => (

@@ -1,8 +1,9 @@
+import type { Refused } from '@brandfactory/core/src/errors'
 import { type Files } from '@brandfactory/core/src/files'
 import { addPrincipal, setLoadout } from '@brandfactory/core/src/registry'
 import { describe, expect, it } from 'vitest'
 import { discoveryCounter } from './discovery'
-import { dayIn, insightsFromEnv, insightsJob, metricsOf } from './insights-job'
+import { dayIn, insightsFromEnv, insightsJob, insightsRoutes, metricsOf } from './insights-job'
 import { metaApp } from './meta'
 import { testCore } from './test-core'
 
@@ -160,6 +161,22 @@ async function setUp(share?: number) {
   return { ...t, ig, job, posts }
 }
 
+async function press(
+  t: Awaited<ReturnType<typeof setUp>>,
+  job: typeof t.job | undefined,
+  brand = 'casa',
+  who = 'owner',
+) {
+  const routes = insightsRoutes(t.core, job).onError((err, c) =>
+    c.json({ code: (err as Refused).code }, (err as Refused).status as 409),
+  )
+  const res = await routes.request(`/brands/${brand}/insights/refresh`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${who}` },
+  })
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> }
+}
+
 describe('the insights job', () => {
   it("keeps a story's counts and what its viewers did next, a reel's, and the account's two days", async () => {
     const t = await setUp()
@@ -170,6 +187,8 @@ describe('the insights job', () => {
       covers: 2,
       failed: 0,
       later: 0,
+      signIn: 0,
+      missed: 0,
     })
     const rows = await t.posts()
     expect(rows).toEqual([
@@ -285,6 +304,53 @@ describe('the insights job', () => {
     const small = await setUp(3)
     expect(await small.job.once()).toMatchObject({ stories: 1, posts: 0, later: 1 })
     expect(small.ig.paths).toHaveLength(3)
+  })
+
+  it('reads one brand again on a press of Refresh, for a person of it, after a few minutes', async () => {
+    const t = await setUp()
+    const reads = () => t.ig.paths.filter((p) => /\/(1801|1790\d*)\/insights$/.test(p)).length
+    expect(await press(t, t.job)).toMatchObject({ status: 200, body: { state: 'read' } })
+    const first = reads()
+    expect(first).toBeGreaterThan(0)
+    t.setNow(new Date('2026-10-06T04:02:00Z'))
+    await press(t, t.job)
+    expect(reads()).toBe(first)
+    // Ten minutes on the regular run would still wait; a press does not.
+    t.setNow(new Date('2026-10-06T04:10:00Z'))
+    await t.job.once()
+    expect(reads()).toBe(first)
+    await press(t, t.job)
+    expect(reads()).toBe(first * 2)
+
+    const both = await Promise.all([t.job.once(), press(t, t.job)])
+    expect(both[1].body).toEqual({ state: 'busy' })
+    expect((await press(t, t.job, 'casa', 'stranger')).status).toBe(403)
+    expect((await press(t, undefined)).status).toBe(503)
+    await t.db.query(`update brandbase.accounts set details = '{"via": "make"}'`)
+    expect((await press(t, t.job)).body).toEqual({ code: 'META_NOT_LINKED' })
+  })
+
+  it('says what a press could not do, and leaves the timed runs their calls', async () => {
+    const t = await setUp()
+    t.ig.state.down = ['/1801/insights']
+    expect((await press(t, t.job)).body).toEqual({ state: 'later' })
+    t.ig.state.down = []
+    t.ig.state.fail['/1801/insights'] = { message: 'expired', code: 190 }
+    expect((await press(t, t.job)).body).toEqual({ state: 'sign-in' })
+
+    const small = await setUp(6)
+    expect((await press(small, small.job)).body).toEqual({ state: 'later' })
+    expect(small.ig.paths).toHaveLength(3)
+    await small.job.once()
+    expect(small.ig.paths.length).toBeGreaterThan(3 + 3)
+  })
+
+  it('has a round wait for a press of one brand, and never drops it', async () => {
+    const t = await setUp()
+    const [one, round] = await Promise.all([t.job.once('casa'), t.job.once()])
+    expect(one).toMatchObject({ stories: 1 })
+    expect(round).toMatchObject({ accounts: 1 })
+    expect(t.job.running('casa')).toBe(false)
   })
 
   it('names its settings, its days and its counts', () => {

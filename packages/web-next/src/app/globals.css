@@ -837,3 +837,31 @@
   transform-origin: bottom;
   animation: bb-grow 620ms calc(var(--bb-i, 0) * 24ms) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/*
+ * ── The Insights report (features/insights/report.tsx) ──────────────────────────────────────────
+ * Off the screen, but drawn, so its pictures load. On paper it is all there is.
+ */
+.bb-report {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  width: 186mm;
+  color: var(--ink);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+@page report {
+  size: A4;
+  margin: 14mm 12mm;
+}
+@media print {
+  body:has(> .bb-report) > :not(.bb-report) {
+    display: none !important;
+  }
+  .bb-report {
+    page: report;
+    position: static;
+    width: auto;
+  }
+}

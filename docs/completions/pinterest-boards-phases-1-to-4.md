@@ -60,8 +60,9 @@ board renamed on Pinterest gets a new address; the link follows the current name
 
 ## Phase 4: a board's sections
 
-Branch `claude/project-thread-7bvzop`, 2.112.0. Marketing asked for the split they have on Pinterest
-(Interior, Food, Beverage) in Ideas. Separate boards already had chips; sections did not show.
+Branch `claude/project-thread-7bvzop`, 2.113.0. Marketing asked for the split they have on Pinterest
+(Interior, Food, Beverage) in Ideas. Separate boards already had chips; sections did not show. Their
+account holds one board per brand, most of them split into sections (up to ten).
 
 - **Server.** `GET .../pins` gives each board its `sections` (`{ id, name }`, only those with a pin
   in the answer, in Pinterest's order) and each pin its `section`. The sections are read

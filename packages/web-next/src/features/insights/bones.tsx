@@ -24,6 +24,8 @@ export function Bone({
 const BARS = [58, 72, 50, 66, 80, 62, 74, 54, 68, 60, 76, 64]
 /** As many as the cards of the best posts. */
 const FOUR = [0, 1, 2, 3]
+/** As many as the numbers under a post. */
+const SIX = [0, 1, 2, 3, 4, 5]
 
 function VerdictBones() {
   return (
@@ -32,12 +34,11 @@ function VerdictBones() {
         <Bone className="h-5 w-[280px] rounded-full" />
       </div>
       <div className="grid grid-cols-[232px_minmax(0,1fr)] gap-x-10">
-        <div className="flex flex-col gap-1">
-          {[88, 96, 84].map((w) => (
-            <div key={w} className="flex h-[85px] flex-col justify-center gap-2.5">
+        <div className="flex flex-col">
+          {[96, 92, 86, 124, 80, 88].map((w) => (
+            <div key={w} className="flex h-11 items-center justify-between">
               <Bone className="h-2.5 rounded-full" style={{ width: w }} />
-              <Bone className="h-4 w-14 rounded-full" />
-              <Bone className="h-2.5 w-[72px] rounded-full" />
+              <Bone className="h-3.5 w-11 rounded-full" />
             </div>
           ))}
         </div>
@@ -65,6 +66,7 @@ export function BestBones({ story }: { story: boolean }) {
       <div className="flex min-h-9 items-center">
         <Bone className="h-5 w-[120px] rounded-full" />
       </div>
+      <Bone className="-mt-2 mb-1 h-3 w-[420px] rounded-full" />
       <div className="grid grid-cols-4 gap-x-5 max-lg:gap-x-4">
         {FOUR.map((i) => (
           <div key={i} className="flex min-w-0 flex-col">
@@ -73,7 +75,7 @@ export function BestBones({ story }: { story: boolean }) {
               {!story && <Bone className="h-3 w-4/5 rounded-full" />}
               <Bone className="h-2.5 w-2/5 rounded-full" />
             </div>
-            {(story ? FOUR.slice(1) : FOUR).map((r) => (
+            {(story ? FOUR.slice(1) : SIX).map((r) => (
               <div
                 key={r}
                 className="flex h-[29px] items-center justify-between border-t border-(--cal-line)"

@@ -1,8 +1,9 @@
 'use client'
 
 import * as React from 'react'
+import { flushSync } from 'react-dom'
 
-import { ChevronIcon } from '@/components/icons'
+import { ChevronIcon, CloseIcon } from '@/components/icons'
 import { todayDate } from '@/lib/dates'
 
 import type { InsightsView } from './address'
@@ -40,6 +41,8 @@ export function ScopeBar({
   const floor = oldest(today)
   const min = first && first > floor && first <= today ? first : floor
   const { by, versus } = view
+  const stop = React.useRef<HTMLButtonElement>(null)
+  const again = React.useRef<HTMLButtonElement>(null)
   /** Moves to the period that holds a day; the latest one is the address's default. */
   const to = (s: Span) =>
     by === 'custom'
@@ -105,22 +108,49 @@ export function ScopeBar({
           })}
         </div>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-2 pl-3">
-        <span className="text-[13.5px] whitespace-nowrap text-ink-3">
-          <span className="max-lg:hidden">Compared with the average of</span>
-          <span className="lg:hidden">Average of</span>
-        </span>
-        <DatesButton
-          label="Compared with the average of"
-          text={versusName(versus, today)}
-          span={versusSpan(versus, period, today)}
-          min={min}
-          today={today}
-          onReset={versus === 'year' ? undefined : () => go({ versus: 'year' })}
-          onPick={(s) => go({ versus: s })}
-          className="h-9 rounded-full px-3 text-[13.5px] bg-surface hover:bg-track"
-        />
-      </div>
+      {versus === 'none' ? (
+        <button
+          ref={again}
+          type="button"
+          onClick={() => {
+            flushSync(() => go({ versus: 'year' }))
+            stop.current?.focus()
+          }}
+          className="h-9 rounded-full px-3.5 text-[13.5px] font-medium text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+        >
+          Compare with an average
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center justify-between gap-2 pl-3">
+          <span className="text-[13.5px] whitespace-nowrap text-ink-3">
+            <span className="max-lg:hidden">Compared with the average of</span>
+            <span className="lg:hidden">Average of</span>
+          </span>
+          <DatesButton
+            label="Compared with the average of"
+            text={versusName(versus, today)}
+            span={versusSpan(versus, period, today)}
+            min={min}
+            today={today}
+            onReset={versus === 'year' ? undefined : () => go({ versus: 'year' })}
+            onPick={(s) => go({ versus: s })}
+            className="h-9 rounded-full px-3 text-[13.5px] bg-surface hover:bg-track"
+          />
+          <button
+            type="button"
+            ref={stop}
+            aria-label="Stop comparing"
+            title="Stop comparing"
+            onClick={() => {
+              flushSync(() => go({ versus: 'none' }))
+              again.current?.focus()
+            }}
+            className="-ml-1 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
+          >
+            <CloseIcon size={10} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

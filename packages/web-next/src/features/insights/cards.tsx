@@ -26,7 +26,15 @@ import {
   type Order,
 } from './board'
 import { COUNTS, Detail } from './detail'
-import { short, within, type InsightLabel, type InsightPost } from './model'
+import {
+  engagementsOf,
+  metric,
+  short,
+  total,
+  within,
+  type InsightLabel,
+  type InsightPost,
+} from './model'
 import { CHANNEL_NAME, Cover, radioKeys, tagName, titleOf } from './parts'
 import { row, soFar, spanLabel, spanName, startLabel, type Span } from './periods'
 
@@ -55,8 +63,9 @@ export function Mark({ a }: { a?: Against }) {
   )
 }
 
+const ONE = { posts: 'post', reels: 'reel', stories: 'story' } as const
 export const things = (n: number, show: Board['show']) =>
-  `${n.toLocaleString('en-SG')} ${show === 'stories' ? (n === 1 ? 'story' : 'stories') : n === 1 ? 'post' : 'posts'}`
+  `${n.toLocaleString('en-SG')} ${n === 1 ? ONE[show] : show}`
 
 // ── Are we doing better than average? ────────────────────────────────────────────────────────
 
@@ -93,9 +102,9 @@ export function Verdict({
         {tagLabel && <TagChip label={tagLabel} onClear={onClear} />}
       </div>
       <div className="grid grid-cols-[232px_minmax(0,1fr)] gap-x-10 gap-y-5">
-        <div role="radiogroup" aria-label="Read the page by" className="-mx-3 flex flex-col gap-1">
+        <div role="radiogroup" aria-label="Read the page by" className="-mx-3 flex flex-col">
           {gauges.map((g) => {
-            const { now: n, usual: mean, a: at } = stand(g, board)
+            const { now: n, a: at } = stand(g, board)
             const chosen = g.id === gauge.id
             return (
               <button
@@ -106,16 +115,20 @@ export function Verdict({
                 tabIndex={chosen ? 0 : -1}
                 onKeyDown={radioKeys}
                 onClick={() => onGauge(g.id)}
-                className={`flex flex-col gap-0.5 rounded-[12px] px-3 py-2.5 text-left transition-colors ${chosen ? 'bg-surface' : 'hover:bg-surface-2'}`}
+                className={`flex h-11 items-center gap-2 rounded-[12px] px-3 text-left transition-colors ${chosen ? 'bg-surface' : 'hover:bg-surface-2'}`}
               >
-                <span className="text-[12.5px] whitespace-nowrap text-ink-3">{g.label}</span>
-                <span className="flex items-center gap-1.5 text-[17px] font-medium tabular-nums">
-                  {n === undefined ? '–' : g.say(n)}
-                  <Mark a={at} />
+                <span
+                  className={`flex-1 text-[13.5px] whitespace-nowrap ${chosen ? 'text-ink' : 'text-ink-3'}`}
+                >
+                  {g.label}
                 </span>
-                {mean !== undefined && (
-                  <span className="text-[12.5px] text-ink-4 tabular-nums">
-                    average {g.say(mean)}
+                <span className="text-[15px] font-medium tabular-nums">
+                  {n === undefined ? '–' : g.say(n)}
+                </span>
+                {/* The marks stand under each other, and the numbers end in one line. */}
+                {!board.alone && (
+                  <span className="flex w-[9px] justify-center">
+                    <Mark a={at} />
                   </span>
                 )}
               </button>
@@ -131,7 +144,7 @@ export function Verdict({
 /** The answer in words. */
 export function verdictOf(board: Board, gauge: Gauge) {
   if (board.posts.length === 0)
-    return `No ${board.show === 'stories' ? 'story' : 'post'} ${board.by === 'day' ? 'on this day' : 'in these dates'}`
+    return `No ${ONE[board.show]} ${board.by === 'day' ? 'on this day' : 'in these dates'}`
   const { a } = stand(gauge, board)
   return a ? answer(gauge, a) : gauge.label
 }
@@ -161,12 +174,13 @@ export function leftWords(board: Board, today: string) {
     .join(' ')
 }
 
-/** Why there is no average, where there is none. */
+/** Why there is no average, where there is none; nothing where a person wants none. */
 export function whyNone(board: Board, gauge: Gauge) {
+  if (board.alone) return ''
   const v = board.versus
   if (!v) return 'Nothing earlier to compare with yet'
   return board.usual.length === 0
-    ? `No ${board.show === 'stories' ? 'story' : 'post'} to compare with in ${spanLabel(v)}`
+    ? `No ${ONE[board.show]} to compare with in ${spanLabel(v)}`
     : !gauge.of && brief(board, v)
       ? 'Too few days to compare with'
       : `Nothing to compare with in ${spanLabel(v)}`
@@ -272,7 +286,8 @@ function Bars({
                 <path d="M0 1h18" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
               </svg>
               <span>
-                Average of {things(judged(board, board.usual).length, board.show)}, {spanLabel(v)}
+                Average {gauge.say(usual)}, of{' '}
+                {things(judged(board, board.usual).length, board.show)}, {spanLabel(v)}
                 {monthOf(v.from).year === monthOf(v.to).year && ` ${monthOf(v.to).year}`}
               </span>
             </>
@@ -298,6 +313,8 @@ export function BestPosts({
   usualOf,
   labelsOf,
   gauge,
+  gauges,
+  onGauge,
   named,
   tagLabel,
   onClear,
@@ -312,6 +329,8 @@ export function BestPosts({
   labelsOf: (p: InsightPost) => InsightLabel[]
   /** What the best is told by; how often the brand posts says nothing of one post. */
   gauge: Gauge
+  gauges: Gauge[]
+  onGauge: (id: GaugeId) => void
   /** Whether a post's channel is said. */
   named: boolean
   tagLabel?: string
@@ -324,38 +343,34 @@ export function BestPosts({
   const [open, setOpen] = React.useState<InsightPost | null>(null)
   const rows = ranked(posts, gauge, all ? order : 'best')
   const cards = all ? rows : rows.slice(0, LEAD)
-  const what = show === 'stories' ? 'stories' : 'posts'
   // A tag set in the detail changes the post: the one on show is read again from the list.
   const shown =
     open && (every.find((p) => p.key === open.key && p.channel === open.channel) ?? open)
   return (
-    <section aria-label={show === 'stories' ? 'Stories' : 'Posts'} className="flex flex-col gap-5">
+    <section
+      aria-label={`${show[0]!.toUpperCase()}${show.slice(1)}`}
+      className="flex flex-col gap-5"
+    >
       <div className="flex min-h-9 items-center justify-between gap-3">
-        <h2 className={HEAD}>{all ? `All ${things(posts.length, show)}` : `Best ${what}`}</h2>
+        <h2 className={HEAD}>{all ? `All ${things(posts.length, show)}` : `Best ${show}`}</h2>
         {tagLabel && onClear && (
           <span className="mr-auto">
             <TagChip label={tagLabel} onClear={onClear} />
           </span>
         )}
-        {all ? (
-          <Dropdown
-            size="sm"
-            align="right"
-            label="Order"
-            value={order}
-            choices={[
-              { value: 'best', label: 'Best first' },
-              { value: 'worst', label: 'Weakest first' },
-              { value: 'newest', label: 'Newest first' },
-            ]}
-            onChange={setOrder}
+        {posts.length > 0 && (
+          <SortBy
+            gauge={gauge}
+            gauges={gauges}
+            onGauge={onGauge}
+            order={all ? order : undefined}
+            onOrder={setOrder}
           />
-        ) : null}
+        )}
       </div>
+      {posts.length > 0 && <Totals posts={posts} show={show} counted={all} />}
       {posts.length === 0 ? (
-        <p className="pb-2 text-[14px] text-ink-3">
-          No {show === 'stories' ? 'story' : 'post'} went out in these dates.
-        </p>
+        <p className="pb-2 text-[14px] text-ink-3">No {ONE[show]} went out in these dates.</p>
       ) : (
         <ul className="grid grid-cols-4 gap-x-5 gap-y-8 max-lg:gap-x-4">
           {cards.map((p) => (
@@ -393,6 +408,106 @@ export function BestPosts({
         />
       )}
     </section>
+  )
+}
+
+/** What the posts are put in order by, and, with all of them shown, which way. */
+export function SortBy({
+  gauge,
+  gauges,
+  onGauge,
+  order,
+  onOrder,
+}: {
+  gauge: Gauge
+  gauges: Gauge[]
+  onGauge: (id: GaugeId) => void
+  /** Absent where only the best are shown. */
+  order?: Order
+  onOrder: (o: Order) => void
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      {order && (
+        <Dropdown
+          size="sm"
+          align="left"
+          label="Order"
+          value={order}
+          choices={[
+            { value: 'best', label: 'Best first' },
+            { value: 'worst', label: 'Weakest first' },
+            { value: 'newest', label: 'Newest first' },
+          ]}
+          onChange={onOrder}
+        />
+      )}
+      {order !== 'newest' && (
+        <Dropdown
+          size="sm"
+          align="right"
+          label="Sort by"
+          prefix="By"
+          value={gauge.id}
+          choices={gauges.filter((g) => g.of).map((g) => ({ value: g.id, label: g.one }))}
+          onChange={onGauge}
+        />
+      )}
+    </div>
+  )
+}
+
+/** What all the posts shown add up to. */
+const SUMS = {
+  posts: [
+    ['views', metric('views')],
+    ['engagements', engagementsOf],
+    ['likes', metric('likes')],
+    ['comments', metric('comments')],
+    ['shares', metric('shares')],
+    ['saves', metric('saves')],
+  ],
+  stories: [
+    ['views', metric('views')],
+    ['replies', metric('replies')],
+    ['exits', metric('exits')],
+    ['shares', metric('shares')],
+    ['link taps', metric('link_clicks')],
+  ],
+} as const
+export const sumsOf = (posts: InsightPost[], show: Board['show']) =>
+  SUMS[show === 'stories' ? 'stories' : 'posts'].flatMap(([name, of]) => {
+    const n = total(posts, of)
+    return n === undefined ? [] : [{ name, n }]
+  })
+
+/** One quiet line: "12 posts in total: 16.3k views, 405 engagements". Reach does not add up. */
+export function Totals({
+  posts,
+  show,
+  counted,
+}: {
+  posts: InsightPost[]
+  show: Board['show']
+  /** The title over it already says how many posts. */
+  counted: boolean
+}) {
+  const sums = sumsOf(posts, show)
+  if (sums.length === 0) return null
+  return (
+    <p
+      aria-label="In total"
+      className="-mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-ink-3 tabular-nums"
+    >
+      {[
+        ...(counted ? [] : [{ name: posts.length === 1 ? ONE[show] : show, n: posts.length }]),
+        ...sums,
+      ].map((s) => (
+        <span key={s.name}>
+          <span className="font-medium text-ink">{short(s.n)}</span> {s.name}
+        </span>
+      ))}
+    </p>
   )
 }
 
@@ -463,14 +578,11 @@ function PostCard({
         </span>
       </span>
       <span className="flex flex-col">
-        {COUNTS[gauge.id === 'engagements' ? 'blind' : show].card.map((c) => {
+        {COUNTS[story ? 'stories' : 'posts'].card.map((c) => {
           const n = c.of([post])
           // A number none of them has is no row at all.
           if (n === undefined && beside.every((p) => c.of([p]) === undefined)) return null
-          const lead =
-            c.label === gauge.label ||
-            (gauge.id === 'reach' && c.label === 'Reach') ||
-            (gauge.id === 'engagements' && c.label === 'Engagements')
+          const lead = c.label === gauge.one
           return (
             <span
               key={c.label}
@@ -571,8 +683,7 @@ export function Topics({
       {!plain && <h2 className={HEAD}>{topicsSay(board, gauge)}</h2>}
       {named.length === 0 ? (
         <p className="text-[14px] leading-relaxed text-ink-3">
-          Open a {board.show === 'stories' ? 'story' : 'post'} and add a tag, such as Food, to see
-          which topics work.
+          Open a {ONE[board.show]} and add a tag, such as Food, to see which topics work.
         </p>
       ) : (
         <div className="flex flex-col">
@@ -688,7 +799,8 @@ export function Accounts({
         ))}
       </ul>
       <p className="flex min-h-8 items-center text-[12.5px] text-ink-3">
-        {gauge.label}, each beside its own average
+        {gauge.label}
+        {!board.alone && ', each beside its own average'}
       </p>
     </section>
   )
