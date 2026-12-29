@@ -569,6 +569,7 @@ export function Combobox({
   onRename,
   mark,
   scroll,
+  strict,
   ...input
 }: {
   value: string
@@ -590,6 +591,11 @@ export function Combobox({
   mark?: (brandId: string) => React.ReactNode
   /** The page may scroll as the list opens, so it opens under the field (`usePlace`). */
   scroll?: boolean
+  /**
+   * What is typed is the answer, not a near match: its row comes first, Tab leaves the field with it
+   * as it is, and Enter with nothing to pick sends the form around the field.
+   */
+  strict?: boolean
 } & Pick<
   React.InputHTMLAttributes<HTMLInputElement>,
   'aria-label' | 'placeholder' | 'className' | 'autoFocus'
@@ -605,7 +611,9 @@ export function Combobox({
   const made = create && query.trim() ? create(query) : ''
   const rows: Row[] =
     made && !options.some((o) => o.value === made)
-      ? [...shown, { value: made, typed: true }]
+      ? strict
+        ? [{ value: made, typed: true }, ...shown]
+        : [...shown, { value: made, typed: true }]
       : shown
   // Where free text is the answer (a place), typing only makes a row active when it is exactly
   // what was typed, so Enter or Tab keeps the typed text instead of swapping in a near match.
@@ -667,13 +675,17 @@ export function Combobox({
             e.preventDefault()
             if (!open) setOpen(true)
             else active.move(e.key === 'ArrowDown' ? 1 : -1)
-          } else if ((e.key === 'Enter' || e.key === 'Tab') && place && active.index >= 0) {
+          } else if (
+            (e.key === 'Enter' || (e.key === 'Tab' && !strict)) &&
+            place &&
+            active.index >= 0
+          ) {
             // Enter stays in the field for the next one; Tab picks and moves on.
             if (e.key === 'Enter') e.preventDefault()
             pick(rows[active.index]!)
           } else if (e.key === 'Enter') {
-            // Nothing to pick: Enter must not send a form the field sits in.
-            e.preventDefault()
+            // Nothing to pick: Enter must not send a form the field sits in, unless it is made to.
+            if (!strict) e.preventDefault()
           } else if (e.key === 'Escape' && place) {
             // The list closes; the sheet or dialog around it stays open.
             e.preventDefault()

@@ -248,6 +248,17 @@ describe('the account routes', () => {
     expect(isAccountRoute('PUT', '/brands/b1/tiktok')).toBe(false)
   })
 
+  it('sends the save accounts’ routes to the server as they are', () => {
+    expect(isAccountRoute('GET', '/brands/b1/saving')).toBe(true)
+    expect(isAccountRoute('GET', '/brands/b1/saving/faces')).toBe(true)
+    expect(isAccountRoute('POST', '/brands/b1/saving/connect')).toBe(true)
+    expect(isAccountRoute('PUT', '/brands/b1/saving/accounts/178')).toBe(true)
+    expect(isAccountRoute('DELETE', '/brands/b1/saving/accounts/178')).toBe(true)
+    expect(isAccountRoute('PUT', '/brands/b1/saving/people/ana.cooks')).toBe(true)
+    expect(isAccountRoute('DELETE', '/brands/b1/saving/people/ana.cooks')).toBe(true)
+    expect(isAccountRoute('GET', '/capture')).toBe(false)
+  })
+
   it('sends Google Business Profile’s routes to the server, and reads the reviews as a move', () => {
     expect(isAccountRoute('POST', '/brands/b1/google/connect')).toBe(true)
     expect(isAccountRoute('POST', '/google/connect-all')).toBe(true)
