@@ -5,6 +5,10 @@ import { CheckIcon, ChevronIcon, SearchIcon } from '@/components/icons'
 
 /** With this many brands or fewer, all are in sight and there is nothing to search. */
 const SEARCH_OVER = 7
+/** The rows' height: it ends across a row, so a longer list shows there is more. */
+const TALL = 264
+/** What the list takes beside its rows: the search, its padding, the gaps. */
+const AROUND = 80
 
 type Brand = { id: string; name: string }
 
@@ -43,11 +47,12 @@ export function BrandMenu({
   const id = React.useId()
   const now = pressed ? pressed.to : picked
   const latest = React.useRef(0)
+  /** Which way the list opens, and how tall its rows may be. */
+  const [place, setPlace] = React.useState({ up: false, tall: TALL })
 
   React.useEffect(() => {
     if (!open) return
     const box = list.current
-    box?.scrollIntoView?.({ block: 'nearest' })
     box?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true })
     function onPointer(e: PointerEvent) {
       if (!root.current?.contains(e.target as Node)) setOpen(false)
@@ -76,6 +81,13 @@ export function BrandMenu({
       const on = (b: Brand) => now?.includes(b.id) ?? false
       setOrder([...brands.filter(on), ...brands.filter((b) => !on(b))])
       setQuery('')
+      // Where the screen has the room: above the pill when it is low, clear of the phone's dock.
+      const at = trigger.current!.getBoundingClientRect()
+      const dock = window.innerWidth < 768 ? 96 : 0
+      const below = window.innerHeight - at.bottom - dock
+      const above = at.top - 64
+      const up = below < TALL + AROUND && above > below
+      setPlace({ up, tall: Math.max(120, Math.min(TALL, (up ? above : below) - AROUND)) })
     }
     setOpen(!open)
   }
@@ -132,7 +144,7 @@ export function BrandMenu({
           role="group"
           aria-label={label}
           tabIndex={-1}
-          className="bb-menu absolute top-11 right-0 z-30 flex w-[264px] origin-top-right scroll-mb-24 flex-col rounded-[14px] bg-page p-1.5 shadow-pop outline-none"
+          className={`bb-menu absolute right-0 z-30 flex w-[264px] flex-col rounded-[14px] bg-page p-1.5 shadow-pop outline-none ${place.up ? 'bottom-11 origin-bottom-right' : 'top-11 origin-top-right'}`}
         >
           {brands.length > SEARCH_OVER && (
             <label className="mb-1 flex h-9 items-center gap-2 rounded-[10px] bg-surface px-2.5 text-ink-4">
@@ -146,7 +158,10 @@ export function BrandMenu({
               />
             </label>
           )}
-          <div className="flex max-h-[280px] flex-col overflow-y-auto overscroll-contain">
+          <div
+            style={{ maxHeight: place.tall }}
+            className="flex flex-col overflow-y-auto overscroll-contain"
+          >
             {!words && (
               <Row on={now === null} onClick={() => choose(null)}>
                 <BrandStack brandIds={brands.map((b) => b.id)} />
