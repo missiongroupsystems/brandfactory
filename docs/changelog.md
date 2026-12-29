@@ -233,7 +233,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - `review-company` no longer needs one of us in the reviewers' company, and that company's owner
   cannot start the one-off run of review drafts, which now covers every company (needs a deploy).
 
-New: 13 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
+New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
 
 ## 2.107.0 — 2026-12-29
 

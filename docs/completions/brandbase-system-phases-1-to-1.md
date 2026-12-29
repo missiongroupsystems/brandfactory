@@ -33,7 +33,7 @@ companies, so a new company needed that person in it, and all of it would stop w
 | --- | --- |
 | `check` | gives the system its moves, then holds its reach against the person's agent: brands, linked Meta accounts, save accounts, review locations, calendars; an empty delivery to each account. Fails if that agent made a move in the last 14 days that the system may not |
 | `switch` | stops if a job names a principal of its own (`INSIGHTS_AS`, `STATS_AS`, `TAGS_AS`, `REVIEWS_AS`, `GCAL_AS`); then `check`, then `META_WEBHOOK_AS=brandbase-system/meta` on the server, which restarts; then five minutes of its work, read from the call log |
-| `back` | gives the person their place in the reviewers' company again, sets their agent, and reads the call log the same way |
+| `back` | gives the person their place in the reviewers' company again, gives their agent the server's moves it lacks (a release never widens it), sets it, and reads the call log the same way |
 | `finish` | takes that person out of the reviewers' company; refused until the server works as the system, or if the company would keep nobody |
 
 The call log (`packs.op_calls`) says whom the server works as: only it can make the internal move

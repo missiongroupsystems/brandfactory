@@ -10,7 +10,8 @@
  *   tsx demo/system-setup.ts verify   waits, then reads the call log: the server works as AGENT, and
  *                                     is refused no move
  *   tsx demo/system-setup.ts back     finds the person's agent, to switch back to, and gives that
- *                                     person their place in the company of Meta's reviewers again
+ *                                     person their place in the company of Meta's reviewers again,
+ *                                     and the agent the server's moves it lacks
  *   tsx demo/system-setup.ts finish   takes that person out of that company
  *
  * as DATABASE_URL, MIGRATOR_DATABASE_URL and CORE_ENVIRONMENT. Its account and its reach are the
@@ -88,19 +89,31 @@ export async function peoplesTakers(db: Db) {
 const SIGN = 'account.meta_list'
 
 /**
+ * The principal the server worked as last, by the call log, however long ago; of `among` only, when
+ * given.
+ */
+export async function lastServed(db: Db, among?: string[]) {
+  const [last] = await db.query<{ principal: string }>(
+    `select principal from packs.op_calls
+     where pack = 'brandbase' and op = $1 and status = 200
+       and ($2::text[] is null or principal = any ($2::text[]))
+     order by at desc limit 1`,
+    [SIGN, among ?? null],
+  )
+  return last?.principal
+}
+
+/**
  * The one of them the server named last, by the call log. Anyone may start an agent called `meta`,
  * so the name alone proves nothing. Where the log knows none, there must be one.
  */
 export async function theTaker(db: Db) {
   const takers = await peoplesTakers(db)
-  const [last] = await db.query<{ principal: string }>(
-    `select principal from packs.op_calls
-     where pack = 'brandbase' and op = $1 and status = 200 and principal = any ($2::text[])
-       and at > now() - interval '30 days'
-     order by at desc limit 1`,
-    [SIGN, takers.map((t) => t.agent)],
+  const last = await lastServed(
+    db,
+    takers.map((t) => t.agent),
   )
-  const taker = last ? takers.find((t) => t.agent === last.principal) : takers[0]
+  const taker = last ? takers.find((t) => t.agent === last) : takers[0]
   if (!taker || (!last && takers.length > 1))
     throw new Error(`${takers.length} people have an agent that takes Meta's webhooks, not one`)
   return taker
@@ -117,6 +130,21 @@ export async function serves(db: Db, agent: string) {
     [SIGN],
   )
   return rows.length === 1 && rows[0]!.principal === agent
+}
+
+/**
+ * Gives the person's agent the server's moves it lacks, of those its person holds: a release widens
+ * the system's moves and the people's, never this agent's, so a switch back would refuse the new ones.
+ */
+export async function catchUp(db: Db) {
+  const taker = await theTaker(db)
+  const [person] = await db.query<{ ops: string[] }>(
+    `select ops from packs.loadouts where pack = 'brandbase' and principal = $1`,
+    [taker.person],
+  )
+  const lacks = SYSTEM_OPS.filter((op) => !taker.ops.includes(op) && person?.ops.includes(op))
+  if (lacks.length > 0) await setLoadout(db, taker.agent, 'brandbase', [...taker.ops, ...lacks])
+  return lacks
 }
 
 /** The moves `agent` was refused since `since` for want of the move or of an account. */
@@ -303,7 +331,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         } finally {
           await migrator.close()
         }
-        if (mode === 'back') writeFileSync(file!, (await theTaker(db)).agent, { mode: 0o600 })
+        if (mode === 'back') {
+          const given = await catchUp(db)
+          console.info(`moves given to the person's agent: ${given.join(' ') || 'none'}`)
+          writeFileSync(file!, (await theTaker(db)).agent, { mode: 0o600 })
+        }
       } else throw new Error('usage: system-setup.ts setup | check | verify | back | finish')
     } finally {
       await db.close()

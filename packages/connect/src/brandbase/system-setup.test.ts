@@ -8,6 +8,7 @@ import { setUpReviewCompany } from '../../../../packs/brandbase/demo/review-comp
 import { productionBrands } from '../../../../packs/brandbase/demo/staging-brands'
 import { productionPeople } from '../../../../packs/brandbase/demo/staging-seed'
 import {
+  catchUp,
   checkSystem,
   refusedMoves,
   reviewPlace,
@@ -236,6 +237,18 @@ describe('the switch', () => {
     expect(await refusedMoves(db, SYSTEM_AGENT, since)).toEqual(['brand.state'])
   })
 
+  it('gives the person’s agent the moves it lacks for a switch back, and no other', async () => {
+    const { db, as } = await before()
+    const had = SYSTEM_OPS.filter((op) => !op.startsWith('capture.'))
+    await setLoadout(db, 'owner/meta', 'brandbase', [...had, 'inbox.meta_read'])
+    await expect(as('owner/meta', 'capture.accounts')).rejects.toThrow('not in the loadout')
+    const given = await catchUp(db)
+    expect(given).toEqual(SYSTEM_OPS.filter((op) => op.startsWith('capture.')))
+    expect(await as('owner/meta', 'capture.accounts')).toEqual([])
+    expect((await theTaker(db)).ops).toContain('inbox.meta_read')
+    expect(await catchUp(db)).toEqual([])
+  })
+
   it('finds the person’s agent the server named, whoever else starts one of that name', async () => {
     const { db, core, as } = await before()
     await as('owner/meta', 'account.meta_list')
@@ -281,7 +294,8 @@ describe('the switch', () => {
     expect(await reviewPlace(db, db, 'leave')).toBe(0)
     expect(await brands('owner')).toEqual(['casa', 'osteria'])
     expect(await brands(SYSTEM_AGENT)).toEqual(expect.arrayContaining(['review-a', 'review-b']))
-    // The task run again leaves the person out: the system takes the webhooks now.
+    // The task run again leaves the person out, also while the server has been down for a while.
+    await later()
     await setUpReviewCompany(db, db, 'local', REVIEWER)
     expect(await brands('owner')).toEqual(['casa', 'osteria'])
 

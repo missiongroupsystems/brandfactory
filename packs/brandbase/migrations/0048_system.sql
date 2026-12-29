@@ -5,9 +5,9 @@
 -- a member of no company, which reaches the brands of every company, a new one from its first
 -- moment. What it may do there is its loadout's few moves (demo/system-setup.ts).
 
--- Every call reads these three, in an order of its own: taken together first, so the statements below
--- cannot wait on a read that waits on them.
-LOCK TABLE brandbase.organizations, brandbase.org_members, brandbase.users IN ACCESS EXCLUSIVE MODE;
+-- Every call reads these three. Taken first, and `users` before the others: a call's first rule reads
+-- `users` alone, so one on its way makes this wait while it holds nothing that call still needs.
+LOCK TABLE brandbase.users, brandbase.org_members, brandbase.organizations IN ACCESS EXCLUSIVE MODE;
 
 -- Its account. The id is no Supabase id, so no sign-in can prove it, and the email is no address.
 -- The table's owner is held to the row rules too: lifted for this one row, then forced again.
