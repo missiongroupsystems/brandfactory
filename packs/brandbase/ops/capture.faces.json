@@ -1,0 +1,19 @@
+{
+  "name": "capture.faces",
+  "description": "What the Save by DM page may show a picture from, for the brand's company: pictures, our own copies by Instagram username (the roster's and the saved collaborators') for its save accounts, the people who may save and those who asked; and senders, Instagram's id for each of those people at the save account they last shared to, which a profile picture may be read by (Meta gives a personal account's only so). Nothing unless the caller is an owner or admin of the company. Internal: packages/connect's route for that page.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "internal": true,
+  "returns": "one",
+  "sql": "with o as (select b.org_id from brandbase.brands b where b.id = :brand and b.org_id = any (brandbase.managed_orgs())),\nwho as (select p.handle from brandbase.capture_people p join o on o.org_id = p.org_id where p.allowed or p.ignored_at is null),\nshown as (select handle from who union select lower(a.username) from brandbase.capture_accounts a join o on o.org_id = a.org_id)\nselect jsonb_build_object(\n  'pictures', coalesce((select jsonb_object_agg(x.handle, x.picture) from (\n    select a.handle, a.picture from brandbase.influencer_accounts a join o on o.org_id = a.org_id join shown s on s.handle = a.handle where a.platform = 'instagram' and a.picture is not null\n    union all\n    select p.handle, p.picture from brandbase.account_profiles p join o on o.org_id = p.org_id join shown s on s.handle = p.handle\n    where p.picture is not null and not exists (select 1 from brandbase.influencer_accounts a where a.org_id = p.org_id and a.platform = 'instagram' and a.handle = p.handle and a.picture is not null)\n  ) x), '{}'::jsonb),\n  'senders', coalesce((select jsonb_agg(jsonb_build_object('handle', y.handle, 'account', y.account, 'id', y.sender) order by y.handle) from (\n    select distinct on (c.sender_handle) c.sender_handle as handle, c.account, c.sender\n    from brandbase.captures c join brandbase.capture_accounts a on a.account_id = c.account join o on o.org_id = a.org_id join who w on w.handle = c.sender_handle\n    order by c.sender_handle, c.created_at desc\n  ) y), '[]'::jsonb)) as result"
+}

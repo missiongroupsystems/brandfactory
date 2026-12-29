@@ -22,6 +22,7 @@ import {
 } from '@/components/icons'
 import { isVideo } from '@/components/media'
 import { PlatformLogo } from '@/components/platform-logos'
+import { ProfilePicture } from '@/components/profile-picture'
 import { Sheet } from '@/components/sheet'
 import { Combobox, useMention, type Suggestion } from '@/components/suggest'
 import { usePhone } from '@/components/use-phone'
@@ -33,14 +34,14 @@ import { channelsOf, composeChannels, sentChannels } from '@/features/schedule/c
 import { brandToday, dayOf, storyTaken, tooSoon } from '@/features/schedule/move-post'
 import { ConnectSheet } from '@/features/connections/connect-sheet'
 import { useConnections, useConnected } from '@/features/connections/connections-store'
-import { makeOn, useMakeAccount, useStoryAccounts } from '@/features/connections/make'
+import { makeOn, useMakeAccount, useNameOn, useStoryAccounts } from '@/features/connections/make'
 import { NotAvailable } from '@/features/connections/not-available'
 import { editIdea, useIdeas } from '@/features/ideate/ideas-store'
 import { useBrand, useMoveToDrafts } from '@/features/schedule/posts-store'
 import { PEOPLE_LIMIT } from '@/features/roster/people'
-import { noteUsed } from '@/features/roster/recent'
-import { loadRoster } from '@/features/roster/roster-store'
-import { usePeople } from '@/features/roster/use-people'
+import { awaitPicture, loadRoster } from '@/features/roster/roster-store'
+import { noteUsed as noteRecent } from '@/features/roster/recent'
+import { type FaceOf, useFaceOf, usePeople } from '@/features/roster/use-people'
 import type { PostingTimes } from '@/features/schedule/remote-calendar'
 import {
   demoOf,
@@ -1988,6 +1989,7 @@ function Accounts({
   // A Reel to the Page through our own Meta app is public: Meta asks that the person is told
   // (Reels Publishing API, "Sharing Disclosure" and "Privacy / Who can see this?").
   const fbViaMeta = useMakeAccount(brand.id, 'fb')?.via === 'meta'
+  const names = { ig: useNameOn(brand, 'ig'), fb: useNameOn(brand, 'fb') }
   const reelPublic =
     remote &&
     fbViaMeta &&
@@ -2047,7 +2049,7 @@ function Accounts({
             type="button"
             role="checkbox"
             aria-checked={on}
-            title={planned ?? handleOn(brand.handle, brand.name, c.key)}
+            title={planned ?? handleOn(brand, names, c.key)}
             onClick={() => toggleChannel(c.key)}
             className={`flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors max-md:h-14 max-md:rounded-none max-md:border-b max-md:border-(--cal-line) max-md:bg-transparent max-md:px-0 max-md:text-[15px] ${on ? 'bg-ink text-page max-md:text-ink' : 'text-ink-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:text-ink max-md:text-ink max-md:shadow-none'}`}
           >
@@ -2132,8 +2134,14 @@ function Accounts({
   )
 }
 
-function handleOn(handle: string, name: string, channel: ChannelKey): string {
-  return channel === 'fb' || channel === 'li' ? name : handle
+/** The account a channel posts as: the linked one's name on Instagram and Facebook. */
+function handleOn(
+  brand: { handle: string; name: string },
+  linked: { ig: string; fb: string },
+  channel: ChannelKey,
+): string {
+  if (channel === 'ig' || channel === 'fb') return linked[channel]
+  return channel === 'li' ? brand.name : brand.handle
 }
 
 // ── Content ──────────────────────────────────────────────────────────────────────────────────
@@ -2943,6 +2951,7 @@ function Details({
   // Tags a new crop took off, on any photo: said here too, until the tag editor has been opened.
   const removed = [...new Set(media.flatMap((m) => m.removed ?? []))]
   const people = usePeople(brand.id)
+  const faceOf = useFaceOf(brand.id)
   const saved = useCollaborators(brand.id, 'ig')
   const rows: Array<{ key: keyof typeof DETAIL_ON; label: string; to: ChannelKey[] }> = [
     // On the core no place reaches Instagram or Facebook (it takes a Facebook place id, and the
@@ -2984,7 +2993,7 @@ function Details({
     tags: spot ? (
       <div className="flex min-h-9 flex-wrap items-center gap-1.5 max-md:min-h-11">
         {tagged.map((h) => (
-          <Chip key={h} value={h} onRemove={() => untag(h)} />
+          <Chip key={h} value={h} face={faceOf(h)} onRemove={() => untag(h)} />
         ))}
         <button
           type="button"
@@ -3012,7 +3021,8 @@ function Details({
         limit={PEOPLE_LIMIT}
         onRename={people.rename}
         mark={people.mark}
-        onPicked={(handle) => noteUsed(brand.id, handle)}
+        onPicked={(handle) => noteUsed(brand.id, handle, faceOf(handle))}
+        faceOf={faceOf}
       />
     ) : (
       <span className="flex h-9 items-center text-[13px] text-ink-4 max-md:h-auto">
@@ -3037,11 +3047,12 @@ function Details({
         onRename={people.rename}
         mark={people.mark}
         onPicked={(handle, known) => {
-          noteUsed(brand.id, handle)
+          noteUsed(brand.id, handle, faceOf(handle))
           if (!known && !saved.some((h) => h.toLowerCase() === handle.toLowerCase())) {
             addCollaborator(brand.id, 'ig', handle)
           }
         }}
+        faceOf={faceOf}
       />
     ),
   }
@@ -3151,6 +3162,7 @@ function TagEditor({
   const form = React.useRef<HTMLFormElement>(null)
   const brandId = useBrand().brand.id
   const people = usePeople(brandId)
+  const faceOf = useFaceOf(brandId)
   const shot = media[index]!
   // The photo as Instagram shows it (`feedFrames`): a tag's spot is a fraction of that part, and
   // only that part can be tapped. Until the photo is measured, nothing can be placed on a guess.
@@ -3275,7 +3287,7 @@ function TagEditor({
                 create={handleOf}
                 anchor={form}
                 onPick={(handle) => {
-                  noteUsed(brandId, handle)
+                  noteUsed(brandId, handle, faceOf(handle))
                   keep(handle)
                 }}
                 placeholder="@account"
@@ -3402,9 +3414,37 @@ function RemovedNote({
   )
 }
 
-function Chip({ value, onRemove }: { value: string; onRemove: () => void }) {
+/** An account picked for a post: first in the list next time, its picture looked for if new. */
+function noteUsed(brandId: string, handle: string, face: ReturnType<FaceOf>) {
+  noteRecent(brandId, handle)
+  if (!face.picture) awaitPicture()
+}
+
+function Chip({
+  value,
+  face,
+  onRemove,
+}: {
+  value: string
+  /** An account's picture, or its initials. */
+  face?: { picture?: string; initials: string }
+  onRemove: () => void
+}) {
   return (
-    <span className="flex h-6 items-center gap-1 rounded-full bg-page px-2 text-[12px] shadow-soft max-md:h-8 max-md:px-2.5 max-md:text-[13px]">
+    <span
+      className={`flex h-6 items-center gap-1 rounded-full bg-page pr-2 text-[12px] shadow-soft max-md:h-8 max-md:pr-2.5 max-md:text-[13px] ${face ? 'pl-1' : 'pl-2 max-md:pl-2.5'}`}
+    >
+      {face && (
+        <ProfilePicture src={face.picture} size={18} placeholder className="rounded-full">
+          <span
+            aria-hidden="true"
+            className="flex size-[18px] shrink-0 items-center justify-center rounded-full text-[8px] font-semibold"
+            style={{ background: 'var(--avatar)', color: 'var(--avatar-ink)' }}
+          >
+            {face.initials}
+          </span>
+        </ProfilePicture>
+      )}
       {value}
       <button
         type="button"
@@ -3436,6 +3476,7 @@ function Chips({
   mark,
   onPicked,
   scroll,
+  faceOf,
 }: {
   values: string[]
   onChange: (v: string[]) => void
@@ -3453,6 +3494,8 @@ function Chips({
   onPicked?: (value: string, known: boolean) => void
   /** The page may scroll for the list to open under the field (`Combobox`). */
   scroll?: boolean
+  /** For accounts: each chip shows its picture. */
+  faceOf?: FaceOf
 }) {
   const [draft, setDraft] = React.useState('')
   const box = React.useRef<HTMLDivElement>(null)
@@ -3462,7 +3505,12 @@ function Chips({
       className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-[10px] bg-surface-2 px-2 py-1.5 focus-within:bg-surface max-md:min-h-11"
     >
       {values.map((v) => (
-        <Chip key={v} value={v} onRemove={() => onChange(values.filter((x) => x !== v))} />
+        <Chip
+          key={v}
+          value={v}
+          face={faceOf?.(v)}
+          onRemove={() => onChange(values.filter((x) => x !== v))}
+        />
       ))}
       {(max === undefined || values.length < max) && (
         <Combobox

@@ -3,7 +3,7 @@ import { type MetaApp } from './meta'
 
 /**
  * Business Discovery's calls, per Instagram account the server reads others through, in this
- * process: the picture run (roster-pictures.ts), the tag job's bios (creator-tags.ts) and the
+ * process: the picture job and run (picture-job.ts, roster-pictures.ts), the tag job's bios (creator-tags.ts) and the
  * monthly stats (creator-stats.ts) all count here. Meta counts them against that account's hourly
  * limit (about 200 calls), which the brand's own reads (the Inbox, the Feed) share, so:
  *
@@ -75,17 +75,25 @@ export function discoveryCounter(now: () => number = Date.now): Discovery {
 /** The server's one counter. */
 export const discovery = discoveryCounter()
 
+/** An Instagram account to read others through, and its open token. */
+export interface Reader {
+  igId: string
+  token: string
+}
+
+type Move = (op: string, input: Record<string, unknown>) => Promise<unknown>
+
 /**
- * For each company of `orgs`, an Instagram account of one of its brands linked through our own
- * Meta app, and its open token: the account Business Discovery reads others through. `move` calls
- * the pack as the job's principal, whose walls decide which brands it sees.
+ * For each company of `orgs`, every Instagram account of its brands linked through our own Meta
+ * app whose token opens. `move` calls the pack as the job's principal, whose walls decide which
+ * brands it sees.
  */
-export async function readersOf(
-  move: (op: string, input: Record<string, unknown>) => Promise<unknown>,
+export async function allReadersOf(
+  move: Move,
   meta: MetaApp | undefined,
   orgs: Set<string>,
-): Promise<Map<string, { igId: string; token: string }>> {
-  const out = new Map<string, { igId: string; token: string }>()
+): Promise<Map<string, Reader[]>> {
+  const out = new Map<string, Reader[]>()
   if (!meta || orgs.size === 0) return out
   const brands = (await move('brand.list', {})) as { id: string; orgId: string }[]
   const orgOf = new Map(brands.map((b) => [b.id, b.orgId]))
@@ -97,15 +105,23 @@ export async function readersOf(
   }[]
   for (const a of linked) {
     const org = orgOf.get(a.brand)
-    if (a.platform !== 'instagram' || !org || !orgs.has(org) || out.has(org)) continue
+    if (a.platform !== 'instagram' || !org || !orgs.has(org)) continue
     try {
-      out.set(org, {
-        igId: a.accountId,
-        token: meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId)),
-      })
+      const token = meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId))
+      out.set(org, [...(out.get(org) ?? []), { igId: a.accountId, token }])
     } catch {
-      // Its token no longer opens: the company's next account, if any.
+      // Its token no longer opens: the company's others, if any.
     }
   }
   return out
+}
+
+/** The first of `allReadersOf`, for each company that has one. */
+export async function readersOf(
+  move: Move,
+  meta: MetaApp | undefined,
+  orgs: Set<string>,
+): Promise<Map<string, Reader>> {
+  const all = await allReadersOf(move, meta, orgs)
+  return new Map([...all].map(([org, readers]) => [org, readers[0]!]))
 }

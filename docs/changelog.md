@@ -6,6 +6,15 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
+- **2.110.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
+- **2.109.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.48.0, migration `0049_system.sql`).
+- **2.108.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.47.0, migration `0048_capture_accounts.sql`, additive).
+- **2.107.0** — 2026-12-29 — `feat/shoot-launchpad-problems`: a shoot's page says when Launchpad could not do its part, and the calendar lists deleted shoots whose people were not told (pack 1.46.0, migration `0047_launchpad_problems.sql`, additive).
+- **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
+- **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
+- **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
+- **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
 - **2.105.0** — 2026-12-29 — `claude/project-thread-siya56`: Insights shows grey cards with a passing light while its numbers load, in place of three dots, and All brands brings its brands in together. No pack change.
 - **2.104.0** — 2026-12-28 — `claude/project-thread-z0qvt5`: a shoot can be deleted from its page and from the calendar, after one question that says who is told, and one with people on it no longer goes by accident (pack 1.45.0, no migration).
 - **2.103.0** — 2026-12-28 — `claude/project-thread-siya56`: a post can be hidden from Insights and shown again (pack 1.44.0, migration `0046_insight_hidden.sql`, additive), the platforms keep one order, and a visual review with the real history fixed fifteen things.
@@ -211,6 +220,159 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.111.0 — 2026-12-29
+
+**Creator pictures come by themselves** (pack 1.49.0, no migration)
+
+- **Why.** A new creator showed initials until someone ran a workflow task by hand.
+- **A job reads each new account within a minute or so**: the creators, the saved collaborators and
+  the people a new post names, each through an Instagram account its own company linked. A company with
+  none linked waits, and is read once it links one. The job takes a small part of Meta's hourly limit,
+  so the Inbox keeps its own.
+- **The picture shows with no reload**, and in more places: on each picked account under Collaborators
+  and Tag people, on the collaborator in the phone preview, and for more people on Save by DM.
+- **What stays initials.** Meta gives no picture for a personal account by name. On Save by DM a
+  personal account's comes once that person has sent the save account a DM.
+- Release the pack, then deploy.
+
+New: 9 tests in connect, 2 in web-next, 2 pack cases. `docs/completions/creator-pictures-phases-1-to-1.md`.
+
+## 2.110.0 — 2026-12-29
+
+**One Meta row on Connections** (web and server, no pack change)
+
+- Instagram and Facebook are one row, Meta, as one Facebook sign-in links both. It opens in place on
+  the two accounts, with their names and pictures, and says when only one is linked. It is open
+  already right after the sign-in, and while one is missing. Reconnect and Disconnect act on both.
+- `GET /brands/{brand}/meta/pictures` reads the pictures from Meta each time and stores none.
+- The privacy page says to disconnect Meta in Connections.
+
+New: 6 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
+
+## 2.109.0 — 2026-12-29
+
+**The server works as itself, not as one of us** (pack 1.48.0, migration `0049_system.sql`)
+
+- **Why.** Meta's comments and messages, Insights, creator numbers and Google reviews ran as an agent of
+  one person. They reached only that person's companies, and would have stopped with that account.
+- **BrandBase system** is an account nobody can sign in to, with no screen. It reaches every company, a
+  new one with nothing to set up, belongs to none, and may make only the moves the server's jobs make.
+  What each person reaches is unchanged.
+- **The switch** is the Production workflow's new task `system`: `check`, `switch`, `back`, `finish`. It
+  watches the server's own calls to tell that the new principal took over. Each `release` sets the
+  system's moves from the code's own list.
+- `review-company` no longer needs one of us in the reviewers' company, and that company's owner
+  cannot start the one-off run of review drafts, which now covers every company (needs a deploy).
+
+New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
+
+## 2.108.0 — 2026-12-29
+
+**Save accounts: several per company** (pack 1.47.0, migration `0048_capture_accounts.sql`, additive)
+
+- "Save by DM" in the menu under a person's own picture opens a page where an owner or admin adds any
+  number of Instagram accounts that take shared reels and posts. Before, one server setting named one
+  account for every company. Connections does not change.
+- An account offers its own company's brands only, or saves straight to one brand with no question.
+- It answers only the company's trusted senders, listed by Instagram username and picked from who
+  wrote to the account, with their pictures. Someone else who shares a post hears nothing, and shows
+  on the page with Allow and Ignore.
+- Each trusted sender may save to every brand of the company, or to the ones picked for them. They are
+  asked about those alone.
+- Ideas names the account to share to, and links an owner or admin to the page.
+- `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS` are gone. Nothing saves by DM until an account is
+  added again on that page.
+
+**A shared reel that did not save**
+
+- Meta can send a reel's address on instagram.com where a video belongs. The server tried to download
+  it, failed, and said "This post did not save." It now keeps the post by its address, with the start
+  of its caption, and looks for the media in the message itself.
+- Several posts shared within ten minutes take one tap, because Instagram hides the earlier
+  question's buttons. More than 13 brands show in pages.
+
+New: 12 pack cases, 29 tests in connect and 22 in web-next; the full count is in CI. The record is
+`docs/completions/save-accounts-phases-1-to-1.md`.
+
+
+## 2.107.0 — 2026-12-29
+
+**Launchpad tells BrandBase what went wrong with a shoot** (pack 1.46.0, migration
+`0047_launchpad_problems.sql`, additive)
+
+- Launchpad makes, changes and calls off each shoot's meeting. When it cannot do its part, it now
+  says so: `POST /launchpad/problems` on connect runs the internal move `launchpad.problem`, which
+  keeps one row per shoot in `brandbase.launchpad_problems`, or clears it.
+- The six kinds: the meeting could not be made or changed (`not_made`), the organiser has not
+  connected Google (`no_google`), Google refused the invites (`google_refused`), Launchpad does not
+  email outside people yet (`guests_off`), the meeting was deleted in Launchpad (`meeting_deleted`),
+  and a deleted shoot whose people were not all told (`cancel_stuck`).
+- On the shoot's page a red dot and one sentence take the place of "On Launchpad's calendar". A ×
+  on hover puts it away (`launchpad.problem_dismiss`).
+- A deleted shoot has no page, so the calendar shows "N shoots not called off" beside its title,
+  with a short list. On a phone it is a dot and a number, and the list is full width.
+  The list puts the soonest shoot first and closes when the page scrolls. Each × has a 44 px
+  tap area on a phone.
+- `brand.state` returns `launchpadProblems`. A brand that is not linked shows nothing.
+
+**Deploy this before Launchpad's side.** Launchpad keeps a problem until this route answers, so the
+order only changes when a problem first shows.
+
+New: 1 pack case, 1 route test, 3 calendar tests, page and word tests. The record is
+`docs/completions/launchpad-problems-phases-1-to-1.md`.
+## 2.106.3 — 2026-12-29
+
+The company Meta's reviewer signs in to is now called Test Company 1, and its brands Brand A and
+Brand B, as the owner asked. They were Meta review, Review A and Review B. The ids (`meta-review`,
+`review-a`, `review-b`) stay. The workflow task `review-company` now also sets the names and handles
+when the company and brands exist, so a later run keeps them and makes no third brand. No pack change. No new test; one covers the
+rename.
+
+## 2.106.2 — 2026-12-29
+
+**The post preview shows who really posts** (web only)
+
+- On Instagram and Facebook the preview, and an account's tooltip, name the linked account
+  (`useNameOn` in `make.ts`), not the brand's typed handle. With nothing linked they are as before.
+- Bubbles' brief (`packs/brandbase/bubbles.md`) says "a company's social team", not Mission Group's.
+  **Needs a deploy of `brandbase-bubbles`**, which the workflow's Fly token does not reach.
+
+New: 1 test in web-next.
+
+## 2.106.1 — 2026-12-29
+
+**Meta's test brands leave our own lists** (web only)
+
+- The person whose agent takes Meta's webhooks must belong to the company "Meta review", so Review A and
+  Review B stood first in their switcher and counted in All brands. The app now leaves that company and
+  its brands out for anyone who is in another company too. The reviewer, in no other, sees them.
+- Nothing changes on the server: comments and messages for the test brands still arrive.
+- The Production workflow's `meta` task prints the `meta capture` lines too.
+
+New: 1 test in web-next.
+
+## 2.106.0 — 2026-12-29
+
+**A company for Meta's app reviewers** (no pack change)
+
+- `production.yml`, task `review-company` (`packs/brandbase/demo/review-company.ts`): the company
+  "Meta review" with the brands Review A and Review B, on the list of companies that may link
+  Instagram and Facebook. The person whose agent takes Meta's webhooks joins it, or its comments and
+  messages would not be kept. Safe to run again.
+- With the input `reviewer` (`<Supabase user id>:<email>`), that person becomes its owner. One with a
+  place in another company is refused, so a reviewer never sees a real brand. The log shows counts only.
+- The server refuses that company Make: its login reaches every Page of Mission's by a typed id. The
+  roster's pictures are never read through its accounts. **Needs a server deploy.**
+
+**The privacy page matches the app**
+
+- Insights: the posts, pictures, counts and daily totals it keeps. The page said none were stored.
+- Creators: the public profile it reads and keeps, and the contact details the team adds. Make is named. The AI features: what goes to a model, by OpenRouter.
+- Disconnecting leaves the Insights history; the page says so and how to have it deleted.
+- The privacy and terms pages each carry their own date.
+
+New: 4 tests in connect; the full count is in CI. Write-up: `docs/completions/meta-review-company-phases-1-to-1.md`.
 
 ## 2.105.0 — 2026-12-29
 

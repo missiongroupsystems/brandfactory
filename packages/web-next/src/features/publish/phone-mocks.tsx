@@ -4,6 +4,8 @@ import { isVideo } from '@/components/media'
 import { ProfilePicture } from '@/components/profile-picture'
 import type { Format, Post } from '@/data/demo'
 import { useBrandKit } from '@/features/brand/brand-store'
+import { useNameOn } from '@/features/connections/make'
+import { useFaceOf } from '@/features/roster/use-people'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
@@ -241,11 +243,18 @@ function Avatar({ size, ring = false }: { size: number; ring?: boolean }) {
 
 /** A collaboration's avatars: the brand's, and the first collaborator's tucked behind it. */
 function Avatars({ size, collabs }: { size: number; collabs: string[] }) {
+  const faceOf = useFaceOf(useBrand().brand.id)
   if (collabs.length === 0) return <Avatar size={size} />
   return (
     <span className="relative flex shrink-0" style={{ width: size * 1.45, height: size }}>
       <span className="absolute top-0 right-0 opacity-90">
-        <Initials name={collabs[0]!.slice(1)} size={size * 0.8} tone />
+        <ProfilePicture
+          src={faceOf(collabs[0]!).picture}
+          size={size * 0.8}
+          className="rounded-full bg-(--pc-white)"
+        >
+          <Initials name={collabs[0]!.slice(1)} size={size * 0.8} tone />
+        </ProfilePicture>
       </span>
       <span className="absolute top-0 left-0 rounded-full shadow-[0_0_0_1.5px_var(--pc-black)]">
         <Avatar size={size} />
@@ -419,6 +428,7 @@ function InstagramReel({
   counts?: Counts
 }) {
   const { brand } = useBrand()
+  const handle = useNameOn(brand, 'ig')
   const short = clip(text, 52)
   return (
     <span className="absolute inset-0 bg-(--pc-black) text-(--pc-white)">
@@ -463,7 +473,7 @@ function InstagramReel({
           <span className="flex min-w-0 items-center gap-[5px]">
             <Avatars size={18} collabs={people.collabs} />
             <span className="truncate text-[8.5px] font-semibold">
-              {collabHeader(brand.handle, people.collabs)}
+              {collabHeader(handle, people.collabs)}
             </span>
             <span className="shrink-0 rounded-[5px] px-[5px] py-[2px] text-[7.5px] font-semibold shadow-[inset_0_0_0_0.75px_var(--pc-dim)]">
               Follow
@@ -477,7 +487,7 @@ function InstagramReel({
           )}
           <span className="flex min-w-0 items-center gap-[3px] text-[7.5px] leading-none">
             {MUSIC}
-            <span className="truncate">{brand.handle.slice(1)} · Original audio</span>
+            <span className="truncate">{handle.slice(1)} · Original audio</span>
             {people.tags.length > 0 && (
               <span className="flex min-w-0 shrink items-center gap-[2px] pl-[3px]">
                 {PERSON(7)}
@@ -549,6 +559,7 @@ function InstagramPost({
   const likes = countOf(counts, 'likes', '2,418')
   const comments = countOf(counts, 'comments', '86')
   const { brand } = useBrand()
+  const handle = useNameOn(brand, 'ig')
   const short = clip(text, 50)
   return (
     <span className="absolute inset-0 flex flex-col bg-(--pc-black) text-(--pc-ig-dark-text)">
@@ -566,7 +577,7 @@ function InstagramPost({
         <span
           className={`truncate font-semibold ${people.collabs.length > 0 ? 'text-[7.5px]' : 'text-[8px]'}`}
         >
-          {collabHeader(brand.handle, people.collabs)}
+          {collabHeader(handle, people.collabs)}
         </span>
         <span className="ml-auto shrink-0">{DOTS_H(11)}</span>
       </span>
@@ -640,7 +651,7 @@ function InstagramPost({
         )}
         {short && (
           <span className="line-clamp-2">
-            <span className="font-semibold">{brand.handle.slice(1)}</span> {short}
+            <span className="font-semibold">{handle.slice(1)}</span> {short}
             {short !== text && <span className="text-(--pc-ig-dark-muted)">… more</span>}
           </span>
         )}
@@ -1046,6 +1057,7 @@ function FacebookReel({
   counts?: Counts
 }) {
   const { brand } = useBrand()
+  const page = useNameOn(brand, 'fb')
   const short = clip(text, 46)
   return (
     <span className="absolute inset-0 bg-(--pc-black) text-(--pc-white)">
@@ -1090,7 +1102,7 @@ function FacebookReel({
         <span className="absolute right-[36px] bottom-[10px] left-[9px] flex flex-col gap-[4px]">
           <span className="flex items-center gap-[5px] text-[8.5px] leading-none font-semibold">
             <Avatar size={18} />
-            <span className="truncate">{brand.name}</span>
+            <span className="truncate">{page}</span>
             <span className="text-(--pc-dim)">·</span>
             <span className="shrink-0">Follow</span>
           </span>
@@ -1102,7 +1114,7 @@ function FacebookReel({
           )}
           <span className="flex items-center gap-[3px] text-[7.5px] leading-none">
             {MUSIC}
-            <span className="truncate">{brand.name} · Original audio</span>
+            <span className="truncate">{page} · Original audio</span>
           </span>
         </span>
       </span>
@@ -1182,6 +1194,7 @@ function FacebookPost({
   counts?: Counts
 }) {
   const { brand } = useBrand()
+  const page = useNameOn(brand, 'fb')
   const short = clip(text, 68)
   const action = (label: string, icon: ReactNode) => (
     <span className="flex items-center gap-[3px]">
@@ -1215,7 +1228,7 @@ function FacebookPost({
       <span className="flex shrink-0 items-center gap-[6px] px-[9px] pt-[5px] pb-[5px]">
         <Avatar size={20} />
         <span className="flex min-w-0 flex-col gap-[2px]">
-          <span className="truncate text-[8px] leading-none font-semibold">{brand.name}</span>
+          <span className="truncate text-[8px] leading-none font-semibold">{page}</span>
           <span className="flex items-center gap-[2px] text-[6.5px] leading-none text-(--pc-fb-muted)">
             2h ·{GLOBE(7)}
           </span>
@@ -1282,6 +1295,7 @@ function FacebookPost({
 
 function Story({ channel, media }: { channel: 'ig' | 'fb'; media: MockMedia }) {
   const { brand } = useBrand()
+  const name = useNameOn(brand, channel)
   return (
     <span className="absolute inset-0 text-(--pc-white)">
       <Photo media={media} />
@@ -1299,7 +1313,7 @@ function Story({ channel, media }: { channel: 'ig' | 'fb'; media: MockMedia }) {
       >
         <Avatar size={18} />
         <span className="truncate text-[8.5px] leading-none font-semibold">
-          {channel === 'ig' ? brand.handle.slice(1) : brand.name}
+          {channel === 'ig' ? name.slice(1) : name}
         </span>
         <span className="shrink-0 text-[8px] leading-none text-(--pc-dim)">2h</span>
       </span>

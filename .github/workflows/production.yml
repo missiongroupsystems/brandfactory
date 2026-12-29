@@ -8,7 +8,13 @@ name: Production
 #   release  the pack: publish, test, migrate, promote `version`, then people's loadouts follow it
 #   deploy   the server (`fly deploy`), then its health
 #   agent-loadout  adds the moves `ops` names (space-separated) to every agent whose loadout holds
-#            `inbox.meta_receive` (the webhook's principal, META_WEBHOOK_AS); prints a count only
+#            `inbox.meta_receive`; prints a count only. BrandBase system's moves are not set here:
+#            each release sets them from packs/brandbase/demo/system-setup.ts
+#   system   who the server's own work runs as (META_WEBHOOK_AS): BrandBase system, in place of an
+#            agent of one of our people. `system_step`: `check` gives it its moves and holds its
+#            reach against that agent's; `switch` checks, then sets it on the server, which restarts;
+#            `back` sets the person's agent again; `finish` takes that person out of the company of
+#            Meta's reviewers. Prints counts and names of moves only
 #   meta     read only: the names of the server's secrets that Meta needs (never a value), and
 #            the last hour of the server's log lines about Meta's webhooks and Pinterest (counts, no one's words)
 #   pinterest  read only: as the release person, each brand's Pinterest setup read through the
@@ -38,6 +44,9 @@ name: Production
 #   launchpad  Launchpad's shared calendars: makes the agent its calls find people as, sets the
 #            server's LAUNCHPAD_SECRET (from the secret LAUNCHPAD_CALENDAR_SECRET), LAUNCHPAD_AS and
 #            LAUNCHPAD_WEB_URL, and checks the route (packs/brandbase/demo/launchpad-setup.ts)
+#   review-company  the company Meta's app reviewers sign in to, with the brands Brand A and Brand B,
+#            and, with the input `reviewer`, that person as its owner; prints counts only
+#            (packs/brandbase/demo/review-company.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -70,6 +79,8 @@ on:
             review-drafts,
             agent-loadout,
             launchpad,
+            review-company,
+            system,
             roster-pictures,
             export-users,
             export-brands,
@@ -92,6 +103,16 @@ on:
         required: false
         type: string
         default: '10'
+      reviewer:
+        description: Meta's reviewer as <Supabase user id>:<email> (review-company only; leave empty to make the company alone)
+        required: false
+        type: string
+      system_step:
+        description: What to do about BrandBase system (system only)
+        required: false
+        type: choice
+        options: [check, switch, back, finish]
+        default: check
 
 concurrency:
   group: production
@@ -222,6 +243,8 @@ jobs:
           core migrate brandbase "$VERSION"
           core promote brandbase "$VERSION"
           pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
+          # BrandBase system holds the moves the server makes, as this version lists them.
+          pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/system-setup.ts setup
 
       # One run of the roster's picture fetch on the server, as the release person, who must reach
       # a brand whose Instagram is linked through our Meta app. Business Discovery allows about
@@ -329,7 +352,7 @@ jobs:
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews' || inputs.task == 'launchpad'
+        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews' || inputs.task == 'launchpad' || inputs.task == 'system'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an
       # object and a count, or an account id, never a message.
@@ -342,7 +365,7 @@ jobs:
           echo "Secrets the server holds (names only):"
           flyctl secrets list -a brandfactory --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const x of JSON.parse(s))console.log(" ", x.Name ?? x.name)})'
           echo "Meta and Pinterest lines in the server log:"
-          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|pinterest" | tail -n 120 || echo "  none"
+          flyctl logs -a brandfactory --no-tail 2>/dev/null | grep -i -E "meta webhook|meta:|meta reply|meta capture|pinterest" | tail -n 120 || echo "  none"
 
       # Read only, as the app reads it: the server may refresh a token that is due, as a page view
       # does. It prints the brand, the status and the error code, never a token, board or pin.
@@ -495,6 +518,54 @@ jobs:
             sleep 6
           done
           echo "Launchpad's route answered ${answer##* }"; exit 1
+
+      # The reviewer is read from the event's file and masked before anything can print it: an input
+      # named in `env` would stand in this public log's step header.
+      - name: Review company
+        if: inputs.task == 'review-company'
+        run: |
+          set -euo pipefail
+          REVIEWER=$(jq -r '.inputs.reviewer // ""' "$GITHUB_EVENT_PATH")
+          [ -z "$REVIEWER" ] || { echo "::add-mask::$REVIEWER"; echo "::add-mask::${REVIEWER#*:}"; }
+          export REVIEWER
+          pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/review-company.ts
+
+      # The person's agent holds their id, and this log is public: it goes from a file to the server's
+      # settings through stdin, masked. A changed setting restarts the server; the reads then run
+      # within a minute, and one that is refused logs a failure.
+      - name: BrandBase system
+        if: inputs.task == 'system'
+        env:
+          STEP: ${{ inputs.system_step }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          setup() { pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/system-setup.ts "$1"; }
+          case "$STEP" in
+            check|finish) setup "$STEP"; exit 0 ;;
+            switch)
+              # A setting of its own would keep that job on the person's agent.
+              flyctl secrets list -a brandfactory --json > "$RUNNER_TEMP/names.json"
+              own=$(jq -r '.[] | .Name // .name' "$RUNNER_TEMP/names.json" | grep -xE '(INSIGHTS|STATS|TAGS|REVIEWS|GCAL)_AS' || true)
+              jq -e 'any(.[]; (.Name // .name) == "META_WEBHOOK_AS")' "$RUNNER_TEMP/names.json" > /dev/null || { echo "the server's list of settings does not read"; exit 1; }
+              [ -z "$own" ] || { echo "$own"; echo "these jobs name a principal of their own: unset them first"; exit 1; }
+              setup check; agent=brandbase-system/meta ;;
+            back)
+              export AGENT_FILE="$RUNNER_TEMP/agent"
+              trap 'rm -f "$AGENT_FILE"' EXIT
+              setup back
+              agent=$(cat "$AGENT_FILE")
+              echo "::add-mask::$agent"; echo "::add-mask::${agent%/meta}" ;;
+            *) echo "no step $STEP"; exit 1 ;;
+          esac
+          [[ "$agent" == ?*/meta ]] || { echo "no agent to set"; exit 1; }
+          printf 'META_WEBHOOK_AS=%s\n' "$agent" | flyctl secrets import -a brandfactory
+          up=
+          for i in $(seq 1 20); do curl -fsS https://brandfactory.fly.dev/health && echo && up=1 && break; sleep 6; done
+          [ -n "$up" ] || { echo "the server did not answer /health"; exit 1; }
+          # The call log says who the server works as, and what it was refused.
+          AGENT="$agent" setup verify || { echo "the server's work did not pass: run this task again with system_step=$([ "$STEP" = switch ] && echo back || echo switch)"; exit 1; }
+          echo "$STEP done"
 
       - name: Deploy
         if: inputs.task == 'deploy'

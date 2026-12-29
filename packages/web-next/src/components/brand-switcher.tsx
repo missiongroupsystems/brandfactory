@@ -11,7 +11,7 @@ import { NewBrandForm } from '@/features/brand/new-brand-form'
 import { useConnections } from '@/features/connections/connections-store'
 import { useBrand } from '@/features/schedule/posts-store'
 
-import { BrandMark } from './brand-mark'
+import { BrandMark, BrandStack } from './brand-mark'
 import { CheckIcon, ChevronIcon, PlusIcon } from './icons'
 
 /**
@@ -95,13 +95,13 @@ export function BrandSwitcher() {
         {/* A phone's calendar shows one brand, so its pill names that brand. */}
         {all && !onCalendar ? (
           <>
-            <Stack brandIds={brands.map((b) => b.id)} />
+            <BrandStack brandIds={brands.map((b) => b.id)} />
             <span>All brands</span>
           </>
         ) : all ? (
           <>
             <span className="max-md:hidden">
-              <Stack brandIds={brands.map((b) => b.id)} />
+              <BrandStack brandIds={brands.map((b) => b.id)} />
             </span>
             <span className="md:hidden">
               <BrandMark brandId={brand.id} />
@@ -145,7 +145,7 @@ export function BrandSwitcher() {
               }}
               className={`flex items-center gap-3 rounded-[10px] px-2 py-1.5 text-left text-[14px] text-ink transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface ${onCalendar ? 'max-md:hidden' : ''}`}
             >
-              <Stack brandIds={brands.map((b) => b.id)} />
+              <BrandStack brandIds={brands.map((b) => b.id)} />
               <span className="flex-1 truncate">All brands</span>
               <span className={`text-ink transition-opacity ${all ? 'opacity-100' : 'opacity-0'}`}>
                 <CheckIcon size={13} />
@@ -253,22 +253,3 @@ export function BrandSwitcher() {
 
 /** False for a row the screen hides ("All brands" on a phone): the arrows skip it. */
 const shown = (el: HTMLElement) => getComputedStyle(el).display !== 'none'
-
-/** Up to three brands' logos, overlapping, for "All brands": the same size as one brand's. */
-function Stack({ brandIds }: { brandIds: string[] }) {
-  const shown = brandIds.slice(0, 3)
-  return (
-    <span aria-hidden="true" className="relative flex h-7 w-7 shrink-0 items-center">
-      {shown.map((id, i) => (
-        <span
-          key={id}
-          className="absolute rounded-full shadow-[0_0_0_1.5px_var(--page)]"
-          // Centred in the 28px box, as one brand's logo is: 18px logos 6px apart.
-          style={{ left: 5 + i * 6 - (shown.length - 1) * 3, zIndex: shown.length - i }}
-        >
-          <BrandMark brandId={id} size={18} />
-        </span>
-      ))}
-    </span>
-  )
-}

@@ -1,0 +1,24 @@
+{
+  "name": "capture.person_drop",
+  "description": "Takes someone off the list of who may save, or drops their ask. What they saved stays. They do not show as asking again until 30 days pass with no share from them: Meta may send an old one twice. One not on it changes nothing. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "handle"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^[a-z0-9._]{1,30}$"
+      }
+    }
+  },
+  "secret": ["handle"],
+  "before": ["brand.reachable", "capture.manage"],
+  "internal": true,
+  "returns": "one",
+  "sql": "with d as (update brandbase.capture_people p set allowed = false, brands = null, ignored_at = :now::timestamptz, at = :now::timestamptz where p.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) and p.handle = :handle returning 1) select jsonb_build_object('dropped', (select count(*) from d)) as result"
+}

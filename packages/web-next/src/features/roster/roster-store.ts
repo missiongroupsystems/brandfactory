@@ -93,7 +93,8 @@ const withAddresses = (list: RosterPerson[]) =>
 let reads = 0
 let changes = 0
 
-export async function loadRoster(): Promise<void> {
+/** `keep`: a read that fails leaves the roster as it is, for one nobody asked for. */
+export async function loadRoster({ keep = false } = {}): Promise<void> {
   const read = ++reads
   const before = changes
   // After the changes on their way: a read must not put back what the screen moved past.
@@ -108,13 +109,13 @@ export async function loadRoster(): Promise<void> {
     // A newer read is on its way: it answers instead.
     if (read !== reads) return
     // Changed while this read was out: read again once the change is sent.
-    if (changes !== before) return loadRoster()
+    if (changes !== before) return loadRoster({ keep })
     people = withAddresses(list)
     profiles = named.map((p) => ({ ...p, picture: address(p.picture) }))
     hidden = new Set(marked.map((h) => hiddenKey(h.orgId, h.platform, h.handle)))
     own = new Set(marked.filter((h) => h.own).map((h) => hiddenKey(h.orgId, h.platform, h.handle)))
   } catch (err) {
-    if (read !== reads) return
+    if (read !== reads || keep) return
     // A core still on brandbase 1.18.0 has no roster yet: the screens show none.
     console.error('roster', err)
     people = []
@@ -132,6 +133,24 @@ if (remote) {
     started = true
     void loadRoster()
   })
+}
+
+/**
+ * How long after an account is added its picture may come: the server reads it from Instagram
+ * within a minute (packages/connect, picture-job.ts), so the roster loads again at these times.
+ */
+export const PICTURE_WAITS_MS = [15_000, 40_000, 80_000, 180_000]
+let waits: Array<ReturnType<typeof setTimeout>> = []
+
+/** An Instagram account was added: its picture shows once the server has it, with no reload. */
+export function awaitPicture() {
+  if (!remote) return
+  waits.forEach(clearTimeout)
+  waits = PICTURE_WAITS_MS.map((ms) =>
+    setTimeout(() => {
+      if (document.visibilityState === 'visible') void loadRoster({ keep: true })
+    }, ms),
+  )
 }
 
 const snapshot = () => people
@@ -610,6 +629,7 @@ export function saveAccount(
     }
   })
   send(() => request('PUT', `/roster/${personId}/accounts`, { ...account, handle }))
+  if (account.platform === 'instagram' && !stats) awaitPicture()
 }
 
 export function dropAccount(personId: string, platform: RosterAccount['platform'], handle: string) {
@@ -761,6 +781,7 @@ export async function importRows(
   }
   engagementsOf = { ...engagementsOf }
   await loadRoster()
+  awaitPicture()
   return { written, refused }
 }
 

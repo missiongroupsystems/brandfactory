@@ -1,6 +1,6 @@
 {
   "id": "capture.brand_reached",
-  "sql": "select :brand::text is null or exists (select 1 from brandbase.brands where id = :brand) as ok",
+  "sql": "select :brand::text is null or exists (select 1 from brandbase.captures c join brandbase.capture_accounts a on a.account_id = c.account join brandbase.brands b on b.org_id = a.org_id where c.id = :id and b.id = :brand and (a.brand_id is null or a.brand_id = b.id) and exists (select 1 from brandbase.capture_people p where p.org_id = a.org_id and p.handle = c.sender_handle and p.allowed and (p.brands is null or b.id = any (p.brands)))) as ok",
   "status": 404,
   "code": "NOT_FOUND",
   "message": "brand not found"

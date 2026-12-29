@@ -309,6 +309,12 @@ const ROUTES: Route[] = [
     // A write since pack 1.40.0: Launchpad sends the invites, so the press needs no yes of its own.
     ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id } }),
   ],
+  [
+    'DELETE',
+    /^\/brands\/([^/]+)\/shoots\/([^/]+)\/launchpad-problem$/,
+    // What Launchpad could not do for a shoot, put away once seen to (pack 1.46.0).
+    ([b, id]) => ({ op: 'launchpad.problem_dismiss', input: { brand: b, key: `shoot:${id}` } }),
+  ],
   // The person's own read marks in the Inbox, and Mark all as read for one brand (pack 1.35.0).
   ['GET', /^\/inbox\/seen$/, () => ({ op: 'inbox.seen', input: {} })],
   [
@@ -493,12 +499,16 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['POST', /^\/brands\/[^/]+\/meta\/connect$/],
   ['POST', /^\/meta\/(callback|select)$/],
   ['DELETE', /^\/brands\/[^/]+\/meta$/],
+  ['GET', /^\/brands\/[^/]+\/meta\/pictures$/],
   ['POST', /^\/brands\/[^/]+\/inbox\/[^/]+\/meta-(reply|hide)$/],
   ['GET', /^\/brands\/[^/]+\/meta\/(instagram|facebook)\/posts$/],
   ['GET', /^\/brands\/[^/]+\/posts\/[^/]+\/collaborators$/],
   ['GET', /^\/brands\/[^/]+\/instagram\/accounts\/[^/]+$/],
-  // Instagram capture: the capture account's handle.
-  ['GET', /^\/capture$/],
+  // Saving by DM: the company's save accounts, and who may save.
+  ['GET', /^\/brands\/[^/]+\/saving(\/faces)?$/],
+  ['POST', /^\/brands\/[^/]+\/saving\/connect$/],
+  ['PUT', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
+  ['DELETE', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
   // Google Business Profile: the sign-in, the brand's location, Post reply and Regenerate.
   ['POST', /^\/brands\/[^/]+\/google\/connect$/],
   ['POST', /^\/google\/(callback|connect-all)$/],

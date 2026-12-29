@@ -1047,6 +1047,7 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
           </div>
         )}
       </div>
+      {remote && filter === 'all' && <CaptureLink />}
       {filter === 'dm' && (
         <div className="flex max-w-[420px] flex-col gap-2">
           <PasteLink
@@ -1054,7 +1055,7 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
               pasteLink(brand.id, r)
             }}
           />
-          {remote ? <CaptureLink /> : <DmHint />}
+          {remote ? <CaptureLink under /> : <DmHint />}
         </div>
       )}
       {shown.length === 0 &&

@@ -1187,6 +1187,56 @@
       ]
     },
     {
+      "name": "the picture job is given only the companies with an Instagram account to read through, in turns, with the people a new post names",
+      "steps": [
+        {
+          "sql": "update brandbase.brands set collaborators = '{\"ig\": [\"@Casanostrasg\", \"@osteria\"]}' where id = 'casa'"
+        },
+        {
+          "call": "influencer.picture_due",
+          "as": "both",
+          "input": { "limit": 10, "linked": true },
+          "expect": { "length": 0 }
+        },
+        {
+          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '7001', 'casavostra', 'sealed', '{\"via\": \"meta\"}', 'owner'), ('temper', 'instagram', '7002', 'temper', 'sealed', '{}', 'both')"
+        },
+        {
+          "sql": "insert into brandbase.posts (id, brand_id, format, hook, channels, draft, updated_at) values ('new', 'casa', 'carousel', 'x', '{ig}', '{\"details\": {\"collab\": [\"@ana.cooks\"]}, \"shots\": [{\"tags\": [{\"handle\": \"@Tagged.One\"}]}]}', '2026-11-20T03:00:00Z'), ('old', 'casa', 'carousel', 'x', '{ig}', '{\"details\": {\"collab\": [\"@long.ago\"]}}', '2026-11-01T03:00:00Z'), ('story', 'casa', 'story', 'x', '{ig}', '{\"details\": {\"collab\": [\"@in.story\"]}}', '2026-11-20T03:00:00Z')"
+        },
+        {
+          "call": "influencer.picture_due",
+          "as": "both",
+          "input": { "limit": 10, "linked": true },
+          "expect": {
+            "length": 4,
+            "result": [
+              {
+                "id": "00000000-0000-4000-8000-00000000a001",
+                "handle": "ana.cooks",
+                "orgId": "co-a"
+              },
+              { "org": "co-a", "handle": "casanostrasg", "orgId": "co-a" },
+              { "org": "co-a", "handle": "osteria", "orgId": "co-a" },
+              { "org": "co-a", "handle": "tagged.one", "orgId": "co-a" }
+            ]
+          }
+        },
+        {
+          "sql": "update brandbase.accounts set details = '{\"via\": \"meta\"}' where brand_id = 'temper'"
+        },
+        {
+          "call": "influencer.picture_due",
+          "as": "both",
+          "input": { "limit": 2, "linked": true },
+          "expect": {
+            "length": 2,
+            "result": [{ "handle": "ana.cooks" }, { "handle": "bentan", "orgId": "co-b" }]
+          }
+        }
+      ]
+    },
+    {
       "name": "a person named on a saved post of a brand works with it while a post names them, and for good once one goes out",
       "steps": [
         {

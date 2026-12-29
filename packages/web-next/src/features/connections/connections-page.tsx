@@ -29,9 +29,10 @@ import {
   useGoogleAccounts,
 } from './google'
 import { LocationPicker } from './google-picker'
-import { connectMeta, makeOn, type MakeKey, metaOn, unlinkMake, useMakeAccount } from './make'
+import { makeOn, type MakeKey, metaOn, unlinkMake, useMakeAccount } from './make'
 import { GcalRow } from './gcal-row'
 import { MakeSheet } from './make-sheet'
+import { MetaRow } from './meta-row'
 import { RowMenu } from './row-menu'
 import { NotAvailable, notAvailable, reasonOf, SHOWN_ON_CORE } from './not-available'
 import { connectTikTok, disconnectTikTok, tiktokOn, useTikTokAccount } from './tiktok'
@@ -53,7 +54,12 @@ const GROUPS: Array<{ label: string; keys: SourceKey[] }> = [
 const shownGroups = () =>
   GROUPS.map((g) => ({
     ...g,
-    keys: remote ? g.keys.filter((k) => SHOWN_ON_CORE.includes(k)) : g.keys,
+    keys: remote
+      ? g.keys.filter(
+          // Our own Meta app links both in one sign-in: one row holds them (`meta-row.tsx`).
+          (k) => SHOWN_ON_CORE.includes(k) && !(metaOn() && (k === 'ig' || k === 'fb')),
+        )
+      : g.keys,
   }))
     // Google Calendar has its own row (`gcal-row.tsx`) in this group, in the demo and on the core.
     .map((g) =>
@@ -69,8 +75,8 @@ const shownGroups = () =>
  * which leaves for Pinterest's own sign-in and comes back to the moodboard to pick the board, and
  * TikTok on the core once the server has its app, which leaves for TikTok's sign-in (inbox drafts,
  * and its videos on the Feed: `tiktok.ts`) and comes back here, and Instagram and Facebook on the core once the server posts
- * through Make, which take the account's id and name in a small sheet (`make.ts`), or leave for
- * Facebook's sign-in once the server has our own Meta app. On All brands it shows Pinterest only:
+ * through Make, which take the account's id and name in a small sheet (`make.ts`); once the server
+ * has our own Meta app, one Meta row holds both and leaves for Facebook's sign-in (`meta-row.tsx`). On All brands it shows Pinterest only:
  * one account for every brand (`AllConnections`).
  */
 export function ConnectionsPage() {
@@ -88,11 +94,6 @@ export function ConnectionsPage() {
     if (key === 'gbp' && googleOn()) {
       // A real sign-in: the browser leaves for Google and comes back to `/connect/google`.
       connectGoogle(brand.id).catch((err: unknown) =>
-        report(err instanceof Error && err.message ? err.message : 'That did not work.'),
-      )
-    } else if (makeOn(key) && metaOn()) {
-      // A real sign-in: the browser leaves for Facebook and comes back to `/connect/meta`.
-      connectMeta(brand.id).catch((err: unknown) =>
         report(err instanceof Error && err.message ? err.message : 'That did not work.'),
       )
     } else if (makeOn(key)) setMaking(key)
@@ -123,6 +124,7 @@ export function ConnectionsPage() {
             <section key={g.label} aria-label={g.label} className="flex flex-col gap-3">
               <h2 className={`${EYEBROW} px-1`}>{g.label}</h2>
               <ul className="flex flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
+                {g.label === 'Publishing' && metaOn() && <MetaRow />}
                 {g.keys.map((key) => (
                   <Row
                     key={key}
@@ -227,7 +229,7 @@ function Row({
                 : tiktok
                   ? 'Videos to the TikTok inbox'
                   : make
-                    ? (metaOn() ? META_BRINGS : MAKE_BRINGS)[source as MakeKey]
+                    ? MAKE_BRINGS[source as MakeKey]
                     : info.brings
               : status === 'attention'
                 ? google
@@ -250,7 +252,7 @@ function Row({
       ) : status === 'connected' ? (
         <RowMenu
           name={info.name}
-          reconnect={google ? 'Change locations' : make && !metaOn() ? 'Change' : 'Reconnect'}
+          reconnect={google ? 'Change locations' : make ? 'Change' : 'Reconnect'}
           onReconnect={google ? onPick : onConnect}
           onSignIn={google ? onConnect : undefined}
           onDisconnect={() =>
@@ -288,12 +290,6 @@ function Row({
 const MAKE_BRINGS: Record<MakeKey, string> = {
   ig: 'Posts and reels',
   fb: 'Posts and reels to the Page',
-}
-
-/** What Instagram and Facebook bring through our own Meta app, Stories included. */
-const META_BRINGS: Record<MakeKey, string> = {
-  ig: 'Posts, reels and stories',
-  fb: 'Posts, reels and stories to the Page',
 }
 
 /** The Make sheet for the brand in the header, with the account it holds now. */

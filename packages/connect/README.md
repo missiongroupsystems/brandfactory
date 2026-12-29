@@ -35,6 +35,7 @@ described below; it is not deployed.
   posts and counts, read live), `POST /brands/:brand/meta/connect`, `POST /meta/callback` (the person's Pages and a sealed
   choice), `POST /meta/select` (links the Page and its Instagram account, turns the Page's
   webhooks on), `DELETE /brands/:brand/meta`,
+  `GET /brands/:brand/meta/pictures` (the two accounts' profile pictures, read live),
   `GET|POST /webhooks/meta` (Meta's webhook: the check when it is saved, and the signed
   deliveries; no person's session).
 - **Environment** (`src/brandbase/env.ts`): `TOKEN_ENCRYPTION_KEY`, and `PINTEREST_APP_ID`,
@@ -47,10 +48,9 @@ described below; it is not deployed.
   operator's list, with `inbox.meta_receive`); without it they are only counted. `META_APP_ID`,
   `META_APP_SECRET`, `META_CONFIG_ID` (the Facebook Login for Business configuration) and
   `META_REDIRECT_URL` (the web app's `/connect/meta`), all four or none, turn on Facebook's
-  sign-in for each brand's Page and Instagram account. `META_CAPTURE_BRAND` names the brand whose
-  Instagram account, linked through Meta, is the capture account (`meta-capture.ts`; capture is off
-  without it). `META_CAPTURE_SENDERS` (optional, comma-separated Instagram usernames) captures only
-  those senders. `META_POLL_DMS=off` stops the DM read every 30 seconds (`meta-poll.ts`), which stands in
+  sign-in for each brand's Page and Instagram account. Each company adds its own save accounts
+  (Instagram accounts that take shared posts) on the Save by DM page (`save-routes.ts`,
+  `meta-capture.ts`); no variable names one. `META_POLL_DMS=off` stops the DM read every 30 seconds (`meta-poll.ts`), which stands in
   while Meta sends no webhooks. `TAGS_OPENROUTER_API_KEY` turns on the creator tags job
   (`creator-tags.ts`): every five minutes it tags up to five creators with an OpenRouter model,
   as `TAGS_AS` (else `META_WEBHOOK_AS`); off without the key. `TAGS_DAILY_USD` (default 1) caps the

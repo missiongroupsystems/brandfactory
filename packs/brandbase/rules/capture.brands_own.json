@@ -1,0 +1,7 @@
+{
+  "id": "capture.brands_own",
+  "sql": "select not exists (select 1 from jsonb_array_elements_text(coalesce(nullif(:brands::jsonb, 'null'::jsonb), '[]'::jsonb)) as x(id) where not exists (select 1 from brandbase.brands t join brandbase.brands b on b.org_id = t.org_id where t.id = x.id and b.id = :brand)) as ok",
+  "status": 404,
+  "code": "NOT_FOUND",
+  "message": "brand not found"
+}

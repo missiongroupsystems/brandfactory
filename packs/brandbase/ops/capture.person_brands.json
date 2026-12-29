@@ -1,0 +1,39 @@
+{
+  "name": "capture.person_brands",
+  "description": "Says which of the company's brands someone on the list of who may save may save to, or every brand (null), one added later included. Someone not on the list is refused. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "handle", "brands"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^[a-z0-9._]{1,30}$"
+      },
+      "brands": {
+        "type": ["array", "null"],
+        "minItems": 1,
+        "maxItems": 500,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,80}$"
+        }
+      }
+    }
+  },
+  "secret": ["handle"],
+  "before": ["brand.reachable", "capture.manage", "capture.brands_own"],
+  "internal": true,
+  "returns": "one",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "this person is not on the list"
+  },
+  "sql": "update brandbase.capture_people p set brands = (select array_agg(x.id) from jsonb_array_elements_text(coalesce(nullif(:brands::jsonb, 'null'::jsonb), '[]'::jsonb)) as x(id)) where p.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) and p.handle = :handle and p.allowed returning jsonb_build_object('handle', p.handle, 'brands', to_jsonb(p.brands)) as result"
+}

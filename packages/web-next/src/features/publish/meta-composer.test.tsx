@@ -23,13 +23,14 @@ const core = vi.hoisted(() => ({
   state: (() => ({})) as () => unknown,
   facebookVia: 'make',
   instagramVia: 'meta',
+  names: { ig: 'casavostra', fb: 'Casa Vostra' },
 }))
 vi.mock('@/lib/remote', async (original) => {
   const { demoAsCore } = await import('@/test-core-state')
   core.state = () => ({
     ...demoAsCore('casa-vostra'),
-    instagram: { name: 'casavostra', accountId: '17841400000000001', via: core.instagramVia },
-    facebook: { name: 'Casa Vostra', accountId: '100000000000001', via: core.facebookVia },
+    instagram: { name: core.names.ig, accountId: '17841400000000001', via: core.instagramVia },
+    facebook: { name: core.names.fb, accountId: '100000000000001', via: core.facebookVia },
   })
   return {
     ...(await original<typeof Remote>()),
@@ -78,7 +79,12 @@ beforeEach(() => {
   resetConnections()
   resetIdeas()
   // A test that changed how the accounts are linked cannot leak it, even when it fails.
-  if (core.instagramVia !== 'meta' || core.facebookVia !== 'make') {
+  if (
+    core.instagramVia !== 'meta' ||
+    core.facebookVia !== 'make' ||
+    core.names.ig !== 'casavostra'
+  ) {
+    core.names = { ig: 'casavostra', fb: 'Casa Vostra' }
     core.instagramVia = 'meta'
     core.facebookVia = 'make'
     act(() => core.waiting.forEach((hydrate) => hydrate('casa-vostra', core.state())))
@@ -179,5 +185,33 @@ describe('the composer with Instagram through our own Meta app', () => {
     expect(screen.getByText(/Who can see this on Facebook: Public/)).toBeInTheDocument()
     tick('Facebook', false)
     expect(screen.queryByText(/Who can see this on Facebook/)).toBeNull()
+  })
+
+  it('previews the post under the linked accounts’ names, not the brand’s typed handle', async () => {
+    core.names = { ig: 'reviewers.cafe', fb: 'Reviewers Café' }
+    act(() => core.waiting.forEach((hydrate) => hydrate('casa-vostra', core.state())))
+    render(
+      <BrandProvider>
+        <Loaded>
+          <Composer />
+        </Loaded>
+      </BrandProvider>,
+    )
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Story' })[0]!)
+    fireEvent.change(document.querySelector<HTMLInputElement>('input[type="file"]')!, {
+      target: { files: [new File(['x'], 'story.jpg', { type: 'image/jpeg' })] },
+    })
+    await act(async () => undefined)
+    tick('Instagram')
+    expect(screen.getAllByText('reviewers.cafe').length).toBeGreaterThan(0)
+    expect(screen.queryByText('casavostra')).toBeNull()
+    expect(screen.getAllByRole('checkbox', { name: /Instagram/ })[0]).toHaveAttribute(
+      'title',
+      '@reviewers.cafe',
+    )
+    expect(screen.getAllByRole('checkbox', { name: /Facebook/ })[0]).toHaveAttribute(
+      'title',
+      expect.stringMatching(/Reviewers Café|planned|Planned/),
+    )
   })
 })

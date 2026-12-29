@@ -1,8 +1,9 @@
 import { Refused } from '@brandfactory/core/src/errors'
-import { type CoreDeps } from '@brandfactory/core/src/run'
+import { call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
-import { forgetAccount, linkAccount, readAccount, type Who } from './accounts'
+import { forgetAccount, linkAccount, PACK, readAccount, type Who } from './accounts'
 import { type MakeApp } from './make'
+import { REVIEW_ORG } from './review-org'
 
 /** Instagram's and Facebook's ids are numbers, as Meta writes them. */
 const ID = /^[0-9]{5,30}$/
@@ -17,6 +18,8 @@ function platformOf(c: Context): 'instagram' | 'facebook' {
  * The brand's Instagram business account and Facebook Page, posted to through Make: an owner or
  * admin of the brand's company types the id and the name to show (the pack's
  * `account.make_managed` refuses anyone else). Make holds the tokens, so the row holds none.
+ * The company of Meta's reviewers may link through our Meta app only: the id here is typed, not
+ * proved, and Make's login reaches every Page of Mission's.
  */
 export function makeRoutes(core: CoreDeps, make: MakeApp | undefined) {
   const who = (c: Context): Who => ({ authorization: c.req.header('authorization') })
@@ -34,6 +37,15 @@ export function makeRoutes(core: CoreDeps, make: MakeApp | undefined) {
         throw new Refused(400, 'VALIDATION', 'a name of up to 100 characters')
       }
       const brand = c.req.param('brand')
+      const brands = (await call(core, {
+        authorization: who(c).authorization,
+        pack: PACK,
+        op: 'brand.list',
+        input: {},
+      })) as { id: string; orgId: string }[]
+      if (brands.find((b) => b.id === brand)?.orgId === REVIEW_ORG) {
+        throw new Refused(403, 'FORBIDDEN', 'this company links by signing in with Facebook')
+      }
       await linkAccount(core, who(c), brand, platform, {
         accountId,
         username: name,
