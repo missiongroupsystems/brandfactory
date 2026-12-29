@@ -31,7 +31,7 @@ const COPY_WAIT_MS = 120_000
 /** How long the save accounts are kept in memory before they are read again. */
 const ACCOUNT_TTL_MS = 60_000
 /** How long a sender's name is kept before it is read again. */
-const NAME_TTL_MS = 24 * 60 * 60 * 1000
+const NAME_TTL_MS = 10 * 60 * 1000
 /** A name that did not read is asked again this soon: it decides whether someone may save. */
 const DAY_MS = 24 * 60 * 60 * 1000
 const NO_NAME_TTL_MS = 60_000
@@ -323,7 +323,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     }
   }
 
-  /** The sender's Instagram name and @handle (the Inbox's lookup), kept a day. */
+  /** The sender's Instagram name and @handle (the Inbox's lookup), kept some minutes: a new one counts soon. */
   async function nameOf(acc: CaptureAccount, sender: string) {
     const key = `${acc.id}:${sender}`
     const had = names.get(key)
@@ -383,6 +383,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     allowed: boolean
     claimed: boolean
     choices: { brand: string; name: string }[]
+    /** Asked again: the sender's posts of the last ten minutes that have no brand yet. */
+    waiting: string[]
   }
 
   /**
@@ -674,9 +676,15 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const wait = pending.get(key)
     // Only while the question tapped is one of them: an older question answers for itself.
     const together = wait?.ids.includes(id) || wait?.last === id
-    const others = together ? wait!.ids.filter((i) => i !== id) : []
+    let others = together ? wait!.ids : []
+    if (!wait) {
+      // The server started again since it asked: the pack still has the posts.
+      const { waiting } = await claim(acc, sender, id, await nameOf(acc, sender))
+      if (waiting.includes(id)) others = waiting
+    }
     const done: Saved[] = []
-    for (const one of [id, ...others]) {
+    const all = [...new Set([id, ...others])]
+    for (const one of all) {
       // One gone since (its message deleted) does not stop the rest.
       const saved = await save(one, sender, { brand }).catch((err: unknown) => {
         if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return null
@@ -684,7 +692,12 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       })
       if (saved) done.push(saved)
     }
-    if (together) pending.delete(key)
+    // One shared while these were saved keeps its question.
+    const left = pending.get(key)
+    if (left) {
+      left.ids = left.ids.filter((i) => !all.includes(i))
+      if (left.ids.length === 0) pending.delete(key)
+    }
     const saved = done.filter((d) => d.saved)
     if (saved.length > 0) {
       const name = saved[0]!.brandName ?? 'the brand'
