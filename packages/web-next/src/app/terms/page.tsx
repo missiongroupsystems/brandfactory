@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Terms of Service · brand base' }
 
 export default function Page() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" updated="3 November 2026">
       <section>
         <h2>What brand base is</h2>
         <p>

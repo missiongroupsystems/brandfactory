@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Privacy Policy · brand base' }
 
 export default function Page() {
   return (
-    <LegalPage title="Privacy Policy">
+    <LegalPage title="Privacy Policy" updated="29 December 2026">
       <section>
         <p>
           brand base is a social media workspace for brands and their marketing teams, operated by
@@ -41,6 +41,14 @@ export default function Page() {
           Sign-in, brand data and files are kept with Supabase, in Singapore. The app&rsquo;s server
           runs on Fly.io, in Singapore. The website is served by Vercel, which sees each
           visitor&rsquo;s IP address to deliver it.
+        </p>
+        <p>
+          Some features ask an AI model, which brand base reaches through OpenRouter: suggested
+          topics for a creator (from their username, their bio and the team&rsquo;s notes), a draft
+          reply to a Google review (from the review and the reviewer&rsquo;s first name), and
+          Bubbles, the assistant (from what a person asks it and the brand&rsquo;s content it reads
+          to answer, which can include comments and messages in the Inbox). Access tokens are never
+          sent to a model.
         </p>
       </section>
       <section>
@@ -90,6 +98,22 @@ export default function Page() {
           shares, read from Meta each time and not stored.
         </p>
         <p>
+          For the Insights page, brand base reads the Instagram account&rsquo;s own posts, Reels and
+          stories and keeps, for each, its caption, address, picture, date and counts, such as
+          reach, views, likes, comments, shares and saves. It also keeps the account&rsquo;s own
+          totals for each day, such as followers, reach and profile visits. These are totals: they
+          do not say who saw or liked a post. Only the brand&rsquo;s team sees them, to learn which
+          posts work.
+        </p>
+        <p>
+          A team also keeps a list of creators it may work with, and the accounts it invites to post
+          with it. For each one with an Instagram business or creator account, brand base reads what
+          Instagram shows publicly: the name, profile picture, bio and number of followers, and the
+          likes and comments on the newest posts. It keeps the name, picture, bio and followers, and
+          an engagement rate worked out from those posts. It uses the bio to suggest topics, such as
+          &ldquo;coffee&rdquo;. A creator can write to <Mail /> to be taken off.
+        </p>
+        <p>
           Anyone can also DM a reel or a post to our capture account on Instagram and pick a brand.
           brand base keeps the sender&rsquo;s Instagram id for that account only, their Instagram
           name and username, the post&rsquo;s address on Instagram when Meta gives it, and a copy of
@@ -100,9 +124,11 @@ export default function Page() {
           To delete what brand base keeps from Facebook and Instagram, disconnect Facebook in
           Connections: the Page, the Instagram account, the token, and the comments and messages
           that came through them are deleted at once, and the Page stops sending brand base new
-          ones. Removing brand base in Facebook&rsquo;s settings (Settings &amp; privacy, Business
-          integrations) stops its access. If your Page was connected and you are not on the team
-          that connected it, write to <Mail /> and we delete what we keep for it within 30 days.
+          ones. The posts and counts on the Insights page stay with the brand, so the team keeps its
+          history; write to <Mail /> and we delete them within 30 days. Removing brand base in
+          Facebook&rsquo;s settings (Settings &amp; privacy, Business integrations) stops its
+          access. If your Page was connected and you are not on the team that connected it, write to{' '}
+          <Mail /> and we delete what we keep for it within 30 days.
         </p>
       </section>
       <section>

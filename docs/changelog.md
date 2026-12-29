@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
 - **2.104.0** — 2026-12-28 — `claude/project-thread-z0qvt5`: a shoot can be deleted from its page and from the calendar, after one question that says who is told, and one with people on it no longer goes by accident (pack 1.45.0, no migration).
 - **2.103.0** — 2026-12-28 — `claude/project-thread-siya56`: a post can be hidden from Insights and shown again (pack 1.44.0, migration `0046_insight_hidden.sql`, additive), the platforms keep one order, and a visual review with the real history fixed fifteen things.
 - **2.102.7** — 2026-12-28 — `claude/project-thread-siya56`: Insights is ready for BrandWatch's history: its engagement rate counts reposts as marketing's does, and a best topic is the first row or none. No pack change.
@@ -210,6 +211,26 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.106.0 — 2026-12-29
+
+**A company for Meta's app reviewers** (no pack change)
+
+- `production.yml`, task `review-company` (`packs/brandbase/demo/review-company.ts`): the company
+  "Meta review" with the brands Review A and Review B, on the list of companies that may link
+  Instagram and Facebook. The person whose agent takes Meta's webhooks joins it, or its comments and
+  messages would not be kept. Safe to run again.
+- With the input `reviewer` (`<Supabase user id>:<email>`), that person becomes its owner. One with a
+  place in another company is refused, so a reviewer never sees a real brand. The log shows counts only.
+
+**The privacy page matches the app**
+
+- Insights: the posts, pictures, counts and daily totals it keeps. The page said none were stored.
+- Creators: the public profile it reads and keeps. The AI features: what goes to a model, by OpenRouter.
+- Disconnecting leaves the Insights history; the page says so and how to have it deleted.
+- The privacy and terms pages each carry their own date.
+
+New: 4 tests in connect; the full count is in CI. Write-up: `docs/completions/meta-review-company-phases-1-to-1.md`.
 
 ## 2.104.0 — 2026-12-28
 
