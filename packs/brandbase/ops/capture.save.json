@@ -45,7 +45,7 @@
       }
     }
   },
-  "secret": ["name", "handle", "title"],
+  "secret": ["sender", "name", "handle", "title"],
   "before": ["capture.found", "capture.brand_reached"],
   "internal": true,
   "returns": "one",
