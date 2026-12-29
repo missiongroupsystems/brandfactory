@@ -261,7 +261,6 @@ New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
   question's buttons. More than 13 brands show in pages.
 
 New: 12 pack cases, 22 tests in connect and 20 in web-next; the full count is in CI. The record is
-New: 12 pack cases, 21 tests in connect and 20 in web-next; the full count is in CI. The record is
 `docs/completions/save-accounts-phases-1-to-1.md`.
 
 ## 2.106.3 — 2026-12-29
