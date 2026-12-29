@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
 - **2.105.0** — 2026-12-29 — `claude/project-thread-siya56`: Insights shows grey cards with a passing light while its numbers load, in place of three dots, and All brands brings its brands in together. No pack change.
@@ -213,6 +214,17 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.106.2 — 2026-12-29
+
+**The post preview shows who really posts** (web only)
+
+- On Instagram and Facebook the preview, and an account's tooltip, name the linked account
+  (`useNameOn` in `make.ts`), not the brand's typed handle. With nothing linked they are as before.
+- Bubbles' brief (`packs/brandbase/bubbles.md`) says "a company's social team", not Mission Group's.
+  **Needs a deploy of `brandbase-bubbles`**, which the workflow's Fly token does not reach.
+
+New: 1 test in web-next.
 
 ## 2.106.1 — 2026-12-29
 
