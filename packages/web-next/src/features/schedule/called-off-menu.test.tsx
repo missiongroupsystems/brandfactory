@@ -55,4 +55,21 @@ describe('deleted shoots not called off, beside the calendar title', () => {
     expect(screen.queryByText('Truffle shoot')).toBeNull()
     expect(screen.getByRole('button', { name: /1 shoot not called off/ })).toBeInTheDocument()
   })
+  it('lists the soonest first, and closes when the page scrolls but not when its list does', () => {
+    act(() =>
+      setProblems('casa-vostra', [
+        { shootId: 'g1', problem: 'cancel_stuck', who: null, title: 'Later', day: '2027-01-14' },
+        { shootId: 'g2', problem: 'cancel_stuck', who: null, title: 'Sooner', day: '2027-01-09' },
+      ]),
+    )
+    render(<CalledOffPill brandId="casa-vostra" compact />)
+    fireEvent.click(screen.getByRole('button', { name: '2 shoots not called off' }))
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(items[0]).toMatch(/Sooner/)
+    expect(items[1]).toMatch(/Later/)
+    fireEvent.scroll(screen.getByRole('list'))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    fireEvent.scroll(document)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })

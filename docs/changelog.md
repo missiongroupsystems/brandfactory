@@ -232,6 +232,8 @@ One line each — full write-ups are under the matching `##` heading further dow
   on hover puts it away (`launchpad.problem_dismiss`).
 - A deleted shoot has no page, so the calendar shows "N shoots not called off" beside its title,
   with a short list. On a phone it is a dot and a number, and the list is full width.
+  The list puts the soonest shoot first and closes when the page scrolls. Each × has a 44 px
+  tap area on a phone.
 - `brand.state` returns `launchpadProblems`. A brand that is not linked shows nothing.
 
 **Deploy this before Launchpad's side.** Launchpad keeps a problem until this route answers, so the

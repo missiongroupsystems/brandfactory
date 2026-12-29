@@ -32,9 +32,10 @@ export function CalledOffPill({
   // nothing would ever clear the line, so it is not drawn.
   const here = new Set(useShoots(brandId).map((s) => s.id))
   const linked = useLaunchpadLinked(brandId)
-  const stuck = useLaunchpadProblems(brandId).filter(
-    (p) => linked && p.problem === 'cancel_stuck' && !here.has(p.shootId),
-  )
+  // Soonest first: the shoot nearest its day is the one whose people most need a word.
+  const stuck = useLaunchpadProblems(brandId)
+    .filter((p) => linked && p.problem === 'cancel_stuck' && !here.has(p.shootId))
+    .sort((a, b) => (a.day ?? '9999').localeCompare(b.day ?? '9999'))
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLSpanElement>(null)
   const button = React.useRef<HTMLButtonElement>(null)
@@ -52,11 +53,18 @@ export function CalledOffPill({
       setOpen(false)
       button.current?.focus()
     }
+    // The phone's list is fixed where the bar was when it opened, so a scroll of the page would leave
+    // it floating over the calendar with its count gone. It closes instead; its own list still scrolls.
+    const scrolled = (e: Event) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', key)
+    document.addEventListener('scroll', scrolled, true)
     return () => {
       document.removeEventListener('pointerdown', away)
       document.removeEventListener('keydown', key)
+      document.removeEventListener('scroll', scrolled, true)
     }
   }, [open])
 
@@ -113,7 +121,7 @@ export function CalledOffPill({
                   aria-label={`Put away ${p.title ?? 'this shoot'}`}
                   title="Put away"
                   onClick={() => dismissProblem(brandId, p.shootId)}
-                  className="grid size-6 shrink-0 place-items-center rounded-full text-ink-4 opacity-0 transition-[opacity,background-color,color] duration-[180ms] group-hover:opacity-100 hover:bg-tile hover:text-ink-2 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 after:content-[''] text-ink-4 opacity-0 transition-[opacity,background-color,color] duration-[180ms] group-hover:opacity-100 hover:bg-tile hover:text-ink-2 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
                 >
                   <CloseIcon size={9} />
                 </button>

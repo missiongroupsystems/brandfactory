@@ -176,7 +176,7 @@ function CallSheet({ shoot, onDeleted }: { shoot: Shoot; onDeleted: () => void }
                 aria-label="Put away"
                 title="Put away"
                 onClick={() => dismissProblem(brand.id, shoot.id)}
-                className="grid size-5 shrink-0 place-items-center rounded-full text-ink-4 opacity-0 transition-[opacity,background-color,color] duration-[180ms] group-hover:opacity-100 hover:bg-tile hover:text-ink-2 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+                className="relative grid size-5 shrink-0 place-items-center rounded-full text-ink-4 opacity-0 after:absolute after:-inset-3 after:content-[''] transition-[opacity,background-color,color] duration-[180ms] group-hover:opacity-100 hover:bg-tile hover:text-ink-2 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
               >
                 <CloseIcon size={9} />
               </button>
