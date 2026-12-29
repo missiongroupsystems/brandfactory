@@ -625,9 +625,14 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         // Questions nobody answered within a day go, so the map stays small.
         for (const [key, wait] of pending) if (now - wait.at > CHOICE_MS) pending.delete(key)
         const key = `${acc.id}:${sender}`
-        const before = pending.get(key)
         // None asked in this run: the pack has the posts shared before the server started again.
-        const held = !before ? together : now - before.at < TOGETHER_MS ? before.ids : []
+        // Read now: a tap may have saved some since this one came.
+        const kept =
+          !pending.has(key) && together.length > 0
+            ? (await claim(acc, sender, id, named)).waiting
+            : []
+        const before = pending.get(key)
+        const held = !before ? kept : now - before.at < TOGETHER_MS ? before.ids : []
         const ids = [...held.filter((i) => i !== id), id]
         pending.set(key, { ids, last: id, choices, from: 0, at: now })
         // A question that did not go must not stop the copy: a typed brand name still answers it.

@@ -539,6 +539,18 @@ describe('Instagram capture', () => {
     )
   })
 
+  it('leaves a post its brand when it was tapped while the next one was on its way', async () => {
+    const t = await setUp()
+    // In one delivery: the second share's question waits for the first one's copy, and the tap does not.
+    await t.deliver(share('mid-1'), share('mid-2'), tap('mid-tap', idOf('mid-1'), 'casa'))
+    await t.deliver(tap('mid-tap2', idOf('mid-2'), 'osteria'))
+    const rows = await t.db.query('select id, brand_id from brandbase.captures order by brand_id')
+    expect(rows).toEqual([
+      { id: idOf('mid-1'), brand_id: 'casa' },
+      { id: idOf('mid-2'), brand_id: 'osteria' },
+    ])
+  })
+
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
     const t = await setUp()
     await t.db.query(

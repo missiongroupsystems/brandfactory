@@ -1637,6 +1637,15 @@
         },
         {
           "call": "capture.forget_people",
+          "as": "gone",
+          "input": {},
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.forget_people",
           "input": {},
           "expect": {
             "result": {
