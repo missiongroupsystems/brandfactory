@@ -20,7 +20,7 @@ import { type Db, openPostgres } from '../../../packages/core/src/db'
 import { addPrincipal, liveVersion, setLoadout } from '../../../packages/core/src/registry'
 import { REVIEW_ORG } from '../../../packages/connect/src/brandbase/review-org'
 import { runSafely } from './safe-exit'
-import { systemReady, theTaker } from './system-setup'
+import { serves, SYSTEM_AGENT, theTaker } from './system-setup'
 
 /** The ids keep the first names, `meta-review` too: an id never changes. */
 export const REVIEW_BRANDS = [
@@ -54,9 +54,9 @@ export async function setUpReviewCompany(
 ) {
   const live = await liveVersion(db, environment, 'brandbase')
   if (!live) throw new Error('brandbase has no live version here')
-  // BrandBase system reaches every company (0047). Until it takes Meta's webhooks, the person whose
+  // BrandBase system reaches every company (0048). Until it takes Meta's webhooks, the person whose
   // agent does must be in this one.
-  const taker = (await systemReady(db)) ? undefined : (await theTaker(db)).person
+  const taker = (await serves(db, SYSTEM_AGENT)) ? undefined : (await theTaker(db)).person
 
   const done = await migrator.transaction(async (tx) => {
     await tx.exec('set local role pack_migrator')

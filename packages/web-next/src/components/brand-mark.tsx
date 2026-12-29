@@ -33,3 +33,22 @@ export function BrandMark({
     </span>
   )
 }
+
+/** Up to three brands' logos, overlapping, for "All brands": the same size as one brand's. */
+export function BrandStack({ brandIds }: { brandIds: string[] }) {
+  const shown = brandIds.slice(0, 3)
+  return (
+    <span aria-hidden="true" className="relative flex h-7 w-7 shrink-0 items-center">
+      {shown.map((id, i) => (
+        <span
+          key={id}
+          className="absolute rounded-full shadow-[0_0_0_1.5px_var(--page)]"
+          // Centred in the 28px box, as one brand's logo is: 18px logos 6px apart.
+          style={{ left: 5 + i * 6 - (shown.length - 1) * 3, zIndex: shown.length - i }}
+        >
+          <BrandMark brandId={id} size={18} />
+        </span>
+      ))}
+    </span>
+  )
+}

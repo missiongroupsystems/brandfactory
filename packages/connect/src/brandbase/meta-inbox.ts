@@ -204,6 +204,8 @@ export async function readSenderName(
   meta: MetaApp,
   token: string,
   sender: string,
+  /** Told why a read failed: a dead token is worth more than no name. */
+  failed: (err: unknown) => void = () => undefined,
 ): Promise<Named | null> {
   if (!/^[0-9]{1,30}$/.test(sender)) return null
   try {
@@ -216,7 +218,8 @@ export async function readSenderName(
       new Promise<null>((r) => setTimeout(() => r(null), NAME_WAIT_MS)),
     ])
     return got ? { name: cut(str(got.name), 200), username: cut(str(got.username), 199) } : null
-  } catch {
+  } catch (err) {
+    failed(err)
     return null
   }
 }

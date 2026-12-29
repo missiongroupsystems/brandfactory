@@ -1,0 +1,19 @@
+{
+  "name": "capture.manage_check",
+  "description": "Says yes, with the brand's company, when the person may add a save account to it: an owner or admin of a company on the operator's list. Asked before Facebook's dialog opens, and for the company its token is sealed to. Internal: packages/connect.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "capture.manage"],
+  "internal": true,
+  "returns": "one",
+  "sql": "select jsonb_build_object('org', b.org_id) as result from brandbase.brands b where b.id = :brand"
+}

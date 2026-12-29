@@ -543,7 +543,13 @@ jobs:
           setup() { pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/system-setup.ts "$1"; }
           case "$STEP" in
             check|finish) setup "$STEP"; exit 0 ;;
-            switch) setup check; agent=brandbase-system/meta ;;
+            switch)
+              # A setting of its own would keep that job on the person's agent.
+              flyctl secrets list -a brandfactory --json > "$RUNNER_TEMP/names.json"
+              own=$(jq -r '.[] | .Name // .name' "$RUNNER_TEMP/names.json" | grep -xE '(INSIGHTS|STATS|TAGS|REVIEWS|GCAL)_AS' || true)
+              jq -e 'any(.[]; (.Name // .name) == "META_WEBHOOK_AS")' "$RUNNER_TEMP/names.json" > /dev/null || { echo "the server's list of settings does not read"; exit 1; }
+              [ -z "$own" ] || { echo "$own"; echo "these jobs name a principal of their own: unset them first"; exit 1; }
+              setup check; agent=brandbase-system/meta ;;
             back)
               export AGENT_FILE="$RUNNER_TEMP/agent"
               trap 'rm -f "$AGENT_FILE"' EXIT
@@ -553,21 +559,13 @@ jobs:
             *) echo "no step $STEP"; exit 1 ;;
           esac
           [[ "$agent" == ?*/meta ]] || { echo "no agent to set"; exit 1; }
-          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           printf 'META_WEBHOOK_AS=%s\n' "$agent" | flyctl secrets import -a brandfactory
           up=
           for i in $(seq 1 20); do curl -fsS https://brandfactory.fly.dev/health && echo && up=1 && break; sleep 6; done
           [ -n "$up" ] || { echo "the server did not answer /health"; exit 1; }
-          # Both reads run within the first minute after the start (meta-poll.ts).
-          sleep 100
-          # A log that does not read is no proof: it stops the run, not passes it.
-          flyctl logs -a brandfactory --no-tail > "$RUNNER_TEMP/server.log"
-          lines=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/server.log" | awk -v since="$since" '$1 >= since')
-          [ -n "$lines" ] || { echo "the server logged nothing since the switch: read its log"; exit 1; }
-          # The whole read refused, not one account's own sign-in, which may have run out before.
-          bad=$(grep -E "meta poll: (dms|comments) failed|meta webhook: dropped|META_WEBHOOK_AS.* is not set" <<<"$lines" || true)
-          [ -z "$bad" ] || { echo "$bad"; echo "the reads failed: run this task again with system_step=back"; exit 1; }
-          echo "$STEP done: the server runs and its reads do not fail"
+          # The call log says who the server works as, and what it was refused.
+          AGENT="$agent" setup verify || { echo "the server's work did not pass: run this task again with system_step=$([ "$STEP" = switch ] && echo back || echo switch)"; exit 1; }
+          echo "$STEP done"
 
       - name: Deploy
         if: inputs.task == 'deploy'

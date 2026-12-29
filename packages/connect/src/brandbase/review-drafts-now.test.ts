@@ -181,6 +181,10 @@ describe('the one-off draft run', () => {
   it('only an owner or admin starts it, with a cap above 0 and at most $20, one run at a time', async () => {
     const t = await withReviews(1)
     expect((await t.runNow('?max_usd=10', 'member')).status).toBe(403)
+    // Meta's reviewer owns their company, and still starts no paid run over everyone's reviews.
+    await t.db.exec(`insert into brandbase.organizations (id, name) values ('meta-review', 'Test');
+      insert into brandbase.org_members (user_id, org_id, role) values ('member', 'meta-review', 'owner')`)
+    expect((await t.runNow('?max_usd=10', 'member')).status).toBe(403)
     for (const bad of ['0', '-1', '21', 'abc', '1e3', '20.00001'])
       expect((await t.runNow(`?max_usd=${bad}`)).status).toBe(400)
     expect(capOf(undefined)).toBe(10)

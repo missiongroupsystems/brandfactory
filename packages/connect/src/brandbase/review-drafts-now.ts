@@ -4,15 +4,17 @@ import { Hono } from 'hono'
 import { PACK } from './accounts'
 import { draftDue, draftOne, type DueReview, type Move } from './google-reviews'
 import { type ReviewDrafter } from './review-drafts'
+import { REVIEW_ORG } from './review-org'
 
 /**
  * One run that drafts every review due a first draft at once, of any age (`review.draft_due` with
  * `all`, pack 1.39.0; docs/completions/review-drafts-now-phases-1-to-1.md), for the owner's
  * one-off ask: the reviews job drafts only 10 a run, from the last 30 days. The Production workflow's `review-drafts` task starts it (`POST /reviews/drafts-now`) as
- * the release person, who must own or run a company, and reads `GET /reviews/drafts-now` until it
+ * the release person, who must own or run a company (not Meta's reviewers' one), and reads `GET /reviews/drafts-now` until it
  * ends.
  *
- * It runs in the server, as the reviews job's principal (`REVIEWS_AS`), with the job's own drafter:
+ * It runs in the server, as the reviews job's principal (`REVIEWS_AS`, else `META_WEBHOOK_AS`: with
+ * BrandBase system, every company's reviews), with the job's own drafter:
  * the same DeepSeek model and key, the same lock on a review (a review the job or a person drafts
  * now is `busy`, and skipped) and the same day's count and ledger, so the job and Regenerate see
  * the run's spend after it. The run's cap (`max_usd`, at most `MAX_USD`) holds each request
@@ -126,8 +128,12 @@ export function draftsNowRoutes(core: CoreDeps, setup: { as?: string; drafter?: 
         pack: PACK,
         op: 'account.me',
         input: {},
-      })) as { companies?: { role: string }[] }
-      if (!(me.companies ?? []).some((co) => co.role === 'owner' || co.role === 'admin')) {
+      })) as { companies?: { id: string; role: string }[] }
+      // The run drafts for every company the job reaches: Meta's reviewers start none.
+      const runs = (me.companies ?? []).some(
+        (co) => co.id !== REVIEW_ORG && (co.role === 'owner' || co.role === 'admin'),
+      )
+      if (!runs) {
         throw new Refused(403, 'FORBIDDEN', "only a company's owners and admins start a draft run")
       }
       const { as, drafter } = setup

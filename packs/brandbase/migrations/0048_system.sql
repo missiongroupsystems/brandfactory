@@ -1,9 +1,13 @@
--- brandbase 1.46.0: "BrandBase system" (docs/completions/brandbase-system-phases-1-to-1.md). The
+-- brandbase 1.47.0: "BrandBase system" (docs/completions/brandbase-system-phases-1-to-1.md). The
 -- server's own work (Meta's comments and messages, the Insights, creators, Google reviews and
 -- calendar jobs) ran as an agent of one of our people, so it reached only that person's companies
 -- and would stop with their account. It gets a name of its own: an account nobody can sign in to,
 -- a member of no company, which reaches the brands of every company, a new one from its first
 -- moment. What it may do there is its loadout's few moves (demo/system-setup.ts).
+
+-- Every call reads these three, in an order of its own: taken together first, so the statements below
+-- cannot wait on a read that waits on them.
+LOCK TABLE brandbase.organizations, brandbase.org_members, brandbase.users IN ACCESS EXCLUSIVE MODE;
 
 -- Its account. The id is no Supabase id, so no sign-in can prove it, and the email is no address.
 -- The table's owner is held to the row rules too: lifted for this one row, then forced again.

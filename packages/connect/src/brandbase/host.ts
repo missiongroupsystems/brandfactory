@@ -59,7 +59,11 @@ await serveCore((core) => {
   const hooks = platforms.metaHooks
   if (platforms.meta && hooks?.as) {
     startMetaPoll(
-      metaPoll(core, platforms.meta, meta.handle, { as: hooks.as, dms: hooks.pollDms !== false }),
+      metaPoll(core, platforms.meta, meta.handle, {
+        as: hooks.as,
+        dms: hooks.pollDms !== false,
+        capture: meta.capture,
+      }),
     )
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))

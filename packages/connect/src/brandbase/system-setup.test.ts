@@ -9,11 +9,14 @@ import { productionBrands } from '../../../../packs/brandbase/demo/staging-brand
 import { productionPeople } from '../../../../packs/brandbase/demo/staging-seed'
 import {
   checkSystem,
+  refusedMoves,
   reviewPlace,
+  serves,
   setUpSystem,
   SYSTEM_AGENT,
   SYSTEM_OPS,
   SYSTEM_PERSON,
+  theTaker,
 } from '../../../../packs/brandbase/demo/system-setup'
 import { testCore } from './test-core'
 
@@ -58,7 +61,9 @@ async function before() {
       items: [dm(id)],
       removed: [],
     })
-  return { ...t, as, brands, link, receive }
+  /** Puts the calls logged so far ten minutes back. */
+  const later = () => t.db.exec(`update packs.op_calls set at = at - interval '10 minutes'`)
+  return { ...t, as, brands, link, receive, later }
 }
 
 const unforced = `select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -103,6 +108,46 @@ describe('BrandBase system', () => {
       { id: 'm-casa', brand_id: 'casa' },
       { id: 'm-temper', brand_id: 'temper' },
     ])
+  })
+
+  it('offers a shared post the brands of the account’s own company only', async () => {
+    const { db, as } = await before()
+    await setUpSystem(db, 'local')
+    await db.exec(`insert into brandbase.capture_accounts
+        (account_id, org_id, username, page_id, tokens, connected_by)
+        values ('9001', 'co-a', 'a.saves', '8001', 'sealed', 'owner'),
+               ('9002', 'co-b', 'b.saves', '8002', 'sealed', 'owner');
+      insert into brandbase.capture_people (org_id, handle, allowed, at)
+        values ('co-a', 'ana', true, '2026-10-01'), ('co-b', 'ben', true, '2026-10-01')`)
+    const take = async (account: string, handle: string, id: string) => {
+      const input = { id, account, sender: account + '1', handle, name: null }
+      return (await as(SYSTEM_AGENT, 'capture.take', input)) as {
+        allowed: boolean
+        choices: { brand: string }[]
+      }
+    }
+    const a = await take('9001', 'ana', 'x-1')
+    expect(a.choices.map((c) => c.brand).sort()).toEqual(['casa', 'osteria'])
+    expect((await take('9002', 'ben', 'x-2')).choices.map((c) => c.brand)).toEqual(['temper'])
+    // Trusted by one company is a stranger to the other.
+    expect(await take('9002', 'ana', 'x-3')).toMatchObject({ allowed: false, choices: [] })
+    const save = (brand: string) =>
+      as(SYSTEM_AGENT, 'capture.save', {
+        id: 'x-1',
+        sender: '90011',
+        brand,
+        src: null,
+        kind: null,
+        name: null,
+        handle: null,
+        link: 'https://www.instagram.com/reel/abc/',
+        title: null,
+      })
+    await expect(save('temper')).rejects.toMatchObject({ status: expect.any(Number) })
+    expect(
+      await db.query(`select 1 from brandbase.pasted_links where brand_id = 'temper'`),
+    ).toEqual([])
+    expect(await save('casa')).toBeTruthy()
   })
 
   it('may do its own moves only, and manages no company', async () => {
@@ -166,6 +211,51 @@ describe('the switch', () => {
     ).toEqual([])
   })
 
+  it('stops when the person’s agent made a move lately that the system may not', async () => {
+    const { db, core, as } = await before()
+    await setLoadout(db, 'owner/meta', 'brandbase', [...SYSTEM_OPS, 'brand.state'])
+    await as('owner/meta', 'brand.state', { brand: 'casa' })
+    await expect(checkSystem(core)).rejects.toThrow('brand.state')
+  })
+
+  it('knows by the call log whom the server works as, not by the check’s own calls', async () => {
+    const { db, core, as, later } = await before()
+    expect(await serves(db, 'owner/meta')).toBe(false)
+    await as('owner/meta', 'account.meta_list')
+    expect(await serves(db, 'owner/meta')).toBe(true)
+    await checkSystem(core)
+    expect(await serves(db, SYSTEM_AGENT)).toBe(false)
+    await later()
+    expect(await serves(db, SYSTEM_AGENT)).toBe(false)
+    await as(SYSTEM_AGENT, 'account.meta_list')
+    expect(await serves(db, SYSTEM_AGENT)).toBe(true)
+    expect(await serves(db, 'owner/meta')).toBe(false)
+    const since = '2026-01-01'
+    expect(await refusedMoves(db, SYSTEM_AGENT, since)).toEqual([])
+    await expect(as(SYSTEM_AGENT, 'brand.state', { brand: 'casa' })).rejects.toThrow()
+    expect(await refusedMoves(db, SYSTEM_AGENT, since)).toEqual(['brand.state'])
+  })
+
+  it('finds the person’s agent the server named, whoever else starts one of that name', async () => {
+    const { db, core, as } = await before()
+    await as('owner/meta', 'account.meta_list')
+    await addPrincipal(db, 'member/meta', 'member')
+    await setLoadout(db, 'member/meta', 'brandbase', [...SYSTEM_OPS])
+    // As a session makes a call: the read is internal, so it is refused, and proves nothing.
+    await expect(
+      call(core, {
+        authorization: undefined,
+        as: 'member/meta',
+        pack: 'brandbase',
+        op: 'account.meta_list',
+        input: {},
+      }),
+    ).rejects.toThrow()
+    expect((await theTaker(db)).agent).toBe('owner/meta')
+    await db.exec('delete from packs.op_calls')
+    await expect(theTaker(db)).rejects.toThrow('2 people')
+  })
+
   it('stops when the system would miss what the person’s agent reaches', async () => {
     const { db, core } = await before()
     await db.query('update brandbase.users set deactivated_at = now() where id = $1', [
@@ -175,10 +265,14 @@ describe('the switch', () => {
   })
 
   it('takes the person out of the reviewers’ company, and back in', async () => {
-    const { db, brands } = await before()
-    await setUpReviewCompany(db, db, 'local')
-    await expect(reviewPlace(db, db, 'leave')).rejects.toThrow('not set up')
+    const { db, brands, as, later } = await before()
     await setUpSystem(db, 'local')
+    await as('owner/meta', 'account.meta_list')
+    // Set up is not switched: the person's agent still serves, so they join and stay.
+    await setUpReviewCompany(db, db, 'local')
+    await expect(reviewPlace(db, db, 'leave')).rejects.toThrow('does not work as the system')
+    await later()
+    await as(SYSTEM_AGENT, 'account.meta_list')
     await expect(reviewPlace(db, db, 'leave')).rejects.toThrow('would have nobody')
     expect(await brands('owner')).toContain('review-a')
 
@@ -202,6 +296,16 @@ describe('the switch', () => {
  * a signed-in person makes instead. A move added to one of these goes into `SYSTEM_OPS` or here.
  */
 const JOBS: Record<string, string[]> = {
+  // Both Google jobs keep a refreshed token with `account.retoken`.
+  'accounts.ts': [
+    'account.board',
+    'account.forget',
+    'account.holders',
+    'account.link',
+    'post.tiktok_done',
+    'post.tiktok_read',
+    'post.tiktok_start',
+  ],
   'creator-stats.ts': [],
   'creator-tags.ts': [],
   'discovery.ts': [],
@@ -212,7 +316,35 @@ const JOBS: Record<string, string[]> = {
   'meta-capture.ts': [],
   'meta-inbox.ts': ['inbox.meta_claim', 'inbox.meta_done', 'inbox.meta_hidden', 'inbox.meta_read'],
   'meta-poll.ts': [],
+  // The Test button's empty delivery.
+  'meta-routes.ts': ['account.meta_check', 'inbox.meta_forget'],
+  // The Insights job copies a picture as Make's readings do; those run as MAKE_READINGS_AS.
+  'readings.ts': ['post.sync', 'post.sync_cover'],
+  // Whether a Page is still used, in every company, before its webhooks go.
+  'save-routes.ts': [
+    'capture.account_add',
+    'capture.account_brand',
+    'capture.account_drop',
+    'capture.manage_check',
+    'capture.person_add',
+    'capture.person_brands',
+    'capture.person_drop',
+    'capture.settings',
+  ],
 }
+
+/** The files whose every move is a signed-in person's, the feed's owner's or another principal's. */
+const OTHERS = [
+  'calendar-feed.ts',
+  'google-calendar-routes.ts',
+  'google-routes.ts',
+  'launchpad-calendar.ts',
+  'make-routes.ts',
+  'meta-collabs.ts',
+  'meta-post.ts',
+  'review-drafts-now.ts',
+  'roster-pictures.ts',
+]
 
 it('holds exactly the moves the server’s jobs make', () => {
   const packOps = new Set(
@@ -220,14 +352,17 @@ it('holds exactly the moves the server’s jobs make', () => {
       f.replace(/\.json$/, ''),
     ),
   )
-  // `account.retoken` is accounts.ts's: both Google jobs keep a refreshed token with it.
-  const made = new Set(['account.retoken'])
-  for (const [file, people] of Object.entries(JOBS)) {
-    for (const [, op] of readFileSync(path.join(here, file), 'utf8').matchAll(
-      /'([a-z_]+\.[a-z_]+)'/g,
-    )) {
-      if (packOps.has(op!) && !people.includes(op!)) made.add(op!)
-    }
+  const files = readdirSync(here).filter((f) => f.endsWith('.ts') && !/\.test\.ts$|fakes/.test(f))
+  const made = new Set<string>()
+  const naming: string[] = []
+  for (const file of files) {
+    const ops = [
+      ...readFileSync(path.join(here, file), 'utf8').matchAll(/'([a-z_]+\.[a-z_]+)'/g),
+    ].flatMap(([, op]) => (packOps.has(op!) ? [op!] : []))
+    if (ops.length > 0) naming.push(file)
+    for (const op of ops) if (JOBS[file] && !JOBS[file].includes(op)) made.add(op)
   }
+  // A new file that names a move goes into one of the two lists.
+  expect(naming.sort()).toEqual([...Object.keys(JOBS), ...OTHERS].sort())
   expect([...SYSTEM_OPS].sort()).toEqual([...made].sort())
 })

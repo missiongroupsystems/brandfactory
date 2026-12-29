@@ -7,12 +7,14 @@
  *   tsx demo/system-setup.ts check    setup, then holds it against the person's agent it replaces:
  *                                     every brand, linked account, review location and calendar that
  *                                     agent reaches, it must reach. Changes nothing else
+ *   tsx demo/system-setup.ts verify   waits, then reads the call log: the server works as AGENT, and
+ *                                     is refused no move
  *   tsx demo/system-setup.ts back     finds the person's agent, to switch back to, and gives that
  *                                     person their place in the company of Meta's reviewers again
  *   tsx demo/system-setup.ts finish   takes that person out of that company
  *
  * as DATABASE_URL, MIGRATOR_DATABASE_URL and CORE_ENVIRONMENT. Its account and its reach are the
- * pack's (0047). It belongs to no real person and its id is no sign-in's, so nobody can start a
+ * pack's (0048). It belongs to no real person and its id is no sign-in's, so nobody can start a
  * session as it. Prints counts and names of moves only: the person's agent goes to AGENT_FILE.
  */
 import { writeFileSync } from 'node:fs'
@@ -36,8 +38,11 @@ export const SYSTEM_OPS = [
   'account.read',
   'account.retoken',
   'brand.list',
+  'capture.accounts',
   'capture.drop',
   'capture.file',
+  'capture.forget_people',
+  'capture.page_used',
   'capture.save',
   'capture.take',
   'gcal.list',
@@ -52,6 +57,7 @@ export const SYSTEM_OPS = [
   'influencer.tag_set',
   'insight.cover',
   'insight.read',
+  'media.create',
   'review.draft_add',
   'review.draft_due',
   'review.spend_add',
@@ -74,22 +80,54 @@ export async function peoplesTakers(db: Db) {
   )
 }
 
-/** The one of them, or an error: with several, nothing here tells which the server named. */
+/**
+ * The move the server's regular reads of Meta start from, every minute at most (`meta-poll.ts`). It
+ * is internal: no person and no agent's session can make it, so in the call log it names the
+ * principal the server works as.
+ */
+const SIGN = 'account.meta_list'
+
+/**
+ * The one of them the server named last, by the call log. Anyone may start an agent called `meta`,
+ * so the name alone proves nothing. Where the log knows none, there must be one.
+ */
 export async function theTaker(db: Db) {
   const takers = await peoplesTakers(db)
-  if (takers.length !== 1)
+  const [last] = await db.query<{ principal: string }>(
+    `select principal from packs.op_calls
+     where pack = 'brandbase' and op = $1 and status = 200 and principal = any ($2::text[])
+       and at > now() - interval '30 days'
+     order by at desc limit 1`,
+    [SIGN, takers.map((t) => t.agent)],
+  )
+  const taker = last ? takers.find((t) => t.agent === last.principal) : takers[0]
+  if (!taker || (!last && takers.length > 1))
     throw new Error(`${takers.length} people have an agent that takes Meta's webhooks, not one`)
-  return takers[0]!
+  return taker
 }
 
-/** Whether the system principal is set up here to take Meta's webhooks. */
-export async function systemReady(db: Db) {
-  const rows = await db.query(
-    `select 1 from packs.loadouts where pack = 'brandbase' and principal = any ($1::text[])
-       and 'inbox.meta_receive' = any (ops)`,
-    [[SYSTEM_PERSON, SYSTEM_AGENT]],
+/**
+ * Whether the server works as `agent` now: in the last three minutes it made the regular read, and no
+ * other principal did. `check` makes that read too, but then the person's agent still does.
+ */
+export async function serves(db: Db, agent: string) {
+  const rows = await db.query<{ principal: string }>(
+    `select distinct principal from packs.op_calls
+     where pack = 'brandbase' and op = $1 and status = 200 and at > now() - interval '3 minutes'`,
+    [SIGN],
   )
-  return rows.length === 2
+  return rows.length === 1 && rows[0]!.principal === agent
+}
+
+/** The moves `agent` was refused since `since` for want of the move or of an account. */
+export async function refusedMoves(db: Db, agent: string, since: string) {
+  const rows = await db.query<{ op: string }>(
+    `select distinct op from packs.op_calls
+     where pack = 'brandbase' and principal = $1 and at >= $2::timestamptz
+       and code in ('FORBIDDEN', 'NO_ACCOUNT', 'OP_NOT_FOUND') order by op`,
+    [agent, since],
+  )
+  return rows.map((r) => r.op)
 }
 
 /** Makes the principal and its agent, and gives both exactly `SYSTEM_OPS`. */
@@ -117,6 +155,7 @@ const LISTS: [op: string, key: (row: Record<string, unknown>) => string][] = [
     'account.google_list',
     (r) => JSON.stringify([r.brand, (r.location as { id?: unknown } | null)?.id]),
   ],
+  ['capture.accounts', (r) => String(r.id)],
   ['gcal.list', (r) => JSON.stringify([r.brand, r.calendar])],
 ]
 
@@ -151,6 +190,18 @@ export async function checkSystem(core: CoreDeps) {
       }
     }
   }
+  /** Moves the person's agent made lately that the system may not: the server would be refused. */
+  const made = await core.db.query<{ op: string }>(
+    `select distinct op from packs.op_calls
+     where pack = 'brandbase' and principal = $1 and status < 400
+       and at > now() - interval '14 days' order by op`,
+    [taker.agent],
+  )
+  const missing = made
+    .map((r) => r.op)
+    .filter((op) => Object.hasOwn(live.content.ops, op) && !SYSTEM_OPS.includes(op))
+  if (missing.length > 0)
+    throw new Error(`the person's agent made moves the system may not: ${missing.join(' ')}`)
   /** Moves the person's agent holds and the system does not: to read, before a switch. */
   const notHeld = taker.ops
     .filter((op) => Object.hasOwn(live.content.ops, op) && !SYSTEM_OPS.includes(op))
@@ -160,13 +211,13 @@ export async function checkSystem(core: CoreDeps) {
 
 /**
  * The place in the reviewers' company of the person whose agent took the webhooks, where they stood
- * only for that. `leave` takes it away once the system is set up, and is refused while the company
+ * only for that. `leave` takes it away once the server works as the system, and is refused while the company
  * would keep nobody. `join` gives it back, for a switch back: without it that company's comments
  * and messages are not kept. Answers how many places changed.
  */
 export async function reviewPlace(db: Db, migrator: Db, change: 'leave' | 'join') {
-  if (change === 'leave' && !(await systemReady(db)))
-    throw new Error('the system is not set up here')
+  if (change === 'leave' && !(await serves(db, SYSTEM_AGENT)))
+    throw new Error('the server does not work as the system')
   const { person } = await theTaker(db)
   const tables = ['organizations', 'org_members', 'users']
   return migrator.transaction(async (tx) => {
@@ -205,6 +256,9 @@ export async function reviewPlace(db: Db, migrator: Db, change: 'leave' | 'join'
   })
 }
 
+/** How long `verify` waits: past the first run of each job that has one (Insights' is the last, at 3 minutes). */
+const VERIFY_MS = 5 * 60_000
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runSafely('system-setup', async () => {
     const mode = process.argv[2]
@@ -227,6 +281,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         })
         console.table(counts)
         console.info(`moves of the person's agent it does not hold: ${notHeld.join(' ') || 'none'}`)
+      } else if (mode === 'verify') {
+        const agent = process.env.AGENT
+        if (!agent) throw new Error('AGENT is required')
+        const [now] = await db.query<{ at: string }>('select now()::text as at')
+        await new Promise((done) => setTimeout(done, VERIFY_MS))
+        if (!(await serves(db, agent))) throw new Error('the server does not work as the one set')
+        const refused = await refusedMoves(db, agent, now!.at)
+        if (refused.length > 0) throw new Error(`the server was refused ${refused.join(' ')}`)
+        console.info('the server works as the one set, and was refused no move')
       } else if (mode === 'back' || mode === 'finish') {
         const file = process.env.AGENT_FILE
         if (!migratorUrl) throw new Error('MIGRATOR_DATABASE_URL is required')
@@ -241,7 +304,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           await migrator.close()
         }
         if (mode === 'back') writeFileSync(file!, (await theTaker(db)).agent, { mode: 0o600 })
-      } else throw new Error('usage: system-setup.ts setup | check | back | finish')
+      } else throw new Error('usage: system-setup.ts setup | check | verify | back | finish')
     } finally {
       await db.close()
     }

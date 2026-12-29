@@ -1,8 +1,8 @@
 import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, bound, PACK } from './accounts'
-import { idOf } from './meta-capture'
+import { idOf, type MetaCapture } from './meta-capture'
 import { type Incoming } from './meta-inbox'
-import { type MetaApp } from './meta'
+import { type MetaApp, MetaReconnect } from './meta'
 import { type MetaDelivery } from './meta-webhooks'
 
 /**
@@ -44,6 +44,8 @@ interface Linked extends Account {
   brand: string
   platform: 'instagram' | 'facebook'
   linkedAt: string
+  /** A save account's open token: it is sealed to its company, not to a brand. */
+  token?: string
 }
 
 /**
@@ -81,6 +83,8 @@ export interface PollOptions {
   as: string
   /** `META_POLL_DMS`: false turns the DM read off. */
   dms: boolean
+  /** The save accounts (`meta-capture.ts`): the DM read reads the ones no brand holds, too. */
+  capture?: MetaCapture
 }
 
 /**
@@ -110,7 +114,23 @@ export function metaPoll(
       input: {},
     })) as Linked[]
 
-  const tokenOf = (a: Linked) => meta.openToken(a.tokens, bound(a.platform, a.brand, a.accountId))
+  /** The save accounts that are no brand's own: a brand's own is in `accounts` already. */
+  const savers = async (): Promise<Linked[]> =>
+    [...((await opts.capture?.accounts()) ?? new Map()).values()]
+      .filter((a) => !a.shared)
+      .map((a) => ({
+        brand: '',
+        platform: 'instagram',
+        accountId: a.id,
+        username: a.handle,
+        tokens: '',
+        token: a.token,
+        details: { pageId: a.pageId },
+        linkedAt: a.linkedAt,
+      }))
+
+  const tokenOf = (a: Linked) =>
+    a.token ?? meta.openToken(a.tokens, bound(a.platform, a.brand, a.accountId))
   const floorOf = (a: Linked) => Math.max(timeOf(a.linkedAt), started - BACK_MS)
 
   /** One run at a time per read; a failure is logged as its name and count. */
@@ -133,15 +153,30 @@ export function metaPoll(
   async function dmsOf(a: Linked) {
     const page = a.platform === 'facebook' ? a.accountId : str(a.details.pageId)
     if (!page) return 0
+    // A brand's own account that saves too holds a token of its own there.
+    const saver =
+      a.platform === 'instagram' ? (await opts.capture?.accounts())?.get(a.accountId) : undefined
     const key = `${a.platform}:${a.accountId}`
     const begin = core.now().getTime()
     const from = Math.max(since.get(key) ?? floorOf(a), floorOf(a))
-    const got = await meta.graph<{ data?: Json[] }>(`/${page}/conversations`, {
-      platform: a.platform === 'instagram' ? 'instagram' : 'messenger',
-      fields: CONVERSATION_FIELDS,
-      limit: '25',
-      access_token: tokenOf(a),
-    })
+    const read = (from: string, token: string) =>
+      meta.graph<{ data?: Json[] }>(`/${from}/conversations`, {
+        platform: a.platform === 'instagram' ? 'instagram' : 'messenger',
+        fields: CONVERSATION_FIELDS,
+        limit: '25',
+        access_token: token,
+      })
+    // A save account whose token died shows on the Save by DM page as one to add again.
+    const asSaver = () =>
+      opts.capture!.asAccount(saver!.id, () => read(saver!.pageId, saver!.token))
+    const got =
+      a.token && saver
+        ? await asSaver()
+        : await read(page, tokenOf(a)).catch((err: unknown) => {
+            // The brand's sign-in died: the save account's reads the same messages.
+            if (saver && err instanceof MetaReconnect) return asSaver()
+            throw err
+          })
     const messaging = (got.data ?? [])
       .filter((c) => timeOf(c.updated_time) >= from)
       .flatMap((c) => list(c.messages))
@@ -205,8 +240,7 @@ export function metaPoll(
   }
 
   /** Each account in turn; one that fails is counted and the others still run. */
-  async function each(pick: (a: Linked) => boolean, read: (a: Linked) => Promise<number>) {
-    const rows = (await accounts()).filter(pick)
+  async function each(rows: Linked[], read: (a: Linked) => Promise<number>) {
     let kept = 0
     let failed = 0
     for (const a of rows) {
@@ -223,11 +257,15 @@ export function metaPoll(
   return {
     dms: () =>
       opts.dms
-        ? once('dms', () =>
-            each((a) => a.platform === 'instagram' || a.platform === 'facebook', dmsOf),
-          )
+        ? once('dms', async () => each([...(await accounts()), ...(await savers())], dmsOf))
         : Promise.resolve(),
-    comments: () => once('comments', () => each((a) => a.platform === 'instagram', commentsOf)),
+    comments: () =>
+      once('comments', async () =>
+        each(
+          (await accounts()).filter((a) => a.platform === 'instagram'),
+          commentsOf,
+        ),
+      ),
   }
 }
 
