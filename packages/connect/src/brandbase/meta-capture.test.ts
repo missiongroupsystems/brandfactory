@@ -539,6 +539,39 @@ describe('Instagram capture', () => {
     )
   })
 
+  it('keeps the posts shared together when More brands is tapped after a restart', async () => {
+    const t = await setUp()
+    await t.db.query(
+      `insert into brandbase.brands (id, name, handle, linked, position, org_id)
+        select 'b' || n, 'Brand ' || n, '@b' || n, '{ig}', 10 + n, 'co-a' from generate_series(1, 20) n`,
+    )
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2'))
+    const more = dms(t.graph).at(-1)!.quick_replies!.at(-1)!.payload
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    for (const m of [
+      dm('mid-more', 'More brands', SENDER, { quick_reply: { payload: more } }),
+      tap('mid-tap', idOf('mid-2'), 'b15'),
+    ]) {
+      await later.handle({
+        object: 'instagram',
+        entry: [{ id: IG, time: NOW.getTime(), messaging: [m] }],
+      } as never)
+      await later.capture.idle()
+    }
+    expect((await t.pasted()).map((p) => [p.id, p.brand_id]).sort()).toEqual(
+      [
+        [idOf('mid-1'), 'b15'],
+        [idOf('mid-2'), 'b15'],
+      ].sort(),
+    )
+  })
+
   it('keeps the other DMs of a delivery that waits for a sharer’s name', async () => {
     const t = await setUp()
     t.state.busy = true

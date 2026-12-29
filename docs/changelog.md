@@ -242,7 +242,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - Several posts shared within ten minutes take one tap, because Instagram hides the earlier
   question's buttons. More than 13 brands show in pages.
 
-New: 12 pack cases, 19 tests in connect and 19 in web-next; the full count is in CI. The record is
+New: 12 pack cases, 21 tests in connect and 20 in web-next; the full count is in CI. The record is
 `docs/completions/save-accounts-phases-1-to-1.md`.
 
 ## 2.106.3 — 2026-12-29

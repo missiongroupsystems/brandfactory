@@ -192,10 +192,13 @@ export function saveRoutes(
         const s = (await move(c, 'capture.settings')) as Settings
         // Without our own Meta app and the webhook's principal, nothing could be saved.
         const on = Boolean(meta && hooks?.as && hooks.appSecret)
+        // One the webhook's principal does not reach saves nothing either.
+        const served = on ? await capture.accounts().catch(() => null) : null
+        const dead = (id: string) => capture.isDead(id) || (served !== null && !served.has(id))
         return c.json({
           ...s,
           manage: s.manage && on,
-          accounts: on ? s.accounts.map((a) => ({ ...a, dead: capture.isDead(a.id) })) : [],
+          accounts: on ? s.accounts.map((a) => ({ ...a, dead: dead(a.id) })) : [],
         })
       })
 

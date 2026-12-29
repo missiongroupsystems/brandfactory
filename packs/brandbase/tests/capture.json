@@ -1948,6 +1948,64 @@
           }
         },
         {
+          "sql": "insert into brandbase.captures (id, account, sender, sender_handle, created_at) values ('meta-s3', '17841400000000001', '5001', 'ana.cooks', '2026-10-06T03:55:00Z')"
+        },
+        {
+          "sql": "insert into brandbase.captures (id, account, sender, sender_handle, created_at) values ('meta-s4', '17841400000000001', '5001', 'ana.cooks', '2026-10-06T01:00:00Z')"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s3",
+            "handle": "ana.cooks",
+            "name": "Ana",
+            "again": true
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": false,
+              "choices": [
+                {
+                  "brand": "osteria"
+                },
+                {
+                  "brand": "casa"
+                }
+              ],
+              "waiting": ["meta-s3", "meta-s2"]
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s4",
+            "handle": "ana.cooks",
+            "name": "Ana",
+            "again": true
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": false,
+              "choices": [
+                {
+                  "brand": "osteria"
+                },
+                {
+                  "brand": "casa"
+                }
+              ],
+              "waiting": ["meta-s4"]
+            }
+          }
+        },
+        {
           "call": "capture.save",
           "input": {
             "id": "meta-s9",
