@@ -59,6 +59,8 @@ function fakes() {
     busy: false,
     mediaType: 'video/mp4',
     mediaLength: VIDEO.length as number | null,
+    /** Holds the media back until it settles. */
+    held: Promise.resolve() as Promise<void>,
   }
   const graphFetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -129,6 +131,7 @@ function fakes() {
     const url = String(input)
     if (url === REEL) return new Response(null, { status: 302, headers: { location: CDN } })
     if (url === CDN) {
+      await state.held
       const headers: Record<string, string> = { 'content-type': state.mediaType }
       if (state.mediaLength !== null) headers['content-length'] = String(state.mediaLength)
       return new Response(VIDEO, { headers })
@@ -574,6 +577,8 @@ describe('Instagram capture', () => {
       t.fetch,
     )
     for (const m of [
+      // An older tap, read again: it was for a post before these.
+      { ...dm('mid-old', 'Osteria'), timestamp: NOW.getTime() - 5000 },
       dm('mid-other', 'casa', '7002'),
       dm('mid-hi', 'Hello!'),
       dm('mid-t', 'Casa Vostra'),
@@ -586,10 +591,40 @@ describe('Instagram capture', () => {
       await later.capture.idle()
     }
     expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa'])
-    expect((await t.inbox()).map((m) => m.text).sort()).toEqual(['Casa Vostra', 'Hello!', 'casa'])
+    expect((await t.inbox()).map((m) => m.text).sort()).toEqual(
+      ['Casa Vostra', 'Hello!', 'Osteria', 'casa'].sort(),
+    )
     expect(
       await t.db.query("select 1 from brandbase.capture_people where handle <> 'ana.cooks'"),
     ).toEqual([])
+  })
+
+  it('asks nothing for a post that took its brand with another while it waited', async () => {
+    const t = await setUp()
+    let go = () => {}
+    t.state.held = new Promise<void>((done) => (go = done))
+    const shared = t.deliver(share('mid-0'), share('mid-1'), share('mid-2'))
+    await vi.waitFor(() => expect(dms(t.graph)).toHaveLength(1), { timeout: 5000 })
+    await vi.waitFor(
+      async () => expect(await t.db.query('select 1 from brandbase.captures')).toHaveLength(3),
+      { timeout: 5000 },
+    )
+    // Not waited for: these wait for the copy too.
+    const tapped = t.deliver(
+      tap('mid-tap', idOf('mid-0'), 'casa'),
+      tap('mid-tap1', idOf('mid-1'), 'casa'),
+    )
+    await vi.waitFor(
+      async () =>
+        expect(
+          await t.db.query('select 1 from brandbase.captures where brand_id is null'),
+        ).toHaveLength(0),
+      { timeout: 5000 },
+    )
+    go()
+    await Promise.all([shared, tapped])
+    expect(dms(t.graph).filter((d) => d.text === SAY.pick)).toHaveLength(1)
+    expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa', 'casa'])
   })
 
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
