@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.107.0** — 2026-12-29 — `feat/shoot-launchpad-problems`: a shoot's page says when Launchpad could not do its part, and the calendar lists deleted shoots whose people were not told (pack 1.46.0, migration `0047_launchpad_problems.sql`, additive).
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
@@ -214,6 +215,30 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.107.0 — 2026-12-29
+
+**Launchpad tells BrandBase what went wrong with a shoot** (pack 1.46.0, migration
+`0047_launchpad_problems.sql`, additive)
+
+- Launchpad makes, changes and calls off each shoot's meeting. When it cannot do its part, it now
+  says so: `POST /launchpad/problems` on connect runs the internal move `launchpad.problem`, which
+  keeps one row per shoot in `brandbase.launchpad_problems`, or clears it.
+- The six kinds: the meeting could not be made or changed (`not_made`), the organiser has not
+  connected Google (`no_google`), Google refused the invites (`google_refused`), Launchpad does not
+  email outside people yet (`guests_off`), the meeting was deleted in Launchpad (`meeting_deleted`),
+  and a deleted shoot whose people were not all told (`cancel_stuck`).
+- On the shoot's page a red dot and one sentence take the place of "On Launchpad's calendar". A ×
+  on hover puts it away (`launchpad.problem_dismiss`).
+- A deleted shoot has no page, so the calendar shows "N shoots not called off" beside its title,
+  with a short list. On a phone it is a dot and a number, and the list is full width.
+- `brand.state` returns `launchpadProblems`. A brand that is not linked shows nothing.
+
+**Deploy this before Launchpad's side.** Launchpad keeps a problem until this route answers, so the
+order only changes when a problem first shows.
+
+New: 1 pack case, 1 route test, 3 calendar tests, page and word tests. The record is
+`docs/completions/launchpad-problems-phases-1-to-1.md`.
 
 ## 2.106.2 — 2026-12-29
 

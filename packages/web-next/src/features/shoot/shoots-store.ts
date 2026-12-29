@@ -52,6 +52,28 @@ interface State {
   linked: Record<string, boolean>
   /** The brands a Launchpad calendar ever read, by id. */
   met: Record<string, boolean>
+  /** What Launchpad could not do for each brand's shoots, deleted ones included (pack 1.46.0). */
+  problems: Record<string, LaunchpadProblem[]>
+}
+
+/** What Launchpad could not do for a shoot, as it told Brand Base (`launchpad.problem`). */
+export type ProblemKind =
+  | 'not_made'
+  | 'no_google'
+  | 'google_refused'
+  | 'guests_off'
+  | 'meeting_deleted'
+  | 'cancel_stuck'
+
+export interface LaunchpadProblem {
+  /** The shoot's id: its row outlives a shoot deleted here. */
+  shootId: string
+  problem: ProblemKind
+  /** The Launchpad person who can mend it, by name. */
+  who: string | null
+  /** A deleted shoot's title and day, as it had them. */
+  title: string | null
+  day: string | null
 }
 
 function initial(): State {
@@ -61,7 +83,7 @@ function initial(): State {
         Object.keys(SHOOTS_BY_BRAND).map((id) => [id, [] as Shoot[]]),
       ) as State['shoots'])
     : { ...SHOOTS_BY_BRAND }
-  return { shoots, replies: {}, linked: {}, met: {} }
+  return { shoots, replies: {}, linked: {}, met: {}, problems: {} }
 }
 
 let state: State = initial()
@@ -174,6 +196,40 @@ export function useLaunchpadLinked(brandId: BrandId): boolean {
 }
 
 const NO_REPLIES: Record<string, Reply> = {}
+const NO_PROBLEMS: LaunchpadProblem[] = []
+
+/** What Launchpad could not do for the brand's shoots: none in the demo, which has no Launchpad. */
+export function useLaunchpadProblems(brandId: BrandId): LaunchpadProblem[] {
+  return useState().problems[brandId] ?? NO_PROBLEMS
+}
+
+/** What Launchpad could not do for this shoot, or null. */
+export function useShootProblem(brandId: BrandId, shootId: string): LaunchpadProblem | null {
+  return useLaunchpadProblems(brandId).find((p) => p.shootId === shootId) ?? null
+}
+
+/**
+ * Puts a problem away once someone has seen to it: gone at once, and Launchpad says it again only
+ * if what it cannot do changes.
+ */
+export function dismissProblem(brandId: BrandId, shootId: string) {
+  const list = state.problems[brandId] ?? []
+  if (!list.some((p) => p.shootId === shootId)) return
+  set({
+    ...state,
+    problems: { ...state.problems, [brandId]: list.filter((p) => p.shootId !== shootId) },
+  })
+  if (!remote) return
+  // Kept away until the core has it: a load that lands before the delete would bring the row back for a moment.
+  const key = `${brandId}/${shootId}`
+  putAway.add(key)
+  void sent(brandId, () =>
+    request('DELETE', `/brands/${brandId}/shoots/${shootId}/launchpad-problem`),
+  ).finally(() => putAway.delete(key))
+}
+
+/** Problems put away whose delete the core may not have yet, by brand and shoot. */
+const putAway = new Set<string>()
 
 /** The answers to a shoot's invite, by name. */
 export function useReplies(shootId: string): Record<string, Reply> {
@@ -496,6 +552,45 @@ export function sendInvites(brandId: BrandId, id: string) {
   }, REPLY_DELAY)
 }
 
+const KINDS = new Set<string>([
+  'not_made',
+  'no_google',
+  'google_refused',
+  'guests_off',
+  'meeting_deleted',
+  'cancel_stuck',
+])
+
+/** The state's rows, each a shoot's: a kind this build does not know is left out, not guessed at. */
+function problemsOf(raw: unknown): LaunchpadProblem[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((r: Record<string, unknown>) => {
+    const key = typeof r?.key === 'string' ? /^shoot:(.+)$/.exec(r.key) : null
+    if (!key || typeof r.problem !== 'string' || !KINDS.has(r.problem)) return []
+    const text = (v: unknown) => (typeof v === 'string' && v ? v : null)
+    return [
+      {
+        shootId: key[1]!,
+        problem: r.problem as ProblemKind,
+        who: text(r.who),
+        title: text(r.title),
+        day: text(r.day),
+      },
+    ]
+  })
+}
+
+/** For tests: a brand's problems as the core would send them. */
+export function setProblems(brandId: BrandId, problems: LaunchpadProblem[]) {
+  set({ ...state, problems: { ...state.problems, [brandId]: problems } })
+}
+
+// The demo has no Launchpad to tell it anything: in `next dev` only, a screenshot script may.
+if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+  ;(window as unknown as { __launchpadProblems?: typeof setProblems }).__launchpadProblems =
+    setProblems
+}
+
 /** For tests. */
 export function resetShoots() {
   set(initial())
@@ -547,6 +642,12 @@ if (remote) {
         [brandId]: typeof seen === 'string' && Date.now() - Date.parse(seen) < LINKED_MS,
       },
       met: { ...state.met, [brandId]: typeof seen === 'string' },
+      problems: {
+        ...state.problems,
+        [brandId]: problemsOf(s.launchpadProblems).filter(
+          (p) => !putAway.has(`${brandId}/${p.shootId}`),
+        ),
+      },
     })
   })
 }

@@ -24,6 +24,7 @@ import { demoOf } from '@/lib/remote'
 import { ShareButton } from '@/features/share/share-button'
 
 import { RemoveLast, ShootMenu } from './delete-shoot'
+import { problemLine } from './problem-words'
 import { moveStart, pastCrew, pastPlaces, replySummary, setEnd, SHOOT_TIMES } from './model'
 import {
   crewIdAt,
@@ -36,10 +37,12 @@ import {
   removeIdeaFromShoot,
   removeCrew,
   sendInvites,
+  dismissProblem,
   setCrewEmail,
   setIdeaOrder,
   shootOfIdea,
   useLaunchpadLinked,
+  useShootProblem,
   useReplies,
   useShoots,
 } from './shoots-store'
@@ -123,6 +126,9 @@ function CallSheet({ shoot, onDeleted }: { shoot: Shoot; onDeleted: () => void }
   // Launchpad sends the invites: until a Launchpad calendar reads this brand they have nowhere to
   // go, and the line under the facts says how to link it.
   const linked = useLaunchpadLinked(brand.id)
+  // What Launchpad could not do for it, told back after its last read: said in place of "On
+  // Launchpad's calendar", the one line that is about Launchpad.
+  const problem = useShootProblem(brand.id, shoot.id)
   // A new order of an idea's shots, from a drag or the keyboard, kept on the idea itself.
   const reorder = (ideaId: string, ids: string[]) =>
     editIdea(brand.id, ideaId, (c) => ({
@@ -161,7 +167,21 @@ function CallSheet({ shoot, onDeleted }: { shoot: Shoot; onDeleted: () => void }
           >
             {editing ? 'Done' : 'Edit details'}
           </button>
-          {linked ? (
+          {linked && problem ? (
+            <span className="group flex min-w-0 items-center gap-1.5 text-[12px] text-ink-2">
+              <span className="bb-beacon size-1.5 shrink-0 rounded-full bg-fail" />
+              <span className="min-w-0">{problemLine(problem)}</span>
+              <button
+                type="button"
+                aria-label="Put away"
+                title="Put away"
+                onClick={() => dismissProblem(brand.id, shoot.id)}
+                className="grid size-5 shrink-0 place-items-center rounded-full text-ink-4 opacity-0 transition-[opacity,background-color,color] duration-[180ms] group-hover:opacity-100 hover:bg-tile hover:text-ink-2 focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+              >
+                <CloseIcon size={9} />
+              </button>
+            </span>
+          ) : linked ? (
             <span className="flex items-center gap-1.5 text-[12px] text-ink-4">
               <span className="size-1.5 rounded-full bg-(--live)" />
               On Launchpad&rsquo;s calendar
