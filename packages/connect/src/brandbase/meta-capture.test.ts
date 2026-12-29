@@ -539,6 +539,59 @@ describe('Instagram capture', () => {
     )
   })
 
+  it('leaves a post its brand when it was tapped while the next one was on its way', async () => {
+    const t = await setUp()
+    // In one delivery: the second share's question waits for the first one's copy, and the tap does not.
+    await t.deliver(share('mid-1'), share('mid-2'), tap('mid-tap', idOf('mid-1'), 'casa'))
+    await t.deliver(tap('mid-tap2', idOf('mid-2'), 'osteria'))
+    const rows = await t.db.query('select id, brand_id from brandbase.captures order by brand_id')
+    expect(rows).toEqual([
+      { id: idOf('mid-1'), brand_id: 'casa' },
+      { id: idOf('mid-2'), brand_id: 'osteria' },
+    ])
+  })
+
+  it('saves to the brand tapped by a sender who changed their username since the question', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query("update brandbase.capture_people set handle = 'ana.new'")
+    t.state.people[SENDER] = { name: 'Ana Lee', username: 'ana.new' }
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
+    await t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa'])
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Casa Vostra'))
+  })
+
+  it('takes a brand’s name as the answer after a restart, and leaves any other text a DM', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2'))
+    t.setNow(new Date(NOW.getTime() + 30 * 60 * 1000))
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    for (const m of [
+      dm('mid-other', 'casa', '7002'),
+      dm('mid-hi', 'Hello!'),
+      dm('mid-t', 'Casa Vostra'),
+      dm('mid-thanks', 'Casa Vostra'),
+    ]) {
+      await later.handle({
+        object: 'instagram',
+        entry: [{ id: IG, time: NOW.getTime(), messaging: [m] }],
+      } as never)
+      await later.capture.idle()
+    }
+    expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa'])
+    expect((await t.inbox()).map((m) => m.text).sort()).toEqual(['Casa Vostra', 'Hello!', 'casa'])
+    expect(
+      await t.db.query("select 1 from brandbase.capture_people where handle <> 'ana.cooks'"),
+    ).toEqual([])
+  })
+
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
     const t = await setUp()
     await t.db.query(
