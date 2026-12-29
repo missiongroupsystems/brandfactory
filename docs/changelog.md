@@ -7,6 +7,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
+- **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
@@ -243,6 +244,14 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 New: 12 pack cases, 19 tests in connect and 19 in web-next; the full count is in CI. The record is
 `docs/completions/save-accounts-phases-1-to-1.md`.
+
+## 2.106.3 — 2026-12-29
+
+The company Meta's reviewer signs in to is now called Test Company 1, and its brands Brand A and
+Brand B, as the owner asked. They were Meta review, Review A and Review B. The ids (`meta-review`,
+`review-a`, `review-b`) stay. The workflow task `review-company` now also sets the names and handles
+when the company and brands exist, so a later run keeps them and makes no third brand. No pack change. No new test; one covers the
+rename.
 
 ## 2.106.2 — 2026-12-29
 

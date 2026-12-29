@@ -38,7 +38,7 @@ name: Production
 #   launchpad  Launchpad's shared calendars: makes the agent its calls find people as, sets the
 #            server's LAUNCHPAD_SECRET (from the secret LAUNCHPAD_CALENDAR_SECRET), LAUNCHPAD_AS and
 #            LAUNCHPAD_WEB_URL, and checks the route (packs/brandbase/demo/launchpad-setup.ts)
-#   review-company  the company Meta's app reviewers sign in to, with the brands Review A and Review B,
+#   review-company  the company Meta's app reviewers sign in to, with the brands Brand A and Brand B,
 #            and, with the input `reviewer`, that person as its owner; prints counts only
 #            (packs/brandbase/demo/review-company.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the

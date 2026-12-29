@@ -21,7 +21,7 @@ async function withWebhooks() {
 }
 
 describe('the company for Meta’s reviewers', () => {
-  it('holds two brands only its own people see, and adds nothing the second time', async () => {
+  it('holds two brands only its own people see, and a second run adds none and keeps their names', async () => {
     const { core, db, brands, ask } = await withWebhooks()
     const before = await brands('member')
     expect(await setUpReviewCompany(db, db, 'local')).toEqual({
@@ -29,9 +29,28 @@ describe('the company for Meta’s reviewers', () => {
       people: 1,
       linkable: true,
     })
+    await db.query(
+      `update brandbase.brands set name = 'Review A', handle = '@old' where id = 'review-a'`,
+    )
+    await db.query(
+      `update brandbase.organizations set name = 'Meta review' where id = 'meta-review'`,
+    )
     const again = await setUpReviewCompany(db, db, 'local', REVIEWER)
     expect(again).toEqual({ brands: 2, people: 2, linkable: true })
     expect(await setUpReviewCompany(db, db, 'local', REVIEWER)).toEqual(again)
+
+    expect(
+      await db.query(
+        `select id, name, handle from brandbase.brands where org_id = 'meta-review' order by position`,
+      ),
+    ).toEqual([
+      { id: 'review-a', name: 'Brand A', handle: '@testbrandbase' },
+      { id: 'review-b', name: 'Brand B', handle: '@brandb' },
+    ])
+
+    expect(
+      await db.query(`select name from brandbase.organizations where id = 'meta-review'`),
+    ).toEqual([{ name: 'Test Company 1' }])
 
     // An agent with all of its person's moves (Bubbles) is not the webhooks' one.
     await addPrincipal(db, `${REVIEWER.id}/bubbles`, REVIEWER.id)
