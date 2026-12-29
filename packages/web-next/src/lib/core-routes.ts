@@ -309,6 +309,12 @@ const ROUTES: Route[] = [
     // A write since pack 1.40.0: Launchpad sends the invites, so the press needs no yes of its own.
     ([b, id]) => ({ op: 'shoot.invite', input: { brand: b, id } }),
   ],
+  [
+    'DELETE',
+    /^\/brands\/([^/]+)\/shoots\/([^/]+)\/launchpad-problem$/,
+    // What Launchpad could not do for a shoot, put away once seen to (pack 1.46.0).
+    ([b, id]) => ({ op: 'launchpad.problem_dismiss', input: { brand: b, key: `shoot:${id}` } }),
+  ],
   // The person's own read marks in the Inbox, and Mark all as read for one brand (pack 1.35.0).
   ['GET', /^\/inbox\/seen$/, () => ({ op: 'inbox.seen', input: {} })],
   [

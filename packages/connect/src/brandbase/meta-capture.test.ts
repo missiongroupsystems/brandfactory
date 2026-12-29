@@ -355,7 +355,8 @@ describe('Instagram capture', () => {
     expect((await t.request('PUT', `${people}ana.cooks`, 'member', only)).status).toBe(403)
     expect((await t.request('PUT', `${people}ana.cooks`, 'owner', only)).data).toMatchObject(only)
     await t.deliver(share('mid-3'))
-    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Osteria'))
+    // The first question still stands, so it goes again under that.
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick, SAY.saved('Osteria'), SAY.pick])
     expect((await t.request('DELETE', `${people}ana.cooks`, 'member')).status).toBe(403)
     await t.request('DELETE', `${people}ana.cooks`)
     const before = dms(t.graph).length
@@ -523,6 +524,12 @@ describe('Instagram capture', () => {
     // The DM read brings a tap as its title alone.
     await t.deliver(dm('mid-t', titles[1]!))
     expect(dms(t.graph).at(-1)!.text).toMatch(/^Saved to Casa Vostra Raffles/)
+    // The one saved to last comes first now, under the title it had.
+    await t.deliver(share('mid-2'))
+    const next = dms(t.graph)
+      .at(-1)!
+      .quick_replies!.map((q) => q.title)
+    expect(next).toEqual([titles[1], titles[0]])
   })
 
   it('gives one tap to every post shared together after the server started again', async () => {
@@ -602,32 +609,81 @@ describe('Instagram capture', () => {
     ).toEqual([])
   })
 
-  it('asks nothing for a post that took its brand with another while it waited', async () => {
+  it('leaves an older post alone when a tap for a later one is read again after a restart', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    t.setNow(new Date(NOW.getTime() + 20 * 60 * 1000))
+    await t.deliver(share('mid-2'))
+    await t.deliver(tap('mid-tap', idOf('mid-2'), 'casa'))
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    const read = { ...dm('mid-tap', 'Casa Vostra'), timestamp: NOW.getTime() + 21 * 60 * 1000 }
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [read] }],
+    } as never)
+    await later.capture.idle()
+    expect((await t.pasted()).map((p) => p.id)).toEqual([idOf('mid-2')])
+  })
+
+  it('gives words sent between two questions to the first one’s post', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    t.setNow(new Date(NOW.getTime() + 60_000))
+    await t.deliver(share('mid-2'))
+    // The DM read brings the tap after the second question.
+    await t.deliver({ ...dm('mid-t', 'Casa Vostra'), timestamp: NOW.getTime() + 30_000 })
+    await t.deliver({ ...dm('mid-t2', 'Osteria'), timestamp: NOW.getTime() + 90_000 })
+    const rows = await t.db.query('select id, brand_id from brandbase.captures order by brand_id')
+    expect(rows).toEqual([
+      { id: idOf('mid-1'), brand_id: 'casa' },
+      { id: idOf('mid-2'), brand_id: 'osteria' },
+    ])
+  })
+
+  it('keeps a post out of the Inbox when it is read again after its sender was removed', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query('delete from brandbase.capture_people')
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [share('mid-1')] }],
+    } as never)
+    expect(await t.inbox()).toEqual([])
+    expect(await t.db.query('select 1 from brandbase.capture_people')).toEqual([])
+  })
+
+  it('asks about the next post, and again once the first saved, while a copy is slow', async () => {
     const t = await setUp()
     let go = () => {}
     t.state.held = new Promise<void>((done) => (go = done))
-    const shared = t.deliver(share('mid-0'), share('mid-1'), share('mid-2'))
-    await vi.waitFor(() => expect(dms(t.graph)).toHaveLength(1), { timeout: 5000 })
-    await vi.waitFor(
-      async () => expect(await t.db.query('select 1 from brandbase.captures')).toHaveLength(3),
-      { timeout: 5000 },
-    )
-    // Not waited for: these wait for the copy too.
-    const tapped = t.deliver(
-      tap('mid-tap', idOf('mid-0'), 'casa'),
-      tap('mid-tap1', idOf('mid-1'), 'casa'),
-    )
+    const texts = () => dms(t.graph).map((d) => d.text)
+    const first = t.deliver(share('mid-1'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick]), { timeout: 5000 })
+    const tapped = t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
     await vi.waitFor(
       async () =>
         expect(
-          await t.db.query('select 1 from brandbase.captures where brand_id is null'),
-        ).toHaveLength(0),
+          await t.db.query("select 1 from brandbase.captures where brand_id = 'casa'"),
+        ).toHaveLength(1),
       { timeout: 5000 },
     )
+    const second = t.deliver(share('mid-2'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick, SAY.pick]), { timeout: 5000 })
     go()
-    await Promise.all([shared, tapped])
-    expect(dms(t.graph).filter((d) => d.text === SAY.pick)).toHaveLength(1)
-    expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa', 'casa'])
+    await Promise.all([first, tapped, second])
+    expect(texts()).toEqual([SAY.pick, SAY.pick, SAY.saved('Casa Vostra'), SAY.pick])
+    expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toContain(idOf('mid-2'))
   })
 
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
@@ -701,7 +757,9 @@ describe('Instagram capture', () => {
   it('says a save account stopped when a name read finds its token dead', async () => {
     const t = await setUp()
     t.state.expired = true
-    await t.deliver(share('mid-1', '7001'))
+    // It is the Inbox's at once: the name will not read later.
+    expect(await t.deliver(share('mid-1', '7001'))).toBe(200)
+    expect(await t.inbox()).toHaveLength(1)
     const { data } = await t.request('GET', '/brands/casa/saving')
     expect(data.accounts).toMatchObject([{ dead: true }])
   })
@@ -769,11 +827,12 @@ describe('Instagram capture', () => {
     await t.deliver(share('mid-x', '7001'))
     // Meta does not give this one's profile, and will not: nothing to wait for.
     expect(await t.deliver(share('mid-z', '7003'))).toBe(200)
-    // A name that did not read may be someone listed: Meta sends the share again three times,
-    // then they are nobody the company lists.
+    // A name that did not read may be someone listed: Meta sends the share again for ten
+    // minutes, then they are nobody the company lists.
     t.state.busy = true
     const unnamed = share('mid-y', '7002')
     for (let i = 0; i < 3; i++) expect(await t.deliver(unnamed)).toBe(500)
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
     expect(await t.deliver(unnamed)).toBe(200)
     t.state.busy = false
     expect(dms(t.graph)).toEqual([])

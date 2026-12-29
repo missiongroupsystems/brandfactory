@@ -347,6 +347,40 @@ describe("Launchpad's calendar routes", () => {
       await reply({ key: 'event:ev1', email: 'giulia@example.com', reply: 'going' }),
     ).toMatchObject({ status: 400 })
   })
+  it('keeps what Launchpad could not do for a shoot, a deleted one by the title it sends, and clears it', async () => {
+    const t = await setUp()
+    const tell = (body: Record<string, unknown>) =>
+      t.send('POST', '/launchpad/problems?user=owner@example.com&calendar=casa', body)
+    const stored = () =>
+      t.db.query<{ item_key: string; problem: string; who: string | null; title: string | null }>(
+        `select item_key, problem, who, title from brandbase.launchpad_problems order by item_key`,
+      )
+    expect(await tell({ key: 'shoot:s1', problem: 'no_google', who: ' Pranav ' })).toEqual({
+      status: 200,
+      data: { ok: true },
+    })
+    expect(
+      await tell({
+        key: 'shoot:gone',
+        problem: 'cancel_stuck',
+        title: 'Old shoot',
+        day: '2026-10-22',
+      }),
+    ).toEqual({ status: 200, data: { ok: true } })
+    expect(await stored()).toEqual([
+      { item_key: 'shoot:gone', problem: 'cancel_stuck', who: null, title: 'Old shoot' },
+      { item_key: 'shoot:s1', problem: 'no_google', who: 'Pranav', title: expect.any(String) },
+    ])
+    expect(await tell({ key: 'shoot:s1', problem: null })).toEqual({
+      status: 200,
+      data: { ok: true },
+    })
+    expect((await stored()).map((r) => r.item_key)).toEqual(['shoot:gone'])
+    // Only a shoot, only a problem Brand Base knows.
+    expect(await tell({ key: 'event:ev1', problem: 'not_made' })).toMatchObject({ status: 400 })
+    expect(await tell({ key: 'shoot:s1', problem: 'lost' })).toMatchObject({ status: 400 })
+    expect(await tell({ key: 'shoot:s1' })).toMatchObject({ status: 400 })
+  })
 })
 
 describe('text past what Launchpad holds', () => {
