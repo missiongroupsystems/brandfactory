@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.107.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.46.0, migration `0047_system.sql`).
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
@@ -214,6 +215,21 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.107.0 — 2026-12-29
+
+**The server works as itself, not as one of us** (pack 1.46.0, migration `0047_system.sql`)
+
+- **Why.** Meta's comments and messages, Insights, creator numbers and Google reviews ran as an agent of
+  one person. They reached only that person's companies, and would have stopped with that account.
+- **BrandBase system** is an account nobody can sign in to, with no screen. It reaches every company, a
+  new one with nothing to set up, belongs to none, and may make only the moves the server's jobs make.
+  What each person reaches is unchanged.
+- **The switch** is the Production workflow's new task `system`: `check`, `switch`, `back`, `finish`.
+  No server deploy. Each `release` sets the system's moves from the code's own list.
+- `review-company` no longer needs one of us in the reviewers' company.
+
+New: 9 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
 
 ## 2.106.2 — 2026-12-29
 

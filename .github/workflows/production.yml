@@ -8,7 +8,13 @@ name: Production
 #   release  the pack: publish, test, migrate, promote `version`, then people's loadouts follow it
 #   deploy   the server (`fly deploy`), then its health
 #   agent-loadout  adds the moves `ops` names (space-separated) to every agent whose loadout holds
-#            `inbox.meta_receive` (the webhook's principal, META_WEBHOOK_AS); prints a count only
+#            `inbox.meta_receive`; prints a count only. BrandBase system's moves are not set here:
+#            each release sets them from packs/brandbase/demo/system-setup.ts
+#   system   who the server's own work runs as (META_WEBHOOK_AS): BrandBase system, in place of an
+#            agent of one of our people. `system_step`: `check` gives it its moves and holds its
+#            reach against that agent's; `switch` checks, then sets it on the server, which restarts;
+#            `back` sets the person's agent again; `finish` takes that person out of the company of
+#            Meta's reviewers. Prints counts and names of moves only
 #   meta     read only: the names of the server's secrets that Meta needs (never a value), and
 #            the last hour of the server's log lines about Meta's webhooks and Pinterest (counts, no one's words)
 #   pinterest  read only: as the release person, each brand's Pinterest setup read through the
@@ -74,6 +80,7 @@ on:
             agent-loadout,
             launchpad,
             review-company,
+            system,
             roster-pictures,
             export-users,
             export-brands,
@@ -100,6 +107,12 @@ on:
         description: Meta's reviewer as <Supabase user id>:<email> (review-company only; leave empty to make the company alone)
         required: false
         type: string
+      system_step:
+        description: What to do about BrandBase system (system only)
+        required: false
+        type: choice
+        options: [check, switch, back, finish]
+        default: check
 
 concurrency:
   group: production
@@ -230,6 +243,8 @@ jobs:
           core migrate brandbase "$VERSION"
           core promote brandbase "$VERSION"
           pnpm -s exec tsx scripts/loadouts.ts after brandbase "$RUNNER_TEMP/before.json"
+          # BrandBase system holds the moves the server makes, as this version lists them.
+          pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/system-setup.ts setup
 
       # One run of the roster's picture fetch on the server, as the release person, who must reach
       # a brand whose Instagram is linked through our Meta app. Business Discovery allows about
@@ -337,7 +352,7 @@ jobs:
           pnpm -s exec tsx scripts/widen-agents.ts brandbase inbox.meta_receive $OPS
 
       - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
-        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews' || inputs.task == 'launchpad'
+        if: inputs.task == 'deploy' || inputs.task == 'meta' || inputs.task == 'pinterest' || inputs.task == 'reviews' || inputs.task == 'launchpad' || inputs.task == 'system'
 
       # Read only. `secrets list` shows names and digests, never values; the log lines name an
       # object and a count, or an account id, never a message.
@@ -514,6 +529,45 @@ jobs:
           [ -z "$REVIEWER" ] || { echo "::add-mask::$REVIEWER"; echo "::add-mask::${REVIEWER#*:}"; }
           export REVIEWER
           pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/review-company.ts
+
+      # The person's agent holds their id, and this log is public: it goes from a file to the server's
+      # settings through stdin, masked. A changed setting restarts the server; the reads then run
+      # within a minute, and one that is refused logs a failure.
+      - name: BrandBase system
+        if: inputs.task == 'system'
+        env:
+          STEP: ${{ inputs.system_step }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          setup() { pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/system-setup.ts "$1"; }
+          case "$STEP" in
+            check|finish) setup "$STEP"; exit 0 ;;
+            switch) setup check; agent=brandbase-system/meta ;;
+            back)
+              export AGENT_FILE="$RUNNER_TEMP/agent"
+              trap 'rm -f "$AGENT_FILE"' EXIT
+              setup back
+              agent=$(cat "$AGENT_FILE")
+              echo "::add-mask::$agent"; echo "::add-mask::${agent%/meta}" ;;
+            *) echo "no step $STEP"; exit 1 ;;
+          esac
+          [[ "$agent" == ?*/meta ]] || { echo "no agent to set"; exit 1; }
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          printf 'META_WEBHOOK_AS=%s\n' "$agent" | flyctl secrets import -a brandfactory
+          up=
+          for i in $(seq 1 20); do curl -fsS https://brandfactory.fly.dev/health && echo && up=1 && break; sleep 6; done
+          [ -n "$up" ] || { echo "the server did not answer /health"; exit 1; }
+          # Both reads run within the first minute after the start (meta-poll.ts).
+          sleep 100
+          # A log that does not read is no proof: it stops the run, not passes it.
+          flyctl logs -a brandfactory --no-tail > "$RUNNER_TEMP/server.log"
+          lines=$(sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/server.log" | awk -v since="$since" '$1 >= since')
+          [ -n "$lines" ] || { echo "the server logged nothing since the switch: read its log"; exit 1; }
+          # The whole read refused, not one account's own sign-in, which may have run out before.
+          bad=$(grep -E "meta poll: (dms|comments) failed|meta webhook: dropped|META_WEBHOOK_AS.* is not set" <<<"$lines" || true)
+          [ -z "$bad" ] || { echo "$bad"; echo "the reads failed: run this task again with system_step=back"; exit 1; }
+          echo "$STEP done: the server runs and its reads do not fail"
 
       - name: Deploy
         if: inputs.task == 'deploy'
