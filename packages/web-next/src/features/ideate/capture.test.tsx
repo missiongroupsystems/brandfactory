@@ -17,13 +17,15 @@ const server = vi.hoisted(() => ({
   faces: null as unknown,
   refuses: null as Error | null,
   down: false,
+  /** Only the reads fail. */
+  blind: false,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
   request: async (method: string, path: string, body?: unknown) => {
     server.calls.push({ call: `${method} ${path}`, body })
-    if (server.down) throw new Error('down')
+    if (server.down || (server.blind && method === 'GET')) throw new Error('down')
     if (method !== 'GET' && server.refuses) throw server.refuses
     if (path.endsWith('/faces')) return server.faces
     return server.saving
@@ -56,6 +58,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   server.calls.length = 0
   server.refuses = null
+  server.blind = false
   server.faces = { accounts: {}, people: {}, recent: [] }
   resetSaving()
 })
@@ -301,6 +304,19 @@ describe('the Save by DM page', () => {
     fireEvent.click(again)
     expect(await screen.findByText('@mission.saves')).toBeVisible()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows no old settings when they do not read after a change', async () => {
+    set({ accounts: [ONE], asking: [{ handle: 'ana.cooks', name: 'Ana' }] })
+    await open()
+    server.blind = true
+    fireEvent.click(screen.getByRole('button', { name: /^Allow/ }))
+    expect(await screen.findByText('This page did not load.')).toBeVisible()
+    expect(changes()).toHaveLength(1)
+    server.blind = false
+    set({ accounts: [ONE], people: [{ handle: 'ana.cooks', name: 'Ana', brands: null }] })
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('@ana.cooks')).toBeVisible()
   })
 
   it('gives a member no control', async () => {
