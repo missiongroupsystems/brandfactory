@@ -497,8 +497,11 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/brands\/[^/]+\/meta\/(instagram|facebook)\/posts$/],
   ['GET', /^\/brands\/[^/]+\/posts\/[^/]+\/collaborators$/],
   ['GET', /^\/brands\/[^/]+\/instagram\/accounts\/[^/]+$/],
-  // Instagram capture: the capture account's handle.
-  ['GET', /^\/capture$/],
+  // Saving by DM: the company's save accounts, and who may save.
+  ['GET', /^\/brands\/[^/]+\/saving$/],
+  ['POST', /^\/brands\/[^/]+\/saving\/connect$/],
+  ['PUT', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
+  ['DELETE', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
   // Google Business Profile: the sign-in, the brand's location, Post reply and Regenerate.
   ['POST', /^\/brands\/[^/]+\/google\/connect$/],
   ['POST', /^\/google\/(callback|connect-all)$/],

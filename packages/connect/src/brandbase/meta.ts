@@ -48,8 +48,11 @@ export interface MetaPage {
   igUsername: string | null
 }
 
-/** Who started a sign-in, and for which brand. */
-export type Started = { userId: string; brandId: string }
+/**
+ * Who started a sign-in, and for which brand. `saves`: for a save account of the brand's company
+ * (`save-routes.ts`), not for the brand's own accounts.
+ */
+export type Started = { userId: string; brandId: string; saves?: true }
 
 /** The token is dead (Meta's code 190): someone must connect again. */
 export class MetaReconnect extends Error {}

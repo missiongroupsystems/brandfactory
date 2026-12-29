@@ -2,9 +2,9 @@ import { createHmac } from 'node:crypto'
 import { createCore } from '@brandfactory/core/src/app'
 import { type Files } from '@brandfactory/core/src/files'
 import { addPrincipal, setLoadout } from '@brandfactory/core/src/registry'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { metaApp } from './meta'
-import { idOf, metaHandler, permalinkIn, SAY } from './meta-capture'
+import { captionOf, idOf, metaHandler, permalinkIn, saveBound, SAY } from './meta-capture'
 import { batchesOf } from './meta-inbox'
 import { messagingOf, metaPoll } from './meta-poll'
 import { type MetaHooks } from './meta-webhooks'
@@ -53,6 +53,8 @@ function fakes() {
     message: {} as Record<string, unknown>,
     /** What a read of a media id's permalink answers. */
     permalink: null as string | null,
+    /** Meta refuses the token: it expired. */
+    expired: false,
     mediaType: 'video/mp4',
     mediaLength: VIDEO.length as number | null,
   }
@@ -64,6 +66,9 @@ function fakes() {
     const path = url.pathname.replace('/v26.0', '')
     graph.push({ path, params })
     expect(params.access_token).toBe(TOKEN)
+    if (state.expired) {
+      return Response.json({ error: { message: 'expired', code: 190 } }, { status: 400 })
+    }
     if (path.endsWith('/conversations')) {
       return Response.json({
         data: params.platform === 'messenger' ? state.messenger : state.conversations,
@@ -122,16 +127,24 @@ const dms = (graph: Sent[]) =>
       return { to: JSON.parse(g.params.recipient!).id as string, ...m }
     })
 
-/** casa's Instagram account is the capture account; the agent reaches company A (casa, osteria). */
-async function setUp(hooks: Partial<MetaHooks> = {}) {
+interface SetUp {
+  /** The save account: casa's own Instagram too (`shared`), one that only saves, or none. */
+  saves?: 'shared' | 'only' | 'none'
+  /** Who company A lets save. */
+  people?: string[]
+}
+
+/**
+ * casa's Instagram account is company A's save account too, and @ana.cooks may save; the agent
+ * reaches company A (casa, osteria).
+ */
+async function setUp({ saves = 'shared', people = ['ana.cooks'] }: SetUp = {}) {
   const f = fakes()
   const t = await testCore(NOW, files)
   const metaHooks: MetaHooks = {
     verifyToken: 'v',
     appSecret: SECRET,
     as: AGENT,
-    captureBrand: 'casa',
-    ...hooks,
   }
   const handler = metaHandler(t.core, f.app, metaHooks, f.fetch)
   const app = createCore(t.core)
@@ -142,30 +155,49 @@ async function setUp(hooks: Partial<MetaHooks> = {}) {
     'account.read',
     'account.meta_list',
     'brand.list',
+    'capture.accounts',
+    'capture.page_used',
     'capture.take',
     'capture.file',
     'capture.save',
     'capture.drop',
   ])
-  await t.db.query(
-    `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by, updated_at) values
-      ('casa', 'facebook', $1, 'Casa Vostra', $3, '{"via": "meta"}', 'owner', $6),
-      ('casa', 'instagram', $2, 'casavostra', $4, $5, 'owner', $6)`,
-    [
-      PAGE,
-      IG,
-      f.app.sealToken(TOKEN, `facebook:casa:${PAGE}`),
-      f.app.sealToken(TOKEN, `instagram:casa:${IG}`),
-      JSON.stringify({ via: 'meta', pageId: PAGE }),
-      new Date(NOW.getTime() - 60 * 60 * 1000).toISOString(),
-    ],
-  )
-  const request = async (method: string, path: string, token = 'owner') => {
+  const hourAgo = new Date(NOW.getTime() - 60 * 60 * 1000).toISOString()
+  if (saves !== 'only') {
+    await t.db.query(
+      `insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by, updated_at) values
+        ('casa', 'facebook', $1, 'Casa Vostra', $3, '{"via": "meta"}', 'owner', $6),
+        ('casa', 'instagram', $2, 'casavostra', $4, $5, 'owner', $6)`,
+      [
+        PAGE,
+        IG,
+        f.app.sealToken(TOKEN, `facebook:casa:${PAGE}`),
+        f.app.sealToken(TOKEN, `instagram:casa:${IG}`),
+        JSON.stringify({ via: 'meta', pageId: PAGE }),
+        hourAgo,
+      ],
+    )
+  }
+  if (saves !== 'none') {
+    await t.db.query(
+      `insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, connected_by, created_at)
+        values ($1, 'co-a', 'mission.saves', $2, $3, 'owner', $4)`,
+      [IG, PAGE, f.app.sealToken(TOKEN, saveBound('co-a', IG)), hourAgo],
+    )
+  }
+  for (const handle of people) {
+    await t.db.query(
+      `insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', $1, true)`,
+      [handle],
+    )
+  }
+  const request = async (method: string, path: string, token = 'owner', body?: unknown) => {
     const res = await app.request(path, {
       method,
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     })
-    return { status: res.status, data: (await res.json()) as Record<string, string> }
+    return { status: res.status, data: (await res.json()) as Record<string, unknown> }
   }
   /** A delivery, signed as Meta signs it; the jobs after the 200 are waited for. */
   const deliver = async (...messaging: unknown[]) => {
@@ -220,10 +252,42 @@ describe('Instagram capture', () => {
     expect(permalinkIn('https://evil.example/reel/x/')).toBeNull()
   })
 
-  it('shows the capture account’s handle, and has no code to make any more', async () => {
-    const t = await setUp()
-    expect((await t.request('GET', '/capture')).data).toEqual({ handle: 'casavostra' })
-    expect((await t.app.request('/capture/code', { method: 'POST' })).status).toBe(404)
+  it('shows the company’s save accounts, who may save and who asked, with no token', async () => {
+    const t = await setUp({ saves: 'only' })
+    t.state.people['7001'] = { name: 'Guest', username: 'guest' }
+    await t.deliver(share('mid-x', '7001'))
+    const read = (token?: string) => t.request('GET', '/brands/osteria/saving', token)
+    expect((await read()).data).toEqual({
+      manage: true,
+      accounts: [{ id: IG, username: 'mission.saves', brand: null, dead: false }],
+      people: [{ handle: 'ana.cooks', name: '' }],
+      asking: [{ handle: 'guest', name: 'Guest' }],
+    })
+    expect((await read('member')).data).toMatchObject({ manage: false })
+    expect((await read('b-owner')).status).toBe(404)
+  })
+
+  it('lets any member say who may save, and only an owner or admin change an account', async () => {
+    const t = await setUp({ people: [] })
+    const people = '/brands/casa/saving/people/'
+    expect((await t.request('PUT', `${people}@Ana.Cooks`, 'member')).data).toEqual({
+      handle: 'ana.cooks',
+    })
+    expect((await t.request('PUT', `${people}not%20a%20name`, 'member')).status).toBe(400)
+    await t.deliver(share('mid-1'))
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+    await t.request('DELETE', `${people}ana.cooks`, 'member')
+    await t.deliver(share('mid-2'))
+    expect(dms(t.graph)).toHaveLength(1)
+    const account = `/brands/casa/saving/accounts/${IG}`
+    for (const [method, body] of [
+      ['PUT', { brand: 'casa' }],
+      ['DELETE', undefined],
+    ] as const) {
+      expect((await t.request(method, account, 'member', body)).status).toBe(403)
+    }
+    expect((await t.request('PUT', account, 'owner', {})).status).toBe(400)
+    expect((await t.request('PUT', account, 'owner', { brand: 'casa' })).status).toBe(200)
   })
 
   it('asks which brand of its company, copies the reel, and saves it to the brand tapped as added by the sender', async () => {
@@ -280,9 +344,10 @@ describe('Instagram capture', () => {
       await t.deliver(tap(`${mid}-tap`, idOf(mid), 'casa'))
       return (await t.pasted()).find((p) => p.id === idOf(mid))!.reference.link
     }
-    // (a) The payload's URL is the post's address: nothing to copy from it, so it does not save.
-    await t.deliver(share('mid-a', SENDER, 'share', PERMALINK))
-    expect(dms(t.graph).at(-1)!.text).toBe(SAY.failed)
+    // (a) The payload's URL is the post's address, with no media: it is kept by its address.
+    await t.deliver(share('mid-a', SENDER, 'share', 'https://www.instagram.com/p/C8/'))
+    expect(dms(t.graph).map((d) => d.text)).not.toContain(SAY.failed)
+    expect(await linkOf('mid-a')).toBe('https://www.instagram.com/p/C8/')
     // (c) A media id our account may see.
     t.state.permalink = 'https://www.instagram.com/p/C9xyz/'
     await t.deliver(share('mid-c', SENDER, 'ig_post', REEL, { id: '1790001' }))
@@ -293,37 +358,141 @@ describe('Instagram capture', () => {
     expect(await linkOf('mid-d')).toMatch(/^https:\/\/core\.test\/files\//)
   })
 
-  it('saves at once when the principal reaches one brand', async () => {
+  it('saves a reel Meta sends as its address only, with its caption: the fault of 29 Dec', async () => {
     const t = await setUp()
-    await t.db.query("update brandbase.brands set org_id = 'co-b' where id = 'osteria'")
+    const title = `Carrot Button Noodles\n\n${'Knead the dough well. '.repeat(12)}`
+    await t.deliver(share('mid-reel', SENDER, 'ig_reel', PERMALINK, { reel_video_id: '99', title }))
+    await t.deliver(tap('mid-tap', idOf('mid-reel'), 'casa'))
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick, SAY.saved('Casa Vostra')])
+    expect(t.media).toEqual([])
+    const [saved] = await t.pasted()
+    expect(saved!.reference).toMatchObject({
+      link: PERMALINK,
+      image: '',
+      video: null,
+      borrow: captionOf(title),
+      seed: { format: 'reel' },
+    })
+    expect(captionOf(title)!.length).toBeLessThanOrEqual(140)
+  })
+
+  it('takes the media from the message when the share holds only the address', async () => {
+    const t = await setUp()
+    t.state.message = { attachments: { data: [{ video_data: { url: CDN } }] } }
+    await t.deliver(share('mid-m', SENDER, 'ig_reel', PERMALINK))
+    await t.deliver(tap('mid-tap', idOf('mid-m'), 'casa'))
+    const [saved] = await t.pasted()
+    expect(saved!.reference.link).toBe(PERMALINK)
+    expect(saved!.reference.video).toMatch(/\.mp4$/)
+  })
+
+  it('keeps the address when the media does not copy', async () => {
+    const t = await setUp()
+    t.state.mediaType = 'text/html'
+    t.state.message = { shares: { data: [{ link: PERMALINK }] } }
+    await t.deliver(share('mid-html', SENDER, 'ig_post'))
+    await t.deliver(tap('mid-tap', idOf('mid-html'), 'casa'))
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Casa Vostra'))
+    expect((await t.pasted())[0]!.reference).toMatchObject({ link: PERMALINK, image: '' })
+  })
+
+  it('gives posts shared together the one brand tapped: Instagram hides the first question', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2'))
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
+    await t.deliver(share('mid-3'))
+    await t.deliver(tap('mid-tap', idOf('mid-3'), 'osteria'))
+    expect((await t.pasted()).map((p) => p.id)).toEqual([idOf('mid-3')])
+    await t.deliver(share('mid-4'))
+    await t.deliver(share('mid-5'))
+    await t.deliver(tap('mid-tap2', idOf('mid-5'), 'casa'))
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Casa Vostra', 2))
+    const casa = (await t.pasted()).filter((p) => p.brand_id === 'casa').map((p) => p.id)
+    expect(casa.sort()).toEqual([idOf('mid-4'), idOf('mid-5')].sort())
+  })
+
+  it('shows more than 13 brands in pages, by a tap or by its words', async () => {
+    const t = await setUp()
+    await t.db.query(
+      `insert into brandbase.brands (id, name, handle, linked, position, org_id)
+        select 'b' || n, 'Brand ' || n, '@b' || n, '{ig}', 10 + n, 'co-a' from generate_series(1, 28) n`,
+    )
+    await t.deliver(share('mid-s'))
+    const id = idOf('mid-s')
+    const titles = () =>
+      dms(t.graph)
+        .at(-1)!
+        .quick_replies!.map((q) => q.title)
+    expect(titles()).toHaveLength(13)
+    expect(titles().at(-1)).toBe('More brands')
+    const next = dms(t.graph).at(-1)!.quick_replies!.at(-1)!.payload
+    await t.deliver(dm('mid-more', 'More brands', SENDER, { quick_reply: { payload: next } }))
+    expect(titles()[0]).toBe('Brand 11')
+    // The DM read brings a tap as its words only.
+    await t.deliver(dm('mid-more2', 'More brands'))
+    expect(titles()).toEqual([
+      'Brand 23',
+      'Brand 24',
+      'Brand 25',
+      'Brand 26',
+      'Brand 27',
+      'Brand 28',
+      'More brands',
+    ])
+    await t.deliver(dm('mid-more3', 'More brands'))
+    expect(titles()[0]).toBe('Casa Vostra')
+    // A name typed answers, on whatever page it is.
+    await t.deliver(dm('mid-typed', 'brand 28'))
+    expect(await t.pasted()).toMatchObject([{ id, brand_id: 'b28' }])
+    expect(await t.inbox()).toEqual([])
+  })
+
+  it('saves at once when the account saves to one brand', async () => {
+    const t = await setUp()
+    await t.db.query("update brandbase.capture_accounts set brand_id = 'casa'")
     await t.deliver(share('mid-one', SENDER, 'ig_post'))
     expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.saved('Casa Vostra')])
     expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa'])
   })
 
-  it('captures only the senders META_CAPTURE_SENDERS names, and leaves the rest to the Inbox with no reply', async () => {
-    const t = await setUp({ captureSenders: ['@Ana.Cooks'] })
+  it('answers only the people the company lists: anyone else’s share is a DM, with no brand named', async () => {
+    const t = await setUp()
     t.state.people['7001'] = { name: 'Guest', username: 'guest' }
     await t.deliver(share('mid-x', '7001'))
+    // A profile Meta does not give is nobody the company lists.
     await t.deliver(share('mid-y', '7002'))
     expect(dms(t.graph)).toEqual([])
     expect(t.media).toEqual([])
     expect((await t.inbox()).map((m) => m.id).sort()).toEqual([idOf('mid-x'), idOf('mid-y')].sort())
-    await t.deliver(share('mid-ana'))
-    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+    // A tap made up with a brand's id, and another sender's: nothing is saved.
+    await t.deliver(share('mid-n'))
+    await t.deliver({ ...tap('mid-other', idOf('mid-n'), 'casa'), sender: { id: '7001' } })
+    expect(await t.pasted()).toEqual([])
   })
 
-  it('saves a share whose sender’s name does not read as from Instagram, and ignores another sender’s tap', async () => {
+  it('an account that only saves keeps nothing for an Inbox, and logs no loss', async () => {
+    const t = await setUp({ saves: 'only', people: [] })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await t.deliver(dm('mid-t', 'Hello?'), share('mid-x'))
+      expect(dms(t.graph)).toEqual([])
+      expect(await t.inbox()).toEqual([])
+      expect(error).not.toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('never offers another company’s brands, though the principal reaches them too', async () => {
     const t = await setUp()
-    await t.deliver(share('mid-n', '7003'))
-    const id = idOf('mid-n')
-    // Another sender taps a button of this question: nothing is saved, and it is not the Inbox's.
-    await t.deliver(tap('mid-other', id, 'casa'))
+    await t.db.query(
+      "insert into brandbase.org_members (user_id, org_id, role) values ('owner', 'co-b', 'owner')",
+    )
+    await t.deliver(share('mid-c'))
+    expect(dms(t.graph)[0]!.quick_replies!.map((q) => q.title)).toEqual(['Casa Vostra', 'Osteria'])
+    await t.deliver(tap('mid-tap', idOf('mid-c'), 'temper'))
     expect(await t.pasted()).toEqual([])
-    await t.deliver({ ...tap('mid-own', id, 'casa'), sender: { id: '7003' } })
-    expect(await t.pasted()).toMatchObject([
-      { id, brand_id: 'casa', reference: { account: 'Instagram', addedBy: null } },
-    ])
   })
 
   it('leaves a text DM to the Inbox', async () => {
@@ -361,9 +530,8 @@ describe('Instagram capture', () => {
     expect(t.media).toEqual([])
   })
 
-  it('is off without META_CAPTURE_BRAND: a share is the Inbox’s', async () => {
-    const t = await setUp({ captureBrand: undefined })
-    expect((await t.request('GET', '/capture')).data).toEqual({ handle: null })
+  it('is off without a save account: a share is the Inbox’s', async () => {
+    const t = await setUp({ saves: 'none' })
     await t.deliver(share('mid-x'))
     expect(await t.inbox()).toHaveLength(1)
     expect(dms(t.graph)).toEqual([])
@@ -403,7 +571,7 @@ describe('the regular reads', () => {
   })
 
   it('reads new DMs into the Inbox once, with the webhook’s ids, and skips the account’s own and older ones', async () => {
-    const t = await setUp({ captureBrand: undefined })
+    const t = await setUp({ saves: 'none' })
     const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true })
     t.state.conversations = [
       conversation([
@@ -428,6 +596,28 @@ describe('the regular reads', () => {
     ])
   })
 
+  it('reads the DMs of an account that only saves, and says when its sign-in died', async () => {
+    const t = await setUp({ saves: 'only' })
+    const { capture } = t.handler
+    const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true, capture })
+    t.state.conversations = [
+      conversation([{ ...message('mid-pl', '', SENDER), shares: { data: [{ link: CDN }] } }]),
+    ]
+    await poll.dms()
+    await capture.idle()
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+    const dead = async () =>
+      ((await t.request('GET', '/brands/casa/saving')).data.accounts as { dead: boolean }[])[0]!
+        .dead
+    expect(await dead()).toBe(false)
+    t.state.expired = true
+    await poll.dms()
+    expect(await dead()).toBe(true)
+    t.state.expired = false
+    await poll.dms()
+    expect(await dead()).toBe(false)
+  })
+
   it('reads nothing with META_POLL_DMS off', async () => {
     const t = await setUp()
     const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: false })
@@ -448,7 +638,7 @@ describe('the regular reads', () => {
   })
 
   it('reads new Instagram comments into the Inbox once, without the brand’s own or older ones', async () => {
-    const t = await setUp({ captureBrand: undefined })
+    const t = await setUp({ saves: 'none' })
     const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: false })
     const comment = (id: string, text: string, username = 'guest', at = NOW.getTime() - 5000) => ({
       id,

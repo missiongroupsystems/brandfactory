@@ -1,0 +1,32 @@
+{
+  "name": "capture.account_brand",
+  "description": "Sets the one brand a save account saves to, with no question, or none (to null): it asks which. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "accountId", "to"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "accountId": {
+        "type": "string",
+        "pattern": "^[0-9]{1,30}$"
+      },
+      "to": {
+        "type": ["string", "null"],
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable", "capture.manage", "capture.brand_own"],
+  "internal": true,
+  "returns": "one",
+  "empty": {
+    "status": 404,
+    "code": "NOT_FOUND",
+    "message": "save account not found"
+  },
+  "sql": "update brandbase.capture_accounts a set brand_id = :to::text where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) returning jsonb_build_object('id', a.account_id, 'brand', a.brand_id) as result"
+}

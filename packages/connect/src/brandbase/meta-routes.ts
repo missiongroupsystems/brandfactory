@@ -11,9 +11,11 @@ import {
   type Who,
 } from './accounts'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
+import { type MetaCapture } from './meta-capture'
 import { type MetaHooks } from './meta-webhooks'
+import { addSaveAccount, pageUsed } from './save-routes'
 
-function appOf(app: MetaApp | undefined): MetaApp {
+export function appOf(app: MetaApp | undefined): MetaApp {
   if (!app) throw new Refused(503, 'PLATFORM_OFF', 'Facebook and Instagram are not set up')
   return app
 }
@@ -41,6 +43,13 @@ async function strings<K extends string>(c: Context, ...keys: K[]): Promise<Reco
   return value as Record<K, string>
 }
 
+/** Facebook's sign-in for a brand, or (`save`) for a save account of its company. */
+export async function startSignIn(core: CoreDeps, app: MetaApp, c: Context, saves?: 'save') {
+  const userId = await authenticate(core.auth, c.req.header('authorization'))
+  const state = { userId, brandId: c.req.param('brand')!, ...(saves && { saves: true as const }) }
+  return app.authorizeUrl(app.sealState(state, core.now().getTime()))
+}
+
 /** True for an account linked through our own Meta app, not one Make posts to. */
 export const viaMeta = (account: Account | null): account is Account =>
   account?.details.via === 'meta'
@@ -57,7 +66,12 @@ export const viaMeta = (account: Account | null): account is Account =>
  * be kept: Meta does not send again what was answered with a 200, and it unsubscribes a Page after
  * an hour of errors.
  */
-export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: MetaHooks) {
+export function metaRoutes(
+  core: CoreDeps,
+  meta: MetaApp | undefined,
+  hooks: MetaHooks | undefined,
+  capture: MetaCapture,
+) {
   const now = () => core.now().getTime()
   const who = (c: Context): Who => ({ authorization: c.req.header('authorization') })
   const person = (c: Context) => authenticate(core.auth, c.req.header('authorization'))
@@ -90,15 +104,12 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
     }
   }
   /**
-   * True for the Pages of the capture brand (`META_CAPTURE_BRAND`), whose Instagram account takes
-   * shared reels: their webhooks stay on.
+   * Turns off the webhooks of a Page this brand let go, unless a save account still takes shared
+   * reels through it (`capture_accounts`); the log names a kept one.
    */
-  const capturePage = (brand: string) =>
-    Boolean(hooks?.captureBrand) && brand === hooks?.captureBrand
-  /** Turns a Page's webhooks off, unless the capture needs them; the log names a kept one. */
   const unsubscribe = async (app: MetaApp, brand: string, page: string, token: string) => {
-    if (capturePage(brand)) {
-      console.warn('meta: the capture Page keeps its webhooks', brand)
+    if (await pageUsed(core, hooks, page)) {
+      console.warn('meta: a Page still in use keeps its webhooks', brand)
       return false
     }
     await app.unsubscribe(page, token)
@@ -115,8 +126,7 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
         const brand = c.req.param('brand')
         // Who may link is checked here, before Facebook's dialog, and again when linking.
         await metaMove(c, 'account.meta_check', { brand, platform: 'facebook' })
-        const state = app.sealState({ userId: await person(c), brandId: brand }, now())
-        return c.json({ url: app.authorizeUrl(state) })
+        return c.json({ url: await startSignIn(core, app, c) })
       })
 
       .post('/meta/callback', async (c) => {
@@ -126,9 +136,18 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
         if (!was || was.userId !== (await person(c))) throw invalid()
         // The person may have lost the brand in the ten minutes.
         await readAccount(core, who(c), was.brandId, 'facebook')
-        const { pages, missing } = await ask(() => app.pagesFor(code))
+        const { pages: all, missing } = await ask(() => app.pagesFor(code))
+        // A save account is an Instagram account: a Page with none cannot be one.
+        const pages = was.saves ? all.filter((p) => p.igUserId) : all
         if (missing.length > 0) {
           console.warn('meta: permissions not granted', was.brandId, missing.join(','))
+        }
+        if (was.saves && pages.length === 0) {
+          throw new Refused(
+            400,
+            'META_NO_INSTAGRAM',
+            'no Instagram account came back. Tick its Facebook Page and the account on Facebook’s screens.',
+          )
         }
         if (pages.length === 0) {
           throw new Refused(
@@ -139,6 +158,7 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
         }
         return c.json({
           brandId: was.brandId,
+          saves: was.saves === true,
           choice: app.sealChoice({ ...was, pages, missing }, now()),
           pages: pages.map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
           missing,
@@ -153,6 +173,15 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
         const page = offered.pages.find((p) => p.id === pageId)
         if (!page) throw new Refused(404, 'NOT_FOUND', 'page not found')
         const brand = offered.brandId
+        if (offered.saves) {
+          const { igUserId } = page
+          if (!igUserId) throw new Refused(404, 'NOT_FOUND', 'page not found')
+          const added = await addSaveAccount(core, app, capture, who(c).authorization, brand, {
+            ...page,
+            igUserId,
+          })
+          return c.json({ brandId: brand, saves: added.username, webhooks: added.webhooks })
+        }
         const oldPage = await readAccount(core, who(c), brand, 'facebook')
         const before = await readAccount(core, who(c), brand, 'instagram')
         // The Page first: another brand's Page is refused before anything is kept.
@@ -201,13 +230,15 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
             } else refusal = err
           }
         }
+        // A save account may be this brand's own too now: what is not a save is its Inbox's.
+        capture.refresh()
         // Linked either way: without the webhooks only the inbox misses this Page.
         const keeps = await canKeepMessages(brand, page.id)
         let webhooks = keeps === 'yes'
         try {
           if (webhooks) await app.subscribe(page.id, page.token)
           // A Page subscribed before must stop too: what Meta delivers now would be lost.
-          else if (keeps === 'no') await unsubscribe(app, brand, page.id, page.token)
+          else if (keeps === 'no') await app.unsubscribe(page.id, page.token)
         } catch (err) {
           webhooks = false
           console.error('meta: the Page webhooks did not change', brand, (err as Error).message)
@@ -240,6 +271,7 @@ export function metaRoutes(core: CoreDeps, meta: MetaApp | undefined, hooks?: Me
         const ig = await readAccount(core, who(c), brand, 'instagram')
         if (viaMeta(page)) await forgetAccount(core, who(c), brand, 'facebook', page.accountId)
         if (viaMeta(ig)) await forgetAccount(core, who(c), brand, 'instagram', ig.accountId)
+        capture.refresh()
         // The comments and DMs that came through the Page go with it, and their senders' ids.
         if (viaMeta(page) || viaMeta(ig)) {
           await metaMove(c, 'inbox.meta_forget', { brand, platform: 'facebook' })

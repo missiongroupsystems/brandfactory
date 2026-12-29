@@ -108,10 +108,15 @@ export interface MetaPage {
 
 /** The code from Facebook's redirect: the person's Pages, and the sealed choice to pick from. */
 export const finishMeta = (code: string, state: string) =>
-  request<{ brandId: BrandId; choice: string; pages: MetaPage[] }>('POST', '/meta/callback', {
-    code,
-    state,
-  })
+  request<{ brandId: BrandId; choice: string; pages: MetaPage[]; saves?: boolean }>(
+    'POST',
+    '/meta/callback',
+    { code, state },
+  )
+
+/** Adds the picked Page's Instagram account to the brand's company as a save account. */
+export const pickSaving = (choice: string, pageId: string) =>
+  request<{ saves: string; webhooks: boolean }>('POST', '/meta/select', { choice, pageId })
 
 /** What linking a Page says beside the link itself. */
 export interface Picked {

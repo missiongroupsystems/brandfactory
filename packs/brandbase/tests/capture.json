@@ -7,19 +7,33 @@
       "name": "claims a share once, saves it to the brand tapped once its copy is stored, as a reel added by its sender that opens on Instagram",
       "steps": [
         {
-          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000001\"}', 'owner')"
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
         },
         {
           "call": "capture.take",
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s1"
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {
             "result": {
               "claimed": true,
-              "lastBrand": null
+              "choices": [
+                {
+                  "brand": "casa",
+                  "name": "Casa Vostra"
+                },
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                }
+              ]
             }
           }
         },
@@ -28,7 +42,9 @@
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s1"
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {
             "result": {
@@ -46,7 +62,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "status": 404
@@ -62,7 +79,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "result": {
@@ -83,7 +101,8 @@
             "kind": "video",
             "name": "Ana",
             "handle": "ana.cooks",
-            "link": "https://www.instagram.com/reel/DAbc123xyz/"
+            "link": "https://www.instagram.com/reel/DAbc123xyz/",
+            "title": null
           },
           "expect": {
             "result": {
@@ -102,7 +121,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "result": {
@@ -141,29 +161,45 @@
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s2"
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {
             "result": {
               "claimed": true,
-              "lastBrand": "osteria"
+              "choices": [
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                },
+                {
+                  "brand": "casa",
+                  "name": "Casa Vostra"
+                }
+              ]
             }
           }
         }
       ]
     },
     {
-      "name": "a photo with no address on Instagram opens our copy, and a sender with no name shows as Instagram",
+      "name": "a photo with no address on Instagram opens our copy, added by the sender's @handle",
       "steps": [
         {
-          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000001\"}', 'owner')"
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
         },
         {
           "call": "capture.take",
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-p1"
+            "id": "meta-p1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {}
         },
@@ -193,7 +229,8 @@
             "kind": "image",
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "result": {
@@ -212,7 +249,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "result": {
@@ -232,8 +270,8 @@
               "pasted": [
                 {
                   "id": "meta-p1",
-                  "account": "Instagram",
-                  "addedBy": null,
+                  "account": "@ana.cooks",
+                  "addedBy": "@ana.cooks",
                   "link": "https://core.example/files/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/brandbase/00000000-0000-4000-8000-000000000002.jpg",
                   "image": "https://core.example/files/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/brandbase/00000000-0000-4000-8000-000000000002.jpg",
                   "video": null,
@@ -251,14 +289,19 @@
       "name": "a capture account out of reach is refused as not found, and so is its capture and a brand out of reach",
       "steps": [
         {
-          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000001\"}', 'owner')"
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
         },
         {
           "call": "capture.take",
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s1"
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {}
         },
@@ -267,7 +310,9 @@
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-x"
+            "id": "meta-x",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {
             "status": 404,
@@ -285,7 +330,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "status": 404,
@@ -327,7 +373,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "status": 404,
@@ -345,7 +392,8 @@
             "kind": "video",
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "status": 400
@@ -361,7 +409,8 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": "https://evil.example/reel/x/"
+            "link": "https://evil.example/reel/x/",
+            "title": null
           },
           "expect": {
             "status": 400
@@ -373,14 +422,19 @@
       "name": "a deleted message takes its capture and its pasted link with it",
       "steps": [
         {
-          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000001\"}', 'owner')"
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
         },
         {
           "call": "capture.take",
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s1"
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {}
         },
@@ -394,7 +448,8 @@
             "kind": "video",
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {
             "result": {
@@ -436,17 +491,22 @@
       ]
     },
     {
-      "name": "forgetting the capture account forgets what it kept of its senders",
+      "name": "removing a save account forgets its token and what it kept of its senders",
       "steps": [
         {
-          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000001\"}', 'owner')"
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
         },
         {
           "call": "capture.take",
           "input": {
             "account": "17841400000000001",
             "sender": "5001",
-            "id": "meta-s1"
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
           },
           "expect": {}
         },
@@ -460,19 +520,24 @@
             "kind": null,
             "name": null,
             "handle": null,
-            "link": null
+            "link": null,
+            "title": null
           },
           "expect": {}
         },
         {
-          "call": "account.forget",
+          "call": "capture.account_drop",
           "input": {
-            "brand": "casa",
-            "platform": "instagram",
+            "brand": "osteria",
             "accountId": "17841400000000001"
           },
           "expect": {
-            "length": 1
+            "result": {
+              "org": "co-a",
+              "accountId": "17841400000000001",
+              "pageId": "100000000000001",
+              "tokens": "sealed"
+            }
           }
         },
         {
@@ -522,6 +587,835 @@
           "call": "account.meta_list",
           "as": "stranger",
           "input": {},
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "two companies' save accounts each offer their own brands only, even to a caller in both",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000002', 'co-b', 'saves.co-b', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-b', 'ben.b', true)"
+        },
+        {
+          "call": "capture.take",
+          "as": "both",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": true,
+              "choices": [
+                {
+                  "brand": "casa",
+                  "name": "Casa Vostra"
+                },
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "as": "both",
+          "input": {
+            "account": "17841400000000002",
+            "sender": "5002",
+            "id": "meta-b1",
+            "handle": "ben.b",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": true,
+              "choices": [
+                {
+                  "brand": "temper",
+                  "name": "Temper"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "temper",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          },
+          "as": "both"
+        },
+        {
+          "call": "capture.take",
+          "as": "both",
+          "input": {
+            "account": "17841400000000002",
+            "sender": "5001",
+            "id": "meta-b2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false,
+              "claimed": false,
+              "choices": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "someone not on the list is told nothing, and asks once; a yes lets them save, and off the list they cannot",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false,
+              "claimed": false,
+              "choices": []
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.captures",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "manage": true,
+              "accounts": [
+                {
+                  "id": "17841400000000001",
+                  "username": "saves.co-a",
+                  "brand": null
+                }
+              ],
+              "people": [],
+              "asking": [
+                {
+                  "handle": "ana.cooks",
+                  "name": "Ana"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.person_add",
+          "as": "member",
+          "input": {
+            "brand": "osteria",
+            "handle": "ana.cooks"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana.cooks"
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": true
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "as": "member",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "manage": false,
+              "people": [
+                {
+                  "handle": "ana.cooks"
+                }
+              ],
+              "asking": []
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s3",
+            "handle": null,
+            "name": null
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": true
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5009",
+            "id": "meta-s4",
+            "handle": null,
+            "name": null
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "call": "capture.person_drop",
+          "as": "member",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks"
+          },
+          "expect": {
+            "result": {
+              "dropped": 1
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s5",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false,
+              "choices": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a brand's own account that also saves keeps no asks: its customers share posts too",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000001', 'casavostra', 'sealed', '{\"via\": \"meta\"}', 'owner')"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "asking": []
+            }
+          }
+        },
+        {
+          "call": "capture.accounts",
+          "input": {},
+          "expect": {
+            "result": [
+              {
+                "id": "17841400000000001",
+                "org": "co-a",
+                "shared": true,
+                "tokens": "sealed"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an account that saves to one brand offers that one, and no other brand is taken",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
+        },
+        {
+          "call": "capture.account_brand",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "to": "temper"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.account_brand",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "to": "osteria"
+          },
+          "expect": {
+            "result": {
+              "brand": "osteria"
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "choices": [
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "casa",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.account_brand",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "to": null
+          },
+          "expect": {
+            "result": {
+              "brand": null
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "choices": [
+                {
+                  "brand": "casa",
+                  "name": "Casa Vostra"
+                },
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "owners and admins alone add, change and remove a save account; one company holds it",
+      "steps": [
+        {
+          "call": "capture.account_add",
+          "as": "member",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.account_add",
+          "as": "member",
+          "input": {
+            "brand": "temper",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.account_add",
+          "as": "b-owner",
+          "input": {
+            "brand": "temper",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.account_add",
+          "as": "owner",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "result": {
+              "id": "17841400000000001"
+            }
+          }
+        },
+        {
+          "call": "capture.account_add",
+          "as": "owner",
+          "input": {
+            "brand": "osteria",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "result": {
+              "id": "17841400000000001"
+            }
+          }
+        },
+        {
+          "call": "capture.account_brand",
+          "as": "member",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001",
+            "to": "casa"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.account_drop",
+          "as": "member",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.manage_check",
+          "as": "member",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.manage_check",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "org": "co-a"
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.make_orgs (org_id) values ('co-b')"
+        },
+        {
+          "call": "capture.account_add",
+          "as": "b-owner",
+          "input": {
+            "brand": "temper",
+            "accountId": "17841400000000001",
+            "username": "saves",
+            "pageId": "1",
+            "tokens": "t"
+          },
+          "expect": {
+            "status": 409,
+            "code": "ACCOUNT_TAKEN"
+          }
+        },
+        {
+          "call": "capture.account_drop",
+          "as": "b-owner",
+          "input": {
+            "brand": "temper",
+            "accountId": "17841400000000001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.settings",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.settings",
+          "as": "b-owner",
+          "input": {
+            "brand": "temper"
+          },
+          "expect": {
+            "result": {
+              "accounts": [],
+              "people": []
+            }
+          }
+        },
+        {
+          "call": "capture.person_add",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "handle": "x"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.person_drop",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "handle": "x"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.accounts",
+          "as": "b-owner",
+          "input": {},
+          "expect": {
+            "length": 0
+          }
+        },
+        {
+          "call": "capture.page_used",
+          "input": {
+            "page": "1"
+          },
+          "expect": {
+            "result": {
+              "used": true
+            }
+          }
+        },
+        {
+          "call": "capture.account_drop",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001"
+          },
+          "expect": {
+            "result": {
+              "pageId": "1"
+            }
+          }
+        },
+        {
+          "call": "capture.account_drop",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.page_used",
+          "input": {
+            "page": "1"
+          },
+          "expect": {
+            "result": {
+              "used": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a reel with no video from Meta is kept by its address, with its caption",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {}
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "casa",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "result": {
+              "saved": false
+            }
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": null,
+            "src": null,
+            "kind": "video",
+            "name": null,
+            "handle": "ana.cooks",
+            "link": "https://www.instagram.com/reel/DAbc123xyz/",
+            "title": "Carrot Button Noodles"
+          },
+          "expect": {
+            "result": {
+              "saved": true,
+              "stored": false
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "as": "member",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "pasted": [
+                {
+                  "id": "meta-s1",
+                  "link": "https://www.instagram.com/reel/DAbc123xyz/",
+                  "image": "",
+                  "video": null,
+                  "borrow": "Carrot Button Noodles",
+                  "addedBy": "@ana.cooks",
+                  "seed": {
+                    "format": "reel"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the webhook handler's reads are refused to a caller with no account, and a company out of reach has nobody to manage it",
+      "steps": [
+        {
+          "call": "capture.accounts",
+          "as": "stranger",
+          "input": {},
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.page_used",
+          "as": "stranger",
+          "input": {
+            "page": "100000000000001"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "call": "capture.manage_check",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa"
+          },
           "expect": {
             "status": 404,
             "code": "NOT_FOUND"

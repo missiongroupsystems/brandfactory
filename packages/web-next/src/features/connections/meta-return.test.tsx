@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { peekSavingNext, resetSaving } from '@/features/ideate/capture'
 import type * as Remote from '@/lib/remote'
 
 import { MetaReturn } from './meta-return'
@@ -13,15 +14,19 @@ const pages = vi.hoisted(() => ({
   webhooks: true,
   missing: [] as string[],
   instagramRefused: null as string | null,
+  /** The sign-in was for a save account. */
+  saves: false,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
   request: async (method: string, path: string, body?: unknown) => {
     requests.push({ call: `${method} ${path}`, body })
-    if (path === '/meta/callback') return { brandId: 'casa', choice: 'sealed', pages: pages.list }
+    if (path === '/meta/callback')
+      return { brandId: 'casa', choice: 'sealed', pages: pages.list, saves: pages.saves }
     if (path === '/meta/select')
       return {
+        ...(pages.saves && { saves: 'mission.saves' }),
         webhooks: pages.webhooks,
         missing: pages.missing,
         instagramRefused: pages.instagramRefused,
@@ -39,6 +44,8 @@ beforeEach(() => {
   pages.webhooks = true
   pages.missing = []
   pages.instagramRefused = null
+  pages.saves = false
+  resetSaving()
 })
 
 describe('the page Facebook returns to', () => {
@@ -102,6 +109,30 @@ describe('the page Facebook returns to', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to Connections' })).toBeInTheDocument()
+  })
+
+  it('adds a save account and opens Ideas on its settings, with nothing linked to the brand', async () => {
+    pages.saves = true
+    pages.list = [
+      { id: '1001', name: 'Mission Saves', igUsername: 'mission.saves' },
+      { id: '1002', name: 'Casa Vostra', igUsername: 'casavostra' },
+    ]
+    render(<MetaReturn code="c" state="s" declined={null} />)
+    expect(await screen.findByText('Which account takes shared posts?')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('@mission.saves'))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/ideate'))
+    expect(peekSavingNext()).toBe(true)
+    expect(requests.map((r) => r.call)).toEqual(['POST /meta/callback', 'POST /meta/select'])
+  })
+
+  it('says when posts shared to a new save account will not save yet', async () => {
+    pages.saves = true
+    pages.webhooks = false
+    pages.list = [{ id: '1001', name: 'Mission Saves', igUsername: 'mission.saves' }]
+    render(<MetaReturn code="c" state="s" declined={null} />)
+    expect(await screen.findByText(/@mission.saves is added, but/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Ideas' })).toHaveAttribute('href', '/ideate')
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('shows Facebook’s reason when the sign-in was declined, and sends no code', () => {

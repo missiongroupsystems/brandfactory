@@ -47,7 +47,7 @@ import {
 } from '@/features/connections/not-available'
 import { demoOf, newId, remote, RemoteError, report } from '@/lib/remote'
 
-import { CaptureLink, useSharedRefresh } from './capture'
+import { CaptureLink, peekSavingNext, useSharedRefresh } from './capture'
 import { EYEBROW, FormatIcon, STATUS_LABEL, statusColour, useSlots, type Slot } from './idea-parts'
 import { dayLabel, dayOfHook, landingDay } from './calendar-slot'
 import {
@@ -844,7 +844,8 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   const pinterestAccount = useAccountName(brand.id, 'pinterest')
   const { references } = moodboardOf(brand.id)
   const boards = boardsOf(brand.id)
-  const [filter, setFilter] = React.useState<string>('all')
+  // Back from adding a save account: Shared, where its settings open.
+  const [filter, setFilter] = React.useState<string>(() => (peekSavingNext() ? 'dm' : 'all'))
   // Pasted links live in the data module, so an idea keeps them and they outlast a view switch.
   // Read on every render: a paste and a reload from the server both notify the ideas store.
   const pasted = pastedReferences(brand.id)

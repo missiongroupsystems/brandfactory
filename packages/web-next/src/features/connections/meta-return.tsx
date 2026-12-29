@@ -7,10 +7,11 @@ import * as React from 'react'
 import { CONTACT } from '@/components/legal'
 import type { BrandId } from '@/data/brands'
 import { usePickBrand } from '@/features/all-brands/hooks'
+import { openSavingNext } from '@/features/ideate/capture'
 
-import { finishMeta, type MetaPage, pickPage } from './make'
+import { finishMeta, type MetaPage, pickPage, pickSaving } from './make'
 
-type Found = { brandId: BrandId; choice: string; pages: MetaPage[] }
+type Found = { brandId: BrandId; choice: string; pages: MetaPage[]; saves?: boolean }
 
 /**
  * Where Facebook's sign-in sends the browser back. The code goes to the server with the session,
@@ -35,6 +36,7 @@ export function MetaReturn({
       : `Facebook was not connected.${declined ? ` ${declined.slice(0, 200)}` : ''}`,
   )
   const [found, setFound] = React.useState<Found | null>(null)
+  const [saves, setSaves] = React.useState(false)
   const [picking, setPicking] = React.useState(false)
   const sent = React.useRef(false)
 
@@ -46,6 +48,21 @@ export function MetaReturn({
   const pick = React.useCallback(
     (got: Found, pageId: string) => {
       setPicking(true)
+      if (got.saves) {
+        // A save account of the brand's company: back to Ideas, where who may save is set.
+        pickSaving(got.choice, pageId).then(({ saves, webhooks }) => {
+          setBrandId(got.brandId)
+          if (webhooks) {
+            openSavingNext()
+            router.replace('/ideate')
+          } else {
+            setError(
+              `@${saves} is added, but posts shared to it will not save yet. Write to ${CONTACT} to turn it on.`,
+            )
+          }
+        }, fail)
+        return
+      }
       pickPage(got.brandId, got.choice, pageId).then(({ webhooks, missing, instagramRefused }) => {
         setBrandId(got.brandId)
         const notes = [
@@ -69,6 +86,7 @@ export function MetaReturn({
     if (!code || !state || declined || sent.current) return
     sent.current = true
     finishMeta(code, state).then((got) => {
+      setSaves(got.saves === true)
       if (got.pages.length === 1) pick(got, got.pages[0]!.id)
       else setFound(got)
     }, fail)
@@ -83,13 +101,18 @@ export function MetaReturn({
               {line}
             </p>
           ))}
-          <Link href="/brand/connections" className="text-[13px] font-medium underline">
-            Back to Connections
+          <Link
+            href={saves ? '/ideate' : '/brand/connections'}
+            className="text-[13px] font-medium underline"
+          >
+            {saves ? 'Back to Ideas' : 'Back to Connections'}
           </Link>
         </>
       ) : found && !picking ? (
         <>
-          <p className="text-[14px] text-ink-2">Which Page is this brand’s?</p>
+          <p className="text-[14px] text-ink-2">
+            {saves ? 'Which account takes shared posts?' : 'Which Page is this brand’s?'}
+          </p>
           <ul className="flex w-full max-w-[360px] flex-col rounded-[18px] bg-page shadow-[0_0_0_1px_var(--line)]">
             {found.pages.map((p) => (
               <li key={p.id} className="border-t border-line first:border-t-0">
@@ -98,9 +121,15 @@ export function MetaReturn({
                   onClick={() => pick(found, p.id)}
                   className="flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left hover:bg-surface"
                 >
-                  <span className="text-[14.5px] font-medium">{p.name}</span>
+                  <span className="text-[14.5px] font-medium">
+                    {saves && p.igUsername ? `@${p.igUsername}` : p.name}
+                  </span>
                   <span className="text-[12.5px] text-ink-4">
-                    {p.igUsername ? `Instagram @${p.igUsername}` : 'No Instagram account'}
+                    {saves
+                      ? p.name
+                      : p.igUsername
+                        ? `Instagram @${p.igUsername}`
+                        : 'No Instagram account'}
                   </span>
                 </button>
               </li>

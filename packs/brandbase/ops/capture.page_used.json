@@ -1,0 +1,19 @@
+{
+  "name": "capture.page_used",
+  "description": "Whether a Facebook Page still brings something here: a brand's own Page linked through Meta, or a save account's. Asked before its webhooks turn off. Internal: packages/connect, as the principal META_WEBHOOK_AS names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["page"],
+    "properties": {
+      "page": {
+        "type": "string",
+        "pattern": "^[0-9]{1,30}$"
+      }
+    }
+  },
+  "before": ["account.exists"],
+  "internal": true,
+  "returns": "one",
+  "sql": "select jsonb_build_object('used', exists (select 1 from brandbase.capture_accounts c where c.page_id = :page) or exists (select 1 from brandbase.accounts a where a.platform = 'facebook' and a.account_id = :page and a.details ->> 'via' = 'meta')) as result"
+}
