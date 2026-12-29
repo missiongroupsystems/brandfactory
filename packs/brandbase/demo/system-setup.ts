@@ -252,7 +252,8 @@ export async function reviewPlace(db: Db, migrator: Db, change: 'leave' | 'join'
   if (change === 'leave' && !(await serves(db, SYSTEM_AGENT)))
     throw new Error('the server does not work as the system')
   const { person } = await theTaker(db)
-  const tables = ['organizations', 'org_members', 'users']
+  // Not `users`: a call holds it while it waits for these two, and the two would deadlock.
+  const tables = ['organizations', 'org_members']
   return migrator.transaction(async (tx) => {
     await tx.exec('set local role pack_migrator')
     // Every call reads these tables: give up rather than hold them.
@@ -289,8 +290,8 @@ export async function reviewPlace(db: Db, migrator: Db, change: 'leave' | 'join'
   })
 }
 
-/** How long `verify` waits: past the first run of each job that has one (Insights' is the last, at 3 minutes). */
-const VERIFY_MS = 5 * 60_000
+/** How long `verify` waits: past the first run of each job (the creator tags' is the last, at 5 minutes). */
+const VERIFY_MS = 5.5 * 60_000
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await runSafely('system-setup', async () => {

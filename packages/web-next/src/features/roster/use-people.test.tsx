@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { DEMO_ROSTER } from '@/data/roster'
 
 import { resetRoster, useProfiles, useRoster } from './roster-store'
-import { usePeople } from './use-people'
+import { useFaceOf, usePeople } from './use-people'
 
 const fields = (brandId: string) =>
   renderHook(() => ({ api: usePeople(brandId), roster: useRoster(), profiles: useProfiles() }))
@@ -50,5 +50,23 @@ describe('the people fields in the demo', () => {
     const { result } = fields('casa-vostra')
     expect(result.current.api.all.some((r) => r.value === '@othercompany.person')).toBe(false)
     expect(result.current.api.all.length).toBeGreaterThan(0)
+  })
+
+  it('gives the face of any account a post names: a creator’s, a saved handle’s, or initials', () => {
+    const ana = {
+      ...DEMO_ROSTER[0]!,
+      name: 'Ana Lee',
+      accounts: [{ ...DEMO_ROSTER[0]!.accounts[0]!, handle: 'ana.cooks', picture: '/a.webp' }],
+    }
+    const elsewhere = { ...ana, id: 'x', orgId: 'other-company', name: 'Else Where' }
+    elsewhere.accounts = [{ ...ana.accounts[0]!, handle: 'else.where' }]
+    resetRoster(
+      [ana, elsewhere],
+      [{ orgId: 'demo', handle: 'saved.one', name: null, picture: '/s.webp', followers: null }],
+    )
+    const { result } = renderHook(() => useFaceOf('casa-vostra'))
+    expect(result.current('@Ana.Cooks')).toEqual({ picture: '/a.webp', initials: 'AL' })
+    expect(result.current('@saved.one')).toEqual({ picture: '/s.webp', initials: 'SA' })
+    expect(result.current('@else.where')).toEqual({ initials: 'EL' })
   })
 })

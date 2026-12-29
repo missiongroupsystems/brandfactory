@@ -1281,6 +1281,17 @@
           }
         },
         {
+          "call": "capture.faces",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
           "call": "capture.settings",
           "as": "b-owner",
           "input": {
@@ -1634,6 +1645,15 @@
         },
         {
           "sql": "update brandbase.capture_people set at = at - interval '31 days'"
+        },
+        {
+          "call": "capture.forget_people",
+          "as": "gone",
+          "input": {},
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
         },
         {
           "call": "capture.forget_people",
