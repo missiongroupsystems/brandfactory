@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.109.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.48.0, no migration).
 - **2.108.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.47.0, migration `0048_system.sql`).
 - **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
 - **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
@@ -217,6 +218,23 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.109.0 — 2026-12-29
+
+**Creator pictures come by themselves** (pack 1.48.0, no migration)
+
+- **Why.** A new creator showed initials until someone ran a workflow task by hand.
+- **A job reads each new account within a minute or so**: the creators, the saved collaborators and
+  the people a new post names, each through an Instagram account its own company linked. A company with
+  none linked waits, and is read once it links one. The job takes a small part of Meta's hourly limit,
+  so the Inbox keeps its own.
+- **The picture shows with no reload**, and in more places: on each picked account under Collaborators
+  and Tag people, on the collaborator in the phone preview, and for more people on Save by DM.
+- **What stays initials.** Meta gives no picture for a personal account by name. On Save by DM a
+  personal account's comes once that person has sent the save account a DM.
+- Release the pack, then deploy.
+
+New: 9 tests in connect, 2 in web-next, 2 pack cases. `docs/completions/creator-pictures-phases-1-to-1.md`.
 
 ## 2.108.0 — 2026-12-29
 
