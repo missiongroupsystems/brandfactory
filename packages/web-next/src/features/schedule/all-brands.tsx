@@ -146,7 +146,7 @@ function useItems(dates: string[], stages: StageFilter, layers: Record<LayerKey,
               kind: 'shoot',
               time: s?.start,
               title: `Shoot · ${s?.title ?? e.text}`,
-              open: open(b.id, `/shoot/${e.shootId}`),
+              open: () => openDetail({ brandId: b.id, kind: 'shoot', id: e.shootId! }),
             })
           } else {
             const teamId = e.teamId

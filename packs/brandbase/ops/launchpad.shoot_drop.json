@@ -1,6 +1,6 @@
 {
   "name": "launchpad.shoot_drop",
-  "description": "Deletes a shoot and its crew, deleted in Launchpad, if it is still the version Launchpad saw. Internal: the connect route runs it as the person who deleted it.",
+  "description": "Deletes a shoot with its crew, comments and share link, deleted in Launchpad, if it is still the version Launchpad saw. Internal: the connect route runs it as the person who deleted it.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -34,5 +34,5 @@
     "code": "STALE",
     "message": "this changed since you opened it"
   },
-  "sql": "delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand and s.version = :ifVersion::int returning jsonb_build_object('deleted', 'shoot:' || s.id) as result"
+  "sql": "with gone as (\n  delete from brandbase.shoots s where s.id = :id and s.brand_id = :brand and s.version = :ifVersion::int returning s.id\n),\ntalk as (delete from brandbase.comments c using gone x where c.kind = 'shoot' and c.target_id = x.id and c.brand_id = :brand),\nlinks as (delete from brandbase.share_links l using gone x where l.kind = 'shoot' and l.target_id = x.id and l.brand_id = :brand)\nselect jsonb_build_object('deleted', 'shoot:' || g.id) as result from gone g"
 }
