@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.113.1** — 2026-12-29 — `claude/project-thread-7bvzop`: Ideas reads the newest 250 pins of each Pinterest board, so a brand with several boards shows all its sections. No pack change.
 - **2.113.0** — 2026-12-29 — `claude/project-thread-7bvzop`: a Pinterest board split into sections (Interior, Food, Beverage) shows them as filters in Ideas. No pack change.
 - **2.112.0** — 2026-12-29 — `claude/project-thread-siya56`: marketing's Insights feedback: the comparison can be turned off, the numbers say when they were read and can be refreshed, every number is on the page, and a report exports as PDF or spreadsheet (pack 1.50.0, no migration).
 - **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
@@ -222,6 +223,17 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.113.1 — 2026-12-29
+
+**All of a brand's Pinterest sections** (no pack change, no migration)
+
+- **Why.** The 250 pins were shared between a brand's boards. Petra has four, so its main board gave its
+  newest 62 pins of 132 and 6 of its 9 sections.
+- **Each board now reads its newest 250 pins.** The number of reads from Pinterest is the same.
+- Deploy the server.
+
+No new test; the page size in connect's test changed.
 
 ## 2.113.0 — 2026-12-29
 

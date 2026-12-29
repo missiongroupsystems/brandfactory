@@ -445,7 +445,7 @@ describe('Pinterest', () => {
       ['112', true, 'https://www.pinterest.com/casa/shoot-references/'],
     ])
 
-    // Both boards, in the order picked; each reads a smaller page, so two boards stay near 250.
+    // Both boards, in the order picked; each reads a full page, so no section is cut short.
     const pins = await t.call('GET', '/brands/casa/pinterest/pins')
     expect(
       pins.data.boards.map((b: { id: string; pins: { id: string }[] }) => [
@@ -456,7 +456,7 @@ describe('Pinterest', () => {
       ['112', ['p3']],
       ['111', ['p1']],
     ])
-    expect(t.pinterest.pageSizes).toEqual({ '111': 125, '112': 125 })
+    expect(t.pinterest.pageSizes).toEqual({ '111': 250, '112': 250 })
     // A pin with no title is named by its description.
     expect(pins.data.boards[0].pins[0].title).toBe('A shot list')
 

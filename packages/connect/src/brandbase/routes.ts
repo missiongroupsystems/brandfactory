@@ -482,8 +482,8 @@ export function accountRoutes(
       // in. One read of the account's boards (for names and addresses), one per board, and one more
       // for a board with a pin in a section, so at most eleven reads (six with no sections): a
       // board deleted on Pinterest since it was picked, or one whose pins do not load, is left
-      // out. The page per board shrinks as boards are added, so a moodboard holds at most 250
-      // pins.
+      // out. Each board reads a full page of 250 whatever the number of boards: a page costs one
+      // read at any size, and a smaller one hid the older sections of a brand with several boards.
       .get('/brands/:brand/pinterest/pins', async (c) => {
         const pinterest = appOf(platforms.pinterest)
         const brand = brandOf(c)
@@ -495,12 +495,11 @@ export function accountRoutes(
         const access = await pinterestAccess(c, pinterest, brand, account)
         const all = await ask(() => pinterest.boards(access, account.username))
         const boards = picked.flatMap((id) => all.find((b) => b.id === id) ?? [])
-        const size = Math.max(50, Math.floor(250 / picked.length))
         // A dead token still asks for a reconnect; any other failure drops only that board.
         const pins = await ask(() =>
           Promise.all(
             boards.map((b) =>
-              pinterest.pins(access, b.id, size).catch((err: unknown) => {
+              pinterest.pins(access, b.id).catch((err: unknown) => {
                 if (err instanceof PinterestReconnect) throw err
                 console.error('pinterest board did not load', brand, b.id, err)
                 return null
