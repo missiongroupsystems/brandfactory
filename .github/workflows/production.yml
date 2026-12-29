@@ -38,6 +38,9 @@ name: Production
 #   launchpad  Launchpad's shared calendars: makes the agent its calls find people as, sets the
 #            server's LAUNCHPAD_SECRET (from the secret LAUNCHPAD_CALENDAR_SECRET), LAUNCHPAD_AS and
 #            LAUNCHPAD_WEB_URL, and checks the route (packs/brandbase/demo/launchpad-setup.ts)
+#   review-company  the company Meta's app reviewers sign in to, with the brands Review A and Review B,
+#            and, with the input `reviewer`, that person as its owner; prints counts only
+#            (packs/brandbase/demo/review-company.ts)
 #   roster-pictures  as the release person, reads up to `limit` Instagram accounts of the
 #            roster through Business Discovery and copies their profile pictures into our files
 #            (packages/connect/src/brandbase/roster-pictures.ts); prints counts only
@@ -70,6 +73,7 @@ on:
             review-drafts,
             agent-loadout,
             launchpad,
+            review-company,
             roster-pictures,
             export-users,
             export-brands,
@@ -92,6 +96,10 @@ on:
         required: false
         type: string
         default: '10'
+      reviewer:
+        description: Meta's reviewer as <Supabase user id>:<email> (review-company only; leave empty to make the company alone)
+        required: false
+        type: string
 
 concurrency:
   group: production
@@ -495,6 +503,17 @@ jobs:
             sleep 6
           done
           echo "Launchpad's route answered ${answer##* }"; exit 1
+
+      # The reviewer is read from the event's file and masked before anything can print it: an input
+      # named in `env` would stand in this public log's step header.
+      - name: Review company
+        if: inputs.task == 'review-company'
+        run: |
+          set -euo pipefail
+          REVIEWER=$(jq -r '.inputs.reviewer // ""' "$GITHUB_EVENT_PATH")
+          [ -z "$REVIEWER" ] || { echo "::add-mask::$REVIEWER"; echo "::add-mask::${REVIEWER#*:}"; }
+          export REVIEWER
+          pnpm -s -F @brandfactory/pack-brandbase exec tsx demo/review-company.ts
 
       - name: Deploy
         if: inputs.task == 'deploy'

@@ -6,6 +6,7 @@ import { bound, PACK, readAccount, type Who } from './accounts'
 import { type Discovery, discovery } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { viaMeta } from './meta-routes'
+import { REVIEW_ORG } from './review-org'
 
 /**
  * The roster's profile pictures (docs/completions/influencers-phases-1-to-1.md): for each
@@ -146,8 +147,10 @@ export function rosterPictureRoutes(
             pack: PACK,
             op: 'brand.list',
             input: {},
-          })) as { id: string }[]
-        ).map((b) => b.id)
+          })) as { id: string; orgId: string }[]
+        )
+          .filter((b) => b.orgId !== REVIEW_ORG)
+          .map((b) => b.id)
     for (const id of brands) {
       const account = await readAccount(core, who, id, 'instagram')
       if (!viaMeta(account)) continue
