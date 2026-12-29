@@ -1,11 +1,12 @@
 /**
  * Makes the company Meta's app reviewers sign in to, for the workflow
- * (.github/workflows/production.yml, task `review-company`). Safe to run again: it only adds.
+ * (.github/workflows/production.yml, task `review-company`). Safe to run again: it adds
+ * what is missing, and gives the company and its two brands the names below.
  *
  *   tsx demo/review-company.ts    as DATABASE_URL and MIGRATOR_DATABASE_URL
  *
- * The company "Meta review" holds two brands: "Review A", which our test Page and Instagram are
- * linked to by hand, and "Review B", left empty for the reviewer's own Page. It goes on the list of
+ * The company "Test Company 1" holds two brands: "Brand A", which our test Page and Instagram are
+ * linked to by hand, and "Brand B", left empty for the reviewer's own Page. It goes on the list of
  * companies that may link Instagram and Facebook (make_orgs; the server refuses it Make), and the
  * person whose agent takes Meta's webhooks (`<person>/meta`, META_WEBHOOK_AS) joins it: comments
  * and messages of a company that person is not in are not kept.
@@ -20,9 +21,10 @@ import { addPrincipal, liveVersion, setLoadout } from '../../../packages/core/sr
 import { REVIEW_ORG } from '../../../packages/connect/src/brandbase/review-org'
 import { runSafely } from './safe-exit'
 
+/** The ids keep the first names, `meta-review` too: an id never changes. */
 export const REVIEW_BRANDS = [
-  { id: 'review-a', name: 'Review A', handle: '@testbrandbase' },
-  { id: 'review-b', name: 'Review B', handle: '@reviewb' },
+  { id: 'review-a', name: 'Brand A', handle: '@testbrandbase' },
+  { id: 'review-b', name: 'Brand B', handle: '@brandb' },
 ]
 /** The tables whose forced row rules are lifted for the writes, inside the one transaction. */
 const TABLES = ['organizations', 'org_members', 'make_orgs', 'brands', 'brand_kits', 'users']
@@ -83,7 +85,8 @@ export async function setUpReviewCompany(
     if (taken.length > 0) throw new Error('a review brand’s id belongs to another company')
 
     await tx.query(
-      `insert into brandbase.organizations (id, name) values ($1, 'Meta review') on conflict do nothing`,
+      `insert into brandbase.organizations (id, name) values ($1, 'Test Company 1')
+       on conflict (id) do update set name = excluded.name`,
       [REVIEW_ORG],
     )
     await tx.query('insert into brandbase.make_orgs (org_id) values ($1) on conflict do nothing', [
@@ -93,7 +96,8 @@ export async function setUpReviewCompany(
       // As `brand.create` makes one: with an empty kit.
       await tx.query(
         `insert into brandbase.brands (id, org_id, name, handle, line, timezone, linked, position)
-         values ($1, $2, $3, $4, '', 'Asia/Singapore', '{ig,fb}', $5) on conflict do nothing`,
+         values ($1, $2, $3, $4, '', 'Asia/Singapore', '{ig,fb}', $5)
+         on conflict (id) do update set name = excluded.name, handle = excluded.handle`,
         [b.id, REVIEW_ORG, b.name, b.handle, i],
       )
       await tx.query(
@@ -156,7 +160,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     try {
       const c = await setUpReviewCompany(db, migrator, environment, reviewer)
       console.info(
-        `Meta review: ${c.brands} brands, ${c.people} people, may link Meta: ${c.linkable}, reviewer: ${reviewer ? 'set' : 'not given'}`,
+        `Test Company 1: ${c.brands} brands, ${c.people} people, may link Meta: ${c.linkable}, reviewer: ${reviewer ? 'set' : 'not given'}`,
       )
     } finally {
       await migrator.close()
