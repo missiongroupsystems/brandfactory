@@ -152,5 +152,19 @@ describe('the page Facebook returns to', () => {
       screen.getByText('Facebook was not connected. Access was not allowed on Facebook.'),
     ).toBeInTheDocument()
     expect(requests).toEqual([])
+    expect(screen.getByRole('link', { name: 'Back to Connections' })).toBeInTheDocument()
+  })
+
+  it('goes back to Save by DM when a save account’s sign-in was declined', () => {
+    sessionStorage.setItem('brandbase.saving', '1')
+    try {
+      render(<MetaReturn code={null} state="s" declined="No." />)
+      expect(screen.getByRole('link', { name: 'Back to Save by DM' })).toHaveAttribute(
+        'href',
+        '/saving',
+      )
+    } finally {
+      sessionStorage.clear()
+    }
   })
 })

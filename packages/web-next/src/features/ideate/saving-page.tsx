@@ -12,6 +12,7 @@ import {
   connectSaving,
   dropPerson,
   letSaveTo,
+  loadSaving,
   removeAccount,
   type SaveAccount,
   type SavePerson,
@@ -19,6 +20,7 @@ import {
   saveTo,
   useSaveFaces,
   useSaving,
+  useSavingFailed,
 } from './capture'
 import { Face } from './face'
 
@@ -67,6 +69,7 @@ function Remove({ label, onClick }: { label: string; onClick: () => void }) {
 export function SavingPage() {
   const { brand, companies } = useBrand()
   const saving = useSaving(brand.id)
+  const failed = useSavingFailed(brand.id)
   const company = companies.find((c) => c.id === brand.orgId)
   return (
     <div className="flex min-h-svh flex-col">
@@ -86,6 +89,20 @@ export function SavingPage() {
             Share a reel or a post to your Instagram account, and it lands in Ideas.
           </p>
         </div>
+        {!saving && failed && (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-[14px] text-ink-2">
+              This page did not load.
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadSaving(brand.id).catch(() => undefined)}
+              className={`${SMALL} ${RING} bg-surface text-ink hover:bg-surface-2`}
+            >
+              Try again
+            </button>
+          </div>
+        )}
         {saving &&
           (saving.manage ? (
             <Settings brandId={brand.id} saving={saving} />
@@ -220,8 +237,12 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
                 return handle ? `@${handle}` : ''
               }}
               anchor={field}
-              // Fills the field alone: Enter on a name typed in part must not let another person in.
-              onPick={setTyped}
+              // A person picked by a part of their name waits for Add: Enter on it must not let in
+              // someone other than who was typed.
+              onPick={(value) =>
+                usernameOf(typed) === usernameOf(value) ? void add(value) : setTyped(value)
+              }
+              submits
               className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-[14px] text-ink outline-none placeholder:text-ink-4 max-md:text-[16px]"
             />
             {typed.trim() && (
@@ -460,23 +481,32 @@ function Account({
           Connect again
         </button>
       ) : (
-        <span className="relative inline-flex max-w-[55%] items-center">
+        // The browser's own list under a pill that is as wide as its choice.
+        <span className="relative inline-flex max-w-[55%] shrink-0 items-center rounded-full bg-surface text-ink-2 focus-within:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] hover:text-ink">
+          <span
+            aria-hidden="true"
+            className="flex h-9 min-w-0 items-center gap-1.5 px-3.5 text-[13px] font-medium"
+          >
+            <span className="truncate">
+              {brands.find((b) => b.id === a.brand)?.name ?? 'Any brand'}
+            </span>
+            <span className="text-ink-4">
+              <ChevronIcon size={8} />
+            </span>
+          </span>
           <select
             aria-label={`Where @${a.username} saves`}
             value={a.brand ?? ''}
             onChange={(e) => onSaveTo(e.target.value || null)}
-            className={`h-9 w-full appearance-none truncate rounded-full bg-surface pr-8 pl-3.5 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink ${RING}`}
+            className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
           >
-            <option value="">Asks which brand</option>
+            <option value="">Any brand: it asks which</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
             ))}
           </select>
-          <span className="pointer-events-none absolute right-3.5 text-ink-4">
-            <ChevronIcon size={8} />
-          </span>
         </span>
       )}
       <Remove label={`Remove @${a.username}`} onClick={() => onAsk(true)} />

@@ -39,14 +39,27 @@ export interface Saving {
 }
 
 let known: Partial<Record<string, Saving>> = {}
+/** The brands whose settings did not read the last time. */
+const failed = new Set<string>()
 const listeners = new Set<() => void>()
+const listen = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
 const path = (brandId: string, rest = '') => `/brands/${brandId}/saving${rest}`
 
 /** Reads the brand's company's settings again; a failed read keeps what was shown. */
 export async function loadSaving(brandId: string) {
-  const saving = await request<Saving>('GET', path(brandId))
-  known = { ...known, [brandId]: saving }
-  listeners.forEach((l) => l())
+  try {
+    const saving = await request<Saving>('GET', path(brandId))
+    known = { ...known, [brandId]: saving }
+    failed.delete(brandId)
+  } catch (err) {
+    failed.add(brandId)
+    throw err
+  } finally {
+    listeners.forEach((l) => l())
+  }
 }
 
 /** One change, then the settings as the server keeps them. */
@@ -69,9 +82,13 @@ export const letSaveTo = (brandId: string, handle: string, brands: string[] | nu
 export const dropPerson = (brandId: string, handle: string) =>
   change(brandId, 'DELETE', `/people/${handle}`)
 
+/** This tab's Facebook sign-in is for a save account: a refused one goes back to its page. */
+export const SAVING_KEY = 'brandbase.saving'
+
 /** Sends the browser to Facebook's sign-in for a save account; it comes back to `/connect/meta`. */
 export async function connectSaving(brandId: string) {
   const { url } = await request<{ url: string }>('POST', path(brandId, '/connect'))
+  sessionStorage.setItem(SAVING_KEY, '1')
   window.location.assign(url)
 }
 
@@ -93,6 +110,14 @@ export function useSaving(brandId: string): Saving | null {
     () => null,
   )
 }
+
+/** Whether the last read failed; `loadSaving` tries again. Use beside `useSaving`, which reads. */
+export const useSavingFailed = (brandId: string) =>
+  React.useSyncExternalStore(
+    listen,
+    () => failed.has(brandId),
+    () => false,
+  )
 
 /** Profile pictures for the page, and who to pick from: those who messaged one of the accounts. */
 export interface SaveFaces {
@@ -129,6 +154,7 @@ export function useSaveFaces(brandId: string, saving: Saving): SaveFaces {
 /** For tests. */
 export function resetSaving() {
   known = {}
+  failed.clear()
 }
 
 /** What lands by DM shows without a reload: the brand is read again every 10 s while in view. */

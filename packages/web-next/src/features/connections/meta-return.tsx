@@ -7,6 +7,7 @@ import * as React from 'react'
 import { CONTACT } from '@/components/legal'
 import type { BrandId } from '@/data/brands'
 import { usePickBrand } from '@/features/all-brands/hooks'
+import { SAVING_KEY } from '@/features/ideate/capture'
 import { Face } from '@/features/ideate/face'
 
 import { finishMeta, type MetaPage, pickPage, pickSaving } from './make'
@@ -39,7 +40,14 @@ export function MetaReturn({
       : `Facebook was not connected.${declined ? ` ${declined.slice(0, 200)}` : ''}`,
   )
   const [found, setFound] = React.useState<Found | null>(null)
-  const [saves, setSaves] = React.useState(false)
+  // Before the server answers, and when it refuses, this tab knows which sign-in it started.
+  const started = React.useSyncExternalStore(
+    () => () => undefined,
+    () => sessionStorage.getItem(SAVING_KEY) !== null,
+    () => false,
+  )
+  const [told, setTold] = React.useState<boolean | null>(null)
+  const saves = told ?? started
   const [picking, setPicking] = React.useState(false)
   const sent = React.useRef(false)
 
@@ -89,7 +97,7 @@ export function MetaReturn({
     if (!code || !state || declined || sent.current) return
     sent.current = true
     finishMeta(code, state).then((got) => {
-      setSaves(got.saves === true)
+      setTold(got.saves === true)
       if (got.pages.length === 1) pick(got, got.pages[0]!.id)
       else setFound(got)
     }, fail)

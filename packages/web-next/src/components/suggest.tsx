@@ -569,6 +569,7 @@ export function Combobox({
   onRename,
   mark,
   scroll,
+  submits,
   ...input
 }: {
   value: string
@@ -590,6 +591,8 @@ export function Combobox({
   mark?: (brandId: string) => React.ReactNode
   /** The page may scroll as the list opens, so it opens under the field (`usePlace`). */
   scroll?: boolean
+  /** With nothing to pick, Enter sends the form around the field. */
+  submits?: boolean
 } & Pick<
   React.InputHTMLAttributes<HTMLInputElement>,
   'aria-label' | 'placeholder' | 'className' | 'autoFocus'
@@ -672,8 +675,8 @@ export function Combobox({
             if (e.key === 'Enter') e.preventDefault()
             pick(rows[active.index]!)
           } else if (e.key === 'Enter') {
-            // Nothing to pick: Enter must not send a form the field sits in.
-            e.preventDefault()
+            // Nothing to pick: Enter must not send a form the field sits in, unless it is made to.
+            if (!submits) e.preventDefault()
           } else if (e.key === 'Escape' && place) {
             // The list closes; the sheet or dialog around it stays open.
             e.preventDefault()

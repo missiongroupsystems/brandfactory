@@ -116,6 +116,27 @@ interface Choice {
 const titleOf = (name: string) =>
   [...name].length > MAX_TITLE ? `${[...name].slice(0, MAX_TITLE - 1).join('')}…` : name
 
+/** The choices with titles that differ: two long names cut alike would leave a tap unread. */
+function titled(choices: { brand: string; name: string }[]): Choice[] {
+  const seen = new Set<string>()
+  return choices.map((c) => {
+    const letters = [...c.name]
+    // The end of the name too, then a number.
+    const tries = [
+      titleOf(c.name),
+      `${letters.slice(0, 8).join('')}…${letters.slice(-11).join('')}`,
+    ]
+    let title = tries.find((t) => !seen.has(t.toLowerCase()))
+    for (let n = 2; !title; n++) {
+      const end = ` ${n}`
+      const t = letters.slice(0, MAX_TITLE - end.length).join('') + end
+      if (!seen.has(t.toLowerCase())) title = t
+    }
+    seen.add(title.toLowerCase())
+    return { ...c, title }
+  })
+}
+
 /** The choices one message shows: all of them when they fit, else a page with room for More. */
 const pageOf = (choices: Choice[], from: number) =>
   choices.length <= MAX_CHOICES ? choices : choices.slice(from, from + MAX_CHOICES - 1)
@@ -353,7 +374,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /**
    * Claims a share for its sender, or asks again what they may pick (More): the pack checks each
-   * time that the company still lists them, and answers its own brands only. Asked `again`, a post
+   * time that the company still lists them, and answers its own brands only. Asked again, a post
    * deleted since is not claimed anew.
    */
   async function claim(
@@ -361,7 +382,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     sender: string,
     id: string,
     named: Named | null,
-    again = false,
+    /** When it was sent; none: asked again, for a post claimed before. */
+    sent?: number,
   ) {
     const got = (await asAgent('capture.take', {
       account: acc.id,
@@ -369,10 +391,9 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       id,
       handle: handleOf(named?.username ?? ''),
       name: named?.name || null,
-      again,
+      ...(sent === undefined ? { again: true } : { sent: new Date(sent).toISOString() }),
     })) as Taken
-    const choices = got.choices.map((c) => ({ ...c, title: titleOf(c.name) }))
-    return { ...got, choices }
+    return { ...got, choices: titled(got.choices) }
   }
 
   /** What the message itself says of the post: its address on Instagram, and its media. */
@@ -660,7 +681,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /** The next brands, for a sender the company still lists. */
   async function more(acc: CaptureAccount, sender: string, id: string, from: number) {
-    const { allowed, choices } = await claim(acc, sender, id, await nameOf(acc, sender), true)
+    const { allowed, choices } = await claim(acc, sender, id, await nameOf(acc, sender))
     if (!allowed || choices.length === 0) return
     const start = from < choices.length ? from : 0
     const wait = pending.get(`${acc.id}:${sender}`)
@@ -728,7 +749,13 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (shares.length > 0) {
       const named = await nameOf(acc, sender)
       const id = idOf(mid)
-      const { allowed, claimed, choices } = await claim(acc, sender, id, named)
+      const { allowed, claimed, choices } = await claim(
+        acc,
+        sender,
+        id,
+        named,
+        Number(event.timestamp) || core.now().getTime(),
+      )
       // Someone the company does not list gets no answer: their share is a DM.
       if (!allowed) {
         // Nor does someone whose username did not read; but they may be on the list, so Meta
@@ -765,7 +792,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
           // The account offers other brands since it asked: its own one takes the posts, or the
           // question goes again.
           if (!(err instanceof Refused && err.message === NO_BRAND)) throw err
-          const now = await claim(acc, sender, id, await nameOf(acc, sender), true)
+          const now = await claim(acc, sender, id, await nameOf(acc, sender))
           if (now.allowed && now.choices.length === 1) {
             await picked(acc, sender, id, now.choices[0]!.brand)
           } else await more(acc, sender, id, 0)

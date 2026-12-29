@@ -13,6 +13,7 @@
 import * as React from 'react'
 
 import type { BrandId } from '@/data/brands'
+import { SAVING_KEY } from '@/features/ideate/capture'
 import { loadBrand, onState, platformOn, remote, request } from '@/lib/remote'
 
 import type { TikTokVideo } from './tiktok'
@@ -96,6 +97,7 @@ export const metaPosts = async (brandId: BrandId, key: MakeKey) =>
 /** Sends the browser to Facebook's sign-in for the brand; it comes back to `/connect/meta`. */
 export async function connectMeta(brandId: BrandId) {
   const { url } = await request<{ url: string }>('POST', `/brands/${brandId}/meta/connect`)
+  sessionStorage.removeItem(SAVING_KEY)
   window.location.assign(url)
 }
 

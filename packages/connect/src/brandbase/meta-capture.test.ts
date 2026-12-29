@@ -212,8 +212,8 @@ async function setUp({ saves = 'shared', people = ['ana.cooks'] }: SetUp = {}) {
   }
   for (const handle of people) {
     await t.db.query(
-      `insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', $1, true)`,
-      [handle],
+      `insert into brandbase.capture_people (org_id, handle, allowed, at) values ('co-a', $1, true, $2)`,
+      [handle, hourAgo],
     )
   }
   const request = async (method: string, path: string, token = 'owner', body?: unknown) => {
@@ -499,6 +499,20 @@ describe('Instagram capture', () => {
     await t.deliver(share('mid-2', SENDER, 'ig_reel', 'https://example.com/none'))
     expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick, SAY.pick, SAY.failed, SAY.pick])
     expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toBe(`cap:${idOf('mid-1')}:casa`)
+  })
+
+  it('gives two brands whose long names start alike titles that differ', async () => {
+    const t = await setUp()
+    await t.db.query(
+      `update brandbase.brands set name = 'Casa Vostra Raffles ' || case id when 'casa' then 'City' else 'Place' end
+        where id in ('casa', 'osteria')`,
+    )
+    await t.deliver(share('mid-1'))
+    const titles = dms(t.graph)[0]!.quick_replies!.map((q) => q.title)
+    expect(new Set(titles).size).toBe(titles.length)
+    // The DM read brings a tap as its title alone.
+    await t.deliver(dm('mid-t', titles[1]!))
+    expect(dms(t.graph).at(-1)!.text).toMatch(/^Saved to Casa Vostra Raffles/)
   })
 
   it('keeps the other DMs of a delivery that waits for a sharer’s name', async () => {

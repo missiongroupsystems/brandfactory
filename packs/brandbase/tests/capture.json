@@ -1961,6 +1961,60 @@
           }
         }
       ]
+    },
+    {
+      "name": "a share sent before its sender was let in stays unsaved when it is read again",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "call": "capture.person_add",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks"
+          },
+          "expect": {
+            "result": {
+              "handle": "ana.cooks"
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-o1",
+            "handle": "ana.cooks",
+            "name": "Ana",
+            "sent": "2026-10-06T01:00:00.000Z"
+          },
+          "expect": {
+            "result": {
+              "allowed": false,
+              "claimed": false
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-o2",
+            "handle": "ana.cooks",
+            "name": "Ana",
+            "sent": "2026-10-06T04:00:00.000Z"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": true
+            }
+          }
+        }
+      ]
     }
   ]
 }

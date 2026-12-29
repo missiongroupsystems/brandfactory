@@ -15,12 +15,14 @@ const server = vi.hoisted(() => ({
   saving: null as unknown,
   faces: null as unknown,
   refuses: null as Error | null,
+  down: false,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
   remote: true,
   request: async (method: string, path: string, body?: unknown) => {
     server.calls.push({ call: `${method} ${path}`, body })
+    if (server.down) throw new Error('down')
     if (method !== 'GET' && server.refuses) throw server.refuses
     if (path.endsWith('/faces')) return server.faces
     return server.saving
@@ -188,7 +190,8 @@ describe('the Save by DM page', () => {
     expect(sheet.getByRole('alert')).toHaveTextContent('That is not an Instagram username.')
     expect(changes()).toEqual([])
     fireEvent.change(field, { target: { value: 'https://www.instagram.com/Ana.Cooks/?hl=en' } })
-    fireEvent.submit(field)
+    // Enter on the name typed in whole adds it.
+    fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(field).toHaveValue(''))
     expect(changes()[0]!.call).toBe('PUT /brands/casa/saving/people/ana.cooks')
     expect(usernameOf('..')).toBeNull()
@@ -202,7 +205,7 @@ describe('the Save by DM page', () => {
       within(where)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['Asks which brand', 'Casa Vostra', 'Osteria'])
+    ).toEqual(['Any brand: it asks which', 'Casa Vostra', 'Osteria'])
     server.refuses = new RemoteError(403, 'RULE', 'only an owner or admin can change this')
     fireEvent.change(where, { target: { value: 'osteria' } })
     expect(await sheet.findByRole('alert')).toHaveTextContent(
@@ -231,6 +234,17 @@ describe('the Save by DM page', () => {
     const page = await open()
     expect(page.getByText('Stopped working')).toBeVisible()
     expect(page.getByRole('button', { name: 'Connect again' })).toBeVisible()
+  })
+
+  it('says when it did not load, and tries again', async () => {
+    server.down = true
+    render(<SavingPage />)
+    const again = await screen.findByRole('button', { name: 'Try again' })
+    server.down = false
+    set({ accounts: [ONE] })
+    fireEvent.click(again)
+    expect(await screen.findByText('@mission.saves')).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('gives a member no control', async () => {
