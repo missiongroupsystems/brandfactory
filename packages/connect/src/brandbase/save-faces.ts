@@ -6,9 +6,11 @@ import { type CaptureAccount, handleOf } from './meta-capture'
  * Profile pictures for the Save by DM page (`save-routes.ts`): its accounts, the people who may
  * save, and the people to pick from, who are those who messaged one of the accounts. Each is an
  * address on Meta's media hosts, read when the page opens and kept in memory for some hours (Meta's
- * address lasts a few days); nothing is stored. Instagram gives one for the account itself, for
- * anyone who messaged it, and for a creator or business account (Business Discovery). For a personal
- * account that never wrote, it gives none, and the page shows an initial.
+ * address lasts a few days); nothing is stored here. Instagram gives one for the account itself, for
+ * anyone who messaged it (in its latest conversations, or by the id a share of theirs came with),
+ * and for a creator or business account (Business Discovery). Where the company already keeps a
+ * copy, as a creator or a collaborator, that one shows. For a personal account that never wrote,
+ * Meta gives none, and the page shows an initial.
  */
 
 const KEEP_MS = 6 * 60 * 60 * 1000
@@ -36,6 +38,14 @@ export interface Faces {
   people: Record<string, string>
   /** Who messaged one of the accounts, the latest first. */
   recent: FacePerson[]
+}
+
+/** What the company knows of the page's people (`capture.faces`). */
+export interface Known {
+  /** Our own copies, whole addresses, by username. */
+  pictures: Record<string, string>
+  /** Instagram's id for a person at the account they last shared to. */
+  senders: { handle: string; account: string; id: string }[]
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -156,7 +166,8 @@ export function saveFaces(meta: MetaApp, now: () => number, calls: Discovery = d
     })
 
   return {
-    async read(accounts: CaptureAccount[], people: string[]): Promise<Faces> {
+    /** `accounts`: those that work first, as creators are read through one of them. */
+    async read(accounts: CaptureAccount[], people: string[], known: Known): Promise<Faces> {
       const [pictures, lists] = await Promise.all([
         some(accounts, 4, own),
         some(accounts, 4, async (a) => (await talked(a)).map((p) => ({ a, p }))),
@@ -174,7 +185,20 @@ export function saveFaces(meta: MetaApp, now: () => number, calls: Discovery = d
         ...(await writer(a, p)),
       }))
       const faces = new Map(recent.map((r) => [r.handle, r.picture]))
-      const reader = accounts[0]
+      // Those who shared before, further back than the latest conversations.
+      const byId = new Map(accounts.map((a) => [a.id, a]))
+      const wrote = new Map(known.senders.map((s) => [s.handle, s]))
+      await some(
+        people.filter((h) => !faces.get(h) && wrote.has(h)),
+        6,
+        async (h) => {
+          const s = wrote.get(h)!
+          const a = byId.get(s.account)
+          if (a) faces.set(h, (await writer(a, { id: s.id, handle: h })).picture)
+        },
+      )
+      for (const h of people) if (!faces.get(h)) faces.set(h, known.pictures[h] ?? null)
+      const reader = accounts.find((a) => !calls.paused(a.id))
       if (reader) {
         await some(
           people.filter((h) => !faces.get(h)),
@@ -185,7 +209,12 @@ export function saveFaces(meta: MetaApp, now: () => number, calls: Discovery = d
       const listed = <K extends string>(all: [K, string | null | undefined][]) =>
         Object.fromEntries(all.filter((e): e is [K, string] => Boolean(e[1])))
       return {
-        accounts: listed(accounts.map((a, i) => [a.id, pictures[i]])),
+        accounts: listed(
+          accounts.map((a, i) => [
+            a.id,
+            pictures[i] ?? known.pictures[handleOf(a.handle) ?? ''] ?? null,
+          ]),
+        ),
         people: listed(people.map((h) => [h, faces.get(h)])),
         recent,
       }

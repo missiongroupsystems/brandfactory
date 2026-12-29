@@ -5,6 +5,7 @@ import { ProfilePicture } from '@/components/profile-picture'
 import type { Format, Post } from '@/data/demo'
 import { useBrandKit } from '@/features/brand/brand-store'
 import { useNameOn } from '@/features/connections/make'
+import { useFaceOf } from '@/features/roster/use-people'
 import { useBrand } from '@/features/schedule/posts-store'
 import { remote } from '@/lib/remote'
 
@@ -242,11 +243,18 @@ function Avatar({ size, ring = false }: { size: number; ring?: boolean }) {
 
 /** A collaboration's avatars: the brand's, and the first collaborator's tucked behind it. */
 function Avatars({ size, collabs }: { size: number; collabs: string[] }) {
+  const faceOf = useFaceOf(useBrand().brand.id)
   if (collabs.length === 0) return <Avatar size={size} />
   return (
     <span className="relative flex shrink-0" style={{ width: size * 1.45, height: size }}>
       <span className="absolute top-0 right-0 opacity-90">
-        <Initials name={collabs[0]!.slice(1)} size={size * 0.8} tone />
+        <ProfilePicture
+          src={faceOf(collabs[0]!).picture}
+          size={size * 0.8}
+          className="rounded-full bg-(--pc-white)"
+        >
+          <Initials name={collabs[0]!.slice(1)} size={size * 0.8} tone />
+        </ProfilePicture>
       </span>
       <span className="absolute top-0 left-0 rounded-full shadow-[0_0_0_1.5px_var(--pc-black)]">
         <Avatar size={size} />
