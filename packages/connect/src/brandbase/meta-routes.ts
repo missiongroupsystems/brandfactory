@@ -108,7 +108,8 @@ export function metaRoutes(
    * reels through it (`capture_accounts`); the log names a kept one.
    */
   const unsubscribe = async (app: MetaApp, brand: string, page: string, token: string) => {
-    if (await pageUsed(core, hooks, page)) {
+    // Not told: only a save account known here keeps them on, as the token is gone after this.
+    if (await pageUsed(core, hooks, page, await capture.usesPage(page))) {
       console.warn('meta: a Page still in use keeps its webhooks', brand)
       return false
     }

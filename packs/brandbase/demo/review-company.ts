@@ -54,7 +54,7 @@ export async function setUpReviewCompany(
 ) {
   const live = await liveVersion(db, environment, 'brandbase')
   if (!live) throw new Error('brandbase has no live version here')
-  // BrandBase system reaches every company (0048). Until it takes Meta's webhooks, the person whose
+  // BrandBase system reaches every company (0049). Until it takes Meta's webhooks, the person whose
   // agent does must be in this one.
   const taker = (await lastServed(db)) === SYSTEM_AGENT ? undefined : (await theTaker(db)).person
 

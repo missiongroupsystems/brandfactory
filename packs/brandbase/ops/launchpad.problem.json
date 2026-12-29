@@ -1,0 +1,46 @@
+{
+  "name": "launchpad.problem",
+  "description": "What Launchpad could not do for a shoot, or null when all is well again: the meeting could not be made or updated (not_made), the invites to people outside wait for the organiser to link Google (no_google), Google refused them (google_refused), Launchpad is not emailing people outside yet (guests_off), the meeting was deleted in Launchpad (meeting_deleted), or a shoot deleted here could not be called off for everyone (cancel_stuck). `who` names the Launchpad person who can mend it; `title` and `day` keep a deleted shoot's name for the calendar, and default to the shoot's own. The same problem told again keeps when it began. Internal: the connect route runs it as the person Launchpad names.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "key", "problem"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^shoot:[A-Za-z0-9_-]{1,80}$"
+      },
+      "problem": {
+        "enum": [
+          "not_made",
+          "no_google",
+          "google_refused",
+          "guests_off",
+          "meeting_deleted",
+          "cancel_stuck",
+          null
+        ]
+      },
+      "who": {
+        "type": ["string", "null"],
+        "maxLength": 120
+      },
+      "title": {
+        "type": ["string", "null"],
+        "maxLength": 300
+      },
+      "day": {
+        "type": ["string", "null"],
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
+    }
+  },
+  "internal": true,
+  "before": ["account.exists", "account.active", "brand.reachable"],
+  "returns": "one",
+  "sql": "with shoot as (\n  select s.title, s.day from brandbase.shoots s where s.brand_id = :brand and 'shoot:' || s.id = :key\n),\ncleared as (\n  delete from brandbase.launchpad_problems p where :problem::text is null and p.brand_id = :brand and p.item_key = :key returning 1\n),\nkept as (\n  insert into brandbase.launchpad_problems as p (brand_id, item_key, problem, who, title, day, since)\n  select :brand, :key, :problem::text, nullif(btrim(:who::text), ''),\n    coalesce(nullif(btrim(:title::text), ''), (select nullif(btrim(title), '') from shoot)),\n    coalesce(:day::date, (select day from shoot)), :now::timestamptz\n  where :problem::text is not null\n  on conflict (brand_id, item_key) do update set problem = excluded.problem, who = excluded.who,\n    title = coalesce(excluded.title, p.title), day = coalesce(excluded.day, p.day),\n    since = case when p.problem = excluded.problem then p.since else excluded.since end\n  returning 1\n)\nselect jsonb_build_object('key', :key::text, 'problem', :problem::text, 'changed', (select count(*) from kept) + (select count(*) from cleared)) as result"
+}

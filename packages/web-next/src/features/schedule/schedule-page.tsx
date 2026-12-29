@@ -20,6 +20,7 @@ import { useSources, withSources } from './calendar-sources'
 import { DayView } from './day-view'
 import { EventDetail } from './event-detail'
 import { EventEditor } from './event-form'
+import { CalledOffPill } from './called-off-menu'
 import { FailedPill, onlyFailed } from './failed-menu'
 import { MoreMenu } from './filter-menu'
 import { LookAgenda } from './look-a'
@@ -282,6 +283,7 @@ export function SchedulePage() {
           )}
           {/* What needs someone sits with the title, as a line of text, not among the controls. */}
           {!all && <FailedPill posts={failed} />}
+          {!all && <CalledOffPill brandId={brand.id} />}
         </div>
         <div className="relative flex flex-wrap items-center gap-2">
           {!all && (

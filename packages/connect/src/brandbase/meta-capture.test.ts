@@ -59,6 +59,8 @@ function fakes() {
     busy: false,
     mediaType: 'video/mp4',
     mediaLength: VIDEO.length as number | null,
+    /** Holds the media back until it settles. */
+    held: Promise.resolve() as Promise<void>,
   }
   const graphFetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input))
@@ -69,6 +71,9 @@ function fakes() {
     graph.push({ path, params })
     if (params.access_token === 'dead') {
       return Response.json({ error: { message: 'expired', code: 190 } }, { status: 400 })
+    }
+    if (params.access_token === 'limited') {
+      return Response.json({ error: { message: 'no permission', code: 200 } }, { status: 403 })
     }
     expect(params.access_token).toBe(TOKEN)
     if (state.expired) {
@@ -129,6 +134,7 @@ function fakes() {
     const url = String(input)
     if (url === REEL) return new Response(null, { status: 302, headers: { location: CDN } })
     if (url === CDN) {
+      await state.held
       const headers: Record<string, string> = { 'content-type': state.mediaType }
       if (state.mediaLength !== null) headers['content-length'] = String(state.mediaLength)
       return new Response(VIDEO, { headers })
@@ -349,7 +355,8 @@ describe('Instagram capture', () => {
     expect((await t.request('PUT', `${people}ana.cooks`, 'member', only)).status).toBe(403)
     expect((await t.request('PUT', `${people}ana.cooks`, 'owner', only)).data).toMatchObject(only)
     await t.deliver(share('mid-3'))
-    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Osteria'))
+    // The first question still stands, so it goes again under that.
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick, SAY.saved('Osteria'), SAY.pick])
     expect((await t.request('DELETE', `${people}ana.cooks`, 'member')).status).toBe(403)
     await t.request('DELETE', `${people}ana.cooks`)
     const before = dms(t.graph).length
@@ -517,6 +524,12 @@ describe('Instagram capture', () => {
     // The DM read brings a tap as its title alone.
     await t.deliver(dm('mid-t', titles[1]!))
     expect(dms(t.graph).at(-1)!.text).toMatch(/^Saved to Casa Vostra Raffles/)
+    // The one saved to last comes first now, under the title it had.
+    await t.deliver(share('mid-2'))
+    const next = dms(t.graph)
+      .at(-1)!
+      .quick_replies!.map((q) => q.title)
+    expect(next).toEqual([titles[1], titles[0]])
   })
 
   it('gives one tap to every post shared together after the server started again', async () => {
@@ -574,6 +587,8 @@ describe('Instagram capture', () => {
       t.fetch,
     )
     for (const m of [
+      // An older tap, read again: it was for a post before these.
+      { ...dm('mid-old', 'Osteria'), timestamp: NOW.getTime() - 5000 },
       dm('mid-other', 'casa', '7002'),
       dm('mid-hi', 'Hello!'),
       dm('mid-t', 'Casa Vostra'),
@@ -586,10 +601,89 @@ describe('Instagram capture', () => {
       await later.capture.idle()
     }
     expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa'])
-    expect((await t.inbox()).map((m) => m.text).sort()).toEqual(['Casa Vostra', 'Hello!', 'casa'])
+    expect((await t.inbox()).map((m) => m.text).sort()).toEqual(
+      ['Casa Vostra', 'Hello!', 'Osteria', 'casa'].sort(),
+    )
     expect(
       await t.db.query("select 1 from brandbase.capture_people where handle <> 'ana.cooks'"),
     ).toEqual([])
+  })
+
+  it('leaves an older post alone when a tap for a later one is read again after a restart', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    t.setNow(new Date(NOW.getTime() + 20 * 60 * 1000))
+    await t.deliver(share('mid-2'))
+    await t.deliver(tap('mid-tap', idOf('mid-2'), 'casa'))
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    const read = { ...dm('mid-tap', 'Casa Vostra'), timestamp: NOW.getTime() + 21 * 60 * 1000 }
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [read] }],
+    } as never)
+    await later.capture.idle()
+    expect((await t.pasted()).map((p) => p.id)).toEqual([idOf('mid-2')])
+  })
+
+  it('gives words sent between two questions to the first one’s post', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    t.setNow(new Date(NOW.getTime() + 60_000))
+    await t.deliver(share('mid-2'))
+    // The DM read brings the tap after the second question.
+    await t.deliver({ ...dm('mid-t', 'Casa Vostra'), timestamp: NOW.getTime() + 30_000 })
+    await t.deliver({ ...dm('mid-t2', 'Osteria'), timestamp: NOW.getTime() + 90_000 })
+    const rows = await t.db.query('select id, brand_id from brandbase.captures order by brand_id')
+    expect(rows).toEqual([
+      { id: idOf('mid-1'), brand_id: 'casa' },
+      { id: idOf('mid-2'), brand_id: 'osteria' },
+    ])
+  })
+
+  it('keeps a post out of the Inbox when it is read again after its sender was removed', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query('delete from brandbase.capture_people')
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [share('mid-1')] }],
+    } as never)
+    expect(await t.inbox()).toEqual([])
+    expect(await t.db.query('select 1 from brandbase.capture_people')).toEqual([])
+  })
+
+  it('asks about the next post, and again once the first saved, while a copy is slow', async () => {
+    const t = await setUp()
+    let go = () => {}
+    t.state.held = new Promise<void>((done) => (go = done))
+    const texts = () => dms(t.graph).map((d) => d.text)
+    const first = t.deliver(share('mid-1'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick]), { timeout: 5000 })
+    const tapped = t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    await vi.waitFor(
+      async () =>
+        expect(
+          await t.db.query("select 1 from brandbase.captures where brand_id = 'casa'"),
+        ).toHaveLength(1),
+      { timeout: 5000 },
+    )
+    const second = t.deliver(share('mid-2'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick, SAY.pick]), { timeout: 5000 })
+    go()
+    await Promise.all([first, tapped, second])
+    expect(texts()).toEqual([SAY.pick, SAY.pick, SAY.saved('Casa Vostra'), SAY.pick])
+    expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toContain(idOf('mid-2'))
   })
 
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
@@ -663,7 +757,9 @@ describe('Instagram capture', () => {
   it('says a save account stopped when a name read finds its token dead', async () => {
     const t = await setUp()
     t.state.expired = true
-    await t.deliver(share('mid-1', '7001'))
+    // It is the Inbox's at once: the name will not read later.
+    expect(await t.deliver(share('mid-1', '7001'))).toBe(200)
+    expect(await t.inbox()).toHaveLength(1)
     const { data } = await t.request('GET', '/brands/casa/saving')
     expect(data.accounts).toMatchObject([{ dead: true }])
   })
@@ -731,11 +827,12 @@ describe('Instagram capture', () => {
     await t.deliver(share('mid-x', '7001'))
     // Meta does not give this one's profile, and will not: nothing to wait for.
     expect(await t.deliver(share('mid-z', '7003'))).toBe(200)
-    // A name that did not read may be someone listed: Meta sends the share again three times,
-    // then they are nobody the company lists.
+    // A name that did not read may be someone listed: Meta sends the share again for ten
+    // minutes, then they are nobody the company lists.
     t.state.busy = true
     const unnamed = share('mid-y', '7002')
     for (let i = 0; i < 3; i++) expect(await t.deliver(unnamed)).toBe(500)
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
     expect(await t.deliver(unnamed)).toBe(200)
     t.state.busy = false
     expect(dms(t.graph)).toEqual([])
@@ -896,20 +993,26 @@ describe('the regular reads', () => {
     expect(await dead()).toBe(false)
   })
 
-  it('reads a brand’s own save account with its save token when the brand’s sign-in died', async () => {
-    const t = await setUp()
-    await t.db.query(`update brandbase.accounts set tokens = $1 where platform = 'instagram'`, [
-      t.meta.sealToken('dead', `instagram:casa:${IG}`),
-    ])
-    const { capture } = t.handler
-    const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true, capture })
-    t.state.conversations = [
-      conversation([{ ...message('mid-pl', '', SENDER), shares: { data: [{ link: CDN }] } }]),
-    ]
-    await poll.dms()
-    await capture.idle()
-    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
-  })
+  it.each([
+    ['died', 'dead'],
+    ['may not read DMs', 'limited'],
+  ])(
+    'reads a brand’s own save account with its save token when the brand’s sign-in %s',
+    async (_, token) => {
+      const t = await setUp()
+      await t.db.query(`update brandbase.accounts set tokens = $1 where platform = 'instagram'`, [
+        t.meta.sealToken(token, `instagram:casa:${IG}`),
+      ])
+      const { capture } = t.handler
+      const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true, capture })
+      t.state.conversations = [
+        conversation([{ ...message('mid-pl', '', SENDER), shares: { data: [{ link: CDN }] } }]),
+      ]
+      await poll.dms()
+      await capture.idle()
+      expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+    },
+  )
 
   it('reads nothing with META_POLL_DMS off', async () => {
     const t = await setUp()

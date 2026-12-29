@@ -48,15 +48,25 @@ const listen = (listener: () => void) => {
 }
 const path = (brandId: string, rest = '') => `/brands/${brandId}/saving${rest}`
 
+/** Each read and change gets the next number; `shown` holds, by brand, the last one that counts. */
+let turn = 0
+const shown = new Map<string, number>()
+
 /** Reads the brand's company's settings again; a failed read keeps what was shown. */
 export async function loadSaving(brandId: string) {
+  const mine = ++turn
+  // Read before a change, or before what is shown: it says nothing new.
+  const late = () => mine < (shown.get(brandId) ?? 0)
   try {
     const saving = await request<Saving>('GET', path(brandId))
     // Another answer than the settings is no settings.
     if (!Array.isArray(saving?.accounts)) throw new Error('The save accounts did not read.')
+    if (late()) return
+    shown.set(brandId, mine)
     known = { ...known, [brandId]: saving }
     failed.delete(brandId)
   } catch (err) {
+    if (late()) return
     failed.add(brandId)
     throw err
   } finally {
@@ -64,12 +74,22 @@ export async function loadSaving(brandId: string) {
   }
 }
 
-/** One change, then the settings as the server keeps them. */
+/**
+ * One change, then the settings as the server keeps them. When they do not read after a change it
+ * took, the old ones are not shown: the next change would be made from them.
+ */
 async function change(brandId: string, method: string, rest: string, body?: unknown) {
+  let took = false
   try {
     await request(method, path(brandId, rest), body)
+    took = true
   } finally {
-    await loadSaving(brandId).catch(() => undefined)
+    shown.set(brandId, ++turn)
+    await loadSaving(brandId).catch(() => {
+      if (!took) return
+      known = { ...known, [brandId]: undefined }
+      listeners.forEach((l) => l())
+    })
   }
 }
 

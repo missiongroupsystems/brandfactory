@@ -1,4 +1,4 @@
--- brandbase 1.47.0: "BrandBase system" (docs/completions/brandbase-system-phases-1-to-1.md). The
+-- brandbase 1.48.0: "BrandBase system" (docs/completions/brandbase-system-phases-1-to-1.md). The
 -- server's own work (Meta's comments and messages, the Insights, creators, Google reviews and
 -- calendar jobs) ran as an agent of one of our people, so it reached only that person's companies
 -- and would stop with their account. It gets a name of its own: an account nobody can sign in to,

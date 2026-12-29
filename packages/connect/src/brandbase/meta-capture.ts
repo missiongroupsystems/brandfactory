@@ -28,6 +28,8 @@ import { type MetaDelivery, type MetaHooks } from './meta-webhooks'
 export const MAX_CAPTURE_BYTES = 100 * 1024 * 1024
 /** A post's media may take this long to copy, every address tried. */
 const COPY_WAIT_MS = 120_000
+/** How long a share waits for its sender's name while Meta does not give it. */
+const UNNAMED_MS = 10 * 60 * 1000
 /** How long the save accounts are kept in memory before they are read again. */
 const ACCOUNT_TTL_MS = 60_000
 /** How long a sender's name is kept before it is read again. */
@@ -118,14 +120,20 @@ interface Choice {
 const titleOf = (name: string) =>
   [...name].length > MAX_TITLE ? `${[...name].slice(0, MAX_TITLE - 1).join('')}…` : name
 
-/** The choices with titles that differ: two long names cut alike would leave a tap unread. */
+/**
+ * The choices with titles that differ: two long names cut alike would leave a tap unread. A title
+ * does not depend on the order, which changes with the brand saved to last.
+ */
 function titled(choices: { brand: string; name: string }[]): Choice[] {
   const seen = new Set<string>()
-  return choices.map((c) => {
+  const titles = new Map<string, string>()
+  const cut = choices.map((c) => titleOf(c.name).toLowerCase())
+  for (const c of [...choices].sort((a, b) => (a.brand < b.brand ? -1 : 1))) {
+    const plain = titleOf(c.name)
     const letters = [...c.name]
     // The end of the name too, then a number.
     const tries = [
-      titleOf(c.name),
+      ...(cut.filter((t) => t === plain.toLowerCase()).length > 1 ? [] : [plain]),
       `${letters.slice(0, 8).join('')}…${letters.slice(-11).join('')}`,
     ]
     let title = tries.find((t) => !seen.has(t.toLowerCase()))
@@ -135,8 +143,9 @@ function titled(choices: { brand: string; name: string }[]): Choice[] {
       if (!seen.has(t.toLowerCase())) title = t
     }
     seen.add(title.toLowerCase())
-    return { ...c, title }
-  })
+    titles.set(c.brand, title)
+  }
+  return choices.map((c) => ({ ...c, title: titles.get(c.brand)! }))
 }
 
 /** The choices one message shows: all of them when they fit, else a page with room for More. */
@@ -222,7 +231,15 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    */
   const pending = new Map<
     string,
-    { ids: string[]; last: string; choices: Choice[]; from: number; at: number }
+    {
+      ids: string[]
+      /** When each was asked about. */
+      asked: Map<string, number>
+      last: string
+      choices: Choice[]
+      from: number
+      at: number
+    }
   >()
   /** Senders' names, by account and sender; a lookup that failed is kept too. */
   const names = new Map<string, { at: number; named: Named | null; refused: boolean }>()
@@ -233,21 +250,27 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * one, and a tap read the second time no longer finds its question.
    */
   const taken = new Set<string>()
-  /** Shares whose sender's name did not read, and how often Meta was asked to send them again. */
+  /** Shares whose sender's name did not read, and when each came first. */
   const unnamed = new Map<string, number>()
   const remember = (mid: string) => {
     taken.add(mid)
     if (taken.size > 5000) taken.delete(taken.values().next().value!)
   }
   /**
-   * The jobs that run after Meta's 200: one after another for one sender, so the last thing they
-   * read is the question that stands, and a slow copy holds up nobody else's questions.
+   * The jobs that run after Meta's 200: one after another for one sender. Their copies are a queue
+   * of their own (`copies`), so a slow one holds up no question.
    */
   const queues = new Map<string, Promise<void>>()
   /** One copy at a time for the server: a file with no length is held in memory whole. */
   let copying: Promise<unknown> = Promise.resolve()
-  const later = (acc: CaptureAccount, sender: string, name: string, job: () => Promise<void>) => {
-    const key = `${acc.id}:${sender}`
+  const later = (
+    acc: CaptureAccount,
+    sender: string,
+    name: string,
+    job: () => Promise<void>,
+    copies = false,
+  ) => {
+    const key = `${acc.id}:${sender}${copies ? ':copies' : ''}`
     const next: Promise<void> = (queues.get(key) ?? Promise.resolve())
       .then(job)
       .catch((err: unknown) => {
@@ -337,8 +360,11 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (had && core.now().getTime() - had.at < ttl) return had.named
     let refused = false
     const named = await readSenderName(meta!, acc.token, sender, (err) => {
+      // Neither passes: the account's sign-in died, or Meta does not give this name.
       if (err instanceof MetaReconnect) dead.add(acc.id)
-      refused = err instanceof MetaError && NOT_GIVEN.has(err.code ?? 0) && !err.transient
+      refused =
+        err instanceof MetaReconnect ||
+        (err instanceof MetaError && NOT_GIVEN.has(err.code ?? 0) && !err.transient)
     })
     if (names.size >= 2000) names.delete(names.keys().next().value!)
     names.set(key, { at: core.now().getTime(), named, refused })
@@ -388,6 +414,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   interface Taken {
     allowed: boolean
     claimed: boolean
+    /** It was claimed before. */
+    kept: boolean
     choices: { brand: string; name: string }[]
     /** The sender's posts with no brand yet that were shared within ten minutes of this one. */
     waiting: string[]
@@ -403,8 +431,10 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     sender: string,
     id: string,
     named: Named | null,
-    /** When it was sent; none: asked again, for a post claimed before. */
+    /** When it was sent. */
     sent?: number,
+    /** For a post claimed before; with sent, the posts shared before then. */
+    again = sent === undefined,
   ) {
     const got = (await asAgent('capture.take', {
       account: acc.id,
@@ -412,7 +442,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       id,
       handle: handleOf(named?.username ?? ''),
       name: named?.name || null,
-      ...(sent === undefined ? { again: true } : { sent: new Date(sent).toISOString() }),
+      ...(sent === undefined ? {} : { sent: new Date(sent).toISOString() }),
+      ...(again ? { again } : {}),
     })) as Taken
     return { ...got, choices: titled(got.choices) }
   }
@@ -597,6 +628,21 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       ...what,
     }) as Promise<Saved>
 
+  /**
+   * Says these posts saved. Only the last message shows its buttons, so a question that still
+   * stands goes again.
+   */
+  function told(acc: CaptureAccount, sender: string, text: string, ids: string[]) {
+    later(acc, sender, 'saved', async () => {
+      await reply(acc, sender, text)
+      const wait = waiting(acc, sender)
+      const id = wait?.ids.filter((i) => !ids.includes(i)).at(-1)
+      if (!wait || !id) return
+      wait.last = id
+      await reply(acc, sender, SAY.pick, { id, choices: wait.choices, from: wait.from })
+    })
+  }
+
   /** After a share is claimed: ask which brand (or save at once), and copy its media. */
   function afterShare(
     acc: CaptureAccount,
@@ -620,11 +666,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
       }
     }
-    const keep = async () => {
-      if (choices.length === 0) {
-        await reply(acc, sender, SAY.noBrand)
-        return
-      }
+    const ask = async () => {
       if (choices.length === 1) await save(id, sender, { brand: choices[0]!.brand })
       else {
         const now = core.now().getTime()
@@ -632,20 +674,23 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         for (const [key, wait] of pending) if (now - wait.at > CHOICE_MS) pending.delete(key)
         const key = `${acc.id}:${sender}`
         // None asked in this run: the pack has the posts shared before the server started again.
-        // Read now: a tap may have saved some since this one came.
-        const kept =
-          !pending.has(key) && together.length > 0
-            ? (await claim(acc, sender, id, named)).waiting
-            : []
+        // Read now: a tap may have saved some since this one came, or this one with them.
+        const kept = together.length > 0 ? (await claim(acc, sender, id, named)).waiting : null
         const before = pending.get(key)
-        const held = !before ? kept : now - before.at < TOGETHER_MS ? before.ids : []
+        const held = !before ? (kept ?? []) : now - before.at < TOGETHER_MS ? before.ids : []
         const ids = [...held.filter((i) => i !== id), id]
-        pending.set(key, { ids, last: id, choices, from: 0, at: now })
+        const asks = !kept || kept.includes(id)
+        const asked = new Map(ids.map((i) => [i, (i !== id && before?.asked.get(i)) || now]))
+        if (asks) pending.set(key, { ids, asked, last: id, choices, from: 0, at: now })
         // A question that did not go must not stop the copy: a typed brand name still answers it.
-        await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
-          console.error('meta capture: the question did not go', (err as Error).message),
-        )
+        if (asks) {
+          await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
+            console.error('meta capture: the question did not go', (err as Error).message),
+          )
+        }
       }
+    }
+    const keep = async () => {
       const payloads = shares.map((s) => obj(s.payload))
       const { link, path, media } = await look(acc, mid, payloads)
       paths[path]++
@@ -654,7 +699,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       const copied = await inTurn(() => copyOf(id, media.slice(0, 3), reel))
       if (!copied && !link) {
         if (media.length === 0) console.error('meta capture: Meta sent no media and no address')
-        await lost()
+        later(acc, sender, 'lost', lost)
         return
       }
       // With no copy, the post is kept by its address: the tile opens it on Instagram.
@@ -668,32 +713,48 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       })
       // The post is kept from here on: an answer that does not go is not a lost post.
       if (saved.saved) {
-        later(acc, sender, 'saved', () =>
-          reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand')),
-        )
+        told(acc, sender, SAY.saved(saved.brandName ?? 'the brand'), [id])
       }
     }
-    later(acc, sender, 'share', () =>
-      keep().catch(async (err: unknown) => {
-        console.error('meta capture: share failed', (err as Error).message)
-        // Deleted while it was copied: there is nothing to say.
-        if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return
-        await lost()
-      }),
-    )
+    const failed = (err: unknown) => {
+      console.error('meta capture: share failed', (err as Error).message)
+      // Deleted while it was copied: there is nothing to say.
+      if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return
+      later(acc, sender, 'lost', lost)
+    }
+    if (choices.length === 0) {
+      later(acc, sender, 'share', () => reply(acc, sender, SAY.noBrand))
+      return
+    }
+    later(acc, sender, 'share', async () => {
+      try {
+        await ask()
+      } catch (err) {
+        failed(err)
+        return
+      }
+      later(acc, sender, 'copy', () => keep().catch(failed), true)
+    })
   }
 
   /**
    * A brand picked for a waiting share, by its quick reply or by its name typed: the shares sent
    * just before it take the same brand.
    */
-  async function picked(acc: CaptureAccount, sender: string, id: string, brand: string) {
+  async function picked(
+    acc: CaptureAccount,
+    sender: string,
+    id: string,
+    brand: string,
+    /** The posts words answer; none: a tap, for its own question's. */
+    only?: string[],
+  ) {
     const key = `${acc.id}:${sender}`
     const wait = pending.get(key)
     // Only while the question tapped is one of them: an older question answers for itself.
     const together = wait?.ids.includes(id) || wait?.last === id
-    let others = together ? wait!.ids : []
-    if (!wait) {
+    let others = only ?? (together ? wait!.ids : [])
+    if (!wait && !only) {
       // The server started again since it asked: the pack still has the posts.
       const { waiting } = await claim(acc, sender, id, await nameOf(acc, sender))
       if (waiting.includes(id)) others = waiting
@@ -717,7 +778,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const saved = done.filter((d) => d.saved)
     if (saved.length > 0) {
       const name = saved[0]!.brandName ?? 'the brand'
-      later(acc, sender, 'saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
+      told(acc, sender, SAY.saved(name, saved.length), all)
     }
   }
 
@@ -730,14 +791,11 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (wait && (wait.ids.includes(id) || wait.last === id))
       Object.assign(wait, { last: id, choices, from: start })
     else {
-      pending.set(`${acc.id}:${sender}`, {
-        // The server started again since it asked: the pack still has the posts shared with it.
-        ids: !wait && waiting.includes(id) ? waiting : [id],
-        last: id,
-        choices,
-        from: start,
-        at: core.now().getTime(),
-      })
+      // The server started again since it asked: the pack still has the posts shared with it.
+      const ids = !wait && waiting.includes(id) ? waiting : [id]
+      const at = core.now().getTime()
+      const asked = new Map(ids.map((i) => [i, at]))
+      pending.set(`${acc.id}:${sender}`, { ids, asked, last: id, choices, from: start, at })
     }
     later(acc, sender, 'more', () => reply(acc, sender, SAY.pick, { id, choices, from: start }))
   }
@@ -753,13 +811,21 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * The question a text answers when the server started again since it asked: the DM read brings a
    * tap as its words alone. Null for any other text, which is a DM.
    */
-  async function askedBefore(acc: CaptureAccount, sender: string, mid: string, text: string) {
+  async function askedBefore(
+    acc: CaptureAccount,
+    sender: string,
+    mid: string,
+    text: string,
+    sent: number,
+  ) {
     if (text.length > 200) return null
     // With no name, the sender is known by the username they last shared with.
-    const { choices, waiting: ids } = await claim(acc, sender, idOf(mid), null)
+    const { choices, waiting: ids } = await claim(acc, sender, idOf(mid), null, sent, true)
     const more = choices.length > MAX_CHOICES && text.trim() === MORE
     if (ids.length === 0 || !(more || typedChoice(choices, text))) return null
-    const wait = { ids, last: ids.at(-1)!, choices, from: 0, at: core.now().getTime() }
+    // Each was shared, and asked about, before the text.
+    const asked = new Map(ids.map((i) => [i, 0]))
+    const wait = { ids, asked, last: ids.at(-1)!, choices, from: 0, at: core.now().getTime() }
     pending.set(`${acc.id}:${sender}`, wait)
     return wait
   }
@@ -807,7 +873,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (shares.length > 0) {
       const named = await nameOf(acc, sender)
       const id = idOf(mid)
-      const { allowed, claimed, choices, waiting } = await claim(
+      const { allowed, claimed, kept, choices, waiting } = await claim(
         acc,
         sender,
         id,
@@ -816,14 +882,17 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       )
       // Someone the company does not list gets no answer: their share is a DM.
       if (!allowed) {
+        // Taken while they were listed, and read again since.
+        if (kept) return true
         // Nor does someone whose username did not read; but they may be on the list, so Meta
-        // sends it again, a few times, before they count as a stranger. Not when Meta gives no
+        // sends it again, for ten minutes, before they count as a stranger. Not when Meta gives no
         // username for them at all: that does not pass, and their DM goes on to the Inbox.
-        const tries = unnamed.get(mid) ?? 0
+        const now = core.now().getTime()
+        const first = unnamed.get(mid) ?? now
         const key = `${acc.id}:${sender}`
-        if (!named && !names.get(key)?.refused && tries < 3) {
+        if (!named && !names.get(key)?.refused && now - first < UNNAMED_MS) {
           if (unnamed.size > 1000) unnamed.clear()
-          unnamed.set(mid, tries + 1)
+          unnamed.set(mid, first)
           names.delete(key)
           return 'again'
         }
@@ -837,8 +906,20 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const payload = str(obj(message.quick_reply).payload)
     const tapped = TAP.exec(payload)
     const next = MORE_TAP.exec(payload)
+    // The DM read gives whole seconds.
+    const sent = (Number(event.timestamp) || core.now().getTime()) + 1000
+    const asked = waiting(acc, sender)
+    // Words answer only what was asked before they were sent: the DM read may bring them after the
+    // next question, or, when the server started again, once more hours later.
+    const ids = asked?.ids.filter((i) => asked.asked.get(i)! <= sent) ?? []
     const wait =
-      waiting(acc, sender) ?? (payload || !text ? null : await askedBefore(acc, sender, mid, text))
+      payload || !text
+        ? asked
+        : !asked
+          ? await askedBefore(acc, sender, mid, text, sent)
+          : ids.length > 0
+            ? { ...asked, ids }
+            : null
     const id = tapped?.[1] ?? next?.[1] ?? wait?.ids.at(-1)
     const brand = tapped ? tapped[2]! : wait && text ? typedChoice(wait.choices, text) : null
     // The DM read brings a tap on More as its words.
@@ -847,14 +928,15 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (!id || !(brand || next || typedMore)) return false
     try {
       if (brand) {
-        await picked(acc, sender, id, brand).catch(async (err: unknown) => {
+        const only = tapped ? undefined : wait!.ids
+        await picked(acc, sender, id, brand, only).catch(async (err: unknown) => {
           // The sender's username changed, or the account offers other brands since it asked: the
           // brand they meant takes the posts, or the only one, or the question goes again.
           if (!(err instanceof Refused && err.message === NO_BRAND)) throw err
           const now = await claim(acc, sender, id, await nameOf(acc, sender))
-          const only = now.choices.length === 1 ? now.choices[0]!.brand : null
-          const meant = now.choices.some((c) => c.brand === brand) ? brand : only
-          if (now.allowed && meant) await picked(acc, sender, id, meant)
+          const one = now.choices.length === 1 ? now.choices[0]!.brand : null
+          const meant = now.choices.some((c) => c.brand === brand) ? brand : one
+          if (now.allowed && meant) await picked(acc, sender, id, meant, only)
           else await more(acc, sender, id, 0)
         })
       } else {
