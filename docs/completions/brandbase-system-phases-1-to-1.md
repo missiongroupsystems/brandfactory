@@ -5,7 +5,7 @@ The server's own work ran as an agent of one of our people (`<person>/meta`, the
 stats and tags, Google reviews with their drafts, Google Calendar. It reached only that person's
 companies, so a new company needed that person in it, and all of it would stop with their account.
 
-## Phase 1: a principal of its own (pack 1.47.0, migration `0048_system.sql`)
+## Phase 1: a principal of its own (pack 1.48.0, migration `0049_system.sql`)
 
 - **The account** `brandbase-system` ("BrandBase system") is a `users` row the migration adds. Its id
   is no Supabase id, so no sign-in can prove it, and its email is no address. It has no screen.
@@ -40,7 +40,7 @@ The call log (`packs.op_calls`) says whom the server works as: only it can make 
 `account.meta_list`, and it does so each minute. The same proof finds the person's agent for `back`,
 because anyone may start an agent of their own called `meta`.
 
-1. Merge, then `release` 1.47.0, then `deploy` (for the rule on the review drafts run).
+1. Merge, then `release` 1.48.0, then `deploy` (for the rule on the review drafts run).
 2. `system` with `check`, and read the list of moves it does not hold.
 3. `system` with `switch`. Send a comment and a DM to a test account, and see both in the Inbox. If
    they do not come, `system` with `back`. A message sent meanwhile is read again: the reads go back a

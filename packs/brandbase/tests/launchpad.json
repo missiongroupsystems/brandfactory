@@ -1262,6 +1262,305 @@
           }
         }
       ]
+    },
+    {
+      "name": "keeps what Launchpad could not do for a shoot, one problem a shoot, the shoot's title and day kept for a deleted one, and clears it or lets a person put it away (1.46.0)",
+      "steps": [
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev1",
+            "name": "Wine night",
+            "day": "2026-10-09"
+          }
+        },
+        {
+          "call": "event.create",
+          "input": {
+            "brand": "casa",
+            "id": "ev2",
+            "name": "Harvest weekend",
+            "day": "2026-10-17",
+            "lastDay": "2026-10-18",
+            "start": "18:00",
+            "end": "23:00"
+          }
+        },
+        {
+          "call": "post.create_draft",
+          "input": {
+            "brand": "casa",
+            "id": "p1",
+            "format": "reel",
+            "hook": "Truffle week",
+            "day": "2026-10-10",
+            "time": "18:30"
+          }
+        },
+        {
+          "call": "idea.create",
+          "input": {
+            "brand": "casa",
+            "id": "i1",
+            "format": "reel",
+            "hook": "i1"
+          }
+        },
+        {
+          "call": "shoot.create",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "title": "Truffle shoot",
+            "origin": "planned",
+            "ideaIds": ["i1"],
+            "crew": [
+              {
+                "id": "c1",
+                "name": "Giulia",
+                "role": "Videographer"
+              },
+              {
+                "id": "c2",
+                "name": "Marco",
+                "role": "Chef"
+              }
+            ]
+          }
+        },
+        {
+          "call": "shoot.edit",
+          "input": {
+            "brand": "casa",
+            "id": "s1",
+            "day": "2026-10-20",
+            "place": "Casa Vostra, Dempsey"
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": []
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": "no_google",
+            "who": " Pranav Pappu "
+          },
+          "expect": {
+            "result": {
+              "key": "shoot:s1",
+              "problem": "no_google",
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": [
+                {
+                  "key": "shoot:s1",
+                  "problem": "no_google",
+                  "who": "Pranav Pappu",
+                  "title": "Truffle shoot",
+                  "day": "2026-10-20",
+                  "since": "2026-10-06T04:00:00.000Z"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": "google_refused",
+            "who": "Pranav Pappu"
+          },
+          "expect": {
+            "result": {
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": [
+                {
+                  "key": "shoot:s1",
+                  "problem": "google_refused",
+                  "who": "Pranav Pappu",
+                  "title": "Truffle shoot"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": null
+          },
+          "expect": {
+            "result": {
+              "key": "shoot:s1",
+              "problem": null,
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": []
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": null
+          },
+          "expect": {
+            "result": {
+              "changed": 0
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:gone1",
+            "problem": "cancel_stuck",
+            "title": "Old shoot",
+            "day": "2026-10-22"
+          },
+          "expect": {
+            "result": {
+              "changed": 1
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": [
+                {
+                  "key": "shoot:gone1",
+                  "problem": "cancel_stuck",
+                  "who": null,
+                  "title": "Old shoot",
+                  "day": "2026-10-22"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": "lost"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "input": {
+            "brand": "casa",
+            "key": "post:p1",
+            "problem": "not_made"
+          },
+          "expect": {
+            "status": 400,
+            "code": "VALIDATION"
+          }
+        },
+        {
+          "call": "launchpad.problem_dismiss",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:gone1"
+          },
+          "expect": {
+            "result": {
+              "dismissed": 1
+            }
+          }
+        },
+        {
+          "call": "brand.state",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "launchpadProblems": []
+            }
+          }
+        },
+        {
+          "call": "launchpad.problem",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1",
+            "problem": "not_made"
+          },
+          "expect": {
+            "status": 404
+          }
+        },
+        {
+          "call": "launchpad.problem_dismiss",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa",
+            "key": "shoot:s1"
+          },
+          "expect": {
+            "status": 404
+          }
+        }
+      ]
     }
   ]
 }

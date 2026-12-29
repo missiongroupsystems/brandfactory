@@ -4,7 +4,7 @@ A new creator showed initials until someone ran the Production task `roster-pict
 owner asked for the pictures to come from Instagram by themselves, for every company, and to show
 wherever a creator or a collaborator is picked or named, the Save by DM page included.
 
-## Phase 1 (pack 1.48.0, no migration)
+## Phase 1 (pack 1.49.0, no migration)
 
 ### The job
 
@@ -46,5 +46,5 @@ Save by DM a trusted sender with a personal account shows initials until their f
 
 ### Release
 
-`release` 1.48.0 first (it also gives the system principal the five moves the job makes), then `deploy`.
+`release` 1.49.0 first (it also gives the system principal the five moves the job makes), then `deploy`.
 Before the pack is live the job rests ten minutes between tries and changes nothing.

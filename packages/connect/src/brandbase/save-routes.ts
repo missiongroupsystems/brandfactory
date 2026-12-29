@@ -26,24 +26,36 @@ interface SavePage {
   name: string
 }
 
-/** Whether a Page's webhooks are still needed here, by a brand or by a save account. */
-export async function pageUsed(core: CoreDeps, hooks: MetaHooks | undefined, page: string) {
+/**
+ * Whether a Page's webhooks are still needed here, by a brand or by a save account. `untold` stands
+ * for the answer when the server may not ask.
+ */
+export async function pageUsed(
+  core: CoreDeps,
+  hooks: MetaHooks | undefined,
+  page: string,
+  untold: boolean,
+) {
   // With no principal nothing a Page sends is kept, so none is needed.
   if (!hooks?.as) return false
-  try {
-    const { used } = (await call(core, {
-      authorization: undefined,
-      as: hooks.as,
-      internal: true,
-      pack: PACK,
-      op: 'capture.page_used',
-      input: { page },
-    })) as { used: boolean }
-    return used
-  } catch (err) {
-    // Not known: they stay on. What comes for an account nobody holds is not kept.
-    console.error('meta: could not check whether a Page is used', page, (err as Error).message)
-    return true
+  for (let left = 2; ; left--) {
+    try {
+      const { used } = (await call(core, {
+        authorization: undefined,
+        as: hooks.as,
+        internal: true,
+        pack: PACK,
+        op: 'capture.page_used',
+        input: { page },
+      })) as { used: boolean }
+      return used
+    } catch (err) {
+      console.error('meta: could not check whether a Page is used', page, (err as Error).message)
+      if (err instanceof Refused && err.status < 500) return untold
+      // A failure that passes: once more, then they stay on for whoever may need them.
+      if (left === 0) return true
+      await new Promise((done) => setTimeout(done, 300))
+    }
   }
 }
 
@@ -61,7 +73,8 @@ async function letGo(
   page: { pageId: string; tokens: string },
 ) {
   try {
-    if (await pageUsed(core, hooks, page.pageId)) return
+    // Not told: a brand's Inbox may still need them.
+    if (await pageUsed(core, hooks, page.pageId, true)) return
     await meta.unsubscribe(page.pageId, meta.openToken(page.tokens, sealedTo))
   } catch (err) {
     console.error('meta: a save account’s webhooks did not turn off', (err as Error).message)
@@ -208,7 +221,7 @@ export function saveRoutes(
         if (!faces || !s.manage) return c.json({ accounts: {}, people: {}, recent: [] })
         const [all, known] = await Promise.all([
           capture.accounts(),
-          // A pack before 1.48.0 has no such move: the page shows what Meta gives.
+          // A pack before 1.49.0 has no such move: the page shows what Meta gives.
           (move(c, 'capture.faces') as Promise<Known>).catch(
             (): Known => ({ pictures: {}, senders: [] }),
           ),

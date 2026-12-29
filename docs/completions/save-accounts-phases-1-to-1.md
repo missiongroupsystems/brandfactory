@@ -1,6 +1,6 @@
 # Save accounts, phase 1
 
-Release 2.107.0, pack 1.46.0, migration `0047_capture_accounts.sql` (additive). The plan is
+Release 2.108.0, pack 1.47.0, migration `0048_capture_accounts.sql` (additive). The plan is
 `docs/completions/save-accounts-plan.md`.
 
 ## Phase 1: several accounts per company, and a post that always saves
@@ -43,7 +43,7 @@ Release 2.107.0, pack 1.46.0, migration `0047_capture_accounts.sql` (additive). 
 
 ## Release
 
-1. Production workflow: release pack 1.46.0, then deploy the server.
+1. Production workflow: release pack 1.47.0, then deploy the server.
 2. `agent-loadout` gains `capture.accounts`, `capture.page_used` and `capture.forget_people`. Without
    the first two nothing is saved, without the last old names stay past 30 days, and the log says so.
 3. An owner adds each account on the Save by DM page. Until then, nothing is saved by DM: the old

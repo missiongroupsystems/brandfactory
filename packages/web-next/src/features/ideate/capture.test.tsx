@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { RemoteError } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { BrandMenu } from './brand-menu'
-import { CaptureLink, resetSaving, type Saving } from './capture'
+import { CaptureLink, loadSaving, resetSaving, type Saving } from './capture'
 import { SavingPage, usernameOf } from './saving-page'
 
 vi.hoisted(() => {
@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   down: false,
   /** Only the reads fail. */
   blind: false,
+  /** The next read answers when it settles, with what was so when it was asked. */
+  slow: null as Promise<void> | null,
 }))
 vi.mock('@/lib/remote', async (original) => ({
   ...(await original<typeof Remote>()),
@@ -28,7 +30,10 @@ vi.mock('@/lib/remote', async (original) => ({
     if (server.down || (server.blind && method === 'GET')) throw new Error('down')
     if (method !== 'GET' && server.refuses) throw server.refuses
     if (path.endsWith('/faces')) return server.faces
-    return server.saving
+    const { saving, slow } = server
+    server.slow = null
+    await slow
+    return saving
   },
 }))
 vi.mock('@/features/schedule/posts-store', () => {
@@ -317,6 +322,20 @@ describe('the Save by DM page', () => {
     set({ accounts: [ONE], people: [{ handle: 'ana.cooks', name: 'Ana', brands: null }] })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('@ana.cooks')).toBeVisible()
+  })
+
+  it('leaves out a read from before a change that answers after it', async () => {
+    set({ accounts: [ONE], asking: [{ handle: 'ana.cooks', name: 'Ana' }] })
+    await open()
+    let go = () => {}
+    server.slow = new Promise<void>((done) => (go = done))
+    const old = loadSaving('casa')
+    set({ accounts: [ONE], people: [{ handle: 'ana.cooks', name: 'Ana', brands: null }] })
+    fireEvent.click(screen.getByRole('button', { name: /^Allow/ }))
+    expect(await screen.findByRole('button', { name: /^Remove @ana.cooks/ })).toBeVisible()
+    go()
+    await act(() => old)
+    expect(screen.getByRole('button', { name: /^Remove @ana.cooks/ })).toBeVisible()
   })
 
   it('gives a member no control', async () => {

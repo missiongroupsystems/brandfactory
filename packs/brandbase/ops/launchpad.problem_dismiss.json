@@ -1,0 +1,22 @@
+{
+  "name": "launchpad.problem_dismiss",
+  "description": "Puts away what Launchpad said it could not do for a shoot, once a person has seen to it. Launchpad says it again only if the problem changes. Every member who reaches the brand may.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "key"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "key": {
+        "type": "string",
+        "pattern": "^shoot:[A-Za-z0-9_-]{1,80}$"
+      }
+    }
+  },
+  "before": ["brand.reachable"],
+  "returns": "one",
+  "sql": "with gone as (delete from brandbase.launchpad_problems p where p.brand_id = :brand and p.item_key = :key returning 1)\nselect jsonb_build_object('key', :key::text, 'dismissed', (select count(*) from gone)) as result"
+}

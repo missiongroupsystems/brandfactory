@@ -15,7 +15,7 @@
  *   tsx demo/system-setup.ts finish   takes that person out of that company
  *
  * as DATABASE_URL, MIGRATOR_DATABASE_URL and CORE_ENVIRONMENT. Its account and its reach are the
- * pack's (0048). It belongs to no real person and its id is no sign-in's, so nobody can start a
+ * pack's (0049). It belongs to no real person and its id is no sign-in's, so nobody can start a
  * session as it. Prints counts and names of moves only: the person's agent goes to AGENT_FILE.
  */
 import { writeFileSync } from 'node:fs'

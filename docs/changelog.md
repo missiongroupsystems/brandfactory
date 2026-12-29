@@ -6,9 +6,10 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.110.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.48.0, no migration).
-- **2.108.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.47.0, migration `0048_system.sql`).
-- **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
+- **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
+- **2.109.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.48.0, migration `0049_system.sql`).
+- **2.108.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.47.0, migration `0048_capture_accounts.sql`, additive).
+- **2.107.0** — 2026-12-29 — `feat/shoot-launchpad-problems`: a shoot's page says when Launchpad could not do its part, and the calendar lists deleted shoots whose people were not told (pack 1.46.0, migration `0047_launchpad_problems.sql`, additive).
 - **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
@@ -219,9 +220,9 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
-## 2.110.0 — 2026-12-29
+## 2.111.0 — 2026-12-29
 
-**Creator pictures come by themselves** (pack 1.48.0, no migration)
+**Creator pictures come by themselves** (pack 1.49.0, no migration)
 
 - **Why.** A new creator showed initials until someone ran a workflow task by hand.
 - **A job reads each new account within a minute or so**: the creators, the saved collaborators and
@@ -236,9 +237,9 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 New: 9 tests in connect, 2 in web-next, 2 pack cases. `docs/completions/creator-pictures-phases-1-to-1.md`.
 
-## 2.108.0 — 2026-12-29
+## 2.109.0 — 2026-12-29
 
-**The server works as itself, not as one of us** (pack 1.47.0, migration `0048_system.sql`)
+**The server works as itself, not as one of us** (pack 1.48.0, migration `0049_system.sql`)
 
 - **Why.** Meta's comments and messages, Insights, creator numbers and Google reviews ran as an agent of
   one person. They reached only that person's companies, and would have stopped with that account.
@@ -253,9 +254,9 @@ New: 9 tests in connect, 2 in web-next, 2 pack cases. `docs/completions/creator-
 
 New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
 
-## 2.107.0 — 2026-12-29
+## 2.108.0 — 2026-12-29
 
-**Save accounts: several per company** (pack 1.46.0, migration `0047_capture_accounts.sql`, additive)
+**Save accounts: several per company** (pack 1.47.0, migration `0048_capture_accounts.sql`, additive)
 
 - "Save by DM" in the menu under a person's own picture opens a page where an owner or admin adds any
   number of Instagram accounts that take shared reels and posts. Before, one server setting named one
@@ -278,9 +279,35 @@ New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
 - Several posts shared within ten minutes take one tap, because Instagram hides the earlier
   question's buttons. More than 13 brands show in pages.
 
-New: 12 pack cases, 26 tests in connect and 21 in web-next; the full count is in CI. The record is
+New: 12 pack cases, 29 tests in connect and 22 in web-next; the full count is in CI. The record is
 `docs/completions/save-accounts-phases-1-to-1.md`.
 
+
+## 2.107.0 — 2026-12-29
+
+**Launchpad tells BrandBase what went wrong with a shoot** (pack 1.46.0, migration
+`0047_launchpad_problems.sql`, additive)
+
+- Launchpad makes, changes and calls off each shoot's meeting. When it cannot do its part, it now
+  says so: `POST /launchpad/problems` on connect runs the internal move `launchpad.problem`, which
+  keeps one row per shoot in `brandbase.launchpad_problems`, or clears it.
+- The six kinds: the meeting could not be made or changed (`not_made`), the organiser has not
+  connected Google (`no_google`), Google refused the invites (`google_refused`), Launchpad does not
+  email outside people yet (`guests_off`), the meeting was deleted in Launchpad (`meeting_deleted`),
+  and a deleted shoot whose people were not all told (`cancel_stuck`).
+- On the shoot's page a red dot and one sentence take the place of "On Launchpad's calendar". A ×
+  on hover puts it away (`launchpad.problem_dismiss`).
+- A deleted shoot has no page, so the calendar shows "N shoots not called off" beside its title,
+  with a short list. On a phone it is a dot and a number, and the list is full width.
+  The list puts the soonest shoot first and closes when the page scrolls. Each × has a 44 px
+  tap area on a phone.
+- `brand.state` returns `launchpadProblems`. A brand that is not linked shows nothing.
+
+**Deploy this before Launchpad's side.** Launchpad keeps a problem until this route answers, so the
+order only changes when a problem first shows.
+
+New: 1 pack case, 1 route test, 3 calendar tests, page and word tests. The record is
+`docs/completions/launchpad-problems-phases-1-to-1.md`.
 ## 2.106.3 — 2026-12-29
 
 The company Meta's reviewer signs in to is now called Test Company 1, and its brands Brand A and
