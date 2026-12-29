@@ -2,7 +2,7 @@ import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, bound, PACK } from './accounts'
 import { idOf, type MetaCapture } from './meta-capture'
 import { type Incoming } from './meta-inbox'
-import { type MetaApp } from './meta'
+import { type MetaApp, MetaReconnect } from './meta'
 import { type MetaDelivery } from './meta-webhooks'
 
 /**
@@ -153,18 +153,30 @@ export function metaPoll(
   async function dmsOf(a: Linked) {
     const page = a.platform === 'facebook' ? a.accountId : str(a.details.pageId)
     if (!page) return 0
+    // A brand's own account that saves too holds a token of its own there.
+    const saver =
+      a.platform === 'instagram' ? (await opts.capture?.accounts())?.get(a.accountId) : undefined
     const key = `${a.platform}:${a.accountId}`
     const begin = core.now().getTime()
     const from = Math.max(since.get(key) ?? floorOf(a), floorOf(a))
-    const read = () =>
-      meta.graph<{ data?: Json[] }>(`/${page}/conversations`, {
+    const read = (from: string, token: string) =>
+      meta.graph<{ data?: Json[] }>(`/${from}/conversations`, {
         platform: a.platform === 'instagram' ? 'instagram' : 'messenger',
         fields: CONVERSATION_FIELDS,
         limit: '25',
-        access_token: tokenOf(a),
+        access_token: token,
       })
-    // A save account whose token died shows on the Ideas page as one to add again.
-    const got = await (a.token && opts.capture ? opts.capture.asAccount(a.accountId, read) : read())
+    // A save account whose token died shows on the Save by DM page as one to add again.
+    const asSaver = () =>
+      opts.capture!.asAccount(saver!.id, () => read(saver!.pageId, saver!.token))
+    const got =
+      a.token && saver
+        ? await asSaver()
+        : await read(page, tokenOf(a)).catch((err: unknown) => {
+            // The brand's sign-in died: the save account's reads the same messages.
+            if (saver && err instanceof MetaReconnect) return asSaver()
+            throw err
+          })
     const messaging = (got.data ?? [])
       .filter((c) => timeOf(c.updated_time) >= from)
       .flatMap((c) => list(c.messages))

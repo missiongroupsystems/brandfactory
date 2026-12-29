@@ -155,9 +155,9 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
       setError('That is not an Instagram username.')
       return
     }
-    if (await act(() => allowPerson(brandId, handle))) {
-      setTyped((t) => (usernameOf(t) === handle || t === typed ? '' : t))
-    }
+    // Empty at once: a second Enter must not send what was typed before the pick.
+    setTyped('')
+    if (!(await act(() => allowPerson(brandId, handle)))) setTyped((t) => t || text)
   }
 
   const { accounts, people, asking } = saving
