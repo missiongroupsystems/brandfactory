@@ -30,17 +30,20 @@ const LABEL: Record<MakeKey, string> = { ig: 'Instagram', fb: 'Facebook Page' }
  * Instagram and Facebook through our own Meta app, as one row: one Facebook sign-in links a Page
  * and its Instagram account together, and Disconnect forgets both. The row opens on the two
  * accounts, by name and picture. It is open already when the person comes back from the sign-in,
- * so they see what they linked.
+ * so they see what they linked, and
+ * where only one of the two is linked, so the other's Connect shows.
  */
 export function MetaRow() {
   const { brand } = useBrand()
   const ig = useMakeAccount(brand.id, 'ig')
   const fb = useMakeAccount(brand.id, 'fb')
   const pictures = useMetaPictures(brand.id)
-  const [open, setOpen] = React.useState(() => peekMetaLinked() === brand.id)
+  // What the person last chose; until then it is folded, or open where one of the two is missing.
+  const [chosen, setChosen] = React.useState(() => (peekMetaLinked() === brand.id ? true : null))
   React.useEffect(() => void takeMetaLinked(), [])
   const list = React.useId()
   const on = Boolean(ig || fb)
+  const open = chosen ?? Boolean(ig) !== Boolean(fb)
   const connect = () => void connectMeta(brand.id).catch(failed)
 
   const head = (
@@ -55,7 +58,13 @@ export function MetaRow() {
         <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink-4">
           {on && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--live)" />}
           <span className="truncate">
-            {ig && !fb ? 'Instagram only' : fb && !ig ? 'Facebook only' : 'Instagram and Facebook'}
+            {ig && fb
+              ? 'Connected'
+              : ig
+                ? 'Only Instagram connected'
+                : fb
+                  ? 'Only Facebook connected'
+                  : 'Instagram and Facebook'}
           </span>
         </span>
       </span>
@@ -71,7 +80,7 @@ export function MetaRow() {
               type="button"
               aria-expanded={open}
               aria-controls={list}
-              onClick={() => setOpen((o) => !o)}
+              onClick={() => setChosen(!open)}
               className="group/meta flex min-w-0 flex-1 items-center gap-3.5 rounded-[11px] text-left max-md:gap-3"
             >
               {head}

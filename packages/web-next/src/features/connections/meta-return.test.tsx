@@ -52,6 +52,14 @@ describe('the page Facebook returns to', () => {
     ])
   })
 
+  it('says when the only Page has no Instagram account to link', async () => {
+    pages.list = [{ id: '1002', name: 'Casa Events', igUsername: null }]
+    render(<MetaReturn code="c" state="s" declined={null} />)
+    expect(await screen.findByText(/Its Page has no Instagram business/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Connections' })).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
   it('asks which Page is the brand’s when there are several, and links the one picked', async () => {
     pages.list = [
       { id: '1001', name: 'Casa Vostra', igUsername: 'casavostra' },

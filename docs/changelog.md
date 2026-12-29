@@ -223,11 +223,11 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 - Instagram and Facebook are one row, Meta, as one Facebook sign-in links both. It opens in place on
   the two accounts, with their names and pictures, and says when only one is linked. It is open
-  already right after the sign-in. Reconnect and Disconnect act on both.
+  already right after the sign-in, and while one is missing. Reconnect and Disconnect act on both.
 - `GET /brands/{brand}/meta/pictures` reads the pictures from Meta each time and stores none.
 - The privacy page says to disconnect Meta in Connections.
 
-New: 3 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
+New: 5 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
 
 ## 2.106.3 — 2026-12-29
 

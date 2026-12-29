@@ -35,6 +35,7 @@ described below; it is not deployed.
   posts and counts, read live), `POST /brands/:brand/meta/connect`, `POST /meta/callback` (the person's Pages and a sealed
   choice), `POST /meta/select` (links the Page and its Instagram account, turns the Page's
   webhooks on), `DELETE /brands/:brand/meta`,
+  `GET /brands/:brand/meta/pictures` (the two accounts' profile pictures, read live),
   `GET|POST /webhooks/meta` (Meta's webhook: the check when it is saved, and the signed
   deliveries; no person's session).
 - **Environment** (`src/brandbase/env.ts`): `TOKEN_ENCRYPTION_KEY`, and `PINTEREST_APP_ID`,

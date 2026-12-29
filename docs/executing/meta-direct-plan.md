@@ -31,6 +31,7 @@ not set.
 | `POST /meta/callback` | the same person | Code → long-lived user token → `/me/accounts`; a sealed choice of Pages |
 | `POST /meta/select` | the same person | Links the picked Page and its Instagram account, subscribes the Page to webhooks |
 | `DELETE /brands/:brand/meta` | owner or admin | Unsubscribes the Page, forgets both rows |
+| `GET /brands/:brand/meta/pictures` | member | The two accounts' profile pictures, read live |
 | `POST /brands/:brand/inbox/:id/meta-reply` | member | Replies to a DM (24 h window) or a comment; hides a comment |
 | `GET /brands/:brand/meta/insights` | member | Post and account counts, read live |
 

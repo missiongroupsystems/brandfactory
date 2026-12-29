@@ -151,7 +151,13 @@ export async function pickPage(brandId: BrandId, choice: string, pageId: string)
   })
   await loadBrand(brandId).catch(() => undefined)
   metaLinked = brandId
-  return { webhooks, missing: missing ?? [], instagramRefused: instagramRefused ?? null }
+  return {
+    webhooks,
+    missing: missing ?? [],
+    instagramRefused: instagramRefused ?? null,
+    /** The brand has an Instagram account now. */
+    instagram: Boolean(accounts[brandId]?.ig),
+  }
 }
 
 /**

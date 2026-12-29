@@ -82,6 +82,7 @@ describe('Meta on Connections: Instagram and Facebook in one row', () => {
     server.pictures = { instagram: 'https://cdn.test/ig.jpg', facebook: null }
     page()
     await linked(BOTH)
+    expect(screen.getByText('Connected')).toBeInTheDocument()
     expect(meta()).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('list', { name: 'Linked accounts' })).toBeNull()
     fireEvent.click(meta())
@@ -101,15 +102,16 @@ describe('Meta on Connections: Instagram and Facebook in one row', () => {
     vi.stubGlobal('location', { ...window.location, assign })
     page()
     await linked({ facebook: BOTH.facebook })
-    expect(screen.getByText('Facebook only')).toBeInTheDocument()
-    fireEvent.click(meta())
+    expect(screen.getByText('Only Facebook connected')).toBeInTheDocument()
+    // Open without a press, so the missing one's Connect shows.
+    expect(meta()).toHaveAttribute('aria-expanded', 'true')
     const [ig] = within(accounts()).getAllByRole('listitem')
     expect(within(ig!).getByText('Not connected')).toBeInTheDocument()
     fireEvent.click(within(ig!).getByRole('button', { name: 'Connect Instagram' }))
     await waitFor(() => expect(assign).toHaveBeenCalled())
     vi.unstubAllGlobals()
     await linked({ instagram: BOTH.instagram })
-    expect(screen.getByText('Instagram only')).toBeInTheDocument()
+    expect(screen.getByText('Only Instagram connected')).toBeInTheDocument()
   })
 
   it('is open on the accounts once, right after the sign-in linked them', async () => {
@@ -140,5 +142,15 @@ describe('Meta on Connections: Instagram and Facebook in one row', () => {
       { call: 'DELETE /brands/casa-vostra/meta' },
       { call: 'DELETE /brands/casa-vostra/make/facebook' },
     ])
+  })
+
+  it('stops at a refused Disconnect and reads back what the server keeps', async () => {
+    page()
+    await linked({ ...BOTH, facebook: { ...BOTH.facebook, via: 'make' } })
+    server.refuse = 'only the owners and admins link Instagram and Facebook'
+    fireEvent.click(screen.getByRole('button', { name: 'More for Meta' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Disconnect' }))
+    await waitFor(() => expect(server.reloaded).toEqual(['casa-vostra']))
+    expect(requests).toEqual([{ call: 'DELETE /brands/casa-vostra/meta' }])
   })
 })

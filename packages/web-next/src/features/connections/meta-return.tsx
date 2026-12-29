@@ -46,20 +46,28 @@ export function MetaReturn({
   const pick = React.useCallback(
     (got: Found, pageId: string) => {
       setPicking(true)
-      pickPage(got.brandId, got.choice, pageId).then(({ webhooks, missing, instagramRefused }) => {
-        setBrandId(got.brandId)
-        const notes = [
-          instagramRefused &&
-            `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
-          // A missing permission is the reason the comments and DMs do not come: say that one.
-          missing.length > 0
-            ? `Facebook did not give brand base these permissions: ${missing.join(', ')}. Ask the Meta app admin to add them, then connect again.`
-            : webhooks === false &&
-              `Facebook is connected and can post, but its comments and DMs will not reach the Inbox yet. Write to ${CONTACT} to turn them on.`,
-        ].filter((n): n is string => Boolean(n))
-        if (notes.length > 0) setError(notes.join('\n'))
-        else router.replace('/brand/connections')
-      }, fail)
+      pickPage(got.brandId, got.choice, pageId).then(
+        ({ webhooks, missing, instagramRefused, instagram }) => {
+          setBrandId(got.brandId)
+          const notes = [
+            // One Page links with no list to pick from, so nothing has said this yet.
+            !instagram &&
+              got.pages.length === 1 &&
+              !got.pages[0]!.igUsername &&
+              'Facebook is connected. Its Page has no Instagram business or creator account: link one to the Page on Facebook, then connect again.',
+            instagramRefused &&
+              `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
+            // A missing permission is the reason the comments and DMs do not come: say that one.
+            missing.length > 0
+              ? `Facebook did not give brand base these permissions: ${missing.join(', ')}. Ask the Meta app admin to add them, then connect again.`
+              : webhooks === false &&
+                `Facebook is connected and can post, but its comments and DMs will not reach the Inbox yet. Write to ${CONTACT} to turn them on.`,
+          ].filter((n): n is string => Boolean(n))
+          if (notes.length > 0) setError(notes.join('\n'))
+          else router.replace('/brand/connections')
+        },
+        fail,
+      )
     },
     [fail, router, setBrandId],
   )
