@@ -33,6 +33,7 @@ const ACCOUNT_TTL_MS = 60_000
 /** How long a sender's name is kept before it is read again. */
 const NAME_TTL_MS = 24 * 60 * 60 * 1000
 /** A name that did not read is asked again this soon: it decides whether someone may save. */
+const DAY_MS = 24 * 60 * 60 * 1000
 const NO_NAME_TTL_MS = 60_000
 /** Meta gives no profile for this person: their settings, no consent, or no such user. */
 const NOT_GIVEN = new Set([10, 100, 200, 230])
@@ -79,7 +80,8 @@ export const SAY = {
     posts > 1
       ? `Saved ${posts} posts to ${brand}. They are in Ideas, under Shared.`
       : `Saved to ${brand}. It is in Ideas, under Shared.`,
-  noBrand: 'There is no brand to save this to yet.',
+  /** The company has none, or none the sender may save to through this account. */
+  noBrand: 'You cannot save to a brand here yet. Ask your admin.',
   failed: 'This post did not save. Share it again.',
 }
 
@@ -208,6 +210,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   let cached: { at: number; accounts: Accounts } | null = null
   /** Raised by each change (`refresh`): a read from before it is not kept. */
   let changes = 0
+  /** When the people who asked over 30 days ago were last forgotten. */
+  let forgot = 0
   let warned = ''
   /** Save accounts Meta no longer takes our token for: someone must add them again. */
   const dead = new Set<string>()
@@ -262,6 +266,12 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (cached && now - cached.at < ACCOUNT_TTL_MS) return cached.accounts
     const found: Accounts = new Map()
     const started = changes
+    if (now - forgot > DAY_MS) {
+      forgot = now
+      void asAgent('capture.forget_people', {}).catch((err: unknown) =>
+        console.error('meta capture: old names were not forgotten', (err as Error).message),
+      )
+    }
     let rows: {
       id: string
       org: string

@@ -1636,9 +1636,13 @@
           "sql": "update brandbase.capture_people set at = at - interval '31 days'"
         },
         {
-          "call": "capture.accounts",
+          "call": "capture.forget_people",
           "input": {},
-          "expect": {}
+          "expect": {
+            "result": {
+              "forgotten": 1
+            }
+          }
         },
         {
           "sql": "select count(*)::int as n from brandbase.capture_people",

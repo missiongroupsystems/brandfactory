@@ -3,10 +3,11 @@
 import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
-import { ChevronIcon, CloseIcon, PlusIcon } from '@/components/icons'
+import { CloseIcon, PlusIcon } from '@/components/icons'
 import { Combobox, type Suggestion } from '@/components/suggest'
 import { useBrand } from '@/features/schedule/posts-store'
 
+import { BrandMenu } from './brand-menu'
 import {
   allowPerson,
   connectSaving,
@@ -123,29 +124,28 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
   const own = brands.filter((b) => b.orgId === brand.orgId)
   const faces = useSaveFaces(brandId, saving)
   const [error, setError] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
+  /** How many changes are on their way. */
+  const [busy, setBusy] = React.useState(0)
+  const last = React.useRef<Promise<unknown>>(Promise.resolve())
   const [typed, setTyped] = React.useState('')
   /** The account whose removal waits for a second press. */
   const [removing, setRemoving] = React.useState<string | null>(null)
-  /** Whose brands are open to change. */
-  const [picking, setPicking] = React.useState<string | null>(null)
   const field = React.useRef<HTMLFormElement>(null)
   const who = React.useId()
 
-  /** One change at a time; its refusal shows here. */
-  async function act(run: () => Promise<unknown>) {
-    if (busy) return false
-    setBusy(true)
+  /** One change after another, in the order pressed; a refusal shows here. */
+  function act(run: () => Promise<unknown>): Promise<boolean> {
+    setBusy((n) => n + 1)
     setError(null)
-    try {
-      await run()
-      return true
-    } catch (err) {
-      setError(sentence(err))
-      return false
-    } finally {
-      setBusy(false)
-    }
+    const done = last.current.then(run).then(
+      () => true,
+      (err: unknown) => {
+        setError(sentence(err))
+        return false
+      },
+    )
+    last.current = done
+    return done.finally(() => setBusy((n) => n - 1))
   }
 
   async function add(text: string) {
@@ -155,7 +155,9 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
       setError('That is not an Instagram username.')
       return
     }
-    if (await act(() => allowPerson(brandId, handle))) setTyped('')
+    if (await act(() => allowPerson(brandId, handle))) {
+      setTyped((t) => (usernameOf(t) === handle || t === typed ? '' : t))
+    }
   }
 
   const { accounts, people, asking } = saving
@@ -173,7 +175,7 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
     }))
 
   return (
-    <div aria-busy={busy} className="flex flex-col gap-10">
+    <div aria-busy={busy > 0} className="flex flex-col gap-10">
       <section aria-label="Accounts" className="flex flex-col gap-3">
         {some && (
           <ul className="flex flex-col gap-1">
@@ -184,7 +186,7 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
                 picture={faces.accounts[a.id]}
                 brands={own}
                 asked={removing === a.id}
-                onSaveTo={(to) => void act(() => saveTo(brandId, a.id, to))}
+                onSaveTo={(to) => act(() => saveTo(brandId, a.id, to))}
                 onAsk={(on) => setRemoving(on ? a.id : null)}
                 onRemove={() => {
                   setRemoving(null)
@@ -288,34 +290,17 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
                   person={p}
                   name={name(p)}
                   face={faces.people[p.handle]}
-                  below={
-                    picking === p.handle && (
-                      <BrandPicks
-                        id={`${who}-brands`}
-                        label={`Brands @${p.handle} can save to`}
-                        brands={own}
-                        picked={p.brands ?? null}
-                        onPick={(to) => void act(() => letSaveTo(brandId, p.handle, to))}
-                      />
-                    )
-                  }
+                  wrong={!accounts.some((a) => !a.brand || !p.brands || p.brands.includes(a.brand))}
                 >
                   {own.length > 1 && (
-                    <button
-                      type="button"
-                      aria-expanded={picking === p.handle}
-                      aria-controls={picking === p.handle ? `${who}-brands` : undefined}
-                      aria-label={`Brands @${p.handle} can save to: ${brandsWord(p.brands, own)}`}
-                      onClick={() => setPicking((h) => (h === p.handle ? null : p.handle))}
-                      className={`${SMALL} ${RING} max-w-[45%] gap-1.5 bg-surface text-ink-2 hover:text-ink`}
-                    >
-                      <span className="truncate">{brandsWord(p.brands, own)}</span>
-                      <span
-                        className={`text-ink-4 transition-transform ${picking === p.handle ? 'rotate-180' : ''}`}
-                      >
-                        <ChevronIcon size={8} />
-                      </span>
-                    </button>
+                    <BrandMenu
+                      many
+                      label={`Brands @${p.handle} can save to`}
+                      brands={own}
+                      picked={p.brands ?? null}
+                      every="All brands"
+                      onPick={(to) => act(() => letSaveTo(brandId, p.handle, to))}
+                    />
                   )}
                   <Remove
                     label={`Remove @${p.handle}`}
@@ -340,83 +325,29 @@ function Person({
   person: p,
   name,
   face,
-  below,
+  wrong,
   children,
 }: {
   person: SavePerson
   name: string
   face?: string
-  /** What opens under the row. */
-  below?: React.ReactNode
+  /** Each account saves to a brand they may not. */
+  wrong?: boolean
   children: React.ReactNode
 }) {
   return (
-    <li className="flex flex-col">
-      <div className="flex min-h-12 items-center gap-2">
-        <Face handle={p.handle} src={face} />
-        <span className="flex min-w-0 flex-1 flex-col pl-1">
-          <span className="truncate text-[14px] font-medium">@{p.handle}</span>
-          {name && <span className="truncate text-[12.5px] text-ink-4">{name}</span>}
-        </span>
-        {children}
-      </div>
-      {below}
+    <li className="flex min-h-12 items-center gap-2">
+      <Face handle={p.handle} src={face} />
+      <span className="flex min-w-0 flex-1 flex-col pl-1">
+        <span className="truncate text-[14px] font-medium">@{p.handle}</span>
+        {wrong ? (
+          <span className="text-[12.5px] text-fail-ink">No account saves to their brands</span>
+        ) : (
+          name && <span className="truncate text-[12.5px] text-ink-4">{name}</span>
+        )}
+      </span>
+      {children}
     </li>
-  )
-}
-
-/** "All brands", "Casa Vostra", "3 brands". */
-function brandsWord(picked: string[] | null | undefined, brands: { id: string; name: string }[]) {
-  if (!picked) return 'All brands'
-  if (picked.length === 1) return brands.find((b) => b.id === picked[0])?.name ?? '1 brand'
-  return `${picked.length} brands`
-}
-
-/** The brands one person may save to, in place under their row: every brand, or the ones ticked. */
-function BrandPicks({
-  id,
-  label,
-  brands,
-  picked,
-  onPick,
-}: {
-  id: string
-  label: string
-  brands: { id: string; name: string }[]
-  picked: string[] | null
-  onPick: (to: string[] | null) => void
-}) {
-  const chip = (on: boolean) =>
-    `flex h-9 max-w-full items-center rounded-full px-3.5 text-[13px] font-medium transition-colors ${RING} ${on ? 'bg-ink text-page' : 'bg-surface text-ink-2 hover:text-ink'}`
-  return (
-    <div id={id} role="group" aria-label={label} className="flex flex-wrap gap-1.5 pt-1 pb-3 pl-11">
-      <button
-        type="button"
-        aria-pressed={picked === null}
-        onClick={() => picked !== null && onPick(null)}
-        className={chip(picked === null)}
-      >
-        All brands
-      </button>
-      {brands.map((b) => {
-        const on = picked?.includes(b.id) ?? false
-        return (
-          <button
-            key={b.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => {
-              const to = on ? picked!.filter((x) => x !== b.id) : [...(picked ?? []), b.id]
-              // The last one stays: none at all is what taking the person off is for.
-              if (to.length > 0) onPick(to)
-            }}
-            className={chip(on)}
-          >
-            <span className="truncate">{b.name}</span>
-          </button>
-        )
-      })}
-    </div>
   )
 }
 
@@ -435,7 +366,7 @@ function Account({
   picture?: string
   brands: { id: string; name: string }[]
   asked: boolean
-  onSaveTo: (brand: string | null) => void
+  onSaveTo: (brand: string | null) => Promise<boolean>
   onAsk: (on: boolean) => void
   onRemove: () => void
   onAgain: () => void
@@ -481,33 +412,13 @@ function Account({
           Connect again
         </button>
       ) : (
-        // The browser's own list under a pill that is as wide as its choice.
-        <span className="relative inline-flex max-w-[55%] shrink-0 items-center rounded-full bg-surface text-ink-2 focus-within:shadow-[0_0_0_2px_var(--page),0_0_0_4px_var(--ink)] hover:text-ink">
-          <span
-            aria-hidden="true"
-            className="flex h-9 min-w-0 items-center gap-1.5 px-3.5 text-[13px] font-medium"
-          >
-            <span className="truncate">
-              {brands.find((b) => b.id === a.brand)?.name ?? 'Any brand'}
-            </span>
-            <span className="text-ink-4">
-              <ChevronIcon size={8} />
-            </span>
-          </span>
-          <select
-            aria-label={`Where @${a.username} saves`}
-            value={a.brand ?? ''}
-            onChange={(e) => onSaveTo(e.target.value || null)}
-            className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
-          >
-            <option value="">Any brand: it asks which</option>
-            {brands.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </span>
+        <BrandMenu
+          label={`Where @${a.username} saves`}
+          brands={brands}
+          picked={a.brand ? [a.brand] : null}
+          every="Any brand"
+          onPick={(to) => onSaveTo(to?.[0] ?? null)}
+        />
       )}
       <Remove label={`Remove @${a.username}`} onClick={() => onAsk(true)} />
     </li>

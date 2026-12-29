@@ -181,6 +181,7 @@ async function setUp({ saves = 'shared', people = ['ana.cooks'] }: SetUp = {}) {
     'account.meta_list',
     'brand.list',
     'capture.accounts',
+    'capture.forget_people',
     'capture.page_used',
     'capture.take',
     'capture.file',

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RemoteError } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
+import { BrandMenu } from './brand-menu'
 import { CaptureLink, resetSaving, type Saving } from './capture'
 import { SavingPage, usernameOf } from './saving-page'
 
@@ -37,6 +38,7 @@ vi.mock('@/features/schedule/posts-store', () => {
   const companies = [{ id: 'co-a', name: 'Mission' }]
   return { useBrand: () => ({ brand: brands[0], brands, companies }) }
 })
+vi.mock('@/components/brand-mark', () => ({ BrandMark: () => null, BrandStack: () => null }))
 vi.mock('@/components/app-header', () => ({ AppHeader: () => null }))
 
 const ONE = { id: '178', username: 'mission.saves', brand: null }
@@ -130,30 +132,71 @@ describe('the Save by DM page', () => {
     const ana = { handle: 'ana.cooks', name: 'Ana', brands: null as string[] | null }
     set({ accounts: [ONE], people: [ana] })
     const page = await open()
-    const pill = page.getByRole('button', { name: 'Brands @ana.cooks can save to: All brands' })
-    expect(page.queryByRole('group')).toBeNull()
-    fireEvent.click(pill)
-    const group = within(page.getByRole('group', { name: 'Brands @ana.cooks can save to' }))
+    const what = 'Brands @ana.cooks can save to'
+    fireEvent.click(page.getByRole('button', { name: `${what}: All brands` }))
+    const group = within(page.getByRole('group', { name: what }))
     expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'All brands',
       'Casa Vostra',
       'Osteria',
     ])
-    set({ accounts: [ONE], people: [{ ...ana, brands: ['osteria'] }] })
-    fireEvent.click(group.getByRole('button', { name: 'Osteria' }))
-    await waitFor(() =>
-      expect(group.getByRole('button', { name: 'Osteria' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    )
+    // Two presses before the first is kept: both count.
     const call = 'PUT /brands/casa/saving/people/ana.cooks'
-    expect(changes()).toEqual([{ call, body: { brands: ['osteria'] } }])
+    set({ accounts: [ONE], people: [{ ...ana, brands: ['casa', 'osteria'] }] })
+    fireEvent.click(group.getByRole('button', { name: 'Osteria' }))
+    fireEvent.click(group.getByRole('button', { name: 'Casa Vostra' }))
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        { call, body: { brands: ['osteria'] } },
+        { call, body: { brands: ['osteria', 'casa'] } },
+      ]),
+    )
+    set({ accounts: [ONE], people: [{ ...ana, brands: ['osteria'] }] })
+    fireEvent.click(group.getByRole('button', { name: 'Casa Vostra' }))
+    await waitFor(() => expect(changes()).toHaveLength(3))
     // The last one stays on.
     fireEvent.click(group.getByRole('button', { name: 'Osteria' }))
-    expect(changes()).toHaveLength(1)
     fireEvent.click(group.getByRole('button', { name: 'All brands' }))
-    await waitFor(() => expect(changes().at(-1)).toEqual({ call, body: { brands: null } }))
+    await waitFor(() => expect(changes()).toHaveLength(4))
+    expect(changes()[3]).toEqual({ call, body: { brands: null } })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(page.queryByRole('group')).toBeNull()
+  })
+
+  it('says when no account saves to a person’s brands', async () => {
+    set({
+      accounts: [{ ...ONE, brand: 'casa' }],
+      people: [
+        { handle: 'ana.cooks', name: 'Ana', brands: ['osteria'] },
+        { handle: 'ben', name: 'Ben', brands: ['casa'] },
+      ],
+    })
+    const page = await open()
+    expect(page.getAllByText('No account saves to their brands')).toHaveLength(1)
+  })
+
+  it('gives a long list of brands a search', async () => {
+    const onPick = vi.fn(async () => true)
+    const brands = Array.from({ length: 40 }, (_, i) => ({ id: `b${i}`, name: `Brand ${i}` }))
+    render(
+      <BrandMenu
+        label="Brands"
+        brands={brands}
+        picked={['b30']}
+        every="All"
+        many
+        onPick={onPick}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Brands: Brand 30' }))
+    // What is picked comes first, after All.
+    expect(within(screen.getByRole('group')).getAllByRole('button')[1]).toHaveTextContent(
+      'Brand 30',
+    )
+    fireEvent.change(screen.getByLabelText('Search brands'), { target: { value: 'brand 17' } })
+    expect(within(screen.getByRole('group')).getAllByRole('button')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Brand 17' }))
+    expect(onPick).toHaveBeenCalledWith(['b30', 'b17'])
   })
 
   it('offers who messaged the account to pick from, with their pictures', async () => {
@@ -200,14 +243,15 @@ describe('the Save by DM page', () => {
   it('changes where an account saves among the company’s own brands, and shows a refusal', async () => {
     set({ accounts: [ONE] })
     const sheet = await open()
-    const where = sheet.getByLabelText('Where @mission.saves saves')
-    expect(
-      within(where)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['Any brand: it asks which', 'Casa Vostra', 'Osteria'])
+    fireEvent.click(sheet.getByRole('button', { name: 'Where @mission.saves saves: Any brand' }))
+    const where = within(sheet.getByRole('group'))
+    expect(where.getAllByRole('button').map((o) => o.textContent)).toEqual([
+      'Any brand',
+      'Casa Vostra',
+      'Osteria',
+    ])
     server.refuses = new RemoteError(403, 'RULE', 'only an owner or admin can change this')
-    fireEvent.change(where, { target: { value: 'osteria' } })
+    fireEvent.click(where.getByRole('button', { name: 'Osteria' }))
     expect(await sheet.findByRole('alert')).toHaveTextContent(
       'Only an owner or admin can change this.',
     )
