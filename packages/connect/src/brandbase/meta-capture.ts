@@ -403,8 +403,10 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     sender: string,
     id: string,
     named: Named | null,
-    /** When it was sent; none: asked again, for a post claimed before. */
+    /** When it was sent. */
     sent?: number,
+    /** For a post claimed before; with sent, the posts shared before then. */
+    again = sent === undefined,
   ) {
     const got = (await asAgent('capture.take', {
       account: acc.id,
@@ -412,7 +414,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       id,
       handle: handleOf(named?.username ?? ''),
       name: named?.name || null,
-      ...(sent === undefined ? { again: true } : { sent: new Date(sent).toISOString() }),
+      ...(sent === undefined ? {} : { sent: new Date(sent).toISOString() }),
+      ...(again ? { again } : {}),
     })) as Taken
     return { ...got, choices: titled(got.choices) }
   }
@@ -632,19 +635,19 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         for (const [key, wait] of pending) if (now - wait.at > CHOICE_MS) pending.delete(key)
         const key = `${acc.id}:${sender}`
         // None asked in this run: the pack has the posts shared before the server started again.
-        // Read now: a tap may have saved some since this one came.
-        const kept =
-          !pending.has(key) && together.length > 0
-            ? (await claim(acc, sender, id, named)).waiting
-            : []
+        // Read now: a tap may have saved some since this one came, or this one with them.
+        const kept = together.length > 0 ? (await claim(acc, sender, id, named)).waiting : null
         const before = pending.get(key)
-        const held = !before ? kept : now - before.at < TOGETHER_MS ? before.ids : []
+        const held = !before ? (kept ?? []) : now - before.at < TOGETHER_MS ? before.ids : []
         const ids = [...held.filter((i) => i !== id), id]
-        pending.set(key, { ids, last: id, choices, from: 0, at: now })
+        const asks = !kept || kept.includes(id)
+        if (asks) pending.set(key, { ids, last: id, choices, from: 0, at: now })
         // A question that did not go must not stop the copy: a typed brand name still answers it.
-        await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
-          console.error('meta capture: the question did not go', (err as Error).message),
-        )
+        if (asks) {
+          await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
+            console.error('meta capture: the question did not go', (err as Error).message),
+          )
+        }
       }
       const payloads = shares.map((s) => obj(s.payload))
       const { link, path, media } = await look(acc, mid, payloads)
@@ -753,10 +756,16 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * The question a text answers when the server started again since it asked: the DM read brings a
    * tap as its words alone. Null for any other text, which is a DM.
    */
-  async function askedBefore(acc: CaptureAccount, sender: string, mid: string, text: string) {
+  async function askedBefore(
+    acc: CaptureAccount,
+    sender: string,
+    mid: string,
+    text: string,
+    sent: number,
+  ) {
     if (text.length > 200) return null
     // With no name, the sender is known by the username they last shared with.
-    const { choices, waiting: ids } = await claim(acc, sender, idOf(mid), null)
+    const { choices, waiting: ids } = await claim(acc, sender, idOf(mid), null, sent, true)
     const more = choices.length > MAX_CHOICES && text.trim() === MORE
     if (ids.length === 0 || !(more || typedChoice(choices, text))) return null
     const wait = { ids, last: ids.at(-1)!, choices, from: 0, at: core.now().getTime() }
@@ -837,8 +846,19 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const payload = str(obj(message.quick_reply).payload)
     const tapped = TAP.exec(payload)
     const next = MORE_TAP.exec(payload)
+    // The DM read gives whole seconds.
+    const sent = (Number(event.timestamp) || core.now().getTime()) + 1000
+    const asked = waiting(acc, sender)
+    // Words sent before the question do not answer it: after a restart the DM read brings a tap of
+    // hours ago again.
     const wait =
-      waiting(acc, sender) ?? (payload || !text ? null : await askedBefore(acc, sender, mid, text))
+      payload || !text
+        ? asked
+        : asked
+          ? sent >= asked.at
+            ? asked
+            : null
+          : await askedBefore(acc, sender, mid, text, sent)
     const id = tapped?.[1] ?? next?.[1] ?? wait?.ids.at(-1)
     const brand = tapped ? tapped[2]! : wait && text ? typedChoice(wait.choices, text) : null
     // The DM read brings a tap on More as its words.

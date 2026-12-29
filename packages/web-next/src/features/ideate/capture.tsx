@@ -64,12 +64,21 @@ export async function loadSaving(brandId: string) {
   }
 }
 
-/** One change, then the settings as the server keeps them. */
+/**
+ * One change, then the settings as the server keeps them. When they do not read after a change it
+ * took, the old ones are not shown: the next change would be made from them.
+ */
 async function change(brandId: string, method: string, rest: string, body?: unknown) {
+  let took = false
   try {
     await request(method, path(brandId, rest), body)
+    took = true
   } finally {
-    await loadSaving(brandId).catch(() => undefined)
+    await loadSaving(brandId).catch(() => {
+      if (!took) return
+      known = { ...known, [brandId]: undefined }
+      listeners.forEach((l) => l())
+    })
   }
 }
 

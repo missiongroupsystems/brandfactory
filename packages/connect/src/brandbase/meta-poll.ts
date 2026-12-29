@@ -2,7 +2,7 @@ import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Account, bound, PACK } from './accounts'
 import { idOf, type MetaCapture } from './meta-capture'
 import { type Incoming } from './meta-inbox'
-import { type MetaApp, MetaReconnect } from './meta'
+import { type MetaApp, MetaError } from './meta'
 import { type MetaDelivery } from './meta-webhooks'
 
 /**
@@ -172,9 +172,9 @@ export function metaPoll(
     const got =
       a.token && saver
         ? await asSaver()
-        : await read(page, tokenOf(a)).catch((err: unknown) => {
-            // The brand's sign-in died: the save account's reads the same messages.
-            if (saver && err instanceof MetaReconnect) return asSaver()
+        : await (async () => read(page, tokenOf(a)))().catch((err: unknown) => {
+            // The brand's sign-in died or may not read DMs: the save account's reads the same ones.
+            if (saver && !(err instanceof MetaError && err.transient)) return asSaver()
             throw err
           })
     const messaging = (got.data ?? [])
