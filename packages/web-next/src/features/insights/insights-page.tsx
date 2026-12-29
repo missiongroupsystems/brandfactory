@@ -32,7 +32,10 @@ import { useInsights } from './insights-store'
 import {
   CHANNELS,
   NO_TAG,
-  isStory,
+  SCOPES,
+  showOf,
+  showsIn,
+  wordOf,
   type Channel,
   type InsightList,
   type InsightPost,
@@ -51,7 +54,9 @@ import {
   type Versus,
 } from './periods'
 import { Fold, PhoneBest, PhoneScope, PhoneVerdict, type Against } from './phone'
+import { ExportButton } from './report'
 import { ScopeBar } from './scope-bar'
+import { Updated } from './updated'
 
 /**
  * Insights: how the brand's posts, or its stories, did in a day, a week, a month or any dates,
@@ -102,7 +107,7 @@ export function InsightsPage() {
   // While older days load, the platforms are the ones last known of this brand.
   const known = all ? undefined : list && platformsOf(list, view.show, view.on)
   const [kept, setKept] = React.useState<{ of: string; channels: Channel[] }>()
-  const of = `${brand.id} ${view.show}`
+  const of = `${brand.id} ${view.show.join()}`
   if (known && (kept?.of !== of || kept.channels.join() !== known.join()))
     setKept({ of, channels: known })
   const channels = known ?? (!all && kept?.of === of ? kept.channels : undefined)
@@ -131,6 +136,31 @@ export function InsightsPage() {
   )
   const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
   const against = { versus: view.versus, whole, first, onVersus: (v: Versus) => go({ versus: v }) }
+  // The report is about what the page shows; it waits until all of that is here.
+  const shownBrands = all ? brands : [brand]
+  const parts =
+    period && shownBrands.every((b) => lists[b.id]?.list)
+      ? shownBrands.map((b) => ({
+          brand: { id: b.id, name: b.name },
+          board: boardOf(lists[b.id]!.list!, {
+            ...view,
+            period,
+            versus,
+            tag: null,
+            alone: view.versus === 'none',
+          }),
+        }))
+      : []
+  const report = (className: string) => (
+    <ExportButton
+      parts={parts}
+      period={period ?? whole}
+      whole={whole}
+      gauge={gauge.of ? gauge : gauges[0]!}
+      className={className}
+    />
+  )
+  const updated = !all && <Updated key={brand.id} brandId={brand.id} list={list} on={view.on} />
   return (
     <div data-greys className="flex min-h-svh flex-col">
       <AppHeader />
@@ -150,32 +180,39 @@ export function InsightsPage() {
           <div className="contents max-md:hidden">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-3 pb-5">
               <h1 className="font-display text-[40px] leading-none tracking-[-0.03em]">Insights</h1>
-              {pick}
-              <div className="ml-auto w-[184px]">
+              {/* On a tablet the buttons stay beside the title, and the choices have their own row. */}
+              <span className="order-2 basis-full lg:hidden" />
+              {pick && <div className="max-lg:order-3 max-lg:-ml-3">{pick}</div>}
+              <div className="ml-auto w-[340px] max-lg:order-4">
                 <Segmented
                   pill
-                  label="Posts or stories"
-                  options={[
-                    { value: 'posts', label: 'Posts' },
-                    { value: 'stories', label: 'Stories' },
-                  ]}
-                  value={view.show}
-                  onChange={(show) => go({ show })}
+                  label="What to show"
+                  options={SCOPES}
+                  value={view.show.join()}
+                  onChange={(show) => go({ show: showsIn(show) })}
                 />
               </div>
-              {!all && !bare && !failed && (
-                <button
-                  type="button"
-                  aria-pressed={arranging}
-                  onClick={() => setArranging(!arranging)}
-                  className={`h-[38px] rounded-full px-4 text-[13px] font-medium transition-colors ${arranging ? 'bg-ink text-page' : 'text-ink-2 hover:bg-surface hover:text-ink'}`}
-                >
-                  {arranging ? 'Done' : 'Arrange'}
-                </button>
-              )}
+              <div className="flex items-center gap-1 max-lg:order-1 max-lg:ml-auto">
+                {!bare &&
+                  !failed &&
+                  report(
+                    'h-[38px] rounded-full px-4 text-[13px] font-medium text-ink-2 transition-colors hover:bg-surface hover:text-ink disabled:opacity-40',
+                  )}
+                {!all && !bare && !failed && (
+                  <button
+                    type="button"
+                    aria-pressed={arranging}
+                    onClick={() => setArranging(!arranging)}
+                    className={`h-[38px] rounded-full px-4 text-[13px] font-medium transition-colors ${arranging ? 'bg-ink text-page' : 'text-ink-2 hover:bg-surface hover:text-ink'}`}
+                  >
+                    {arranging ? 'Done' : 'Arrange'}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="pb-4">
               <ScopeBar view={view} period={whole} first={first} go={go} />
+              {updated && <div className="flex justify-end pt-1 pr-2">{updated}</div>}
             </div>
           </div>
         )}
@@ -194,7 +231,7 @@ export function InsightsPage() {
           </p>
         ) : all ? (
           <AllBrands
-            key={view.show}
+            key={view.show.join()}
             view={view}
             period={period}
             versus={versus}
@@ -206,7 +243,7 @@ export function InsightsPage() {
           />
         ) : (
           <OneBrand
-            key={`${brand.id} ${view.show}`}
+            key={`${brand.id} ${view.show.join()}`}
             list={list}
             failed={failed}
             retry={() => got?.retry()}
@@ -218,13 +255,27 @@ export function InsightsPage() {
             by={by}
             onBy={setBy}
             against={against}
-            onArrange={() => setArranging(true)}
           />
+        )}
+        {phone && !arranging && !bare && !failed && (
+          <div className="flex flex-col items-center pt-4">
+            <div className="flex">
+              {report(FOOT)}
+              {list && (
+                <button type="button" onClick={() => setArranging(true)} className={FOOT}>
+                  Arrange
+                </button>
+              )}
+            </div>
+            {updated}
+          </div>
         )}
       </main>
     </div>
   )
 }
+
+const FOOT = 'h-11 px-5 text-[14px] font-medium text-ink-4 disabled:opacity-40'
 
 /** The first day anything of the brand's is known for. */
 const firstDay = (list?: InsightList) =>
@@ -275,7 +326,7 @@ function Channels({
           className={pill(on === c)}
         >
           <PlatformLogo platform={c} size={16} />
-          {on === c && <span className="bb-swap max-lg:hidden">{CHANNEL_NAME[c]}</span>}
+          {on === c && <span className="bb-swap max-xl:hidden">{CHANNEL_NAME[c]}</span>}
         </button>
       ))}
     </div>
@@ -294,7 +345,6 @@ function OneBrand({
   by,
   onBy,
   against,
-  onArrange,
 }: {
   list?: InsightList
   failed: boolean
@@ -309,7 +359,6 @@ function OneBrand({
   onBy: (id: GaugeId) => void
   /** On a phone: the dates of the average, and their choice. */
   against: Against
-  onArrange: () => void
 }) {
   const today = todayDate()
   const [tag, setTag] = React.useState<string | null>(null)
@@ -329,22 +378,24 @@ function OneBrand({
     setHeld(shown)
   if (!list && failed) return <Failed retry={retry} after={!!held.list} />
   const now = list ? shown : held
-  if (!now.list) return <CardBones story={view.show === 'stories'} />
+  if (!now.list) return <CardBones story={wordOf(view.show) === 'stories'} />
   const pick = {
     by: now.view.by,
     period: reachable(now.whole, today) ?? now.whole,
     versus: now.versus,
     on: now.view.on,
     show: now.view.show,
+    alone: now.view.versus === 'none',
   }
+  const word = wordOf(pick.show)
   const every = boardOf(now.list, { ...pick, tag: null })
   const { since, days } = now.list
   const hidden = (
     <HiddenPosts
       posts={within(now.list.hidden ?? [], every.period).filter(
-        (p) => isStory(p) === (pick.show === 'stories') && (!pick.on || p.channel === pick.on),
+        (p) => pick.show.includes(showOf(p)) && (!pick.on || p.channel === pick.on),
       )}
-      show={pick.show}
+      show={word}
     />
   )
   const kept = days.length + (now.list.hidden ?? []).length
@@ -360,7 +411,7 @@ function OneBrand({
   // Before the numbers start, nobody knows whether anything went out.
   if (!every.first || every.first > every.period.to) {
     const who = pick.on ? `${CHANNEL_NAME[pick.on]}’s` : 'The'
-    const what = pick.show === 'stories' ? 'story numbers' : 'numbers'
+    const what = word === 'stories' ? 'story numbers' : 'numbers'
     return (
       <>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-4 text-[15px] text-ink-3">
@@ -402,10 +453,12 @@ function OneBrand({
   const best = {
     posts: board.posts,
     every: every.posts,
-    show: pick.show,
+    show: word,
     usualOf: (p: InsightPost) => usualFor(board, p),
     labelsOf: () => board.labels,
     gauge: each,
+    gauges,
+    onGauge: onBy,
     named: every.channels.length > 1 && !pick.on,
   }
   const verdict = { board, whole: now.whole, gauge, onSpan }
@@ -455,15 +508,6 @@ function OneBrand({
         }
       />
       {!arranging && hidden}
-      {phone && !arranging && (
-        <button
-          type="button"
-          onClick={onArrange}
-          className="mx-auto mt-4 block h-11 px-5 text-[14px] font-medium text-ink-4"
-        >
-          Arrange
-        </button>
-      )}
     </div>
   )
 }

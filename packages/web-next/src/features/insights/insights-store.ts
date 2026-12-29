@@ -127,6 +127,37 @@ export function useInsights(brandIds: string[], span: Span): Record<string, Load
   )
 }
 
+// ── Refresh ──────────────────────────────────────────────────────────────────────────────────
+
+/** What became of a refresh: `later` is the platform's own limit, or a sign-in to renew. */
+export type Refreshed = 'read' | 'busy' | 'later' | 'failed'
+
+/** Has the server read the brand's Instagram now, then brings in what it found. */
+export async function refresh(brandId: string): Promise<Refreshed> {
+  let state: Refreshed = 'read'
+  if (remote) {
+    try {
+      const path = `${base(brandId)}/refresh`
+      state = (await request<{ state: Refreshed }>('POST', path)).state
+    } catch (err) {
+      console.error('insights refresh', err)
+      state = 'failed'
+    }
+  }
+  // Whatever came of it, some of the numbers may be newer than the ones on screen.
+  await reload(brandId)
+  return state
+}
+
+/** Asks again for every list held of a brand. */
+const reload = (brandId: string) =>
+  Promise.all(
+    Object.keys(entries).map((key) => {
+      const [b, from, to] = key.split(' ') as [string, string, string]
+      return b === brandId ? load(b, { from, to }) : undefined
+    }),
+  )
+
 // ── Hidden posts ─────────────────────────────────────────────────────────────────────────────
 
 /** Whether the server is known to hide each post with such a save on its way. */
@@ -179,10 +210,7 @@ export async function setHidden(brandId: string, post: InsightPost, hidden: bool
     }
   }
   // The first day each channel is known for may be another one now.
-  for (const key of Object.keys(entries)) {
-    const [b, from, to] = key.split(' ') as [string, string, string]
-    if (b === brandId) void load(b, { from, to })
-  }
+  void reload(brandId)
 }
 
 // ── Tags ─────────────────────────────────────────────────────────────────────────────────────

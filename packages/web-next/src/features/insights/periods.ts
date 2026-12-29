@@ -129,19 +129,21 @@ export function asPeriod(s: Span, today: string): { by: By; at?: string; span?: 
 
 // ── What it is compared with ─────────────────────────────────────────────────────────────────
 
-/** The twelve months before the period, or any dates a person chose. */
-export type Versus = 'year' | Span
+/** The twelve months before the period, any dates a person chose, or nothing at all. */
+export type Versus = 'year' | 'none' | Span
 
-/** Undefined where all of it is out of reach. */
+/** Undefined where all of it is out of reach, or nothing is compared. */
 export const versusSpan = (v: Versus, period: Span, today: string): Span | undefined =>
-  reachable(
-    v === 'year' ? { from: addMonths(period.from, -12), to: addDays(period.from, -1) } : v,
-    today,
-  )
+  v === 'none'
+    ? undefined
+    : reachable(
+        v === 'year' ? { from: addMonths(period.from, -12), to: addDays(period.from, -1) } : v,
+        today,
+      )
 
 /** What it is called: "12 months before", "Jan – Dec 2025", "14 Jan – 9 Dec 2025". */
 export const versusName = (v: Versus, today: string) =>
-  v === 'year' ? '12 months before' : spanName(v, today)
+  v === 'year' ? '12 months before' : v === 'none' ? 'nothing' : spanName(v, today)
 
 // ── Words ────────────────────────────────────────────────────────────────────────────────────
 

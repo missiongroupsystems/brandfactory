@@ -5,6 +5,7 @@ import * as React from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { usePhone } from '@/components/use-phone'
 import { usePickBrand } from '@/features/all-brands/hooks'
+import { Dropdown } from '@/features/brand/replies/dropdown'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
 
 import { todayDate } from '@/lib/dates'
@@ -14,8 +15,7 @@ import { boardOf, stand, usualFor, type Gauge, type GaugeId } from './board'
 import { BestBones, Bone, PhoneBestBones } from './bones'
 import { Bar, BestPosts, CARD, HEAD, Mark, leftWords } from './cards'
 import type { Loaded } from './insights-store'
-import type { InsightPost } from './model'
-import { radioKeys } from './parts'
+import { wordOf, type InsightPost } from './model'
 import type { Span } from './periods'
 import { ANSWER, AgainstDates, GaugeChoice, PhoneBest, type Against } from './phone'
 
@@ -65,7 +65,14 @@ export function AllBrands({
       board:
         waiting || !mine.list
           ? undefined
-          : boardOf(mine.list, { by: view.by, period, versus, show: view.show, tag: null }),
+          : boardOf(mine.list, {
+              by: view.by,
+              period,
+              versus,
+              show: view.show,
+              tag: null,
+              alone: view.versus === 'none',
+            }),
     }
   })
   const every = boards.flatMap((b) => b.board?.posts ?? [])
@@ -94,10 +101,12 @@ export function AllBrands({
   }
   const best = {
     posts: every,
-    show: view.show,
+    show: wordOf(view.show),
     usualOf,
     labelsOf: (p: InsightPost) => homeOf(p)?.board?.labels ?? [],
     gauge: gauge.of ? gauge : gauges[0]!,
+    gauges,
+    onGauge: onBy,
     brandOf: (p: InsightPost) => homeOf(p)?.brand,
     named: true,
   }
@@ -130,26 +139,14 @@ export function AllBrands({
           {phone ? (
             <GaugeChoice gauges={gauges} gauge={gauge} onGauge={onBy} />
           ) : (
-            <div
-              role="radiogroup"
-              aria-label="Read the page by"
-              className="flex rounded-full bg-surface p-[3px]"
-            >
-              {gauges.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={g.id === gauge.id}
-                  tabIndex={g.id === gauge.id ? 0 : -1}
-                  onKeyDown={radioKeys}
-                  onClick={() => onBy(g.id)}
-                  className={`h-8 rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors ${g.id === gauge.id ? 'bg-page text-ink shadow-soft' : 'text-ink-3 hover:text-ink'}`}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
+            <Dropdown
+              size="sm"
+              align="right"
+              label="Read the page by"
+              value={gauge.id}
+              choices={gauges.map((g) => ({ value: g.id, label: g.label }))}
+              onChange={onBy}
+            />
           )}
         </div>
         <ul aria-label="Brands" className="flex flex-col">
@@ -200,7 +197,7 @@ export function AllBrands({
       </section>
       {waiting && (
         <div aria-hidden="true" className={`bb-wait ${phone ? '' : CARD}`}>
-          {phone ? <PhoneBestBones /> : <BestBones story={view.show === 'stories'} />}
+          {phone ? <PhoneBestBones /> : <BestBones story={wordOf(view.show) === 'stories'} />}
         </div>
       )}
       {every.length > 0 &&

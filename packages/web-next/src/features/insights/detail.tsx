@@ -15,20 +15,21 @@ import { setHidden } from './insights-store'
 import { useDragDown } from '@/components/finger'
 import { CHANNEL_NAME, Cover, KIND_NAME, TagCell, restOnPage } from './parts'
 
-interface Count {
+export interface Count {
   label: string
   of: (posts: InsightPost[]) => number | undefined
   say: (n: number) => string
+  /** A share, not a count: it does not add up. */
+  rate?: boolean
 }
 const count = (label: string, name: string): Count => ({
   label,
   of: (posts) => average(posts, metric(name)),
   say: short,
 })
-const RATE: Count = { label: 'Engagement rate', of: engagementRate, say: percent }
-const EXITS: Count = { label: 'Exit rate', of: exitRate, say: percent }
+const RATE: Count = { label: 'Engagement rate', of: engagementRate, say: percent, rate: true }
+const EXITS: Count = { label: 'Exit rate', of: exitRate, say: percent, rate: true }
 const REACH = count('Reach', 'reach')
-/** Leads where a platform gives no reach, and so no rate. */
 const ENGAGEMENTS: Count = {
   label: 'Engagements',
   of: (posts) => average(posts, engagementsOf),
@@ -38,24 +39,23 @@ const ENGAGEMENTS: Count = {
 /** What stands under a post's picture, and all that is known of it. */
 export const COUNTS = {
   posts: {
-    card: [RATE, REACH, count('Likes', 'likes'), count('Comments', 'comments')],
+    card: [
+      RATE,
+      REACH,
+      count('Views', 'views'),
+      ENGAGEMENTS,
+      count('Likes', 'likes'),
+      count('Comments', 'comments'),
+    ],
     all: [
       RATE,
       REACH,
       count('Views', 'views'),
+      ENGAGEMENTS,
       count('Likes', 'likes'),
       count('Comments', 'comments'),
       count('Shares', 'shares'),
       count('Saves', 'saves'),
-    ],
-  },
-  /** Posts of a platform that gives no reach. */
-  blind: {
-    card: [
-      ENGAGEMENTS,
-      count('Views', 'views'),
-      count('Likes', 'likes'),
-      count('Comments', 'comments'),
     ],
   },
   stories: {
@@ -72,7 +72,7 @@ export const COUNTS = {
       count('Profile visits', 'profile_visits'),
     ],
   },
-} satisfies Record<string, { card: Count[]; all?: Count[] }>
+} satisfies Record<string, { card: Count[]; all: Count[] }>
 
 const CONTROL = 'button:not(:disabled), a[href], input, [tabindex="0"]'
 
@@ -124,7 +124,7 @@ export function Detail({
   }, [])
   const story = post.kind === 'story'
   const all = COUNTS[story ? 'stories' : 'posts'].all
-  const rows = (!story && RATE.of([post]) === undefined ? [ENGAGEMENTS, ...all] : all)
+  const rows = all
     .map((c) => ({ c, now: c.of([post]), average: c.of(usual) }))
     .filter((r) => r.now !== undefined)
   const compared = rows.some((r) => r.average !== undefined)

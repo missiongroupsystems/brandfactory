@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 
-import { ChevronIcon } from '@/components/icons'
+import { ChevronIcon, CloseIcon } from '@/components/icons'
 import { todayDate } from '@/lib/dates'
 
 import type { InsightsView } from './address'
@@ -105,22 +105,41 @@ export function ScopeBar({
           })}
         </div>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-2 pl-3">
-        <span className="text-[13.5px] whitespace-nowrap text-ink-3">
-          <span className="max-lg:hidden">Compared with the average of</span>
-          <span className="lg:hidden">Average of</span>
-        </span>
-        <DatesButton
-          label="Compared with the average of"
-          text={versusName(versus, today)}
-          span={versusSpan(versus, period, today)}
-          min={min}
-          today={today}
-          onReset={versus === 'year' ? undefined : () => go({ versus: 'year' })}
-          onPick={(s) => go({ versus: s })}
-          className="h-9 rounded-full px-3 text-[13.5px] bg-surface hover:bg-track"
-        />
-      </div>
+      {versus === 'none' ? (
+        <button
+          type="button"
+          onClick={() => go({ versus: 'year' })}
+          className="h-9 rounded-full px-3.5 text-[13.5px] font-medium text-ink-3 transition-colors hover:bg-surface hover:text-ink"
+        >
+          Compare with an average
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center justify-between gap-2 pl-3">
+          <span className="text-[13.5px] whitespace-nowrap text-ink-3">
+            <span className="max-lg:hidden">Compared with the average of</span>
+            <span className="lg:hidden">Average of</span>
+          </span>
+          <DatesButton
+            label="Compared with the average of"
+            text={versusName(versus, today)}
+            span={versusSpan(versus, period, today)}
+            min={min}
+            today={today}
+            onReset={versus === 'year' ? undefined : () => go({ versus: 'year' })}
+            onPick={(s) => go({ versus: s })}
+            className="h-9 rounded-full px-3 text-[13.5px] bg-surface hover:bg-track"
+          />
+          <button
+            type="button"
+            aria-label="Stop comparing"
+            title="Stop comparing"
+            onClick={() => go({ versus: 'none' })}
+            className="-ml-1 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
+          >
+            <CloseIcon size={10} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

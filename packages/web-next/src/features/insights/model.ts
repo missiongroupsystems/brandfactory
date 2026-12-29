@@ -59,7 +59,17 @@ export interface InsightList {
    * for less long than posts, and one channel for less long than another.
    */
   since: { posts: Since; stories: Since }
+  /** When any of the brand's numbers were last read. Absent from a server older than pack 1.50.0. */
+  updatedAt?: string | null
 }
+
+/** When the numbers were last read, as far as the list says. */
+export const updatedAt = (list: InsightList): string | undefined =>
+  list.updatedAt ??
+  [...list.posts, ...(list.hidden ?? [])]
+    .flatMap((p) => p.measuredAt ?? [])
+    .sort()
+    .at(-1)
 
 // ── Numbers ──────────────────────────────────────────────────────────────────────────────────
 
@@ -67,6 +77,67 @@ const inside = (s: Span) => (x: { day: string }) => x.day >= s.from && x.day <= 
 export const within = <T extends { day: string }>(xs: T[], s: Span): T[] => xs.filter(inside(s))
 
 export const isStory = (p: InsightPost) => p.kind === 'story'
+
+// ── What is shown ────────────────────────────────────────────────────────────────────────────
+
+/** The three things a brand puts out; the page shows any of them together. */
+export type Show = 'posts' | 'reels' | 'stories'
+const SHOWS: Show[] = ['posts', 'reels', 'stories']
+/** What is in the feed: how the team counts, with a story's numbers apart. */
+export const FEED: Show[] = ['posts', 'reels']
+/** What a press shows. */
+export const SCOPES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: FEED.join(), label: 'Feed' },
+  { value: 'posts', label: 'Posts' },
+  { value: 'reels', label: 'Reels' },
+  { value: 'stories', label: 'Stories' },
+  { value: SHOWS.join(), label: 'All' },
+]
+/** The ones named, in their own order; the feed where none is. */
+export function showsIn(named: string | null): Show[] {
+  const names = (named ?? '').split(',')
+  const shows = SHOWS.filter((s) => names.includes(s))
+  return shows.length > 0 ? shows : FEED
+}
+
+/** A video on TikTok, LinkedIn or Facebook is what a reel is on Instagram. */
+export const showOf = (p: InsightPost): Show =>
+  isStory(p) ? 'stories' : p.kind === 'reel' || p.kind === 'video' ? 'reels' : 'posts'
+
+/** One word for what is shown: stories or reels alone, or posts for any mix. */
+export const wordOf = (shows: Show[]): Show => (shows.length === 1 ? shows[0]! : 'posts')
+
+const STORIES_ONLY = (shows: Show[]) => shows.length === 1 && shows[0] === 'stories'
+
+/** The first day each channel is known for, of what is shown. */
+export function sinceOf(list: Pick<InsightList, 'since'>, shows: Show[]): Since {
+  const { posts, stories } = list.since
+  if (STORIES_ONLY(shows)) return stories
+  if (!shows.includes('stories')) return posts
+  return pick(posts, stories, (a, b) => (a < b ? a : b))
+}
+
+/**
+ * The first day all of what is shown is known for: with stories in the mix, days with posts alone
+ * would make another average than days with both.
+ */
+export function wholeSince(list: Pick<InsightList, 'since'>, shows: Show[]): Since {
+  const { posts, stories } = list.since
+  if (STORIES_ONLY(shows)) return stories
+  if (!shows.includes('stories')) return posts
+  return pick(posts, stories, (a, b) => (a > b ? a : b))
+}
+
+function pick(a: Since, b: Since, of: (x: string, y: string) => string): Since {
+  const out: Since = {}
+  for (const c of CHANNELS) {
+    const x = a[c]
+    const y = b[c]
+    const day = x && y ? of(x, y) : (x ?? y)
+    if (day) out[c] = day
+  }
+  return out
+}
 
 const ACTIONS = ['likes', 'comments', 'shares', 'saves'] as const
 

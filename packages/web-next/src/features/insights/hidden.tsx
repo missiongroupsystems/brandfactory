@@ -8,11 +8,11 @@ import { dayLabel } from '@/lib/dates'
 
 import { things } from './cards'
 import { setHidden } from './insights-store'
-import type { InsightPost } from './model'
+import type { InsightPost, Show } from './model'
 import { CHANNEL_NAME, Cover, KIND_NAME, firstLine, restOnPage } from './parts'
 
 /** The posts left out of the insights, under everything: closed until asked for, each with a way back. */
-export function HiddenPosts({ posts, show }: { posts: InsightPost[]; show: 'posts' | 'stories' }) {
+export function HiddenPosts({ posts, show }: { posts: InsightPost[]; show: Show }) {
   const { brand } = useBrand()
   const [open, setOpen] = React.useState(false)
   const button = React.useRef<HTMLButtonElement>(null)
