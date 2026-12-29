@@ -55,6 +55,8 @@ function fakes() {
     permalink: null as string | null,
     /** Meta refuses the token: it expired. */
     expired: false,
+    /** Meta fails for a while on a person's name. */
+    busy: false,
     mediaType: 'video/mp4',
     mediaLength: VIDEO.length as number | null,
   }
@@ -76,6 +78,9 @@ function fakes() {
     }
     if (path.endsWith('/media')) return Response.json({ data: state.posts })
     if (params.fields === 'name,username') {
+      if (state.busy) {
+        return Response.json({ error: { message: 'busy', code: 2 } }, { status: 500 })
+      }
       const person = state.people[path.slice(1)]
       return person
         ? Response.json(person)
@@ -481,10 +486,9 @@ describe('Instagram capture', () => {
 
   it('saves a listed person’s share whose name read failed at first', async () => {
     const t = await setUp({ saves: 'only' })
-    const ana = t.state.people[SENDER]!
-    delete t.state.people[SENDER]
+    t.state.busy = true
     expect(await t.deliver(share('mid-1'))).toBe(500)
-    t.state.people[SENDER] = ana
+    t.state.busy = false
     expect(await t.deliver(share('mid-1'))).toBe(200)
     expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
   })
@@ -499,6 +503,7 @@ describe('Instagram capture', () => {
 
   it('keeps the other DMs of a delivery that waits for a sharer’s name', async () => {
     const t = await setUp()
+    t.state.busy = true
     expect(await t.deliver(share('mid-y', '7002'), dm('mid-t', 'Hello?'))).toBe(500)
     expect((await t.inbox()).map((m) => m.text)).toEqual(['Hello?'])
   })
@@ -600,14 +605,20 @@ describe('Instagram capture', () => {
     const t = await setUp()
     t.state.people['7001'] = { name: 'Guest', username: 'guest' }
     await t.deliver(share('mid-x', '7001'))
-    // A profile Meta does not give may be someone listed: it sends the share again three times,
+    // Meta does not give this one's profile, and will not: nothing to wait for.
+    expect(await t.deliver(share('mid-z', '7003'))).toBe(200)
+    // A name that did not read may be someone listed: Meta sends the share again three times,
     // then they are nobody the company lists.
+    t.state.busy = true
     const unnamed = share('mid-y', '7002')
     for (let i = 0; i < 3; i++) expect(await t.deliver(unnamed)).toBe(500)
     expect(await t.deliver(unnamed)).toBe(200)
+    t.state.busy = false
     expect(dms(t.graph)).toEqual([])
     expect(t.media).toEqual([])
-    expect((await t.inbox()).map((m) => m.id).sort()).toEqual([idOf('mid-x'), idOf('mid-y')].sort())
+    expect((await t.inbox()).map((m) => m.id).sort()).toEqual(
+      [idOf('mid-x'), idOf('mid-y'), idOf('mid-z')].sort(),
+    )
     // A tap made up with a brand's id, and another sender's: nothing is saved.
     await t.deliver(share('mid-n'))
     await t.deliver({ ...tap('mid-other', idOf('mid-n'), 'casa'), sender: { id: '7001' } })

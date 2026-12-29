@@ -220,7 +220,8 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
                 return handle ? `@${handle}` : ''
               }}
               anchor={field}
-              onPick={(value) => void add(value)}
+              // Fills the field alone: Enter on a name typed in part must not let another person in.
+              onPick={setTyped}
               className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-[14px] text-ink outline-none placeholder:text-ink-4 max-md:text-[16px]"
             />
             {typed.trim() && (

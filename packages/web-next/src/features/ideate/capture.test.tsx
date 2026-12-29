@@ -172,6 +172,10 @@ describe('the Save by DM page', () => {
     const option = page.getByRole('option', { name: /Ana Lee/ })
     expect(option.querySelector('img')?.getAttribute('src')).toContain('ana.jpg')
     fireEvent.click(option)
+    // Picked, not yet added.
+    expect(changes()).toEqual([])
+    expect(field).toHaveValue('@ana.cooks')
+    fireEvent.click(page.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(changes()[0]?.call).toBe('PUT /brands/casa/saving/people/ana.cooks'))
   })
 

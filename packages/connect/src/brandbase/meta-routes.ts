@@ -181,6 +181,8 @@ export function metaRoutes(
         if (offered.saves) {
           const { igUserId } = page
           if (!igUserId) throw new Refused(404, 'NOT_FOUND', 'page not found')
+          // A Page can be told to send its messages with no leave to: those it needs are named.
+          const missing = (offered.missing ?? []).filter((p) => SAVE_PERMISSIONS.has(p))
           const added = await addSaveAccount(
             core,
             app,
@@ -192,9 +194,8 @@ export function metaRoutes(
               ...page,
               igUserId,
             },
+            missing,
           )
-          // A Page can be told to send its messages with no leave to: those it needs are named.
-          const missing = (offered.missing ?? []).filter((p) => SAVE_PERMISSIONS.has(p))
           return c.json({
             brandId: brand,
             saves: added.username,

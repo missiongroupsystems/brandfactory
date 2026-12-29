@@ -542,6 +542,11 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
         'select tokens from brandbase.capture_accounts',
       )
       expect(renewed!.tokens).not.toBe(kept!.tokens)
+      // One that lacks a permission saving needs says so, and leaves the token that works.
+      t.meta.state.declined = ['instagram_manage_messages']
+      expect((await select(true)).data.missing).toEqual(['instagram_manage_messages'])
+      expect(await t.db.query('select tokens from brandbase.capture_accounts')).toEqual([renewed])
+      t.meta.state.declined = []
       const id = kept!.account_id
       await t.call('DELETE', `/brands/casa/saving/accounts/${id}`, undefined, 'owner')
       expect(deletes()).toBe(0)

@@ -1916,6 +1916,49 @@
               ]
             }
           }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s9",
+            "handle": "ana.cooks",
+            "name": "Ana",
+            "again": true
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "claimed": false,
+              "choices": [
+                {
+                  "brand": "osteria"
+                },
+                {
+                  "brand": "casa"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s9",
+            "sender": "5001",
+            "brand": "casa",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
         }
       ]
     }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { Refused } from '@brandfactory/core/src/errors'
 import { call, clean, type CoreDeps } from '@brandfactory/core/src/run'
 import { PACK } from './accounts'
-import { type MetaApp, MetaReconnect } from './meta'
+import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { inboxHandler, type Named, readSenderName } from './meta-inbox'
 import { type MetaDelivery, type MetaHooks } from './meta-webhooks'
 
@@ -34,6 +34,8 @@ const ACCOUNT_TTL_MS = 60_000
 const NAME_TTL_MS = 24 * 60 * 60 * 1000
 /** A name that did not read is asked again this soon: it decides whether someone may save. */
 const NO_NAME_TTL_MS = 60_000
+/** Meta gives no profile for this person: their settings, no consent, or no such user. */
+const NOT_GIVEN = new Set([10, 100, 200, 230])
 /** Instagram shows at most 13 quick replies, each title at most 20 characters. */
 const MAX_CHOICES = 13
 const MAX_TITLE = 20
@@ -183,6 +185,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   type Accounts = Map<string, CaptureAccount>
   let cached: { at: number; accounts: Accounts } | null = null
+  /** Raised by each change (`refresh`): a read from before it is not kept. */
+  let changes = 0
   let warned = ''
   /** Save accounts Meta no longer takes our token for: someone must add them again. */
   const dead = new Set<string>()
@@ -196,7 +200,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     { ids: string[]; last: string; choices: Choice[]; from: number; at: number }
   >()
   /** Senders' names, by account and sender; a lookup that failed is kept too. */
-  const names = new Map<string, { at: number; named: Named | null }>()
+  const names = new Map<string, { at: number; named: Named | null; refused: boolean }>()
   /** How each post's address was found, counted for the log. */
   const paths: Record<LinkPath, number> = { payload: 0, message: 0, media: 0, copy: 0 }
   /**
@@ -236,6 +240,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const now = core.now().getTime()
     if (cached && now - cached.at < ACCOUNT_TTL_MS) return cached.accounts
     const found: Accounts = new Map()
+    const started = changes
     let rows: {
       id: string
       org: string
@@ -267,6 +272,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         console.error('meta capture: a save account’s token does not open', row.id)
       }
     }
+    if (started !== changes) return accounts()
     cached = { at: now, accounts: found }
     return found
   }
@@ -289,11 +295,13 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const had = names.get(key)
     const ttl = had?.named?.username ? NAME_TTL_MS : NO_NAME_TTL_MS
     if (had && core.now().getTime() - had.at < ttl) return had.named
+    let refused = false
     const named = await readSenderName(meta!, acc.token, sender, (err) => {
       if (err instanceof MetaReconnect) dead.add(acc.id)
+      refused = err instanceof MetaError && NOT_GIVEN.has(err.code ?? 0) && !err.transient
     })
     if (names.size >= 2000) names.delete(names.keys().next().value!)
-    names.set(key, { at: core.now().getTime(), named })
+    names.set(key, { at: core.now().getTime(), named, refused })
     return named
   }
 
@@ -345,15 +353,23 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /**
    * Claims a share for its sender, or asks again what they may pick (More): the pack checks each
-   * time that the company still lists them, and answers its own brands only.
+   * time that the company still lists them, and answers its own brands only. Asked `again`, a post
+   * deleted since is not claimed anew.
    */
-  async function claim(acc: CaptureAccount, sender: string, id: string, named: Named | null) {
+  async function claim(
+    acc: CaptureAccount,
+    sender: string,
+    id: string,
+    named: Named | null,
+    again = false,
+  ) {
     const got = (await asAgent('capture.take', {
       account: acc.id,
       sender,
       id,
       handle: handleOf(named?.username ?? ''),
       name: named?.name || null,
+      again,
     })) as Taken
     const choices = got.choices.map((c) => ({ ...c, title: titleOf(c.name) }))
     return { ...got, choices }
@@ -644,7 +660,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /** The next brands, for a sender the company still lists. */
   async function more(acc: CaptureAccount, sender: string, id: string, from: number) {
-    const { allowed, choices } = await claim(acc, sender, id, await nameOf(acc, sender))
+    const { allowed, choices } = await claim(acc, sender, id, await nameOf(acc, sender), true)
     if (!allowed || choices.length === 0) return
     const start = from < choices.length ? from : 0
     const wait = pending.get(`${acc.id}:${sender}`)
@@ -716,12 +732,14 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       // Someone the company does not list gets no answer: their share is a DM.
       if (!allowed) {
         // Nor does someone whose username did not read; but they may be on the list, so Meta
-        // sends it again, a few times, before they count as a stranger.
+        // sends it again, a few times, before they count as a stranger. Not when Meta gives no
+        // username for them at all: that does not pass, and their DM goes on to the Inbox.
         const tries = unnamed.get(mid) ?? 0
-        if (!named?.username && tries < 3) {
+        const key = `${acc.id}:${sender}`
+        if (!named && !names.get(key)?.refused && tries < 3) {
           if (unnamed.size > 1000) unnamed.clear()
           unnamed.set(mid, tries + 1)
-          names.delete(`${acc.id}:${sender}`)
+          names.delete(key)
           return 'again'
         }
         return false
@@ -747,7 +765,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
           // The account offers other brands since it asked: its own one takes the posts, or the
           // question goes again.
           if (!(err instanceof Refused && err.message === NO_BRAND)) throw err
-          const now = await claim(acc, sender, id, await nameOf(acc, sender))
+          const now = await claim(acc, sender, id, await nameOf(acc, sender), true)
           if (now.allowed && now.choices.length === 1) {
             await picked(acc, sender, id, now.choices[0]!.brand)
           } else await more(acc, sender, id, 0)
@@ -769,6 +787,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
     /** The save accounts are read again at the next use: one was added, removed or shared. */
     refresh: () => {
+      changes++
       cached = null
     },
 
