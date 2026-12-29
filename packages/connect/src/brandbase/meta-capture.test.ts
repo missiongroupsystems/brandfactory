@@ -630,6 +630,39 @@ describe('Instagram capture', () => {
     expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa', 'casa', 'casa'])
   })
 
+  it('gives words sent between two questions to the first one’s post', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    t.setNow(new Date(NOW.getTime() + 60_000))
+    await t.deliver(share('mid-2'))
+    // The DM read brings the tap after the second question.
+    await t.deliver({ ...dm('mid-t', 'Casa Vostra'), timestamp: NOW.getTime() + 30_000 })
+    await t.deliver({ ...dm('mid-t2', 'Osteria'), timestamp: NOW.getTime() + 90_000 })
+    const rows = await t.db.query('select id, brand_id from brandbase.captures order by brand_id')
+    expect(rows).toEqual([
+      { id: idOf('mid-1'), brand_id: 'casa' },
+      { id: idOf('mid-2'), brand_id: 'osteria' },
+    ])
+  })
+
+  it('keeps a post out of the Inbox when it is read again after its sender was removed', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query('delete from brandbase.capture_people')
+    const later = metaHandler(
+      t.core,
+      t.meta,
+      { verifyToken: 'v', appSecret: SECRET, as: AGENT },
+      t.fetch,
+    )
+    await later.handle({
+      object: 'instagram',
+      entry: [{ id: IG, time: NOW.getTime(), messaging: [share('mid-1')] }],
+    } as never)
+    expect(await t.inbox()).toEqual([])
+    expect(await t.db.query('select 1 from brandbase.capture_people')).toEqual([])
+  })
+
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
     const t = await setUp()
     await t.db.query(
