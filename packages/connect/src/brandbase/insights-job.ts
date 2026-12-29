@@ -6,7 +6,7 @@ import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { copyPicture } from './readings'
 
 /**
- * The Insights page's readings (docs/completions/insights-phases-1-to-5.md): for each Instagram
+ * The Insights page's readings (docs/completions/insights-phases-1-to-6.md): for each Instagram
  * account a brand links by our own Meta app, its stories, its newest posts and reels and the
  * account's own day, each with its counts, kept by `insight.read`.
  *
