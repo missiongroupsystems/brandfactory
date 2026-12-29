@@ -1637,7 +1637,7 @@
         },
         {
           "call": "capture.forget_people",
-          "as": "gone",
+          "as": "stranger",
           "input": {},
           "expect": {
             "status": 404,

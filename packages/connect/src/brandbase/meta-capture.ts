@@ -240,17 +240,23 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (taken.size > 5000) taken.delete(taken.values().next().value!)
   }
   /**
-   * The jobs that run after Meta's 200: one after another for one account, so a slow copy never
-   * holds up another company's.
+   * The jobs that run after Meta's 200: one after another for one sender, so the last thing they
+   * read is the question that stands, and a slow copy holds up nobody else's questions.
    */
   const queues = new Map<string, Promise<void>>()
   /** One copy at a time for the server: a file with no length is held in memory whole. */
   let copying: Promise<unknown> = Promise.resolve()
-  const later = (acc: CaptureAccount, name: string, job: () => Promise<void>) => {
-    const next = (queues.get(acc.id) ?? Promise.resolve()).then(job).catch((err: unknown) => {
-      console.error('meta capture:', name, 'failed', (err as Error).message)
-    })
-    queues.set(acc.id, next)
+  const later = (acc: CaptureAccount, sender: string, name: string, job: () => Promise<void>) => {
+    const key = `${acc.id}:${sender}`
+    const next: Promise<void> = (queues.get(key) ?? Promise.resolve())
+      .then(job)
+      .catch((err: unknown) => {
+        console.error('meta capture:', name, 'failed', (err as Error).message)
+      })
+      .then(() => {
+        if (queues.get(key) === next) queues.delete(key)
+      })
+    queues.set(key, next)
   }
 
   const warnOnce = (why: string) => {
@@ -662,10 +668,12 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       })
       // The post is kept from here on: an answer that does not go is not a lost post.
       if (saved.saved) {
-        later(acc, 'saved', () => reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand')))
+        later(acc, sender, 'saved', () =>
+          reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand')),
+        )
       }
     }
-    later(acc, 'share', () =>
+    later(acc, sender, 'share', () =>
       keep().catch(async (err: unknown) => {
         console.error('meta capture: share failed', (err as Error).message)
         // Deleted while it was copied: there is nothing to say.
@@ -709,7 +717,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const saved = done.filter((d) => d.saved)
     if (saved.length > 0) {
       const name = saved[0]!.brandName ?? 'the brand'
-      later(acc, 'saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
+      later(acc, sender, 'saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
     }
   }
 
@@ -731,7 +739,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         at: core.now().getTime(),
       })
     }
-    later(acc, 'more', () => reply(acc, sender, SAY.pick, { id, choices, from: start }))
+    later(acc, sender, 'more', () => reply(acc, sender, SAY.pick, { id, choices, from: start }))
   }
 
   /** The sender's waiting question, while it may still be answered. */
@@ -824,13 +832,14 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     try {
       if (brand) {
         await picked(acc, sender, id, brand).catch(async (err: unknown) => {
-          // The account offers other brands since it asked: its own one takes the posts, or the
-          // question goes again.
+          // The sender's username changed, or the account offers other brands since it asked: the
+          // brand they meant takes the posts, or the only one, or the question goes again.
           if (!(err instanceof Refused && err.message === NO_BRAND)) throw err
           const now = await claim(acc, sender, id, await nameOf(acc, sender))
-          if (now.allowed && now.choices.length === 1) {
-            await picked(acc, sender, id, now.choices[0]!.brand)
-          } else await more(acc, sender, id, 0)
+          const only = now.choices.length === 1 ? now.choices[0]!.brand : null
+          const meant = now.choices.some((c) => c.brand === brand) ? brand : only
+          if (now.allowed && meant) await picked(acc, sender, id, meant)
+          else await more(acc, sender, id, 0)
         })
       } else {
         const shown = typedMore ? pageOf(wait.choices, wait.from).length : 0
@@ -865,11 +874,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
     /** Waits for the jobs queued so far (tests, and a clean stop). */
     idle: async () => {
-      for (let seen = [...queues.values()]; ; seen = [...queues.values()]) {
-        await Promise.all(seen)
-        const now = [...queues.values()]
-        if (now.length === seen.length && now.every((q, i) => q === seen[i])) return
-      }
+      while (queues.size > 0) await Promise.all(queues.values())
     },
 
     /**

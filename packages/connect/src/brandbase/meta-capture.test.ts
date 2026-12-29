@@ -551,6 +551,17 @@ describe('Instagram capture', () => {
     ])
   })
 
+  it('saves to the brand tapped by a sender who changed their username since the question', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query("update brandbase.capture_people set handle = 'ana.new'")
+    t.state.people[SENDER] = { name: 'Ana Lee', username: 'ana.new' }
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
+    await t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    expect((await t.pasted()).map((p) => p.brand_id)).toEqual(['casa'])
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Casa Vostra'))
+  })
+
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
     const t = await setUp()
     await t.db.query(
