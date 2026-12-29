@@ -33,7 +33,7 @@ import { channelsOf, composeChannels, sentChannels } from '@/features/schedule/c
 import { brandToday, dayOf, storyTaken, tooSoon } from '@/features/schedule/move-post'
 import { ConnectSheet } from '@/features/connections/connect-sheet'
 import { useConnections, useConnected } from '@/features/connections/connections-store'
-import { makeOn, useMakeAccount, useStoryAccounts } from '@/features/connections/make'
+import { makeOn, useMakeAccount, useNameOn, useStoryAccounts } from '@/features/connections/make'
 import { NotAvailable } from '@/features/connections/not-available'
 import { editIdea, useIdeas } from '@/features/ideate/ideas-store'
 import { useBrand, useMoveToDrafts } from '@/features/schedule/posts-store'
@@ -1988,6 +1988,7 @@ function Accounts({
   // A Reel to the Page through our own Meta app is public: Meta asks that the person is told
   // (Reels Publishing API, "Sharing Disclosure" and "Privacy / Who can see this?").
   const fbViaMeta = useMakeAccount(brand.id, 'fb')?.via === 'meta'
+  const names = { ig: useNameOn(brand, 'ig'), fb: useNameOn(brand, 'fb') }
   const reelPublic =
     remote &&
     fbViaMeta &&
@@ -2047,7 +2048,7 @@ function Accounts({
             type="button"
             role="checkbox"
             aria-checked={on}
-            title={planned ?? handleOn(brand.handle, brand.name, c.key)}
+            title={planned ?? handleOn(brand, names, c.key)}
             onClick={() => toggleChannel(c.key)}
             className={`flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors max-md:h-14 max-md:rounded-none max-md:border-b max-md:border-(--cal-line) max-md:bg-transparent max-md:px-0 max-md:text-[15px] ${on ? 'bg-ink text-page max-md:text-ink' : 'text-ink-2 shadow-[inset_0_0_0_1px_var(--line-strong)] hover:text-ink max-md:text-ink max-md:shadow-none'}`}
           >
@@ -2132,8 +2133,14 @@ function Accounts({
   )
 }
 
-function handleOn(handle: string, name: string, channel: ChannelKey): string {
-  return channel === 'fb' || channel === 'li' ? name : handle
+/** The account a channel posts as: the linked one's name on Instagram and Facebook. */
+function handleOn(
+  brand: { handle: string; name: string },
+  linked: { ig: string; fb: string },
+  channel: ChannelKey,
+): string {
+  if (channel === 'ig' || channel === 'fb') return linked[channel]
+  return channel === 'li' ? brand.name : brand.handle
 }
 
 // ── Content ──────────────────────────────────────────────────────────────────────────────────

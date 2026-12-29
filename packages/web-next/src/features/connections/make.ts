@@ -66,6 +66,19 @@ export function useMakeAccount(brandId: BrandId, key: MakeKey): MakeAccount | nu
 }
 
 /**
+ * The name a post goes out under: the linked account's own ("@casavostra" on Instagram, the
+ * Page's name on Facebook); the brand's typed handle or name while nothing is linked.
+ */
+export function useNameOn(
+  brand: { id: BrandId; handle: string; name: string },
+  key: MakeKey,
+): string {
+  const linked = useMakeAccount(brand.id, key)?.name.trim()
+  if (key === 'fb') return linked || brand.name
+  return linked ? `@${linked.replace(/^@+/, '')}` : brand.handle
+}
+
+/**
  * The brand's accounts that post Stories: Instagram and Facebook linked through our own Meta app.
  * Make posts none.
  */
