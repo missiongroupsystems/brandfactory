@@ -52,6 +52,8 @@ const path = (brandId: string, rest = '') => `/brands/${brandId}/saving${rest}`
 export async function loadSaving(brandId: string) {
   try {
     const saving = await request<Saving>('GET', path(brandId))
+    // Another answer than the settings is no settings.
+    if (!Array.isArray(saving?.accounts)) throw new Error('The save accounts did not read.')
     known = { ...known, [brandId]: saving }
     failed.delete(brandId)
   } catch (err) {

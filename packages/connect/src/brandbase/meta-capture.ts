@@ -750,6 +750,21 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   }
 
   /**
+   * The question a text answers when the server started again since it asked: the DM read brings a
+   * tap as its words alone. Null for any other text, which is a DM.
+   */
+  async function askedBefore(acc: CaptureAccount, sender: string, mid: string, text: string) {
+    if (text.length > 200) return null
+    // With no name, the sender is known by the username they last shared with.
+    const { choices, waiting: ids } = await claim(acc, sender, idOf(mid), null)
+    const more = choices.length > MAX_CHOICES && text.trim() === MORE
+    if (ids.length === 0 || !(more || typedChoice(choices, text))) return null
+    const wait = { ids, last: ids.at(-1)!, choices, from: 0, at: core.now().getTime() }
+    pending.set(`${acc.id}:${sender}`, wait)
+    return wait
+  }
+
+  /**
    * The brand a typed text names among the waiting choices, or null. The DM read brings a tap as
    * its title only, so a title two long names share is no answer.
    */
@@ -822,7 +837,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const payload = str(obj(message.quick_reply).payload)
     const tapped = TAP.exec(payload)
     const next = MORE_TAP.exec(payload)
-    const wait = waiting(acc, sender)
+    const wait =
+      waiting(acc, sender) ?? (payload || !text ? null : await askedBefore(acc, sender, mid, text))
     const id = tapped?.[1] ?? next?.[1] ?? wait?.ids.at(-1)
     const brand = tapped ? tapped[2]! : wait && text ? typedChoice(wait.choices, text) : null
     // The DM read brings a tap on More as its words.
