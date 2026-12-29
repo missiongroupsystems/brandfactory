@@ -248,6 +248,8 @@ describe('the Save by DM page', () => {
     expect(usernameOf('https://www.instagram.com/reel/ABC123/')).toBeNull()
     expect(usernameOf('instagram.com/stories/ana.cooks/123/')).toBe('ana.cooks')
     expect(usernameOf('reel')).toBe('reel')
+    expect(usernameOf('m.instagram.com/ana.cooks')).toBe('ana.cooks')
+    expect(usernameOf('https://www.tiktok.com/@ana')).toBeNull()
   })
 
   it('changes where an account saves among the company’s own brands, and shows a refusal', async () => {
