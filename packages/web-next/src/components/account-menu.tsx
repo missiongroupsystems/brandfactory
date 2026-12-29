@@ -5,6 +5,7 @@ import * as React from 'react'
 
 import { ProfilePicture } from '@/components/profile-picture'
 import { BRAND } from '@/data/demo'
+import { useBrand } from '@/features/schedule/posts-store'
 import { leave, onUser, remote } from '@/lib/remote'
 
 const avatar = 'flex size-9 items-center justify-center rounded-full text-xs font-semibold'
@@ -26,7 +27,8 @@ export function initials(name: string, email: string): string {
 
 /**
  * The round avatar at the header's end. On the core it is the signed-in person's photo or initials, and opens a
- * menu with their name and email, Edit profile and Sign out. The static demo keeps its demo initials and no menu.
+ * menu with their name and email, Edit profile, Save by DM (an owner or admin of the brand's
+ * company) and Sign out. The static demo keeps its demo initials and no menu.
  */
 export function AccountMenu() {
   const [user, setUser] = React.useState<{ name: string; email: string; avatar?: string | null }>({
@@ -37,6 +39,8 @@ export function AccountMenu() {
     if (!remote) return
     return onUser(setUser)
   }, [])
+  const { brand, companies } = useBrand()
+  const manages = companies.some((c) => c.id === brand.orgId)
   const [open, setOpen] = React.useState(false)
   const root = React.useRef<HTMLDivElement>(null)
   const trigger = React.useRef<HTMLButtonElement>(null)
@@ -121,9 +125,23 @@ export function AccountMenu() {
           >
             Edit profile
           </Link>
+          {manages && (
+            <Link
+              ref={(el) => {
+                items.current[1] = el
+              }}
+              href="/saving"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => setOpen(false)}
+              className={ITEM}
+            >
+              Save by DM
+            </Link>
+          )}
           <button
             ref={(el) => {
-              items.current[1] = el
+              items.current[2] = el
             }}
             type="button"
             role="menuitem"

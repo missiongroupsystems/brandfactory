@@ -22,6 +22,7 @@ import { type MakeApp } from './make'
 import { makeRoutes } from './make-routes'
 import { type MetaApp } from './meta'
 import { metaHandler, type MetaHandler } from './meta-capture'
+import { saveRoutes } from './save-routes'
 import { metaInboxRoutes } from './meta-inbox'
 import { metaCollabRoutes } from './meta-collabs'
 import { metaInsightsRoutes } from './meta-insights'
@@ -319,7 +320,7 @@ export function accountRoutes(
       .route('/', readingsRoutes(core, platforms.readings))
 
       // Each brand's Facebook Page and Instagram account, by Facebook's sign-in.
-      .route('/', metaRoutes(core, platforms.meta, platforms.metaHooks))
+      .route('/', metaRoutes(core, platforms.meta, platforms.metaHooks, meta.capture))
 
       // The pictures of a brand's Instagram account and Page, for Connections.
       .route('/', metaPictureRoutes(core, platforms.meta))
@@ -327,8 +328,8 @@ export function accountRoutes(
       // Meta's webhooks: no person's session, Meta's own signature instead.
       .route('/', metaWebhookRoutes(platforms.metaHooks, meta.handle))
 
-      // Instagram capture: the capture account's handle, for the Ideas page.
-      .route('/', meta.capture.routes)
+      // Saving by DM: each company's save accounts and who may save, for the Ideas page.
+      .route('/', saveRoutes(core, platforms.meta, meta.capture, platforms.metaHooks))
 
       // Replies to the comments and DMs the webhook brought, and hiding a comment.
       .route('/', metaInboxRoutes(core, platforms.meta))

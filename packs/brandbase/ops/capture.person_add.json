@@ -1,0 +1,24 @@
+{
+  "name": "capture.person_add",
+  "description": "Lets someone save to the brand's company's save accounts, by their Instagram username (lower case, no @): typed by a teammate, or a yes to someone who asked. Internal: packages/connect, as the person.",
+  "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["brand", "handle"],
+    "properties": {
+      "brand": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,80}$"
+      },
+      "handle": {
+        "type": "string",
+        "pattern": "^[a-z0-9._]{1,30}$"
+      }
+    }
+  },
+  "secret": ["handle"],
+  "before": ["brand.reachable", "capture.manage"],
+  "internal": true,
+  "returns": "one",
+  "sql": "insert into brandbase.capture_people as p (org_id, handle, allowed, added_by, at) values ((select b.org_id from brandbase.brands b where b.id = :brand), :handle, true, :actor, :now::timestamptz) on conflict (org_id, handle) do update set allowed = true, ignored_at = null, added_by = excluded.added_by, at = case when p.allowed then p.at else excluded.at end returning jsonb_build_object('handle', p.handle) as result"
+}

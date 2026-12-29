@@ -13,6 +13,7 @@
 import * as React from 'react'
 
 import type { BrandId } from '@/data/brands'
+import { SAVING_KEY } from '@/features/ideate/capture'
 import { loadBrand, onState, platformOn, remote, request } from '@/lib/remote'
 
 import type { TikTokVideo } from './tiktok'
@@ -109,6 +110,7 @@ export const metaPosts = async (brandId: BrandId, key: MakeKey) =>
 /** Sends the browser to Facebook's sign-in for the brand; it comes back to `/connect/meta`. */
 export async function connectMeta(brandId: BrandId) {
   const { url } = await request<{ url: string }>('POST', `/brands/${brandId}/meta/connect`)
+  sessionStorage.removeItem(SAVING_KEY)
   window.location.assign(url)
 }
 
@@ -117,13 +119,23 @@ export interface MetaPage {
   id: string
   name: string
   igUsername: string | null
+  /** The Instagram account's picture, for a save account's picker. */
+  picture?: string | null
 }
 
 /** The code from Facebook's redirect: the person's Pages, and the sealed choice to pick from. */
 export const finishMeta = (code: string, state: string) =>
-  request<{ brandId: BrandId; choice: string; pages: MetaPage[] }>('POST', '/meta/callback', {
-    code,
-    state,
+  request<{ brandId: BrandId; choice: string; pages: MetaPage[]; saves?: boolean }>(
+    'POST',
+    '/meta/callback',
+    { code, state },
+  )
+
+/** Adds the picked Page's Instagram account to the brand's company as a save account. */
+export const pickSaving = (choice: string, pageId: string) =>
+  request<{ saves: string; webhooks: boolean }>('POST', '/meta/select', {
+    choice,
+    pageId,
   })
 
 /** What linking a Page says beside the link itself. */

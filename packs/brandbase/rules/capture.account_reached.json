@@ -1,7 +1,7 @@
 {
   "id": "capture.account_reached",
-  "sql": "select :account::text = any (brandbase.capture_reached()) as ok",
+  "sql": "select exists (select 1 from brandbase.capture_accounts where account_id = :account) as ok",
   "status": 404,
   "code": "NOT_FOUND",
-  "message": "no brand within reach holds this capture account"
+  "message": "no company within reach has this save account"
 }

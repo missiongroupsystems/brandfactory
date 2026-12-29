@@ -15,6 +15,7 @@
  */
 import { principalClaimsSql } from '../../../packages/core/src/claims'
 import { type Conn, type Db } from '../../../packages/core/src/db'
+import { SYSTEM_PERSON } from './system-setup'
 import type { Review } from '../../../packages/web-next/src/data/reviews'
 
 /** The export file's first field: a file of another shape is refused. */
@@ -119,7 +120,9 @@ const ROLLBACK = 'export-brands: roll back'
  */
 export async function productionBrands(db: Db) {
   const people = await db.query<{ id: string }>(
-    'select id from packs.principals where agent_of is null order by id',
+    // BrandBase system is nobody who signs in, and it reaches companies its readers must not.
+    'select id from packs.principals where agent_of is null and id <> $1 order by id',
+    [SYSTEM_PERSON],
   )
   const found = Object.fromEntries(TABLES.map((t) => [t, new Map<string, Row>()])) as Record<
     Table,

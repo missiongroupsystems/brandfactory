@@ -7,6 +7,8 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.109.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
+- **2.108.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.47.0, migration `0048_system.sql`).
+- **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
 - **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
@@ -228,6 +230,51 @@ One line each — full write-ups are under the matching `##` heading further dow
 - The privacy page says to disconnect Meta in Connections.
 
 New: 5 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
+
+## 2.108.0 — 2026-12-29
+
+**The server works as itself, not as one of us** (pack 1.47.0, migration `0048_system.sql`)
+
+- **Why.** Meta's comments and messages, Insights, creator numbers and Google reviews ran as an agent of
+  one person. They reached only that person's companies, and would have stopped with that account.
+- **BrandBase system** is an account nobody can sign in to, with no screen. It reaches every company, a
+  new one with nothing to set up, belongs to none, and may make only the moves the server's jobs make.
+  What each person reaches is unchanged.
+- **The switch** is the Production workflow's new task `system`: `check`, `switch`, `back`, `finish`. It
+  watches the server's own calls to tell that the new principal took over. Each `release` sets the
+  system's moves from the code's own list.
+- `review-company` no longer needs one of us in the reviewers' company, and that company's owner
+  cannot start the one-off run of review drafts, which now covers every company (needs a deploy).
+
+New: 14 tests in connect. `docs/completions/brandbase-system-phases-1-to-1.md`.
+
+## 2.107.0 — 2026-12-29
+
+**Save accounts: several per company** (pack 1.46.0, migration `0047_capture_accounts.sql`, additive)
+
+- "Save by DM" in the menu under a person's own picture opens a page where an owner or admin adds any
+  number of Instagram accounts that take shared reels and posts. Before, one server setting named one
+  account for every company. Connections does not change.
+- An account offers its own company's brands only, or saves straight to one brand with no question.
+- It answers only the company's trusted senders, listed by Instagram username and picked from who
+  wrote to the account, with their pictures. Someone else who shares a post hears nothing, and shows
+  on the page with Allow and Ignore.
+- Each trusted sender may save to every brand of the company, or to the ones picked for them. They are
+  asked about those alone.
+- Ideas names the account to share to, and links an owner or admin to the page.
+- `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS` are gone. Nothing saves by DM until an account is
+  added again on that page.
+
+**A shared reel that did not save**
+
+- Meta can send a reel's address on instagram.com where a video belongs. The server tried to download
+  it, failed, and said "This post did not save." It now keeps the post by its address, with the start
+  of its caption, and looks for the media in the message itself.
+- Several posts shared within ten minutes take one tap, because Instagram hides the earlier
+  question's buttons. More than 13 brands show in pages.
+
+New: 12 pack cases, 24 tests in connect and 20 in web-next; the full count is in CI. The record is
+`docs/completions/save-accounts-phases-1-to-1.md`.
 
 ## 2.106.3 — 2026-12-29
 

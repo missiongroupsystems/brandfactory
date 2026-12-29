@@ -14,6 +14,7 @@
 import { principalClaimsSql } from '../../../packages/core/src/claims'
 import { type Conn, type Db } from '../../../packages/core/src/db'
 import { addPrincipal, liveVersion, setLoadout } from '../../../packages/core/src/registry'
+import { SYSTEM_PERSON } from './system-setup'
 import type { Review } from '../../../packages/web-next/src/data/reviews'
 import {
   type BrandsExport,
@@ -292,7 +293,9 @@ const ROLLBACK = 'export-users: roll back'
  */
 export async function productionPeople(db: Db) {
   const people = await db.query<{ id: string }>(
-    'select id from packs.principals where agent_of is null order by id',
+    // BrandBase system is nobody who signs in, and it reaches companies its readers must not.
+    'select id from packs.principals where agent_of is null and id <> $1 order by id',
+    [SYSTEM_PERSON],
   )
   // The seed's format: no comma or line break may split an entry, and an email holds no colon.
   const clean = (s: string) => s.replace(/[\s,]+/g, ' ').trim()

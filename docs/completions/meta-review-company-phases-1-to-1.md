@@ -15,6 +15,7 @@ They must see no real brand, so they get a company of their own.
   reads and the Insights job run as that agent, and reach only that person's companies. So that person
   would see the two test brands too; the app leaves them out for anyone who is in another company
   (`shownCompanies` in `remote.ts`, 2.106.1). More than one such person stops the run.
+  Once the server works as BrandBase system (`brandbase-system-phases-1-to-1.md`, 2.108.0) nobody joins.
 - The writes run as `pack_migrator` in one transaction with a 3 s lock limit. The forced row rules of
   six tables are lifted for it and checked again before it ends, as `launchpad-setup.ts` does.
 - The reviewer comes from the input `reviewer`, read from the event's file and masked.

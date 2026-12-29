@@ -121,11 +121,19 @@ export default function Page() {
           write to <Mail /> and we delete what we keep about them within 30 days.
         </p>
         <p>
-          Anyone can also DM a reel or a post to our capture account on Instagram and pick a brand.
-          brand base keeps the sender&rsquo;s Instagram id for that account only, their Instagram
-          name and username, the post&rsquo;s address on Instagram when Meta gives it, and a copy of
-          the reel or post, saved to the brand they pick. It answers only to ask which brand and to
-          say what it did. A shared post its sender deletes is deleted here too.
+          A company can also add Instagram accounts of its own that take shared posts, and list the
+          people who may use them. When one of them shares a reel or a post there by DM, brand base
+          keeps their Instagram id for that account only, their Instagram name and username, the
+          post&rsquo;s address on Instagram and the start of its caption when Meta gives them, and a
+          copy of the reel or post, saved to the brand they pick. It answers only to ask which brand
+          and to say what it did. While the account is added, a shared post its sender deletes is
+          deleted here too. To pick those people, an owner or admin sees the name, username and
+          profile picture of who wrote to the account lately, read from Instagram and not kept. When
+          someone not on the list shares a post to an account used only for this, brand base answers
+          nothing and keeps only their name and username, shown to the company for 30 days so it can
+          add them. An owner or admin removes such an account on the Save by DM page, not in
+          Connections: its token is deleted at once, and its Page stops sending brand base messages
+          unless a brand still uses it. The posts people saved stay in Ideas.
         </p>
         <p>
           To delete what brand base keeps from Facebook and Instagram, disconnect Meta in

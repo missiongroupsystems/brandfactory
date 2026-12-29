@@ -102,18 +102,18 @@ type T = Awaited<ReturnType<typeof setUp>>
 const AGENT = 'owner/meta'
 
 /** The server as released: the webhook's agent is set and may keep messages. */
-async function setUp(
-  as: string | null = AGENT,
-  appSecret: string | undefined = 'app-secret',
-  captureBrand?: string,
-) {
+async function setUp(as: string | null = AGENT, appSecret: string | undefined = 'app-secret') {
   const meta = fakeMeta()
   const t = await serve({
     meta: meta.app,
-    metaHooks: { verifyToken: 'v', appSecret, as: as ?? undefined, captureBrand },
+    metaHooks: { verifyToken: 'v', appSecret, as: as ?? undefined },
   })
   await addPrincipal(t.db, AGENT, 'owner')
-  await setLoadout(t.db, AGENT, 'brandbase', ['inbox.meta_receive'])
+  await setLoadout(t.db, AGENT, 'brandbase', [
+    'inbox.meta_receive',
+    'capture.accounts',
+    'capture.page_used',
+  ])
   return { ...t, meta }
 }
 
@@ -545,52 +545,58 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
     }
   })
 
-  it('never turns off the webhooks of the capture brand’s Page', async () => {
-    const deletes = (t: T) => t.meta.calls.filter((c) => c.method === 'DELETE').length
-    // The agent may not keep messages: any other Page would be unsubscribed here.
-    const t = await setUp(null, 'app-secret', 'casa')
+  it('keeps the webhooks of a Page a save account still uses, whichever lets it go last', async () => {
+    const t = await setUp()
+    const deletes = () => t.meta.calls.filter((c) => c.method === 'DELETE').length
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const select = async (saves: boolean) => {
+      const path = saves ? '/brands/casa/saving/connect' : '/brands/casa/meta/connect'
+      const started = await t.call('POST', path, {}, 'owner')
+      const state = new URL(started.data.url).searchParams.get('state')!
+      const back = await t.call('POST', '/meta/callback', { code: 'code-casa', state }, 'owner')
+      expect(back.data.saves).toBe(saves)
+      const { choice } = back.data
+      return t.call('POST', '/meta/select', { choice, pageId: '100001' }, 'owner')
+    }
     try {
-      const { done } = await signIn(t)
-      await t.call('POST', '/meta/select', { choice: done.data.choice, pageId: '100001' }, 'owner')
-      expect(deletes(t)).toBe(0)
-      // A switch to another Page keeps the capture Page's webhooks on too.
-      const again = await signIn(t)
-      await t.call(
-        'POST',
-        '/meta/select',
-        { choice: again.done.data.choice, pageId: '100002' },
-        'owner',
+      await select(false)
+      const added = await select(true)
+      expect(added).toMatchObject({ status: 200, data: { brandId: 'casa', webhooks: true } })
+      const [kept] = await t.db.query<{ account_id: string; tokens: string }>(
+        'select account_id, tokens from brandbase.capture_accounts',
       )
-      expect(deletes(t)).toBe(0)
-      // Disconnect: the capture Page keeps them as well.
-      const back = await signIn(t)
-      await t.call(
-        'POST',
-        '/meta/select',
-        { choice: back.done.data.choice, pageId: '100001' },
-        'owner',
-      )
-      const before = deletes(t)
+      // Sealed, and to its own row: it does not open as the brand's.
+      expect(kept!.tokens).not.toContain('token')
+      // The brand lets the Page go: the save account still needs it.
       const gone = await t.call('DELETE', '/brands/casa/meta', undefined, 'owner')
       expect(gone).toMatchObject({ status: 200, data: { unsubscribed: false } })
-      expect(deletes(t)).toBe(before)
+      expect(deletes()).toBe(0)
       expect(warn.mock.calls.map((c) => c.join(' '))).toContain(
-        'meta: the capture Page keeps its webhooks casa',
+        'meta: a Page still in use keeps its webhooks casa',
       )
+      // The brand takes it back, and the save account goes: the brand still needs it.
+      await select(false)
+      // Its sign-in renewed the save account's own copy of the token.
+      const [renewed] = await t.db.query<{ tokens: string }>(
+        'select tokens from brandbase.capture_accounts',
+      )
+      expect(renewed!.tokens).not.toBe(kept!.tokens)
+      // One that lacks a permission saving needs is refused, and leaves the token that works.
+      t.meta.state.declined = ['instagram_manage_messages']
+      expect(await select(true)).toMatchObject({ status: 400, data: { code: 'META_PERMISSIONS' } })
+      expect(await t.db.query('select tokens from brandbase.capture_accounts')).toEqual([renewed])
+      t.meta.state.declined = []
+      const id = kept!.account_id
+      await t.call('DELETE', `/brands/casa/saving/accounts/${id}`, undefined, 'owner')
+      expect(deletes()).toBe(0)
+      // The save account alone, removed: nothing needs the Page.
+      await select(true)
+      await t.call('DELETE', '/brands/casa/meta', undefined, 'owner')
+      await t.call('DELETE', `/brands/casa/saving/accounts/${id}`, undefined, 'owner')
+      expect(deletes()).toBe(1)
     } finally {
       warn.mockRestore()
     }
-    // Without the setting, the same Page is unsubscribed as before.
-    const plain = await setUp(null)
-    const { done } = await signIn(plain)
-    await plain.call(
-      'POST',
-      '/meta/select',
-      { choice: done.data.choice, pageId: '100001' },
-      'owner',
-    )
-    expect(deletes(plain)).toBe(1)
   })
 
   it('says Facebook and Instagram are set up when the Meta app is, and needs all four of its settings', async () => {
@@ -633,17 +639,15 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
     expect(platformsFromEnv({ META_APP_SECRET: 's' }).meta).toBeUndefined()
   })
 
-  it('reads the capture brand as optional, and the DM read as on unless off', () => {
+  it('reads the DM read as on unless off', () => {
     expect(platformsFromEnv({ META_WEBHOOK_VERIFY_TOKEN: 'v' }).metaHooks).toMatchObject({
-      captureBrand: undefined,
       pollDms: true,
     })
     expect(
       platformsFromEnv({
         META_WEBHOOK_VERIFY_TOKEN: 'v',
-        META_CAPTURE_BRAND: 'casa',
         META_POLL_DMS: 'off',
       }).metaHooks,
-    ).toMatchObject({ captureBrand: 'casa', pollDms: false })
+    ).toMatchObject({ pollDms: false })
   })
 })

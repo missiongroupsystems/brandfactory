@@ -7,9 +7,9 @@
  *
  * The company "Test Company 1" holds two brands: "Brand A", which our test Page and Instagram are
  * linked to by hand, and "Brand B", left empty for the reviewer's own Page. It goes on the list of
- * companies that may link Instagram and Facebook (make_orgs; the server refuses it Make), and the
- * person whose agent takes Meta's webhooks (`<person>/meta`, META_WEBHOOK_AS) joins it: comments
- * and messages of a company that person is not in are not kept.
+ * companies that may link Instagram and Facebook (make_orgs; the server refuses it Make). Until
+ * BrandBase system takes Meta's webhooks (system-setup.ts), the person whose agent does
+ * (`<person>/meta`) joins it, or its comments and messages would not be kept.
  *
  * With REVIEWER (`<user id>:<email>`, a person already made in Supabase) that person becomes its
  * owner, so they may link accounts. A person with a place in any other company is refused: the
@@ -20,6 +20,7 @@ import { type Db, openPostgres } from '../../../packages/core/src/db'
 import { addPrincipal, liveVersion, setLoadout } from '../../../packages/core/src/registry'
 import { REVIEW_ORG } from '../../../packages/connect/src/brandbase/review-org'
 import { runSafely } from './safe-exit'
+import { lastServed, SYSTEM_AGENT, theTaker } from './system-setup'
 
 /** The ids keep the first names, `meta-review` too: an id never changes. */
 export const REVIEW_BRANDS = [
@@ -53,16 +54,9 @@ export async function setUpReviewCompany(
 ) {
   const live = await liveVersion(db, environment, 'brandbase')
   if (!live) throw new Error('brandbase has no live version here')
-  const takers = await db.query<{ person: string }>(
-    `select distinct p.agent_of as person from packs.loadouts l
-     join packs.principals p on p.id = l.principal
-     where l.pack = 'brandbase' and p.id = p.agent_of || '/meta' and 'inbox.meta_receive' = any (l.ops)`,
-  )
-  // Meta's webhooks run as one agent, `<person>/meta`. Others hold the move too (a person's Bubbles
-  // copies all of theirs). With several `/meta`, this cannot tell which one the server names.
-  if (takers.length !== 1)
-    throw new Error(`${takers.length} people have an agent that takes Meta's webhooks, not one`)
-  const taker = takers[0]!.person
+  // BrandBase system reaches every company (0048). Until it takes Meta's webhooks, the person whose
+  // agent does must be in this one.
+  const taker = (await lastServed(db)) === SYSTEM_AGENT ? undefined : (await theTaker(db)).person
 
   const done = await migrator.transaction(async (tx) => {
     await tx.exec('set local role pack_migrator')
@@ -114,7 +108,8 @@ export async function setUpReviewCompany(
         [reviewer.id, reviewer.email],
       )
     }
-    for (const id of [taker, ...(reviewer ? [reviewer.id] : [])]) {
+    for (const id of [taker, reviewer?.id]) {
+      if (!id) continue
       await tx.query(
         `insert into brandbase.org_members (user_id, org_id, role) values ($1, $2, 'owner')
          on conflict (user_id, org_id) do update set role = 'owner'`,
