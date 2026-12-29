@@ -59,6 +59,22 @@ describe('the page Facebook returns to', () => {
     ])
   })
 
+  it('says when the only Page came with no Instagram account', async () => {
+    pages.list = [{ id: '1002', name: 'Casa Events', igUsername: null }]
+    render(<MetaReturn code="c" state="s" declined={null} />)
+    expect(await screen.findByText(/no Instagram account came with its Page/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Connections' })).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  it('names the permission, not the Page, when Instagram was refused on Facebook', async () => {
+    pages.list = [{ id: '1002', name: 'Casa Events', igUsername: null }]
+    pages.missing = ['instagram_basic']
+    render(<MetaReturn code="c" state="s" declined={null} />)
+    expect(await screen.findByText(/these permissions: instagram_basic/)).toBeInTheDocument()
+    expect(screen.queryByText(/no Instagram account came with its Page/)).toBeNull()
+  })
+
   it('asks which Page is the brand’s when there are several, and links the one picked', async () => {
     pages.list = [
       { id: '1001', name: 'Casa Vostra', igUsername: 'casavostra' },

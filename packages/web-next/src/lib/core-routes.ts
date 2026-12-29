@@ -499,6 +499,7 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['POST', /^\/brands\/[^/]+\/meta\/connect$/],
   ['POST', /^\/meta\/(callback|select)$/],
   ['DELETE', /^\/brands\/[^/]+\/meta$/],
+  ['GET', /^\/brands\/[^/]+\/meta\/pictures$/],
   ['POST', /^\/brands\/[^/]+\/inbox\/[^/]+\/meta-(reply|hide)$/],
   ['GET', /^\/brands\/[^/]+\/meta\/(instagram|facebook)\/posts$/],
   ['GET', /^\/brands\/[^/]+\/posts\/[^/]+\/collaborators$/],

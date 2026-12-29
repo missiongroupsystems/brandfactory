@@ -73,20 +73,31 @@ export function MetaReturn({
         }, fail)
         return
       }
-      pickPage(got.brandId, got.choice, pageId).then(({ webhooks, missing, instagramRefused }) => {
-        setBrandId(got.brandId)
-        const notes = [
-          instagramRefused &&
-            `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
-          // A missing permission is the reason the comments and DMs do not come: say that one.
-          missing.length > 0
-            ? notGiven(missing)
-            : webhooks === false &&
-              `Facebook is connected and can post, but its comments and DMs will not reach the Inbox yet. Write to ${CONTACT} to turn them on.`,
-        ].filter((n): n is string => Boolean(n))
-        if (notes.length > 0) setError(notes.join('\n'))
-        else router.replace('/brand/connections')
-      }, fail)
+      pickPage(got.brandId, got.choice, pageId).then(
+        ({ webhooks, missing, instagramRefused, instagram }) => {
+          setBrandId(got.brandId)
+          const notes = [
+            // One Page links with no list to pick from, so nothing has said this yet. Meta leaves
+            // the account out both when the Page has none and when it was not ticked; a missing
+            // permission says so itself, below.
+            !instagram &&
+              got.pages.length === 1 &&
+              !got.pages[0]!.igUsername &&
+              !missing.includes('instagram_basic') &&
+              'Facebook is connected, but no Instagram account came with its Page. Connect again and tick the account on Facebook’s screens, or first link a business or creator account to the Page.',
+            instagramRefused &&
+              `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
+            // A missing permission is the reason the comments and DMs do not come: say that one.
+            missing.length > 0
+              ? notGiven(missing)
+              : webhooks === false &&
+                `Facebook is connected and can post, but its comments and DMs will not reach the Inbox yet. Write to ${CONTACT} to turn them on.`,
+          ].filter((n): n is string => Boolean(n))
+          if (notes.length > 0) setError(notes.join('\n'))
+          else router.replace('/brand/connections')
+        },
+        fail,
+      )
     },
     [fail, router, setBrandId],
   )

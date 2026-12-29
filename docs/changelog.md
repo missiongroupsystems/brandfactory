@@ -7,6 +7,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 One line each — full write-ups are under the matching `##` heading further down.
 
 - **2.111.0** — 2026-12-29 — `claude/project-thread-pz2c6m`: a creator's or collaborator's Instagram picture comes by itself after they are added, in every company, and shows on what is picked in New post, in the preview and on Save by DM (pack 1.49.0, no migration).
+- **2.110.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
 - **2.109.0** — 2026-12-29 — `claude/project-thread-f2h0e7`: the server's own work (Meta's messages, Insights, creators, reviews) runs as "BrandBase system", not as one person's login (pack 1.48.0, migration `0049_system.sql`).
 - **2.108.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.47.0, migration `0048_capture_accounts.sql`, additive).
 - **2.107.0** — 2026-12-29 — `feat/shoot-launchpad-problems`: a shoot's page says when Launchpad could not do its part, and the calendar lists deleted shoots whose people were not told (pack 1.46.0, migration `0047_launchpad_problems.sql`, additive).
@@ -236,6 +237,18 @@ One line each — full write-ups are under the matching `##` heading further dow
 - Release the pack, then deploy.
 
 New: 9 tests in connect, 2 in web-next, 2 pack cases. `docs/completions/creator-pictures-phases-1-to-1.md`.
+
+## 2.110.0 — 2026-12-29
+
+**One Meta row on Connections** (web and server, no pack change)
+
+- Instagram and Facebook are one row, Meta, as one Facebook sign-in links both. It opens in place on
+  the two accounts, with their names and pictures, and says when only one is linked. It is open
+  already right after the sign-in, and while one is missing. Reconnect and Disconnect act on both.
+- `GET /brands/{brand}/meta/pictures` reads the pictures from Meta each time and stores none.
+- The privacy page says to disconnect Meta in Connections.
+
+New: 6 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
 
 ## 2.109.0 — 2026-12-29
 
