@@ -676,10 +676,10 @@ const NO_HOVER_SHOWN = '[@media(hover:none)]:opacity-100'
 const SEARCH_FROM = 6
 
 /**
- * The folder chips in one line that never wraps: it scrolls sideways, and an edge with more
- * chips past it fades out.
+ * The folder chips, or a board's sections, in one line that never wraps: it scrolls sideways, and
+ * an edge with more chips past it fades out.
  */
-function ChipRow({ children }: { children: React.ReactNode }) {
+function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
   const row = React.useRef<HTMLDivElement>(null)
   const [edges, setEdges] = React.useState({ start: false, end: false })
   const measure = React.useCallback(() => {
@@ -711,7 +711,7 @@ function ChipRow({ children }: { children: React.ReactNode }) {
     <div
       ref={row}
       role="tablist"
-      aria-label="Folders"
+      aria-label={label}
       style={{ maskImage: mask, WebkitMaskImage: mask }}
       className="-my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
@@ -844,7 +844,13 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
   const pinterestAccount = useAccountName(brand.id, 'pinterest')
   const { references } = moodboardOf(brand.id)
   const boards = boardsOf(brand.id)
-  const [filter, setFilter] = React.useState<string>('all')
+  const [filter, setFilterTo] = React.useState<string>('all')
+  // One section of the chosen Pinterest board, or all of it.
+  const [sectionSet, setSection] = React.useState<string | null>(null)
+  function setFilter(id: string) {
+    setFilterTo(id)
+    setSection(null)
+  }
   // Pasted links live in the data module, so an idea keeps them and they outlast a view switch.
   // Read on every render: a paste and a reload from the server both notify the ideas store.
   const pasted = pastedReferences(brand.id)
@@ -895,7 +901,14 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
     (p, i, a) => a.findIndex((q) => q.id === p.id) === i,
   )
   const current = folders.find((f) => f.id === filter)
-  const shown = current ? current.pins : all
+  const sections = current?.sections ?? []
+  // A section that left the board on a fresh read shows the whole board again.
+  const section = sections.some((s) => s.id === sectionSet) ? sectionSet : null
+  const shown = !current
+    ? all
+    : section
+      ? current.pins.filter((p) => p.section === section)
+      : current.pins
   const missing = (Object.keys(SOURCE_NAME) as MoodSource[]).filter((k) => !sources[k])
   // On the core, once Pinterest reads a board, the "+" picks the boards: the other sources cannot
   // connect there yet.
@@ -991,7 +1004,7 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
           </div>
         ) : (
           <div className="flex items-center gap-1.5">
-            <ChipRow>
+            <ChipRow label="Folders">
               {chips.map((c) => {
                 const on = c.id === filter
                 if (c.url) {
@@ -1047,6 +1060,24 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
           </div>
         )}
       </div>
+      {current && sections.length > 0 && (
+        <div className="-mt-4">
+          <ChipRow label={`${current.label} sections`}>
+            {[{ id: null, name: 'All' }, ...sections].map((s) => (
+              <button
+                key={s.id ?? 'all'}
+                type="button"
+                role="tab"
+                aria-selected={s.id === section}
+                onClick={() => setSection(s.id)}
+                className={`flex h-8 shrink-0 items-center rounded-full px-3 text-[13px] transition-colors ${s.id === section ? 'bg-surface font-medium text-ink' : 'text-ink-3 hover:text-ink'}`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </ChipRow>
+        </div>
+      )}
       {remote && filter === 'all' && <CaptureLink />}
       {filter === 'dm' && (
         <div className="flex max-w-[420px] flex-col gap-2">
@@ -1078,7 +1109,12 @@ function Board({ onPlanned }: { onPlanned: (id: string) => void }) {
       ) : shown.length === 0 && current ? (
         <NothingIn folder={current.label} onShowAll={() => setFilter('all')} />
       ) : (
-        <Masonry key={filter} pins={shown} selected={selected} onToggle={toggle} />
+        <Masonry
+          key={`${filter}:${section ?? ''}`}
+          pins={shown}
+          selected={selected}
+          onToggle={toggle}
+        />
       )}
     </div>
   )
@@ -1093,7 +1129,14 @@ export function foldersOf(
   references: Reference[],
   pasted: Reference[],
   sources: Record<MoodSource, boolean>,
-): Array<{ id: string; label: string; source: MoodSource; pins: Reference[]; url?: string }> {
+): Array<{
+  id: string
+  label: string
+  source: MoodSource
+  pins: Reference[]
+  url?: string
+  sections?: ReturnType<typeof boardsOf>[number]['sections']
+}> {
   return [
     ...(sources.pinterest
       ? boards.map((b) => ({
@@ -1102,6 +1145,7 @@ export function foldersOf(
           source: 'pinterest' as const,
           pins: b.pins,
           url: b.url,
+          sections: b.sections,
         }))
       : []),
     ...(sources.dm

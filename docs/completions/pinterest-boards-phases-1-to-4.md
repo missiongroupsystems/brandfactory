@@ -1,4 +1,4 @@
-# Pinterest boards on the moodboard: phases 1 to 3
+# Pinterest boards on the moodboard: phases 1 to 4
 
 Branch `feat/pinterest-boards`, 2.42.0, brandbase 1.11.0. From David's feedback of 29 Oct: he
 could not see which board was connected or its address, could not connect a second board, and
@@ -58,7 +58,21 @@ picker grows too tall with many boards.
 The slug rule against a real Pinterest account with unusual board names (accents, emoji). A
 board renamed on Pinterest gets a new address; the link follows the current name.
 
-## Production steps
+## Phase 4: a board's sections
+
+Branch `claude/project-thread-7bvzop`, 2.112.0. Marketing asked for the split they have on Pinterest
+(Interior, Food, Beverage) in Ideas. Separate boards already had chips; sections did not show.
+
+- **Server.** `GET .../pins` gives each board its `sections` (`{ id, name }`, only those with a pin
+  in the answer, in Pinterest's order) and each pin its `section`. The sections are read
+  (`GET /boards/{id}/sections`) only for a board with a pin whose `board_section_id` is set, so an
+  account with no sections costs no more reads. A failed read leaves the board without sections.
+- **web-next.** A chosen board with sections shows a second, quieter row: All, then each section.
+  It is one brand's page only; All brands keeps one mixed board.
+- **Limit.** The sections split the pins the moodboard has read (the newest 250 across its boards),
+  so a section whose pins are all older does not show.
+
+## Production steps (phase 1)
 
 In this order, with `DATABASE_URL` for `brandbase-db` and a `core login`, as for 1.10.0. Do the
 migrate and steps 2 to 4 back to back, and ask the team not to change boards meanwhile: after the

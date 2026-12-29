@@ -41,6 +41,14 @@ export interface PinterestPin {
   image: string
   width: number
   height: number
+  /** The section of the board the pin is in; null for a pin in none. */
+  section: string | null
+}
+
+/** A part of a board, as the account splits it: Interior, Food, Beverage. */
+export interface PinterestSection {
+  id: string
+  name: string
 }
 
 /**
@@ -214,6 +222,7 @@ export function pinterestApp(config: PinterestConfig) {
           title?: string | null
           description?: string | null
           link?: string | null
+          board_section_id?: string | null
           media?: { images?: Record<string, ImageSize> }
         }[]
       }>(access, `/boards/${id}/pins?page_size=${size}`)
@@ -229,9 +238,20 @@ export function pinterestApp(config: PinterestConfig) {
             image: image.url,
             width: image.width,
             height: image.height,
+            section: p.board_section_id ?? null,
           },
         ]
       })
+    },
+
+    /** A board's sections (one page of 250), in Pinterest's order. */
+    async sections(access: string, boardId: string): Promise<PinterestSection[]> {
+      const id = encodeURIComponent(boardId)
+      const body = await get<{ items: { id?: string; name: string }[] }>(
+        access,
+        `/boards/${id}/sections?page_size=250`,
+      )
+      return body.items.flatMap((s) => (s.id ? [{ id: s.id, name: s.name }] : []))
     },
   }
 }

@@ -33,6 +33,8 @@ interface Pin {
   image: string
   width: number
   height: number
+  /** The section it is in; a server before 2.112.0 does not send it. */
+  section?: string | null
 }
 
 /** The setup read last this page load, per brand, so the picker opens on it at once. */
@@ -100,6 +102,7 @@ function referenceOf(board: string, pin: Pin, brandName: string): Reference {
     account: board,
     image: pin.image,
     ratio: pin.width ? pin.height / pin.width : undefined,
+    section: pin.section ?? undefined,
     borrow,
     seed: {
       format: 'reel',
@@ -116,7 +119,13 @@ function referenceOf(board: string, pin: Pin, brandName: string): Reference {
 /** The brand's boards with their pins, each one folder on the moodboard, in the order picked. */
 export async function loadBoards(brandId: BrandId, brandName: string): Promise<Board[]> {
   const { boards } = await request<{
-    boards: Array<{ id: string; name: string; url: string; pins: Pin[] }>
+    boards: Array<{
+      id: string
+      name: string
+      url: string
+      sections?: Array<{ id: string; name: string }>
+      pins: Pin[]
+    }>
   }>('GET', `/brands/${brandId}/pinterest/pins`)
   return boards.map((board) => {
     const refs = board.pins.map((p) => referenceOf(board.name, p, brandName))
@@ -127,6 +136,7 @@ export async function loadBoards(brandId: BrandId, brandName: string): Promise<B
       pinCount: refs.length,
       covers: refs.slice(0, 4).map((r) => r.image),
       pins: refs,
+      sections: board.sections,
     }
   })
 }

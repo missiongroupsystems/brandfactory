@@ -50,6 +50,8 @@ export interface Reference {
   borrow: string
   /** Height over width, for a pin on the board. */
   ratio?: number
+  /** The section of its board a pin is in. */
+  section?: string
   /** What an idea planned from this post starts with, when it is picked first. */
   seed: Omit<IdeaCard, 'id' | 'source' | 'status' | 'inspiration'>
 }
@@ -118,6 +120,8 @@ export interface Board {
   pinCount: number
   covers: string[]
   pins: Reference[]
+  /** The parts the board is split into on Pinterest (Interior, Food), each with a pin here. */
+  sections?: Array<{ id: string; name: string }>
 }
 
 export interface Moment {
