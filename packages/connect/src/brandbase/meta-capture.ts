@@ -383,7 +383,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     allowed: boolean
     claimed: boolean
     choices: { brand: string; name: string }[]
-    /** Asked again: the sender's posts of the last ten minutes that have no brand yet. */
+    /** The sender's posts with no brand yet that were shared within ten minutes of this one. */
     waiting: string[]
   }
 
@@ -596,6 +596,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     acc: CaptureAccount,
     sender: string,
     choices: Choice[],
+    together: string[],
     named: Named | null,
     id: string,
     mid: string,
@@ -625,7 +626,9 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         for (const [key, wait] of pending) if (now - wait.at > CHOICE_MS) pending.delete(key)
         const key = `${acc.id}:${sender}`
         const before = pending.get(key)
-        const ids = before && now - before.at < TOGETHER_MS ? [...before.ids, id] : [id]
+        // None asked in this run: the pack has the posts shared before the server started again.
+        const held = !before ? together : now - before.at < TOGETHER_MS ? before.ids : []
+        const ids = [...held.filter((i) => i !== id), id]
         pending.set(key, { ids, last: id, choices, from: 0, at: now })
         // A question that did not go must not stop the copy: a typed brand name still answers it.
         await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
@@ -707,7 +710,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /** The next brands, for a sender the company still lists. */
   async function more(acc: CaptureAccount, sender: string, id: string, from: number) {
-    const { allowed, choices } = await claim(acc, sender, id, await nameOf(acc, sender))
+    const { allowed, choices, waiting } = await claim(acc, sender, id, await nameOf(acc, sender))
     if (!allowed || choices.length === 0) return
     const start = from < choices.length ? from : 0
     const wait = pending.get(`${acc.id}:${sender}`)
@@ -715,7 +718,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       Object.assign(wait, { last: id, choices, from: start })
     else {
       pending.set(`${acc.id}:${sender}`, {
-        ids: [id],
+        // The server started again since it asked: the pack still has the posts shared with it.
+        ids: !wait && waiting.includes(id) ? waiting : [id],
         last: id,
         choices,
         from: start,
@@ -775,7 +779,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (shares.length > 0) {
       const named = await nameOf(acc, sender)
       const id = idOf(mid)
-      const { allowed, claimed, choices } = await claim(
+      const { allowed, claimed, choices, waiting } = await claim(
         acc,
         sender,
         id,
@@ -798,7 +802,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         return false
       }
       // Claimed before: Meta sent it again, or the DM read found it too.
-      if (claimed) afterShare(acc, sender, choices, named, id, mid, shares)
+      if (claimed) afterShare(acc, sender, choices, waiting, named, id, mid, shares)
       return true
     }
 

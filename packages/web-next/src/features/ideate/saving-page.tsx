@@ -35,11 +35,13 @@ const sentence = (err: unknown) => {
   return `${s[0]!.toUpperCase()}${s.slice(1)}${/[.!?]$/.test(s) ? '' : '.'}`
 }
 
-const LINK = /^(https?:\/\/)?(www\.)?instagram\.com\//i
+const LINK = /^(https?:\/\/)?((www|m)\.)?instagram\.com\//i
 
 /** A username as Instagram spells it, from what a person types or pastes; null when it is none. */
 export function usernameOf(typed: string): string | null {
   const link = LINK.test(typed.trim())
+  // Another site's link, or no username at all.
+  if (!link && typed.includes('/')) return null
   const t = typed
     .trim()
     .replace(LINK, '')
