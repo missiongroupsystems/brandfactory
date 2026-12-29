@@ -96,6 +96,33 @@ describe('loadAll', () => {
     expect(err).toBeInstanceOf(Error)
     expect(noAccess(err)).toBe(false)
   })
+
+  it('keeps Meta’s test brands from someone who works in another company, not from the reviewer', async () => {
+    const review = { id: 'meta-review', name: 'Meta review', role: 'owner' }
+    const mission = { id: 'mission-group', name: 'Mission Group', role: 'owner' }
+    const answering = (companies: object[], brands: object[]) =>
+      vi
+        .mocked(fetch)
+        .mockImplementation(async (url) =>
+          String(url).endsWith('/account.me')
+            ? json({ user: { id: 'u' }, companies, brands })
+            : String(url).endsWith('/brand.list')
+              ? json(brands)
+              : json({}),
+        )
+    const loaded = () => {
+      let seen: unknown[] = []
+      onAccount((a) => (seen = [...a.companies.map((c) => c.id), ...a.brands.map((b) => b.id)]))()
+      return seen
+    }
+    const a = { id: 'review-a', orgId: 'meta-review' }
+    answering([review, mission], [a, { id: 'casa-vostra', orgId: 'mission-group' }])
+    await expect(loadAll()).resolves.toEqual(['casa-vostra'])
+    expect(loaded()).toEqual(['mission-group', 'casa-vostra'])
+    answering([review], [a])
+    await expect(loadAll()).resolves.toEqual(['review-a'])
+    expect(loaded()).toEqual(['meta-review', 'review-a'])
+  })
 })
 
 describe('the platforms the server can sign in to', () => {
