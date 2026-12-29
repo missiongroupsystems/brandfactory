@@ -77,11 +77,14 @@ export function MetaReturn({
         ({ webhooks, missing, instagramRefused, instagram }) => {
           setBrandId(got.brandId)
           const notes = [
-            // One Page links with no list to pick from, so nothing has said this yet.
+            // One Page links with no list to pick from, so nothing has said this yet. Meta leaves
+            // the account out both when the Page has none and when it was not ticked; a missing
+            // permission says so itself, below.
             !instagram &&
               got.pages.length === 1 &&
               !got.pages[0]!.igUsername &&
-              'Facebook is connected. Its Page has no Instagram business or creator account: link one to the Page on Facebook, then connect again.',
+              !missing.includes('instagram_basic') &&
+              'Facebook is connected, but no Instagram account came with its Page. Connect again and tick the account on Facebook’s screens, or first link a business or creator account to the Page.',
             instagramRefused &&
               `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
             // A missing permission is the reason the comments and DMs do not come: say that one.

@@ -12,7 +12,7 @@ Disconnect forgets both. They are one row now.
   which starts the same Facebook sign-in.
 - The row is open already when the person comes back from the sign-in, once, so they see what they
   linked (`takeMetaLinked` in `make.ts`). It is open too while only one of the two is linked, so the
-  other's Connect shows. A sign-in with one Page that has no Instagram account says so.
+  other's Connect shows. A sign-in whose one Page came with no Instagram account says so.
 - Reconnect and Disconnect are in the row's menu and act on both. Disconnect also forgets an account
   of the brand that was typed in for Make.
 - `GET /brands/{brand}/meta/pictures` (`meta-pictures.ts`) reads the two profile pictures from Meta

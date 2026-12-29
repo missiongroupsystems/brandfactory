@@ -229,7 +229,7 @@ One line each — full write-ups are under the matching `##` heading further dow
 - `GET /brands/{brand}/meta/pictures` reads the pictures from Meta each time and stores none.
 - The privacy page says to disconnect Meta in Connections.
 
-New: 5 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
+New: 6 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
 
 ## 2.108.0 — 2026-12-29
 
