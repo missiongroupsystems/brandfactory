@@ -45,6 +45,7 @@
       }
     }
   },
+  "secret": ["name", "handle", "title"],
   "before": ["capture.found", "capture.brand_reached"],
   "internal": true,
   "returns": "one",

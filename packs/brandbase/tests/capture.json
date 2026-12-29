@@ -1649,6 +1649,59 @@
           }
         }
       ]
+    },
+    {
+      "name": "someone taken off the list cannot save what they shared before",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true
+            }
+          }
+        },
+        {
+          "call": "capture.person_drop",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks"
+          },
+          "expect": {}
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "casa",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "brand not found"
+          }
+        }
+      ]
     }
   ]
 }

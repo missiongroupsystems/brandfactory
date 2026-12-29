@@ -626,7 +626,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (!allowed || choices.length === 0) return
     const start = from < choices.length ? from : 0
     const wait = pending.get(`${acc.id}:${sender}`)
-    if (wait?.ids.includes(id)) Object.assign(wait, { last: id, choices, from: start })
+    if (wait && (wait.ids.includes(id) || wait.last === id))
+      Object.assign(wait, { last: id, choices, from: start })
     else {
       pending.set(`${acc.id}:${sender}`, {
         ids: [id],
@@ -667,9 +668,10 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   }
 
   /**
-   * One message to a save account: true when it is the capture's, so the Inbox never keeps it.
+   * One message to a save account: true when it is the capture's, so the Inbox never keeps it;
+   * 'again' when Meta must send it once more.
    */
-  async function take(acc: CaptureAccount, event: Json): Promise<boolean> {
+  async function take(acc: CaptureAccount, event: Json): Promise<boolean | 'again'> {
     const message = obj(event.message)
     const sender = str(obj(event.sender).id)
     const mid = str(message.mid)
@@ -698,7 +700,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
           if (unnamed.size > 1000) unnamed.clear()
           unnamed.set(mid, tries + 1)
           names.delete(`${acc.id}:${sender}`)
-          throw new Error('a sharer’s username did not read')
+          return 'again'
         }
         return false
       }
@@ -767,12 +769,17 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       }
     },
 
-    /** The delivery without the capture's messages. Anything else is left as it is. */
-    async route(delivery: MetaDelivery): Promise<MetaDelivery> {
-      if (delivery.object !== 'instagram') return delivery
-      if (!opts.as || !meta) return delivery
+    /**
+     * The delivery without the capture's messages, and whether Meta must send it once more for one
+     * of them. Anything else is left as it is.
+     */
+    async route(delivery: MetaDelivery): Promise<{ rest: MetaDelivery; again: boolean }> {
+      if (delivery.object !== 'instagram' || !opts.as || !meta) {
+        return { rest: delivery, again: false }
+      }
       const all = await accounts()
       let count = 0
+      let again = false
       const entry: Json[] = []
       for (const e of delivery.entry) {
         const acc = all.get(str(e.id))
@@ -795,14 +802,15 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
           const message = obj(obj(m).message)
           const mid = str(message.mid)
           // A delete names the message it deletes: it always runs.
-          let mine = message.is_deleted !== true && taken.has(mid)
+          let mine: boolean | 'again' = message.is_deleted !== true && taken.has(mid)
           try {
             if (!mine) mine = await take(acc, obj(m))
           } catch (err) {
             if (!(err instanceof Refused && err.status < 500)) throw err
             console.error('meta capture: refused', err.code)
           }
-          if (mine) {
+          if (mine === 'again') again = true
+          else if (mine) {
             count++
             remember(mid)
           } else kept.push(m)
@@ -810,7 +818,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         if (acc.shared) entry.push({ ...e, messaging: kept })
       }
       if (count > 0) console.info('meta capture:', count, 'taken')
-      return { ...delivery, entry }
+      return { rest: { ...delivery, entry }, again }
     },
   }
 }
@@ -835,7 +843,12 @@ export function metaHandler(
   const inbox = inboxHandler(core, hooks?.as, meta)
   return {
     capture,
-    handle: async (delivery: MetaDelivery) => inbox(await capture.route(delivery)),
+    handle: async (delivery: MetaDelivery) => {
+      const { rest, again } = await capture.route(delivery)
+      await inbox(rest)
+      // Only now: one share that waits for its sender's name holds nothing else back.
+      if (again) throw new Error('a sharer’s username did not read: Meta sends it again')
+    },
   }
 }
 

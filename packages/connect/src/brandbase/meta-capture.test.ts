@@ -432,6 +432,21 @@ describe('Instagram capture', () => {
     expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toBe(`cap:${idOf('mid-1')}:casa`)
   })
 
+  it('keeps the other DMs of a delivery that waits for a sharer’s name', async () => {
+    const t = await setUp()
+    expect(await t.deliver(share('mid-y', '7002'), dm('mid-t', 'Hello?'))).toBe(500)
+    expect((await t.inbox()).map((m) => m.text)).toEqual(['Hello?'])
+  })
+
+  it('leaves a share the Inbox already kept there, when the DM read finds it again', async () => {
+    const t = await setUp({ people: [] })
+    await t.deliver(share('mid-1'))
+    expect(await t.inbox()).toHaveLength(1)
+    await t.request('PUT', '/brands/casa/saving/people/ana.cooks')
+    await t.deliver(share('mid-1'))
+    expect(dms(t.graph)).toEqual([])
+  })
+
   it('still saves the posts shared together when the last is deleted before the tap', async () => {
     const t = await setUp()
     await t.deliver(share('mid-1'))
@@ -483,6 +498,9 @@ describe('Instagram capture', () => {
         .quick_replies!.map((q) => q.title)
     expect(titles()).toHaveLength(13)
     expect(titles().at(-1)).toBe('More brands')
+    // The newest was deleted: its question still stands for the one before.
+    await t.deliver(share('mid-late'))
+    await t.deliver(dm('mid-late', '', SENDER, { is_deleted: true }))
     const next = dms(t.graph).at(-1)!.quick_replies!.at(-1)!.payload
     await t.deliver(dm('mid-more', 'More brands', SENDER, { quick_reply: { payload: next } }))
     expect(titles()[0]).toBe('Brand 11')
