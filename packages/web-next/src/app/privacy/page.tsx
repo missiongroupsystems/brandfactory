@@ -31,8 +31,9 @@ export default function Page() {
       <section>
         <h2>Why</h2>
         <p>
-          Only to plan posts and to publish them on the brand&rsquo;s behalf, and to show the team
-          how they did. We do not sell any of it, and we do not use it for advertising.
+          Only to plan posts and to publish them on the brand&rsquo;s behalf, to answer the people
+          who write to the brand, to show the team how its posts did, and to help it find and work
+          with creators. We do not sell any of it, and we do not use it for advertising.
         </p>
       </section>
       <section>
@@ -40,15 +41,17 @@ export default function Page() {
         <p>
           Sign-in, brand data and files are kept with Supabase, in Singapore. The app&rsquo;s server
           runs on Fly.io, in Singapore. The website is served by Vercel, which sees each
-          visitor&rsquo;s IP address to deliver it.
+          visitor&rsquo;s IP address to deliver it. Where a team chooses to post through Make
+          instead of signing in with Facebook, Make receives the post&rsquo;s caption, its pictures
+          or video and the account&rsquo;s id.
         </p>
         <p>
           Some features ask an AI model, which brand base reaches through OpenRouter: suggested
-          topics for a creator (from their username, their bio and the team&rsquo;s notes), a draft
-          reply to a Google review (from the review and the reviewer&rsquo;s first name), and
-          Bubbles, the assistant (from what a person asks it and the brand&rsquo;s content it reads
-          to answer, which can include comments and messages in the Inbox). Access tokens are never
-          sent to a model.
+          topics for a creator (from their username, category, bio and the team&rsquo;s notes and
+          topics), a draft reply to a Google review (from the review, the reviewer&rsquo;s first
+          name and the brand&rsquo;s name and way of writing), and Bubbles, the assistant (from what
+          a person asks it and the brand&rsquo;s content it reads to answer, which can include
+          comments and messages in the Inbox). Access tokens are never sent to a model.
         </p>
       </section>
       <section>
@@ -86,16 +89,16 @@ export default function Page() {
           kept encrypted. It does not keep the person&rsquo;s own Facebook token or profile.
         </p>
         <p>
-          It uses them only to publish the posts, Reels and stories a person on the team approves,
-          at the time they choose, and to show the team the comments and messages people send the
-          brand&rsquo;s Page and Instagram account, so the team can answer them. It keeps each
-          comment and message (its words, the sender&rsquo;s name or username, when it came, and the
-          ids an answer needs) with the brand, with the answer and who on the team wrote it. It
-          sends only the answer a person on the team writes, and hides a comment only when a person
-          asks. A comment or message is kept until the brand disconnects Facebook or we are asked to
-          delete it; a Facebook comment or an Instagram message its writer deletes is deleted here
-          too. The Feed shows the account&rsquo;s newest posts and their views, likes, comments and
-          shares, read from Meta each time and not stored.
+          It uses them only for what this section says. It publishes the posts, Reels and stories a
+          person on the team approves, at the time they choose, and shows the team the comments and
+          messages people send the brand&rsquo;s Page and Instagram account, so the team can answer
+          them. It keeps each comment and message (its words, the sender&rsquo;s name or username,
+          when it came, and the ids an answer needs) with the brand, with the answer and who on the
+          team wrote it. It sends only the answer a person on the team writes, and hides a comment
+          only when a person asks. A comment or message is kept until the brand disconnects Facebook
+          or we are asked to delete it; a Facebook comment or an Instagram message its writer
+          deletes is deleted here too. The Feed shows the account&rsquo;s newest posts and their
+          views, likes, comments and shares, read from Meta each time and not stored.
         </p>
         <p>
           For the Insights page, brand base reads the Instagram account&rsquo;s own posts, Reels and
@@ -111,7 +114,10 @@ export default function Page() {
           Instagram shows publicly: the name, profile picture, bio and number of followers, and the
           likes and comments on the newest posts. It keeps the name, picture, bio and followers, and
           an engagement rate worked out from those posts. It uses the bio to suggest topics, such as
-          &ldquo;coffee&rdquo;. A creator can write to <Mail /> to be taken off.
+          &ldquo;coffee&rdquo;. The team may add what the creator tells it, such as an email, a
+          phone number, an address, dietary needs, their rates and past work together. That is not
+          from Instagram, and only people on the team can open the contact details. A creator can
+          write to <Mail /> and we delete what we keep about them within 30 days.
         </p>
         <p>
           Anyone can also DM a reel or a post to our capture account on Instagram and pick a brand.

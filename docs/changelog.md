@@ -222,11 +222,13 @@ One line each — full write-ups are under the matching `##` heading further dow
   messages would not be kept. Safe to run again.
 - With the input `reviewer` (`<Supabase user id>:<email>`), that person becomes its owner. One with a
   place in another company is refused, so a reviewer never sees a real brand. The log shows counts only.
+- The server refuses that company Make: its login reaches every Page of Mission's by a typed id. The
+  roster's pictures are never read through its accounts. **Needs a server deploy.**
 
 **The privacy page matches the app**
 
 - Insights: the posts, pictures, counts and daily totals it keeps. The page said none were stored.
-- Creators: the public profile it reads and keeps. The AI features: what goes to a model, by OpenRouter.
+- Creators: the public profile it reads and keeps, and the contact details the team adds. Make is named. The AI features: what goes to a model, by OpenRouter.
 - Disconnecting leaves the Insights history; the page says so and how to have it deleted.
 - The privacy and terms pages each carry their own date.
 

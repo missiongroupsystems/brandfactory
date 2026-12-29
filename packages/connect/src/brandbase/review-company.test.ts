@@ -2,6 +2,8 @@ import { addPrincipal, setLoadout } from '@brandfactory/core/src/registry'
 import { call } from '@brandfactory/core/src/run'
 import { describe, expect, it } from 'vitest'
 import { parseReviewer, setUpReviewCompany } from '../../../../packs/brandbase/demo/review-company'
+import { type MakeApp } from './make'
+import { makeRoutes } from './make-routes'
 import { testCore } from './test-core'
 
 const REVIEWER = { id: '11111111-2222-3333-4444-555555555555', email: 'reviewer@example.com' }
@@ -20,7 +22,7 @@ async function withWebhooks() {
 
 describe('the company for Meta’s reviewers', () => {
   it('holds two brands only its own people see, and adds nothing the second time', async () => {
-    const { db, brands, ask } = await withWebhooks()
+    const { core, db, brands, ask } = await withWebhooks()
     const before = await brands('member')
     expect(await setUpReviewCompany(db, db, 'local')).toEqual({
       brands: 2,
@@ -29,6 +31,11 @@ describe('the company for Meta’s reviewers', () => {
     })
     const again = await setUpReviewCompany(db, db, 'local', REVIEWER)
     expect(again).toEqual({ brands: 2, people: 2, linkable: true })
+    expect(await setUpReviewCompany(db, db, 'local', REVIEWER)).toEqual(again)
+
+    // An agent with all of its person's moves (Bubbles) is not the webhooks' one.
+    await addPrincipal(db, `${REVIEWER.id}/bubbles`, REVIEWER.id)
+    await setLoadout(db, `${REVIEWER.id}/bubbles`, 'brandbase', ['inbox.meta_receive'])
     expect(await setUpReviewCompany(db, db, 'local', REVIEWER)).toEqual(again)
 
     // The reviewer sees the two and nothing real; a member of company A sees what they did.
@@ -42,6 +49,19 @@ describe('the company for Meta’s reviewers', () => {
       ask(REVIEWER.id, 'account.meta_check', { brand, platform: 'facebook' }, true)
     await expect(check('review-b')).resolves.toBeDefined()
     await expect(check('casa')).rejects.toThrow()
+    // Never through Make: its login reaches Mission's own Pages, and the id is only typed.
+    const app = makeRoutes(core, {} as MakeApp).onError((err, c) =>
+      c.json({}, (err as { status?: number }).status === 403 ? 403 : 500),
+    )
+    const typed = await app.request('/brands/review-b/make/facebook', {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${REVIEWER.id}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId: '99999999999', name: 'A real Page' }),
+    })
+    expect(typed.status).toBe(403)
+    expect(await db.query(`select 1 from brandbase.accounts where brand_id = 'review-b'`)).toEqual(
+      [],
+    )
     // A brand opens as one made in the app does.
     const state = (await ask(REVIEWER.id, 'brand.state', { brand: 'review-b' })) as {
       instagram: unknown
