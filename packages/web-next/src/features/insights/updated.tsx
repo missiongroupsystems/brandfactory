@@ -14,10 +14,12 @@ import { spanLabel } from './periods'
 const SAID: Record<Refreshed, string> = {
   read: '',
   busy: 'An update is on its way.',
-  later: 'Instagram did not give every number. Try again later.',
+  later: 'Not every number could be read now. Try again later.',
   'sign-in': 'Instagram needs a new sign-in.',
   failed: 'The refresh did not work. Try again.',
 }
+
+const takeFocus = (el: HTMLElement | null) => el?.focus({ preventScroll: true })
 
 /** "today at 13:51", "28 Dec at 13:51", in the brand's own zone. */
 export function readAtLabel(at: string, zone: string, now = new Date()) {
@@ -93,6 +95,8 @@ export function Updated({
         </button>
       ) : (
         <Link
+          // It takes the place of the button just pressed: the keyboard goes on from here.
+          ref={said === 'sign-in' ? takeFocus : undefined}
           href="/brand/connections"
           className="font-medium text-ink-3 underline underline-offset-2 hover:text-ink"
         >

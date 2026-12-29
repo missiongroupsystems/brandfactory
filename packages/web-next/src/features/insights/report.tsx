@@ -329,8 +329,10 @@ function Report({
           </p>
           <p className="text-[12px] text-ink-3">
             {[
-              when.startsWith(spanLabel(period)) ? when : `${when} (${spanLabel(period)})`,
-              `${posts.length.toLocaleString('en-SG')} ${what}`,
+              when.includes(spanLabel(period)) ? when : `${when} (${spanLabel(period)})`,
+              posts.length === 1
+                ? things(1, show)
+                : `${posts.length.toLocaleString('en-SG')} ${what}`,
             ].join(', ')}
           </p>
         </div>
@@ -354,7 +356,7 @@ function Report({
                 // The same person may be reached by two posts, and a rate is no count.
                 c.rate || c.label === 'Reach'
                   ? '–'
-                  : (total(posts, (p) => c.of([p])) ?? 0).toLocaleString('en-SG'),
+                  : (total(fair, (p) => c.of([p])) ?? 0).toLocaleString('en-SG'),
               ])}
             />
           ) : (

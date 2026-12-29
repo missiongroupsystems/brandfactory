@@ -124,8 +124,8 @@ the cards that are there. With reduced motion the grey cards stand still.
 - **When the numbers were read, and a press to read them now.** `insight.list` returns `updatedAt`, the
   newest reading of the brand. `POST /brands/:brand/insights/refresh` on connect reads the brand's
   Instagram account at once: its story and day figures and its 20 newest posts, never one read in the
-  last five minutes, and with at most half of the 90 calls an hour, so the timed job, which goes round
-  every 20 minutes, never misses a story's last hour because of a press.
+  last five minutes, with at most 45 calls an hour of its own, and none once the account's jobs made 150.
+  So the timed job, which goes round every 20 minutes, never misses a story's last hour because of a press.
   Only an account linked through our own Meta app can be read; without one the line links to Connections
   in place of a button that could do nothing.
 - **Every number, not the rate alone.** The first card lists the rate, reach, views, engagements, likes

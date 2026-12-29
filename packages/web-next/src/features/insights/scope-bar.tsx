@@ -41,6 +41,7 @@ export function ScopeBar({
   const floor = oldest(today)
   const min = first && first > floor && first <= today ? first : floor
   const { by, versus } = view
+  const stop = React.useRef<HTMLButtonElement>(null)
   const again = React.useRef<HTMLButtonElement>(null)
   /** Moves to the period that holds a day; the latest one is the address's default. */
   const to = (s: Span) =>
@@ -111,7 +112,10 @@ export function ScopeBar({
         <button
           ref={again}
           type="button"
-          onClick={() => go({ versus: 'year' })}
+          onClick={() => {
+            flushSync(() => go({ versus: 'year' }))
+            stop.current?.focus()
+          }}
           className="h-9 rounded-full px-3.5 text-[13.5px] font-medium text-ink-3 transition-colors hover:bg-surface hover:text-ink"
         >
           Compare with an average
@@ -134,6 +138,7 @@ export function ScopeBar({
           />
           <button
             type="button"
+            ref={stop}
             aria-label="Stop comparing"
             title="Stop comparing"
             onClick={() => {

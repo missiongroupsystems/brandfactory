@@ -687,8 +687,10 @@ export function PhoneBest({
       aria-label={`${show[0]!.toUpperCase()}${show.slice(1)}`}
       className="flex flex-col gap-4 pb-3"
     >
-      <div className="flex min-h-10 items-center justify-between gap-3">
-        <h2 className={ANSWER}>{all ? things(posts.length, show) : `Best ${show}`}</h2>
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className={`whitespace-nowrap ${ANSWER}`}>
+          {all ? things(posts.length, show) : `Best ${show}`}
+        </h2>
         {all && (
           <SortBy
             gauge={gauge}

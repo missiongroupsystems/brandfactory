@@ -149,7 +149,11 @@ export async function refresh(brandId: string): Promise<Refreshed> {
   // Whatever came of it, some of the numbers may be newer than the ones on screen.
   await reload(brandId)
   // A run that was on its way already brings its numbers in a little later.
-  if (state === 'busy') window.setTimeout(() => void reload(brandId), SOON_MS)
+  if (state === 'busy') {
+    await new Promise((r) => window.setTimeout(r, SOON_MS))
+    await reload(brandId)
+    return 'read'
+  }
   return state
 }
 

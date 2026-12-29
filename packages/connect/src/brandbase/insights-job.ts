@@ -27,6 +27,8 @@ import { copyPicture } from './readings'
 export const EVERY_MS = 20 * 60_000
 /** The calls an hour this job may make through one account, of about 200. */
 export const SHARE = 90
+/** Of Meta's 200 or so an hour: past this many calls of every job, a press reads nothing. */
+const ACCOUNT_MOST = 150
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
 /** A story is up this long. */
@@ -234,8 +236,13 @@ export function insightsJob(
     call(core, { authorization: undefined, as: config.as, internal: true, pack: PACK, op, input })
 
   async function readAccount(a: Linked, zone: string, run: InsightsRun, pressed = false) {
-    // A press leaves the timed runs their calls: a story's last counts are never read again.
-    const most = pressed ? Math.floor(share / 2) : share
+    // A press has calls of its own, so the timed runs keep theirs: a story's last counts are never
+    // read again. It takes none that would leave the Inbox and the Feed too few.
+    const may = () =>
+      pressed
+        ? calls.used(a.accountId) < ACCOUNT_MOST &&
+          calls.take(a.accountId, Math.floor(share / 2), 'insights, pressed')
+        : calls.take(a.accountId, share, 'insights')
     const fresh = (last: number) => now - last <= (pressed ? JUST_MS : HOUR - 5 * 60_000)
     const token = meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId))
     const now = core.now().getTime()
@@ -247,7 +254,7 @@ export function insightsJob(
     let covers = COVERS
 
     const get = async <T>(path: string, params: Record<string, string>) => {
-      if (!calls.take(a.accountId, most, 'insights')) throw new Stop('share')
+      if (!may()) throw new Stop('share')
       try {
         return await meta.graph<T>(path, { ...params, access_token: token })
       } catch (err) {

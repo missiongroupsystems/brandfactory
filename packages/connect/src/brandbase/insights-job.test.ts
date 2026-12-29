@@ -330,7 +330,7 @@ describe('the insights job', () => {
     expect((await press(t, t.job)).body).toEqual({ code: 'META_NOT_LINKED' })
   })
 
-  it('says what a press could not do, and leaves the timed runs half of the calls', async () => {
+  it('says what a press could not do, and leaves the timed runs their calls', async () => {
     const t = await setUp()
     t.ig.state.down = ['/1801/insights']
     expect((await press(t, t.job)).body).toEqual({ state: 'later' })
@@ -342,7 +342,7 @@ describe('the insights job', () => {
     expect((await press(small, small.job)).body).toEqual({ state: 'later' })
     expect(small.ig.paths).toHaveLength(3)
     await small.job.once()
-    expect(small.ig.paths).toHaveLength(6)
+    expect(small.ig.paths.length).toBeGreaterThan(3 + 3)
   })
 
   it('has a round wait for a press of one brand, and never drops it', async () => {
