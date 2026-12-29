@@ -1281,6 +1281,17 @@
           }
         },
         {
+          "call": "capture.faces",
+          "as": "b-owner",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
           "call": "capture.settings",
           "as": "b-owner",
           "input": {

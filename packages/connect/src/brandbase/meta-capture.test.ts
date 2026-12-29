@@ -342,6 +342,34 @@ describe('Instagram capture', () => {
     expect(await read('member')).toEqual({ accounts: {}, people: {}, recent: [] })
   })
 
+  it('gives the picture of someone who shared long ago, and our own copy where the company keeps one', async () => {
+    const t = await setUp({ people: ['ana.cooks', 'kept.person', 'private.person'] })
+    const copy = `/files/${'a'.repeat(43)}/brandbase/00000000-0000-4000-8000-000000000001.webp`
+    await t.db.query(
+      `insert into brandbase.account_profiles (org_id, handle, picture) values
+        ('co-a', 'kept.person', $1), ('co-a', 'mission.saves', $1), ('co-b', 'private.person', $1)`,
+      [copy],
+    )
+    // Ana shared once and is in none of the latest conversations.
+    await t.deliver(share('mid-old'))
+    t.graph.length = 0
+    const got = (await t.request('GET', '/brands/osteria/saving/faces')).data
+    expect(got.people).toEqual({
+      'ana.cooks': `https://scontent.cdninstagram.com/${SENDER}.jpg`,
+      'kept.person': `https://core.test${copy}`,
+    })
+    // Only the one with no picture anywhere is asked of Business Discovery.
+    const asked = t.graph.filter((g) => g.params.fields?.startsWith('business_discovery'))
+    expect(asked.map((g) => g.params.fields)).toEqual([
+      'business_discovery.username(private.person){profile_picture_url}',
+    ])
+    expect((await t.request('GET', '/brands/osteria/saving/faces', 'member')).data).toEqual({
+      accounts: {},
+      people: {},
+      recent: [],
+    })
+  })
+
   it('lets an owner or admin alone say who may save, to which brands, and change an account', async () => {
     const t = await setUp({ people: [] })
     const people = '/brands/casa/saving/people/'

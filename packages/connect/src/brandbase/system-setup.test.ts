@@ -330,6 +330,8 @@ const JOBS: Record<string, string[]> = {
   'meta-capture.ts': [],
   'meta-inbox.ts': ['inbox.meta_claim', 'inbox.meta_done', 'inbox.meta_hidden', 'inbox.meta_read'],
   'meta-poll.ts': [],
+  'picture-copy.ts': [],
+  'picture-job.ts': [],
   // The Test button's empty delivery.
   'meta-routes.ts': ['account.meta_check', 'inbox.meta_forget'],
   // The Insights job copies a picture as Make's readings do; those run as MAKE_READINGS_AS.
@@ -339,6 +341,7 @@ const JOBS: Record<string, string[]> = {
     'capture.account_add',
     'capture.account_brand',
     'capture.account_drop',
+    'capture.faces',
     'capture.manage_check',
     'capture.person_add',
     'capture.person_brands',

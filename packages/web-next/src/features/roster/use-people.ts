@@ -5,9 +5,31 @@ import * as React from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { useCollaborators } from '@/features/publish/collaborators-store'
 
-import { peopleFor, personOfHandle } from './people'
+import { initialsOf, peopleFor, personOfHandle } from './people'
 import { recentOf } from './recent'
 import { editPerson, nameHandle, useOrgOf, useProfiles, useRoster } from './roster-store'
+
+/** An Instagram account's picture, if there is one, and the initials to show without it. */
+export type FaceOf = (handle: string) => { picture?: string; initials: string }
+
+/** The face of any Instagram account a post of the brand names, as its company knows it. */
+export function useFaceOf(brandId: string): FaceOf {
+  const org = useOrgOf()(brandId)
+  const roster = useRoster()
+  const profiles = useProfiles()
+  return (handle) => {
+    const h = handle.replace(/^@+/, '').toLowerCase()
+    // Only this company's: with none known yet, nobody's.
+    const person = org ? personOfHandle(roster, org, h) : null
+    const known = profiles.find((p) => p.orgId === org && p.handle === h)
+    const account = person?.accounts.find((a) => a.platform === 'instagram' && a.handle === h)
+    const picture = account?.picture ?? known?.picture
+    return {
+      ...(picture && { picture }),
+      initials: initialsOf(person?.name ?? known?.name ?? h),
+    }
+  }
+}
 
 /**
  * The people a post's Collaborators and Tag people offer for the brand (`peopleFor`), and the way

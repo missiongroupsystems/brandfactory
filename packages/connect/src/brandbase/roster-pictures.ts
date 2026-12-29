@@ -1,11 +1,11 @@
 import { Refused } from '@brandfactory/core/src/errors'
 import { authenticate, call, type CoreDeps } from '@brandfactory/core/src/run'
 import { type Context, Hono } from 'hono'
-import sharp from 'sharp'
 import { bound, PACK, readAccount, type Who } from './accounts'
 import { type Discovery, discovery } from './discovery'
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { viaMeta } from './meta-routes'
+import { type Due, pictureCopier, recordRead } from './picture-copy'
 import { REVIEW_ORG } from './review-org'
 
 /**
@@ -17,6 +17,9 @@ import { REVIEW_ORG } from './review-org'
  * their display `name` too, which fills the name only where the account has none yet
  * (`influencer.profile_*`). Only a business or creator account answers; for anyone else the
  * screens show initials.
+ *
+ * The picture job (`picture-job.ts`) reads every new account by itself. This is the run a person
+ * starts by hand, and `POST /roster/profiles` for profiles read elsewhere.
  *
  * One run at a time, as the person who started it (`POST /roster/pictures`), in the background:
  * the Production workflow's `roster-pictures` task starts it as the release person and reads
@@ -32,48 +35,10 @@ import { REVIEW_ORG } from './review-org'
 export const DEFAULT_LIMIT = 30
 export const MAX_LIMIT = 150
 const DEFAULT_GAP_MS = 2_000
-/** A profile picture is small; anything larger is not one. */
-const MAX_PICTURE_BYTES = 5 * 1024 * 1024
-/** Meta's code for "Cannot find User" on Business Discovery (subcode 2207013). */
-const NOT_FOUND = 110
 /** Meta's rate limits: application, user, Page, custom and Instagram's own. */
 const RATE_LIMITED = new Set([4, 17, 32, 613, 80002])
-/** Meta's media hosts: a picture is read from nowhere else, a redirect included. */
-const META_MEDIA = /(^|\.)(fbcdn\.net|cdninstagram\.com)$/
-const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
-/**
- * The side of the square a picture is kept at. Meta sends up to 1080px (about 120 KB); the
- * screens show it at 28 to 36px, so 160px covers a 36px avatar on a 3x screen, at a few KB.
- */
-export const THUMB_PX = 160
-
-/**
- * The most pixels a picture may have: twice Meta's 1080px a side. A larger one (a 7000px PNG
- * fits in 5 MB and decodes to about 200 MB) is no profile picture, on a 512 MB machine.
- */
-export const MAX_PICTURE_PIXELS = 2160 * 2160
-// One picture at a time, and nothing kept between them: memory stays flat through a run.
-sharp.cache(false)
-sharp.concurrency(1)
-
-/**
- * A picture as it is kept: a small square WebP. Null when the bytes are no picture we take (no
- * image, or too many pixels): the initials stay. Any other failure throws, so the read counts as
- * failed, not as an account with no picture.
- */
-async function thumbnail(bytes: Uint8Array): Promise<Uint8Array | null> {
-  const input = () => sharp(bytes, { limitInputPixels: MAX_PICTURE_PIXELS })
-  const meta = await input()
-    .metadata()
-    .catch(() => null)
-  if (!meta?.width || !meta.height || meta.width * meta.height > MAX_PICTURE_PIXELS) return null
-  const out = await input()
-    .rotate()
-    .resize(THUMB_PX, THUMB_PX, { fit: 'cover' })
-    .webp({ quality: 80 })
-    .toBuffer()
-  return new Uint8Array(out)
-}
+/** Meta's code for "Cannot find User" on Business Discovery (subcode 2207013). */
+const NOT_FOUND = 110
 const USERNAME = /^[a-z0-9._]{1,30}$/
 
 /** What one run did, in counts. */
@@ -111,7 +76,7 @@ export function rosterPictureRoutes(
   meta: MetaApp | undefined,
   opts: RosterPictureOptions = {},
 ) {
-  const get = opts.fetch ?? fetch
+  const copy = pictureCopier(opts.fetch ?? fetch)
   const gapMs = opts.gapMs ?? DEFAULT_GAP_MS
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
   const calls = opts.discovery ?? discovery
@@ -120,6 +85,7 @@ export function rosterPictureRoutes(
 
   const move = (who: Who, op: string, input: Record<string, unknown>) =>
     call(core, { authorization: who.authorization, pack: PACK, op, input, internal: true })
+  const asWho = (who: Who) => (op: string, input: Record<string, unknown>) => move(who, op, input)
 
   /**
    * The companies the caller is an owner or an admin of (`account.me`): only they start a picture
@@ -166,109 +132,6 @@ export function rosterPictureRoutes(
     return null
   }
 
-  /** Reads Meta's picture, from Meta's hosts only, redirects followed by hand. */
-  async function readPicture(address: string): Promise<Response | null> {
-    let url = address
-    for (let hop = 0; hop < 4; hop++) {
-      let parsed: URL
-      try {
-        parsed = new URL(url)
-      } catch {
-        return null
-      }
-      if (parsed.protocol !== 'https:' || !META_MEDIA.test(parsed.hostname)) return null
-      const res = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(30_000) })
-      if (res.status >= 300 && res.status < 400) {
-        void res.body?.cancel().catch(() => undefined)
-        const next = res.headers.get('location')
-        if (!next) return null
-        url = new URL(next, url).toString()
-        continue
-      }
-      return res
-    }
-    return null
-  }
-
-  /** Who a due account is: a roster person's (by person id) or a saved collaborator's (by company). */
-  type Due = { id: string; handle: string } | { org: string; handle: string }
-
-  /**
-   * Copies one picture into our files; answers its stable address, or null when Meta's answer is
-   * no picture we take. A failure on the way (the network, the storage, the resize) throws.
-   */
-  async function copy(who: Who, due: Due, address: string) {
-    const got = await readPicture(address)
-    if (!got?.ok || !got.body) {
-      void got?.body?.cancel().catch(() => undefined)
-      return null
-    }
-    // The type and the stated length first: nothing else is read.
-    const mime = (got.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-    const stated = Number(got.headers.get('content-length') ?? NaN)
-    if (!TYPES.has(mime) || (Number.isFinite(stated) && stated > MAX_PICTURE_BYTES)) {
-      void got.body.cancel().catch(() => undefined)
-      return null
-    }
-    // Read with a cap: a body longer than it says is cut off at the cap.
-    const parts: Uint8Array[] = []
-    let size = 0
-    const reader = got.body.getReader()
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      size += value.byteLength
-      if (size > MAX_PICTURE_BYTES) {
-        void reader.cancel().catch(() => undefined)
-        return null
-      }
-      parts.push(value)
-    }
-    if (size === 0) return null
-    const read = new Uint8Array(size)
-    let at = 0
-    for (const part of parts) {
-      read.set(part, at)
-      at += part.byteLength
-    }
-    // Kept small: the list of people loads each one at once (THUMB_PX).
-    const bytes = await thumbnail(read)
-    if (!bytes) return null
-    const made = (await move(
-      who,
-      'id' in due ? 'influencer.picture_file' : 'influencer.profile_file',
-      { ...due, mime: 'image/webp' },
-    )) as {
-      src: string
-      upload: { url: string; headers: Record<string, string> }
-    }
-    const put = await get(made.upload.url, {
-      method: 'PUT',
-      headers: { ...made.upload.headers, 'content-length': String(bytes.length) },
-      body: bytes,
-      signal: AbortSignal.timeout(60_000),
-    })
-    if (!put.ok) throw new Error(`upload ${put.status}`)
-    return made.src
-  }
-
-  /** Records a read: a roster account's picture and followers, or a saved account's too. */
-  const recordRead = (
-    who: Who,
-    account: Due,
-    src: string | null,
-    followers: number | null,
-    name: unknown,
-  ) =>
-    'id' in account
-      ? move(who, 'influencer.picture_set', { ...account, src, followers })
-      : move(who, 'influencer.profile_set', {
-          ...account,
-          src,
-          followers,
-          name: typeof name === 'string' && name.trim() ? name.trim().slice(0, 200) : null,
-        })
-
   async function run(who: Who, run: PictureRun, limit: number, brand: string | undefined) {
     const from = await linked(who, brand)
     if (!from) {
@@ -278,7 +141,7 @@ export function rosterPictureRoutes(
     const due = (await move(who, 'influencer.picture_due', { limit })) as Due[]
     run.due = due.length
     const record = (account: Due, src: string | null, followers: number | null, name: unknown) =>
-      recordRead(who, account, src, followers, name)
+      recordRead(asWho(who), account, src, followers, name)
     for (const [n, account] of due.entries()) {
       if (n > 0) await sleep(gapMs)
       if (!USERNAME.test(account.handle)) continue
@@ -324,7 +187,7 @@ export function rosterPictureRoutes(
       let src: string | null = null
       if (typeof found?.profile_picture_url === 'string') {
         try {
-          src = await copy(who, account, found.profile_picture_url)
+          src = await copy(asWho(who), account, found.profile_picture_url)
         } catch {
           // Not "no picture": a failed copy. The read waits like any failed one, and its picture
           // stays as it was; the followers and the name Meta gave are kept.
@@ -392,10 +255,10 @@ export function rosterPictureRoutes(
         try {
           const src =
             // A failed copy throws: the profile counts as failed, not as one with no picture.
-            typeof p.picture === 'string' ? await copy(who, due, p.picture) : null
+            typeof p.picture === 'string' ? await copy(asWho(who), due, p.picture) : null
           if (src) counts.pictures++
           else counts.noPicture++
-          await recordRead(who, due, src, followers, p.name)
+          await recordRead(asWho(who), due, src, followers, p.name)
           counts.read++
         } catch {
           counts.failed++

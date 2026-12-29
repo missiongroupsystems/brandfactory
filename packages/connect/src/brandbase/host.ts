@@ -12,6 +12,7 @@ import { socialConnector } from './make'
 import { metaHandler } from './meta-capture'
 import { metaPoll, startMetaPoll } from './meta-poll'
 import { metaSender } from './meta-post'
+import { pictureJob, startPictures } from './picture-job'
 import { reviewDrafter, type Spent } from './review-drafts'
 import { draftsNowRoutes } from './review-drafts-now'
 import { reviewsSetup } from './reviews-setup'
@@ -31,7 +32,8 @@ import { PACK } from './accounts'
  * AI draft of each new review's reply when an OpenRouter key is set (`google-reviews.ts`); each
  * brand may also pick Google calendars, whose events a job reads every 15 minutes
  * (`google-calendar-sync.ts`). A job reads each linked Instagram account's posts and stories with
- * their counts for the Insights page (`insights-job.ts`).
+ * their counts for the Insights page (`insights-job.ts`). A job reads the profile picture of each
+ * creator and collaborator added (`picture-job.ts`).
  */
 const platforms = platformsFromEnv()
 // The creator tags' model calls: off without TAGS_OPENROUTER_API_KEY (creator-tags.ts).
@@ -65,6 +67,10 @@ await serveCore((core) => {
         capture: meta.capture,
       }),
     )
+  }
+  // Off with no principal, or no storage to keep a picture in.
+  if (platforms.meta && hooks?.as && core.files) {
+    startPictures(pictureJob(core, platforms.meta, { as: hooks.as }))
   }
   if (tags) startCreatorTags(creatorTags(core, platforms.meta, tags))
   if (insights && platforms.meta) startInsights(insightsJob(core, platforms.meta, insights))

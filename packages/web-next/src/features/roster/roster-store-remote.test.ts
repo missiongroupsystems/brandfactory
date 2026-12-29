@@ -21,7 +21,8 @@ vi.mock('@/lib/remote', async (original) => ({
   },
 }))
 
-const { loadRoster, nameHandle, useProfiles } = await import('./roster-store')
+const { awaitPicture, loadRoster, nameHandle, PICTURE_WAITS_MS, useProfiles } =
+  await import('./roster-store')
 const { renderHook } = await import('@testing-library/react')
 
 describe('the roster on the core', () => {
@@ -65,6 +66,49 @@ describe('the roster on the core', () => {
         followers: null,
       },
     ])
+  })
+})
+
+describe('a picture on its way', () => {
+  it('loads the roster again some times after an account is added, and a failed read empties nothing', async () => {
+    const { useFaceOf } = await import('./use-people')
+    vi.useFakeTimers()
+    try {
+      gate.answers.length = 0
+      awaitPicture()
+      // A second account restarts the wait: the reads do not add up.
+      awaitPicture()
+      await vi.advanceTimersByTimeAsync(PICTURE_WAITS_MS[0]!)
+      expect(gate.answers).toHaveLength(3)
+      gate.answers.shift()!([])
+      gate.answers.shift()!([
+        {
+          orgId: 'co-a',
+          handle: 'new.one',
+          name: 'New One',
+          picture: '/files/x.webp',
+          followers: 1,
+        },
+      ])
+      gate.answers.shift()!([])
+      await vi.advanceTimersByTimeAsync(0)
+      const { result } = renderHook(() => useProfiles())
+      expect(result.current[0]?.picture).toBe('https://core.test/files/x.webp')
+      // A brand whose company is not known yet shows nobody's picture.
+      expect(renderHook(() => useFaceOf('casa')).result.current('@new.one').picture).toBeUndefined()
+      // The next read fails: what was there stays.
+      await vi.advanceTimersByTimeAsync(PICTURE_WAITS_MS[1]! - PICTURE_WAITS_MS[0]!)
+      expect(gate.answers).toHaveLength(3)
+      gate.answers.splice(0).forEach((answer) => answer(Promise.reject(new Error('down'))))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(result.current).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(PICTURE_WAITS_MS.at(-1)!)
+      gate.answers.length = 0
+      await vi.advanceTimersByTimeAsync(PICTURE_WAITS_MS.at(-1)!)
+      expect(gate.answers).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

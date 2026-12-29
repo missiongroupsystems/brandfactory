@@ -155,7 +155,10 @@ const NO_FACES: SaveFaces = { accounts: {}, people: {}, recent: [] }
 /** Read after the settings, and again when an account or a person is added: Meta may be slow. */
 export function useSaveFaces(brandId: string, saving: Saving): SaveFaces {
   const [faces, setFaces] = React.useState(NO_FACES)
-  const of = [...saving.accounts.map((a) => a.id), ...saving.people.map((p) => p.handle)]
+  const of = [
+    ...saving.accounts.map((a) => a.id),
+    ...[...saving.people, ...saving.asking].map((p) => p.handle),
+  ]
     .sort()
     .join(' ')
   React.useEffect(() => {

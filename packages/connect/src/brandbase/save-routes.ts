@@ -6,7 +6,7 @@ import { type MetaApp } from './meta'
 import { handleOf, type MetaCapture, saveBound } from './meta-capture'
 import { appOf, startSignIn } from './meta-routes'
 import { type MetaHooks } from './meta-webhooks'
-import { saveFaces } from './save-faces'
+import { type Known, saveFaces } from './save-faces'
 
 /** What `capture.settings` answers. */
 interface Settings {
@@ -219,11 +219,24 @@ export function saveRoutes(
       .get('/brands/:brand/saving/faces', async (c) => {
         const s = (await move(c, 'capture.settings')) as Settings
         if (!faces || !s.manage) return c.json({ accounts: {}, people: {}, recent: [] })
-        const all = await capture.accounts()
+        const [all, known] = await Promise.all([
+          capture.accounts(),
+          // A pack before 1.49.0 has no such move: the page shows what Meta gives.
+          (move(c, 'capture.faces') as Promise<Known>).catch(
+            (): Known => ({ pictures: {}, senders: [] }),
+          ),
+        ])
+        const ours = Object.entries(known.pictures).map(([handle, path]) => [
+          handle,
+          path.startsWith('/files/') ? `${core.files?.publicUrl ?? ''}${path}` : path,
+        ])
         return c.json(
           await faces.read(
-            s.accounts.flatMap((a) => all.get(a.id) ?? []),
+            s.accounts
+              .flatMap((a) => all.get(a.id) ?? [])
+              .sort((a, b) => Number(capture.isDead(a.id)) - Number(capture.isDead(b.id))),
             [...s.asking, ...s.people].map((p) => p.handle),
+            { pictures: Object.fromEntries(ours), senders: known.senders },
           ),
         )
       })
