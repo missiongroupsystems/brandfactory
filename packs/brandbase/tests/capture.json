@@ -541,7 +541,7 @@
           }
         },
         {
-          "sql": "select count(*)::int as senders from brandbase.capture_senders",
+          "sql": "select (select count(*) from brandbase.capture_senders)::int + (select count(*) from brandbase.captures)::int as senders",
           "expect": {
             "rows": [
               {

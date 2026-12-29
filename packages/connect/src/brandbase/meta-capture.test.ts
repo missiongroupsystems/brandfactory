@@ -264,6 +264,8 @@ describe('Instagram capture', () => {
       asking: [{ handle: 'guest', name: 'Guest' }],
     })
     expect((await read('member')).data).toMatchObject({ manage: false })
+    await addPrincipal(t.db, 'b-owner')
+    await setLoadout(t.db, 'b-owner', 'brandbase', ['capture.settings'])
     expect((await read('b-owner')).status).toBe(404)
   })
 

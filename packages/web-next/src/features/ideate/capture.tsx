@@ -9,7 +9,7 @@ import { loadBrand, remote, request } from '@/lib/remote'
 import { SaveSheet } from './save-sheet'
 
 /**
- * Saving by DM on the Ideas page (docs/executing/save-accounts-plan.md): a reel or a post shared to
+ * Saving by DM on the Ideas page (docs/completions/save-accounts-plan.md): a reel or a post shared to
  * one of the company's save accounts lands under Shared, added by the sender's @handle.
  */
 
@@ -121,7 +121,9 @@ function Names({ accounts }: { accounts: SaveAccount[] }) {
   return accounts.map((a, i) => (
     <React.Fragment key={a.id}>
       {i > 0 && (i === accounts.length - 1 ? ' or ' : ', ')}
-      <span className="font-medium break-all text-ink-2">@{a.username}</span>
+      <span className="inline-block max-w-full font-medium break-all text-ink-2">
+        @{a.username}
+      </span>
     </React.Fragment>
   ))
 }

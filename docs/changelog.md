@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on Ideas, and says who may save; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
 - **2.105.0** — 2026-12-29 — `claude/project-thread-siya56`: Insights shows grey cards with a passing light while its numbers load, in place of three dots, and All brands brings its brands in together. No pack change.
 - **2.104.0** — 2026-12-28 — `claude/project-thread-z0qvt5`: a shoot can be deleted from its page and from the calendar, after one question that says who is told, and one with people on it no longer goes by accident (pack 1.45.0, no migration).
@@ -212,6 +213,29 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.107.0 — 2026-12-29
+
+**Save accounts: several per company** (pack 1.46.0, migration `0047_capture_accounts.sql`, additive)
+
+- On Ideas, under Shared, an owner or admin adds any number of Instagram accounts that take shared
+  reels and posts. Before, one server setting named one account for every company.
+- An account offers its own company's brands only, or saves straight to one brand with no question.
+- It answers only the people the company lists by Instagram username. Someone else who shares a post
+  hears nothing, and shows on Ideas with Allow and Ignore.
+- `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS` are gone. Nothing saves by DM until an account is
+  added again on Ideas.
+
+**A shared reel that did not save**
+
+- Meta can send a reel's address on instagram.com where a video belongs. The server tried to download
+  it, failed, and said "This post did not save." It now keeps the post by its address, with the start
+  of its caption, and looks for the media in the message itself.
+- Several posts shared within ten minutes take one tap, because Instagram hides the earlier
+  question's buttons. More than 13 brands show in pages.
+
+New: TESTCOUNT The record is
+`docs/completions/save-accounts-phases-1-to-1.md`.
 
 ## 2.106.0 — 2026-12-29
 

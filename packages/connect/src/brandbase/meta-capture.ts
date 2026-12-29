@@ -7,7 +7,7 @@ import { inboxHandler, type Named, readSenderName } from './meta-inbox'
 import { type MetaDelivery, type MetaHooks } from './meta-webhooks'
 
 /**
- * Instagram capture (docs/executing/save-accounts-plan.md): someone DMs a reel or a post to one of
+ * Instagram capture (docs/completions/save-accounts-plan.md): someone DMs a reel or a post to one of
  * their company's save accounts, taps a brand, and it lands in that brand's Ideas, under Shared,
  * added by their @handle, opening the post on Instagram. A company adds its save accounts and says
  * who may save on the Ideas page (`save-routes.ts`); each is a row of the pack's

@@ -145,8 +145,10 @@ export function SaveSheet({
             <h2 id={title} className="text-[19px] font-medium tracking-[-0.02em]">
               Save from Instagram
             </h2>
-            <p className="text-[13.5px] leading-[1.45] text-ink-3">
-              Share a reel or a post to one of these accounts, and it lands in Ideas.
+            <p className="text-[13.5px] leading-[1.45] text-balance text-ink-3">
+              {some
+                ? 'Reels and posts shared to these accounts land in Ideas.'
+                : 'Add an Instagram account. What you share to it lands in Ideas.'}
             </p>
           </div>
           <span className="-mt-2 flex">

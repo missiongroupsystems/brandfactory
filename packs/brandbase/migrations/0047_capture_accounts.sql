@@ -1,4 +1,4 @@
--- Save accounts (docs/executing/save-accounts-plan.md): each company adds one or more of its own
+-- Save accounts (docs/completions/save-accounts-plan.md): each company adds one or more of its own
 -- Instagram accounts that take shared reels and posts, in place of the one account
 -- META_CAPTURE_BRAND named. An account offers only its company's brands, and answers only the
 -- people that company lists. Additive.
