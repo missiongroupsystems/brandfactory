@@ -404,6 +404,11 @@ jobs:
                 row.pins = pins.length
                 row.inSection = pins.filter((x) => x.section).length
                 row.sections = boards.reduce((n, x) => n + (x.sections ?? []).length, 0)
+                // Each board: its pin count on Pinterest > pins read / in a section / sections.
+                row.perBoard = boards.map((x) => {
+                  const of = body.boards.find((y) => y.id === x.id)?.pinCount
+                  return of + ">" + x.pins.length + "/" + x.pins.filter((y) => y.section).length + "/" + (x.sections ?? []).length
+                }).join("  ")
               }
               rows.push(row)
             }

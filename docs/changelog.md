@@ -228,8 +228,9 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 **All of a brand's Pinterest sections** (no pack change, no migration)
 
-- **Why.** The 250 pins were shared between a brand's boards. Petra has four, so its main board gave its
-  newest 62 pins of 132 and 6 of its 9 sections.
+- **Why.** The 250 pins were shared between a brand's boards, so with four boards each gave its newest 62.
+- **It did not change Petra**, which it was made for: 107 pins and 6 sections before and after the deploy,
+  so no board there has more than 62 pins to read. The production task `pinterest` now counts each board.
 - **Each board now reads its newest 250 pins.** The number of reads from Pinterest is the same.
 - Deploy the server.
 
