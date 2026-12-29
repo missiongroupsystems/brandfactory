@@ -216,11 +216,11 @@ describe('the Save by DM page', () => {
     })
     const option = page.getByRole('option', { name: /Ana Lee/ })
     expect(option.querySelector('img')?.getAttribute('src')).toContain('ana.jpg')
-    fireEvent.click(option)
-    // Picked, not yet added.
+    // The name typed in part is what Enter would add, never someone it is near to; Tab adds none.
+    expect(page.getByRole('option', { selected: true })).toHaveTextContent('Use @an')
+    fireEvent.keyDown(field, { key: 'Tab' })
     expect(changes()).toEqual([])
-    expect(field).toHaveValue('@ana.cooks')
-    fireEvent.click(page.getByRole('button', { name: 'Add' }))
+    fireEvent.click(option)
     await waitFor(() => expect(changes()[0]?.call).toBe('PUT /brands/casa/saving/people/ana.cooks'))
   })
 

@@ -70,8 +70,7 @@ async function letGo(
 
 /**
  * Adds a Page's Instagram account to the brand's company as a save account, as the person who
- * signed in, and turns the Page's webhooks on. Answers its username, and whether they are on. One
- * that works stays as it is when this sign-in lacks a permission (`missing`) that saving needs.
+ * signed in, and turns the Page's webhooks on. Answers its username, and whether they are on.
  */
 export async function addSaveAccount(
   core: CoreDeps,
@@ -81,17 +80,12 @@ export async function addSaveAccount(
   authorization: string | undefined,
   brand: string,
   page: SavePage,
-  missing: string[],
 ) {
   const move = (op: string, input: Record<string, unknown>) =>
     call(core, { authorization, pack: PACK, op, input, internal: true })
   // The company, for the row the token is sealed to; and whether they may still add one.
   const { org } = (await move('capture.manage_check', { brand })) as { org: string }
   const username = page.igUsername ?? page.name
-  if (missing.length > 0 && !capture.isDead(page.igUserId)) {
-    const { accounts } = (await move('capture.settings', { brand })) as Settings
-    if (accounts.some((a) => a.id === page.igUserId)) return { username, webhooks: true }
-  }
   const added = (await move('capture.account_add', {
     brand,
     accountId: page.igUserId,

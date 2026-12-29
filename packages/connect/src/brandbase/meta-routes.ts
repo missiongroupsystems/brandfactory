@@ -181,8 +181,16 @@ export function metaRoutes(
         if (offered.saves) {
           const { igUserId } = page
           if (!igUserId) throw new Refused(404, 'NOT_FOUND', 'page not found')
-          // A Page can be told to send its messages with no leave to: those it needs are named.
+          // Without these an account looks added and saves nothing; and the token of one that works
+          // stays as it is.
           const missing = (offered.missing ?? []).filter((p) => SAVE_PERMISSIONS.has(p))
+          if (missing.length > 0) {
+            throw new Refused(
+              400,
+              'META_PERMISSIONS',
+              `Facebook did not give brand base these permissions: ${missing.join(', ')}. Add the account again and leave everything ticked.`,
+            )
+          }
           const added = await addSaveAccount(
             core,
             app,
@@ -194,13 +202,11 @@ export function metaRoutes(
               ...page,
               igUserId,
             },
-            missing,
           )
           return c.json({
             brandId: brand,
             saves: added.username,
             webhooks: added.webhooks,
-            missing,
           })
         }
         const oldPage = await readAccount(core, who(c), brand, 'facebook')

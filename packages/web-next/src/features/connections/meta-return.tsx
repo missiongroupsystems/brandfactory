@@ -61,10 +61,9 @@ export function MetaReturn({
       setPicking(true)
       if (got.saves) {
         // A save account of the brand's company: back to its page, where the trusted senders are.
-        pickSaving(got.choice, pageId).then(({ saves, webhooks, missing }) => {
+        pickSaving(got.choice, pageId).then(({ saves, webhooks }) => {
           setBrandId(got.brandId)
-          if (missing.length > 0) setError(notGiven(missing))
-          else if (webhooks) {
+          if (webhooks) {
             router.replace('/saving')
           } else {
             setError(

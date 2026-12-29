@@ -542,9 +542,9 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
         'select tokens from brandbase.capture_accounts',
       )
       expect(renewed!.tokens).not.toBe(kept!.tokens)
-      // One that lacks a permission saving needs says so, and leaves the token that works.
+      // One that lacks a permission saving needs is refused, and leaves the token that works.
       t.meta.state.declined = ['instagram_manage_messages']
-      expect((await select(true)).data.missing).toEqual(['instagram_manage_messages'])
+      expect(await select(true)).toMatchObject({ status: 400, data: { code: 'META_PERMISSIONS' } })
       expect(await t.db.query('select tokens from brandbase.capture_accounts')).toEqual([renewed])
       t.meta.state.declined = []
       const id = kept!.account_id

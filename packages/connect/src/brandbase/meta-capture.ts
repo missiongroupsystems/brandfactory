@@ -267,9 +267,12 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const found: Accounts = new Map()
     const started = changes
     if (now - forgot > DAY_MS) {
-      forgot = now
-      void asAgent('capture.forget_people', {}).catch((err: unknown) =>
-        console.error('meta capture: old names were not forgotten', (err as Error).message),
+      // Again in an hour when it does not go.
+      forgot = now - DAY_MS + 60 * 60 * 1000
+      void asAgent('capture.forget_people', {}).then(
+        () => (forgot = now),
+        (err: unknown) =>
+          console.error('meta capture: old names were not forgotten', (err as Error).message),
       )
     }
     let rows: {

@@ -124,15 +124,6 @@ describe('the page Facebook returns to', () => {
     expect(requests.map((r) => r.call)).toEqual(['POST /meta/callback', 'POST /meta/select'])
   })
 
-  it('names the permissions a save account needs and did not get, and stays', async () => {
-    pages.saves = true
-    pages.missing = ['instagram_manage_messages']
-    pages.list = [{ id: '1001', name: 'Mission Saves', igUsername: 'mission.saves' }]
-    render(<MetaReturn code="c" state="s" declined={null} />)
-    expect(await screen.findByText(/did not give brand base these permissions/)).toBeVisible()
-    expect(replace).not.toHaveBeenCalled()
-  })
-
   it('says when posts shared to a new save account will not save yet', async () => {
     pages.saves = true
     pages.webhooks = false

@@ -239,12 +239,8 @@ function Settings({ brandId, saving }: { brandId: string; saving: Saving }) {
                 return handle ? `@${handle}` : ''
               }}
               anchor={field}
-              // A person picked by a part of their name waits for Add: Enter on it must not let in
-              // someone other than who was typed.
-              onPick={(value) =>
-                usernameOf(typed) === usernameOf(value) ? void add(value) : setTyped(value)
-              }
-              submits
+              onPick={(value) => void add(value)}
+              strict
               className="h-full min-w-0 flex-1 bg-transparent px-3.5 text-[14px] text-ink outline-none placeholder:text-ink-4 max-md:text-[16px]"
             />
             {typed.trim() && (

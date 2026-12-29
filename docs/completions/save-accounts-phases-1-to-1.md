@@ -44,8 +44,8 @@ Release 2.107.0, pack 1.46.0, migration `0047_capture_accounts.sql` (additive). 
 ## Release
 
 1. Production workflow: release pack 1.46.0, then deploy the server.
-2. `agent-loadout` gains `capture.accounts` and `capture.page_used`. Without them nothing is saved
-   and the log says so.
+2. `agent-loadout` gains `capture.accounts`, `capture.page_used` and `capture.forget_people`. Without
+   the first two nothing is saved, without the last old names stay past 30 days, and the log says so.
 3. An owner adds each account on the Save by DM page. Until then, nothing is saved by DM: the old
    setting is not carried over, because its token is sealed to the brand's own row.
 4. The Fly secrets `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS` can go.

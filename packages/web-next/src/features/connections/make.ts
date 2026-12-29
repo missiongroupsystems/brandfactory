@@ -120,7 +120,7 @@ export const finishMeta = (code: string, state: string) =>
 
 /** Adds the picked Page's Instagram account to the brand's company as a save account. */
 export const pickSaving = (choice: string, pageId: string) =>
-  request<{ saves: string; webhooks: boolean; missing: string[] }>('POST', '/meta/select', {
+  request<{ saves: string; webhooks: boolean }>('POST', '/meta/select', {
     choice,
     pageId,
   })
