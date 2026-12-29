@@ -120,14 +120,20 @@ interface Choice {
 const titleOf = (name: string) =>
   [...name].length > MAX_TITLE ? `${[...name].slice(0, MAX_TITLE - 1).join('')}…` : name
 
-/** The choices with titles that differ: two long names cut alike would leave a tap unread. */
+/**
+ * The choices with titles that differ: two long names cut alike would leave a tap unread. A title
+ * does not depend on the order, which changes with the brand saved to last.
+ */
 function titled(choices: { brand: string; name: string }[]): Choice[] {
   const seen = new Set<string>()
-  return choices.map((c) => {
+  const titles = new Map<string, string>()
+  const cut = choices.map((c) => titleOf(c.name).toLowerCase())
+  for (const c of [...choices].sort((a, b) => (a.brand < b.brand ? -1 : 1))) {
+    const plain = titleOf(c.name)
     const letters = [...c.name]
     // The end of the name too, then a number.
     const tries = [
-      titleOf(c.name),
+      ...(cut.filter((t) => t === plain.toLowerCase()).length > 1 ? [] : [plain]),
       `${letters.slice(0, 8).join('')}…${letters.slice(-11).join('')}`,
     ]
     let title = tries.find((t) => !seen.has(t.toLowerCase()))
@@ -137,8 +143,9 @@ function titled(choices: { brand: string; name: string }[]): Choice[] {
       if (!seen.has(t.toLowerCase())) title = t
     }
     seen.add(title.toLowerCase())
-    return { ...c, title }
-  })
+    titles.set(c.brand, title)
+  }
+  return choices.map((c) => ({ ...c, title: titles.get(c.brand)! }))
 }
 
 /** The choices one message shows: all of them when they fit, else a page with room for More. */
@@ -353,8 +360,11 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (had && core.now().getTime() - had.at < ttl) return had.named
     let refused = false
     const named = await readSenderName(meta!, acc.token, sender, (err) => {
+      // Neither passes: the account's sign-in died, or Meta does not give this name.
       if (err instanceof MetaReconnect) dead.add(acc.id)
-      refused = err instanceof MetaError && NOT_GIVEN.has(err.code ?? 0) && !err.transient
+      refused =
+        err instanceof MetaReconnect ||
+        (err instanceof MetaError && NOT_GIVEN.has(err.code ?? 0) && !err.transient)
     })
     if (names.size >= 2000) names.delete(names.keys().next().value!)
     names.set(key, { at: core.now().getTime(), named, refused })

@@ -26,8 +26,16 @@ interface SavePage {
   name: string
 }
 
-/** Whether a Page's webhooks are still needed here, by a brand or by a save account. */
-export async function pageUsed(core: CoreDeps, hooks: MetaHooks | undefined, page: string) {
+/**
+ * Whether a Page's webhooks are still needed here, by a brand or by a save account. `untold` stands
+ * for the answer when the server may not ask.
+ */
+export async function pageUsed(
+  core: CoreDeps,
+  hooks: MetaHooks | undefined,
+  page: string,
+  untold: boolean,
+) {
   // With no principal nothing a Page sends is kept, so none is needed.
   if (!hooks?.as) return false
   for (let left = 2; ; left--) {
@@ -43,8 +51,7 @@ export async function pageUsed(core: CoreDeps, hooks: MetaHooks | undefined, pag
       return used
     } catch (err) {
       console.error('meta: could not check whether a Page is used', page, (err as Error).message)
-      // A server that may not ask keeps none on: the token to turn them off is gone after this.
-      if (err instanceof Refused && err.status < 500) return false
+      if (err instanceof Refused && err.status < 500) return untold
       // A failure that passes: once more, then they stay on for whoever may need them.
       if (left === 0) return true
       await new Promise((done) => setTimeout(done, 300))
@@ -66,7 +73,8 @@ async function letGo(
   page: { pageId: string; tokens: string },
 ) {
   try {
-    if (await pageUsed(core, hooks, page.pageId)) return
+    // Not told: a brand's Inbox may still need them.
+    if (await pageUsed(core, hooks, page.pageId, true)) return
     await meta.unsubscribe(page.pageId, meta.openToken(page.tokens, sealedTo))
   } catch (err) {
     console.error('meta: a save account’s webhooks did not turn off', (err as Error).message)
