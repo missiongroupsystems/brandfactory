@@ -10,6 +10,8 @@ import { CHANNEL_NAME, KIND_NAME, tagName } from './parts'
 export interface Part {
   brand: { id: string; name: string }
   board: Board
+  /** The topic the page is filtered by. */
+  topic?: string
 }
 
 /** The numbers any of the posts has. */

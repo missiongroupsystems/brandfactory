@@ -129,8 +129,10 @@ export function useInsights(brandIds: string[], span: Span): Record<string, Load
 
 // ── Refresh ──────────────────────────────────────────────────────────────────────────────────
 
-/** What became of a refresh: `later` is the platform's own limit, or a sign-in to renew. */
-export type Refreshed = 'read' | 'busy' | 'later' | 'failed'
+/** What became of a refresh: `later` is the platform's own limit, or no answer. */
+export type Refreshed = 'read' | 'busy' | 'later' | 'sign-in' | 'failed'
+
+const SOON_MS = 45_000
 
 /** Has the server read the brand's Instagram now, then brings in what it found. */
 export async function refresh(brandId: string): Promise<Refreshed> {
@@ -146,6 +148,8 @@ export async function refresh(brandId: string): Promise<Refreshed> {
   }
   // Whatever came of it, some of the numbers may be newer than the ones on screen.
   await reload(brandId)
+  // A run that was on its way already brings its numbers in a little later.
+  if (state === 'busy') window.setTimeout(() => void reload(brandId), SOON_MS)
   return state
 }
 

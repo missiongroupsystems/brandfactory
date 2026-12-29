@@ -63,10 +63,11 @@ export interface InsightList {
   updatedAt?: string | null
 }
 
-/** When the numbers were last read, as far as the list says. */
-export const updatedAt = (list: InsightList): string | undefined =>
-  list.updatedAt ??
+/** When the numbers were last read, or one platform's, as far as the list says. */
+export const updatedAt = (list: InsightList, on?: Channel): string | undefined =>
+  (on ? undefined : list.updatedAt) ??
   [...list.posts, ...(list.hidden ?? [])]
+    .filter((p) => !on || p.channel === on)
     .flatMap((p) => p.measuredAt ?? [])
     .sort()
     .at(-1)
@@ -93,6 +94,9 @@ export const SCOPES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'stories', label: 'Stories' },
   { value: SHOWS.join(), label: 'All' },
 ]
+/** What is shown in words, for a report's title: "posts and reels". */
+export const showsSay = (shows: Show[]) => shows.join(', ').replace(/, (\w+)$/, ' and $1')
+
 /** The ones named, in their own order; the feed where none is. */
 export function showsIn(named: string | null): Show[] {
   const names = (named ?? '').split(',')

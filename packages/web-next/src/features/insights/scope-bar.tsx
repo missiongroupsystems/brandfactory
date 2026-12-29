@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { flushSync } from 'react-dom'
 
 import { ChevronIcon, CloseIcon } from '@/components/icons'
 import { todayDate } from '@/lib/dates'
@@ -40,6 +41,7 @@ export function ScopeBar({
   const floor = oldest(today)
   const min = first && first > floor && first <= today ? first : floor
   const { by, versus } = view
+  const again = React.useRef<HTMLButtonElement>(null)
   /** Moves to the period that holds a day; the latest one is the address's default. */
   const to = (s: Span) =>
     by === 'custom'
@@ -107,6 +109,7 @@ export function ScopeBar({
       </div>
       {versus === 'none' ? (
         <button
+          ref={again}
           type="button"
           onClick={() => go({ versus: 'year' })}
           className="h-9 rounded-full px-3.5 text-[13.5px] font-medium text-ink-3 transition-colors hover:bg-surface hover:text-ink"
@@ -133,7 +136,10 @@ export function ScopeBar({
             type="button"
             aria-label="Stop comparing"
             title="Stop comparing"
-            onClick={() => go({ versus: 'none' })}
+            onClick={() => {
+              flushSync(() => go({ versus: 'none' }))
+              again.current?.focus()
+            }}
             className="-ml-1 flex size-9 shrink-0 items-center justify-center rounded-full text-ink-4 transition-colors hover:bg-surface hover:text-ink"
           >
             <CloseIcon size={10} />

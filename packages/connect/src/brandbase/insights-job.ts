@@ -9,7 +9,7 @@ import { viaMeta } from './meta-routes'
 import { copyPicture } from './readings'
 
 /**
- * The Insights page's readings (docs/completions/insights-phases-1-to-6.md): for each Instagram
+ * The Insights page's readings (docs/completions/insights-phases-1-to-7.md): for each Instagram
  * account a brand links by our own Meta app, its stories, its newest posts and reels and the
  * account's own day, each with its counts, kept by `insight.read`.
  *
@@ -184,6 +184,10 @@ export interface InsightsRun {
   failed: number
   /** Accounts left to the next run: a rate limit, the job's share, or a sign-in to renew. */
   later: number
+  /** Of `later`: the accounts whose sign-in is no longer good. */
+  signIn: number
+  /** Single stories, posts or lists Meta gave no answer for. */
+  missed: number
 }
 
 interface Linked extends Account {
@@ -222,12 +226,16 @@ export function insightsJob(
   const share = opts.share ?? SHARE
   /** When each brand's posts, stories and account were last read: a restart reads them again. */
   const readAt = new Map<string, number>()
-  let running = false
+  /** The brands a press reads now, or waits to; '' is the round over all of them. */
+  const going = new Set<string>()
+  let tail: Promise<unknown> = Promise.resolve()
 
   const move = (op: string, input: Record<string, unknown>) =>
     call(core, { authorization: undefined, as: config.as, internal: true, pack: PACK, op, input })
 
   async function readAccount(a: Linked, zone: string, run: InsightsRun, pressed = false) {
+    // A press leaves the timed runs their calls: a story's last counts are never read again.
+    const most = pressed ? Math.floor(share / 2) : share
     const fresh = (last: number) => now - last <= (pressed ? JUST_MS : HOUR - 5 * 60_000)
     const token = meta.openToken(a.tokens, bound('instagram', a.brand, a.accountId))
     const now = core.now().getTime()
@@ -239,7 +247,7 @@ export function insightsJob(
     let covers = COVERS
 
     const get = async <T>(path: string, params: Record<string, string>) => {
-      if (!calls.take(a.accountId, share, 'insights')) throw new Stop('share')
+      if (!calls.take(a.accountId, most, 'insights')) throw new Stop('share')
       try {
         return await meta.graph<T>(path, { ...params, access_token: token })
       } catch (err) {
@@ -328,6 +336,7 @@ export function insightsJob(
       } catch (err) {
         if (!(err instanceof Later)) throw err
         console.warn('insights: left to the next run,', err.message)
+        run.missed++
         // Meta is down, not one item: each further try could wait out its whole timeout.
         if (++missed === MISSES) throw new Stop('no answers')
       }
@@ -430,6 +439,8 @@ export function insightsJob(
       covers: 0,
       failed: 0,
       later: 0,
+      signIn: 0,
+      missed: 0,
     }
     const old = core.now().getTime() - FORGET_MS
     for (const [id, t] of readAt) if (t < old) readAt.delete(id)
@@ -445,6 +456,7 @@ export function insightsJob(
       try {
         await readAccount(a, zones.get(a.brand) || 'Asia/Singapore', counts, !!only)
       } catch (err) {
+        if (err instanceof MetaReconnect) counts.signIn++
         if (err instanceof Stop || err instanceof MetaReconnect) counts.later++
         else counts.failed++
         // Its reason, never its account.
@@ -455,11 +467,17 @@ export function insightsJob(
   }
 
   return {
-    running: () => running,
-    /** One run, unless one is on its way (then null). */
+    /** Whether a run that reads this brand is on its way. */
+    running: (brand: string) => going.has('') || going.has(brand),
+    /** One run after any other, unless the same one is on its way (then null). */
     async once(only?: string): Promise<InsightsRun | null> {
-      if (running) return null
-      running = true
+      const id = only ?? ''
+      if (going.has(id)) return null
+      going.add(id)
+      const before = tail
+      let done = () => {}
+      tail = new Promise<void>((r) => (done = r))
+      await before
       try {
         const counts = await run(only)
         if (counts.accounts > 0) console.info('insights:', JSON.stringify(counts))
@@ -468,7 +486,8 @@ export function insightsJob(
         console.error('insights: the run failed', (err as Error).message)
         return null
       } finally {
-        running = false
+        going.delete(id)
+        done()
       }
     },
   }
@@ -486,8 +505,8 @@ function keyOf(m: Media): string {
 /**
  * Refresh on the Insights page: reads the brand's Instagram now, at the cost of the account's same
  * share of calls. The person must reach the brand. Answers what became of it: `read`, `busy` (a
- * run is on its way, and brings the same numbers), `later` (Meta's limit, or a sign-in to renew)
- * or `failed`; refused where no account is linked by our own Meta app, since nothing can be read.
+ * run is on its way, and brings the same numbers), `later` (Meta's limit, or no answer to some
+ * of it), `sign-in` (the brand's sign-in is no longer good) or `failed`; refused where no account is linked by our own Meta app, since nothing can be read.
  */
 export function insightsRoutes(core: CoreDeps, job: ReturnType<typeof insightsJob> | undefined) {
   return new Hono().post('/brands/:brand/insights/refresh', async (c) => {
@@ -498,10 +517,11 @@ export function insightsRoutes(core: CoreDeps, job: ReturnType<typeof insightsJo
     if (!viaMeta(account)) {
       throw new Refused(409, 'META_NOT_LINKED', 'connect Instagram on Connections first')
     }
-    if (job.running()) return c.json({ state: 'busy' })
+    if (job.running(brand)) return c.json({ state: 'busy' })
     const run = await job.once(brand)
     if (!run || run.failed > 0) return c.json({ state: 'failed' })
-    return c.json({ state: run.later > 0 || run.accounts === 0 ? 'later' : 'read' })
+    if (run.signIn > 0) return c.json({ state: 'sign-in' })
+    return c.json({ state: run.later + run.missed > 0 || run.accounts === 0 ? 'later' : 'read' })
   })
 }
 

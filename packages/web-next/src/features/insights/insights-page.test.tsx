@@ -161,7 +161,7 @@ describe('Insights in the demo', () => {
     press('Export')
     expect(screen.getByRole('radio', { name: 'Spreadsheet' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'PDF report' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Every post' }))
+    fireEvent.click(screen.getByRole('button', { name: /^All \d+ posts$/ }))
     await act(async () => go())
     const paper = document.querySelector('.bb-report')!
     expect(paper).toHaveTextContent(/Casa Vostra.*Summary.*Best posts by engagement rate.*Topics/)
@@ -170,6 +170,26 @@ describe('Insights in the demo', () => {
     act(() => void window.dispatchEvent(new Event('afterprint')))
     expect(document.querySelector('.bb-report')).toBeNull()
     click.mockRestore()
+  })
+
+  it('exports the topic the page shows, and lets the report go where no end of the print comes', async () => {
+    window.print = vi.fn()
+    HTMLImageElement.prototype.decode = vi.fn().mockResolvedValue(undefined)
+    await open()
+    const title = document.title
+    fireEvent.click(card('Topics').getByRole('button', { name: /^Food/ }))
+    press('Export')
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText(/^Casa Vostra “Food” posts and reels, /)).toBeInTheDocument()
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Export' })))
+    const paper = document.querySelector('.bb-report')!
+    expect(paper).toHaveTextContent(/\d+ “Food” posts and reels/)
+    expect(paper).not.toHaveTextContent('Topics')
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalled())
+    expect(document.title).not.toBe(title)
+    act(() => void fireEvent.pointerDown(document.body))
+    expect(document.querySelector('.bb-report')).toBeNull()
+    expect(document.title).toBe(title)
   })
 
   it('goes to another period by an arrow, by a bar, and by day, week or month', async () => {

@@ -207,7 +207,7 @@ export function PhoneScope({
           </div>
         )}
       </Opens>
-      <div className="flex w-full items-center justify-between">
+      <div className="flex w-full flex-wrap items-center justify-between gap-x-3">
         <div role="radiogroup" aria-label="What to show" className="flex gap-4">
           {SCOPES.map((s, i) => {
             const chosen = view.show.join() === s.value

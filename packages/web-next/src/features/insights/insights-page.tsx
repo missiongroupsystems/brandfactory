@@ -80,6 +80,8 @@ export function InsightsPage() {
   }
   const [arranging, setArranging] = React.useState(false)
   const [by, setBy] = React.useState<GaugeId | null>(null)
+  const [picked, setPicked] = React.useState<{ of: string; tag: string | null }>()
+  const [printing, setPrinting] = React.useState<React.ReactNode>(null)
   const phone = usePhone()
   const all = useAllHere()
   const { brand, brands } = useBrand()
@@ -110,6 +112,8 @@ export function InsightsPage() {
   const of = `${brand.id} ${view.show.join()}`
   if (known && (kept?.of !== of || kept.channels.join() !== known.join()))
     setKept({ of, channels: known })
+  // A topic is chosen on one brand and one kind of post.
+  const tag = !all && picked?.of === of ? picked.tag : null
   const channels = known ?? (!all && kept?.of === of ? kept.channels : undefined)
   // Before the numbers start there are no cards, so nothing to arrange.
   const start = view.on ? boards[0]?.since[view.on] : boards[0]?.first
@@ -142,13 +146,11 @@ export function InsightsPage() {
     period && shownBrands.every((b) => lists[b.id]?.list)
       ? shownBrands.map((b) => ({
           brand: { id: b.id, name: b.name },
-          board: boardOf(lists[b.id]!.list!, {
-            ...view,
-            period,
-            versus,
-            tag: null,
-            alone: view.versus === 'none',
-          }),
+          ...boardFor(
+            lists[b.id]!.list!,
+            { ...view, period, versus, alone: view.versus === 'none' },
+            tag,
+          ),
         }))
       : []
   const report = (className: string) => (
@@ -156,6 +158,8 @@ export function InsightsPage() {
       parts={parts}
       period={period ?? whole}
       whole={whole}
+      show={view.show}
+      onPrint={setPrinting}
       gauge={gauge.of ? gauge : gauges[0]!}
       className={className}
     />
@@ -255,8 +259,11 @@ export function InsightsPage() {
             by={by}
             onBy={setBy}
             against={against}
+            tag={tag}
+            onTag={(t) => setPicked({ of, tag: t })}
           />
         )}
+        {printing}
         {phone && !arranging && !bare && !failed && (
           <div className="flex flex-col items-center pt-4">
             <div className="flex">
@@ -276,6 +283,22 @@ export function InsightsPage() {
 }
 
 const FOOT = 'h-11 px-5 text-[14px] font-medium text-ink-4 disabled:opacity-40'
+
+/** The brand's numbers, of one topic where that is on anything here, with the topic's name. */
+function boardFor(
+  list: InsightList,
+  pick: Omit<Parameters<typeof boardOf>[1], 'tag'>,
+  tag: string | null,
+) {
+  const one = tag === null ? undefined : boardOf(list, { ...pick, tag })
+  if (!one || one.all.length === 0)
+    return { board: { ...boardOf(list, { ...pick, tag: null }), tag: null } }
+  const label = one.labels.find((l) => l.id === tag)
+  return {
+    board: { ...one, tag },
+    topic: label ? tagName(label, one.labels) : tag === NO_TAG ? 'No tag' : undefined,
+  }
+}
 
 /** The first day anything of the brand's is known for. */
 const firstDay = (list?: InsightList) =>
@@ -345,6 +368,8 @@ function OneBrand({
   by,
   onBy,
   against,
+  tag,
+  onTag: setTag,
 }: {
   list?: InsightList
   failed: boolean
@@ -359,9 +384,10 @@ function OneBrand({
   onBy: (id: GaugeId) => void
   /** On a phone: the dates of the average, and their choice. */
   against: Against
+  tag: string | null
+  onTag: (tag: string | null) => void
 }) {
   const today = todayDate()
-  const [tag, setTag] = React.useState<string | null>(null)
   const phone = usePhone()
   // While older days load, what is on screen stays, dimmed, so the page does not jump.
   const shown = { list, whole, versus, view }
@@ -433,16 +459,8 @@ function OneBrand({
     )
   }
   // A tag that is on nothing here (it is gone, or belongs to other dates) filters nothing.
-  const label = every.labels.find((l) => l.id === tag)
-  const some = tag !== null && boardOf(now.list, { ...pick, tag }).all.length > 0
-  const board = some ? boardOf(now.list, { ...pick, tag }) : every
-  const tagLabel = !some
-    ? undefined
-    : label
-      ? tagName(label, every.labels)
-      : tag === NO_TAG
-        ? 'No tag'
-        : undefined
+  const { board, topic: tagLabel } = boardFor(now.list, pick, tag)
+  const some = board.tag !== null
   const gauges = gaugesFor(pick.show, pick.by, [...every.everyTag, ...every.usualEveryTag])
   const gauge = gauges.find((g) => g.id === by) ?? gauges[0]!
   // How often the brand posts says nothing of one post or one topic: those keep the first number.

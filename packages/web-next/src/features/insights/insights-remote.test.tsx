@@ -452,7 +452,7 @@ describe('Insights on the core', () => {
     })
     expect(request).toHaveBeenCalledWith('POST', '/brands/casa-vostra/insights/refresh')
     expect(screen.getByRole('status')).toHaveTextContent(
-      /^Updated (today|6 Oct) at 12:00\. Instagram gives no new numbers for now/,
+      /^Updated (today|6 Oct) at 12:00\. Instagram did not give every number/,
     )
     makeAccount.mockReturnValue(null)
   })

@@ -117,6 +117,29 @@ could be read as one. All brands shows its brands' names at once and brings thei
 one slower than five seconds comes in by itself. Older dates of a brand already on the page still dim
 the cards that are there. With reduced motion the grey cards stand still.
 
+## Phase 7 — what marketing asked for after a first week
+
+- **The comparison can be turned off** (`with=none`): the × beside the dates, "Turn off" on a phone. The
+  averages, arrows and badges go; the numbers stay.
+- **When the numbers were read, and a press to read them now.** `insight.list` returns `updatedAt`, the
+  newest reading of the brand. `POST /brands/:brand/insights/refresh` on connect reads the brand's
+  Instagram account at once: its story and day figures and its 20 newest posts, never one read in the
+  last five minutes, and with at most half of the 90 calls an hour, so the timed job, which goes round
+  every 20 minutes, never misses a story's last hour because of a press.
+  Only an account linked through our own Meta app can be read; without one the line links to Connections
+  in place of a button that could do nothing.
+- **Every number, not the rate alone.** The first card lists the rate, reach, views, engagements, likes
+  and posts per week in one line each; every post has six numbers; a line over the posts adds them up.
+  "By" sorts by rate, reach, views, engagements or likes. BrandWatch's Impressions equal its Views on all 8,441 posts imported, so
+  Views stands for both.
+- **Feed, Posts, Reels, Stories or All** (`show`). Feed is posts and reels, as before.
+- **Export**: a PDF report through the browser's print dialogue, or a spreadsheet (CSV), with the parts
+  and the numbers a person picks, for one brand or all. The choice is kept in that browser.
+  It is of the topic, platform and kinds the page shows, and is judged as the page is: an account whose
+  numbers start later is left out with a line that says so, and "From" says how many posts have a number.
+  A phone may say it printed before its preview is drawn, so there the report stays until the next touch.
+  A cell that starts as a formula is made text. A report of more than 120 posts lists them without pictures.
+
 ## Owed
 
 - Facebook's history, from Meta Business Suite: the Pages were never in BrandWatch's export.

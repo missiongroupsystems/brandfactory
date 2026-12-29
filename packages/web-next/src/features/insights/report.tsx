@@ -9,10 +9,10 @@ import { CheckIcon } from '@/components/icons'
 import { Popover, anchorOf, type Anchor } from '@/features/brand/popover'
 import { dayLabel, todayDate } from '@/lib/dates'
 
-import { ranked, type Gauge } from './board'
-import { things } from './cards'
+import { judged, ranked, type Gauge } from './board'
+import { leftWords, things } from './cards'
 import type { Count } from './detail'
-import { NO_TAG, tagged, total, type InsightPost } from './model'
+import { NO_TAG, tagged, showsSay, total, type InsightPost, type Show } from './model'
 import { CHANNEL_NAME, KIND_NAME, firstLine, tagName } from './parts'
 import { spanLabel, spanName, type Span } from './periods'
 import { countsIn, fileName, sheetOf, type Part } from './report-model'
@@ -61,29 +61,43 @@ export function ExportButton({
   parts,
   period,
   whole,
+  show,
   gauge,
+  onPrint,
   className,
 }: {
   /** Each brand on the page with its posts; empty while they load. */
   parts: Part[]
   period: Span
   whole: Span
+  /** Which of posts, reels and stories the page shows. */
+  show: Show[]
   /** What the best posts are told by. */
   gauge: Gauge
+  /** Takes the report to print, and nothing once it is done. */
+  onPrint: (report: React.ReactNode) => void
   className: string
 }) {
   const [at, setAt] = React.useState<Anchor | null>(null)
   const [choice, setChoice] = React.useState<Choice>({ as: 'pdf', without: [] })
-  const [printing, setPrinting] = React.useState<React.ReactNode>(null)
   const counts = countsIn(parts)
+  const word = parts[0]?.board.show ?? 'posts'
   const posts = parts.flatMap((p) => p.board.posts)
   const one = parts.length === 1 ? parts[0]! : undefined
   const today = todayDate()
   const when = spanName(whole, today)
   const who = one ? one.brand.name : 'All brands'
+  const what = [
+    one?.board.on && CHANNEL_NAME[one.board.on],
+    one?.topic && `“${one.topic}”`,
+    showsSay(show),
+  ]
+    .filter(Boolean)
+    .join(' ')
   const there = PARTS.filter(
     ({ value }) =>
-      (value !== 'topics' || (one && one.board.posts.some((p) => p.labels.length > 0))) &&
+      (value !== 'topics' ||
+        (one && !one.topic && one.board.posts.some((p) => p.labels.length > 0))) &&
       (value !== 'accounts' || (one && !one.board.on && one.board.channels.length > 1)),
   )
   const isIn = (id: string) => !choice.without.includes(id)
@@ -100,12 +114,12 @@ export function ExportButton({
     })
   const go = () => {
     setAt(null)
-    const { on, show } = parts[0]!.board
-    const name = fileName([who, on && CHANNEL_NAME[on]].filter(Boolean).join(' '), show, when)
+    const name = fileName(who, what, when)
     if (choice.as === 'sheet') return save(`${name}.csv`, sheetOf(parts, picked))
-    setPrinting(
+    onPrint(
       <Report
         name={name}
+        what={what}
         parts={parts}
         pages={pages}
         counts={picked}
@@ -113,7 +127,7 @@ export function ExportButton({
         when={when}
         period={period}
         today={today}
-        onDone={() => setPrinting(null)}
+        onDone={() => onPrint(null)}
       />,
     )
   }
@@ -145,7 +159,7 @@ export function ExportButton({
         disabled={posts.length === 0}
         onClick={(e) => {
           setChoice(kept())
-          setPrinting(null)
+          onPrint(null)
           const a = anchorOf(e.currentTarget)
           setAt({ ...a, left: Math.max(16, a.left + a.width - WIDE) })
         }}
@@ -167,7 +181,7 @@ export function ExportButton({
             <div className="flex flex-col gap-0.5">
               <p className="text-[16px] font-medium">Export</p>
               <p className="text-[13.5px] text-ink-3">
-                {who}, {when}
+                {who} {what}, {when}
               </p>
             </div>
             <Segmented<As>
@@ -180,7 +194,13 @@ export function ExportButton({
               value={choice.as}
               onChange={(as) => change({ as })}
             />
-            {choice.as === 'pdf' && chips('Parts', there)}
+            {choice.as === 'pdf' &&
+              chips(
+                'Parts',
+                there.map((p) =>
+                  p.value === 'every' ? { ...p, label: `All ${things(posts.length, word)}` } : p,
+                ),
+              )}
             {chips(
               'Numbers',
               counts.map((c) => ({ value: c.label, label: c.label })),
@@ -196,7 +216,6 @@ export function ExportButton({
           </div>
         </Popover>
       )}
-      {printing}
     </>
   )
 }
@@ -217,12 +236,14 @@ function save(name: string, text: string) {
 
 /** How long the pictures are waited for before the report goes without the late ones. */
 const PICTURES_MS = 8_000
+const TOUCHES = ['pointerdown', 'keydown']
 /** Past this many, a list of every post has no pictures: a year of stories would take minutes. */
 const PICTURED = 120
 
 /** The report, off the screen until the browser prints it; the browser keeps it as a PDF. */
 function Report({
   name,
+  what,
   parts,
   pages,
   counts,
@@ -233,6 +254,7 @@ function Report({
   onDone,
 }: {
   name: string
+  what: string
   parts: Part[]
   pages: PartId[]
   counts: Count[]
@@ -249,9 +271,14 @@ function Report({
     const title = document.title
     // The browser names the file by the page's title.
     const back = () => {
-      document.title = title
+      if (document.title === name) document.title = title
       if (!gone) done()
     }
+    // A phone can say that it printed while its preview is still being drawn, and some browsers
+    // never say it: there the report goes with the next touch of the page.
+    const over = window.matchMedia?.('(pointer: coarse)').matches
+      ? TOUCHES
+      : [...TOUCHES, 'afterprint']
     const pictures = [...root.current!.querySelectorAll('img')].map((i) =>
       i.decode().catch(() => undefined),
     )
@@ -259,12 +286,12 @@ function Report({
     void Promise.race([Promise.all(pictures), late]).then(() => {
       if (gone) return
       document.title = name
-      window.addEventListener('afterprint', back, { once: true })
+      for (const e of over) window.addEventListener(e, back, true)
       window.print()
     })
     return () => {
       gone = true
-      window.removeEventListener('afterprint', back)
+      for (const e of over) window.removeEventListener(e, back, true)
       if (document.title === name) document.title = title
     }
   }, [name])
@@ -272,6 +299,13 @@ function Report({
   const all = parts.flatMap(({ brand, board }) => board.posts.map((p) => ({ brand, board, p })))
   const posts = all.map((x) => x.p)
   const show = parts[0]!.board.show
+  /** As the page judges: an account whose numbers start later is left out, and a line says so. */
+  const fair = one ? judged(one.board, posts) : posts
+  const left = parts
+    .filter((x) => x.board.left.length > 0)
+    .map((x) => `${one ? '' : `${x.brand.name}: `}${leftWords(x.board, today)}`)
+  const known = (c: Count) => fair.filter((p) => c.of([p]) !== undefined).length
+  const partial = counts.some((c) => known(c) < posts.length)
   const homeOf = new Map(all.map((x) => [x.p, x]))
   const versus = one?.board.versus
   const groups = (rows: { name: string; posts: InsightPost[] }[], first: string) => (
@@ -295,12 +329,9 @@ function Report({
           </p>
           <p className="text-[12px] text-ink-3">
             {[
-              when === spanLabel(period) ? when : `${when} (${spanLabel(period)})`,
-              one?.board.on && CHANNEL_NAME[one.board.on],
-              things(posts.length, show),
-            ]
-              .filter(Boolean)
-              .join(', ')}
+              when.startsWith(spanLabel(period)) ? when : `${when} (${spanLabel(period)})`,
+              `${posts.length.toLocaleString('en-SG')} ${what}`,
+            ].join(', ')}
           </p>
         </div>
       </header>
@@ -311,13 +342,15 @@ function Report({
               head={[
                 'Number',
                 `Per ${things(1, show).slice(2)}`,
-                ...(versus ? [`Average, ${spanLabel(versus)}`] : []),
+                ...(versus ? [`Average, ${spanName(versus, today)}`] : []),
+                ...(partial ? [`From`] : []),
                 'In total',
               ]}
               rows={counts.map((c) => [
                 c.label,
-                said(c, posts),
-                ...(versus ? [said(c, one.board.usual)] : []),
+                said(c, fair),
+                ...(versus ? [said(c, judged(one.board, one.board.usual))] : []),
+                ...(partial ? [`${known(c)} of ${things(posts.length, show)}`] : []),
                 // The same person may be reached by two posts, and a rate is no count.
                 c.rate || c.label === 'Reach'
                   ? '–'
@@ -326,10 +359,15 @@ function Report({
             />
           ) : (
             groups(
-              parts.map((x) => ({ name: x.brand.name, posts: x.board.posts })),
+              parts.map((x) => ({ name: x.brand.name, posts: judged(x.board, x.board.posts) })),
               'Brand',
             )
           )}
+          {left.map((l) => (
+            <p key={l} className="pt-1.5 text-[10px] text-ink-3">
+              {l}
+            </p>
+          ))}
         </Section>
       )}
       {pages.includes('best') && (
@@ -370,9 +408,9 @@ function Report({
             [
               ...one.board.labels.map((l) => ({
                 name: tagName(l, one.board.labels),
-                posts: tagged(posts, l.id, one.board.labels),
+                posts: tagged(fair, l.id, one.board.labels),
               })),
-              { name: 'No tag', posts: tagged(posts, NO_TAG, one.board.labels) },
+              { name: 'No tag', posts: tagged(fair, NO_TAG, one.board.labels) },
             ],
             'Topic',
           )}
@@ -415,8 +453,9 @@ function Report({
         </Section>
       )}
       <p className="pt-6 text-[10px] text-ink-4">
-        Engagement rate is engagements ÷ accounts reached. Exported {dayLabel(today)}{' '}
-        {today.slice(0, 4)}.
+        {counts.some((c) => c.label === 'Engagement rate') &&
+          'Engagement rate is engagements, reposts included, ÷ accounts reached, over the posts with both. '}
+        Exported {dayLabel(today)} {today.slice(0, 4)}.
       </p>
     </div>,
     document.body,

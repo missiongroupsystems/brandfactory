@@ -14,7 +14,8 @@ import { spanLabel } from './periods'
 const SAID: Record<Refreshed, string> = {
   read: '',
   busy: 'An update is on its way.',
-  later: 'Instagram gives no new numbers for now. Try again later.',
+  later: 'Instagram did not give every number. Try again later.',
+  'sign-in': 'Instagram needs a new sign-in.',
   failed: 'The refresh did not work. Try again.',
 }
 
@@ -50,9 +51,10 @@ export function Updated({
   const live = useMakeAccount(brandId, 'ig')?.via === 'meta'
   const [busy, setBusy] = React.useState(false)
   const [said, setSaid] = React.useState<Refreshed>('read')
-  const at = list && updatedAt(list)
+  const at = list && updatedAt(list, on)
   if (!list || (!at && !live)) return null
   const press = async () => {
+    if (busy) return
     setBusy(true)
     setSaid('read')
     setSaid(await refresh(brandId))
@@ -64,12 +66,13 @@ export function Updated({
         {busy ? 'Refreshing' : at && `Updated ${readAtLabel(at, timezoneOf(brandId))}`}
         {SAID[said] && `. ${SAID[said]}`}
       </span>
-      {on && on !== 'ig' ? null : live || !remote ? (
+      {on && on !== 'ig' ? null : (live || !remote) && said !== 'sign-in' ? (
         <button
           type="button"
           aria-label="Refresh the numbers"
           title="Refresh"
-          disabled={busy}
+          // Not `disabled`, which would take the keyboard's place away.
+          aria-disabled={busy}
           onClick={() => void press()}
           className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-surface hover:text-ink max-md:size-11"
         >
@@ -93,7 +96,7 @@ export function Updated({
           href="/brand/connections"
           className="font-medium text-ink-3 underline underline-offset-2 hover:text-ink"
         >
-          Connect Instagram to refresh
+          {live ? 'Open Connections' : 'Connect Instagram to refresh'}
         </Link>
       )}
     </div>
