@@ -133,8 +133,8 @@ through Make, which may hold no connection to it.
    `account.meta_check`, new in 1.15.0, and a person without it sees "account.meta_check is not in
    the loadout" (found on 6 Nov).
 7. Deploy the server, then the web app.
-8. Connect a test brand on Connections (Instagram, Connect): Facebook's dialog, the Page, back on
-   Connections with both rows connected. Before phase 4 the Page links and can post, and the page
+8. Connect a test brand on Connections (Meta, Connect): Facebook's dialog, the Page, back on
+   Connections with the Meta row open on both accounts. Before phase 4 the Page links and can post, and the page
    says its comments and DMs will not reach the Inbox; continue to Connections from there.
 9. On the test brand: one Instagram photo, one carousel, one Reel and one story; one Facebook photo,
    several photos, one Reel and one story. Check each on the platform before any real brand.
@@ -190,7 +190,7 @@ list in `packages/connect/README.md` ("Meta for brand base") is what the code us
 configuration names `pages_read_user_engagement`, which does not exist: it is
 `pages_read_user_content`, and `pages_manage_metadata` is missing. Screencasts, on a test brand:
 
-1. Sign-in: Connections, Connect Instagram, Facebook's dialog, the Page picked, both rows
+1. Sign-in: Connections, Connect Meta, Facebook's dialog, the Page picked, both accounts
    connected (`pages_show_list`, `business_management`, `instagram_basic`).
 2. Posting: a photo, a carousel, a Reel and a story scheduled and live on Instagram and on the
    Page (`instagram_content_publish`, `pages_manage_posts`). `publish_video` is not asked for:

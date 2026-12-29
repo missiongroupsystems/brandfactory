@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.109.0** — 2026-12-29 — `claude/project-thread-hf8fut`: Connections has one Meta row that opens on the linked Instagram account and Facebook Page, with their pictures. No pack change.
 - **2.106.3** — 2026-12-29 — `claude/project-thread-mzrnoq`: Meta's reviewer signs in to Test Company 1, with Brand A and Brand B.
 - **2.106.2** — 2026-12-29 — `claude/project-thread-mzrnoq`: the post preview names the linked Instagram account and Page, and Bubbles' brief names no company.
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
@@ -215,6 +216,18 @@ One line each — full write-ups are under the matching `##` heading further dow
 - **1.62.0** — 2026-10-06 — BrandBase becomes a UI-only demo for the 7 October client meeting: `packages/brandbase` draws the schedule, New post and a publish flow that sends one reel to Instagram, TikTok, YouTube and LinkedIn from one button, on static data with no server. Channels are picked by tapping their previews, and the publish rules (TikTok's unanswered privacy, its consent text, YouTube's title) are a tested model the view only reads. No migration. 3393 tests.
 
 ---
+
+## 2.109.0 — 2026-12-29
+
+**One Meta row on Connections** (web and server, no pack change)
+
+- Instagram and Facebook are one row, Meta, as one Facebook sign-in links both. It opens in place on
+  the two accounts, with their names and pictures, and says when only one is linked. It is open
+  already right after the sign-in. Reconnect and Disconnect act on both.
+- `GET /brands/{brand}/meta/pictures` reads the pictures from Meta each time and stores none.
+- The privacy page says to disconnect Meta in Connections.
+
+New: 3 tests in web-next, 1 in connect. Record: `docs/completions/connections-meta-row-phases-1-to-1.md`.
 
 ## 2.106.3 — 2026-12-29
 

@@ -19,6 +19,9 @@ function fakeMeta() {
     /** The permissions the person unticked on Facebook's screen. */
     declined: [] as string[],
     permissionsFail: false,
+    /** Meta refuses the Instagram account's picture. */
+    pictureFails: false,
+    silhouette: false,
   }
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
@@ -71,6 +74,14 @@ function fakeMeta() {
         return json({ error: { message: '(#200) needs pages_manage_metadata', code: 200 } }, 403)
       }
       return json({ success: true })
+    }
+    if (path === '/17841400000000001' && params.get('fields') === 'profile_picture_url') {
+      if (state.pictureFails) return json({ error: { message: 'expired', code: 190 } }, 401)
+      return json({ profile_picture_url: 'https://cdn.test/ig.jpg' })
+    }
+    if (path === '/100001' && params.get('fields') === 'picture{url,is_silhouette}') {
+      const data = { url: 'https://cdn.test/page.jpg', is_silhouette: state.silhouette }
+      return json({ picture: { data } })
     }
     throw new Error(`unexpected request ${method} ${url}`)
   }
@@ -459,6 +470,34 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
     )
     await t.call('DELETE', '/brands/casa/meta', undefined, 'owner')
     expect(await t.accounts()).toHaveLength(1)
+  })
+
+  it('reads the pictures of the linked accounts live, and goes without one Meta does not give', async () => {
+    const t = await setUp()
+    const read = (token?: string) =>
+      t.call('GET', '/brands/casa/meta/pictures', undefined, token ?? 'owner')
+    // Nothing linked: no call to Meta.
+    expect((await read()).data).toEqual({ instagram: null, facebook: null })
+    expect(t.meta.calls).toEqual([])
+
+    const { done } = await signIn(t)
+    await t.call('POST', '/meta/select', { choice: done.data.choice, pageId: '100001' }, 'owner')
+    expect((await read()).data).toEqual({
+      instagram: 'https://cdn.test/ig.jpg',
+      facebook: 'https://cdn.test/page.jpg',
+    })
+    expect(t.meta.calls.at(-1)!.params.get('access_token')).toBe('page:100001:code-casa')
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    t.meta.state.pictureFails = true
+    t.meta.state.silhouette = true
+    expect(await read()).toMatchObject({ status: 200, data: { instagram: null, facebook: null } })
+    vi.restoreAllMocks()
+
+    // Someone who cannot reach the brand gets no picture, and Meta is not asked.
+    const before = t.meta.calls.length
+    expect((await read('stranger')).status).toBeGreaterThanOrEqual(400)
+    expect(t.meta.calls).toHaveLength(before)
   })
 
   it('names the permissions Facebook did not give, in the answers and the log, and links all the same', async () => {

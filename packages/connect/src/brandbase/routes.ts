@@ -25,6 +25,7 @@ import { metaHandler, type MetaHandler } from './meta-capture'
 import { metaInboxRoutes } from './meta-inbox'
 import { metaCollabRoutes } from './meta-collabs'
 import { metaInsightsRoutes } from './meta-insights'
+import { metaPictureRoutes } from './meta-pictures'
 import { metaRoutes } from './meta-routes'
 import { type MetaHooks, metaWebhookRoutes } from './meta-webhooks'
 import { type PinterestApp, PinterestReconnect, PinterestRefused, type Tokens } from './pinterest'
@@ -319,6 +320,9 @@ export function accountRoutes(
 
       // Each brand's Facebook Page and Instagram account, by Facebook's sign-in.
       .route('/', metaRoutes(core, platforms.meta, platforms.metaHooks))
+
+      // The pictures of a brand's Instagram account and Page, for Connections.
+      .route('/', metaPictureRoutes(core, platforms.meta))
 
       // Meta's webhooks: no person's session, Meta's own signature instead.
       .route('/', metaWebhookRoutes(platforms.metaHooks, meta.handle))
