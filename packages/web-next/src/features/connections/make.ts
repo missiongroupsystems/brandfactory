@@ -148,6 +148,13 @@ export interface Picked {
   instagramRefused?: string | null
 }
 
+/** The brand whose Page was just linked: its row on Connections opens on the accounts, once. */
+let metaLinked: BrandId | null = null
+export const peekMetaLinked = () => metaLinked
+export function takeMetaLinked() {
+  metaLinked = null
+}
+
 /** Links the Page picked, with its Instagram account, then reloads the brand. */
 export async function pickPage(brandId: BrandId, choice: string, pageId: string) {
   const { webhooks, missing, instagramRefused } = await request<Picked>('POST', '/meta/select', {
@@ -155,7 +162,14 @@ export async function pickPage(brandId: BrandId, choice: string, pageId: string)
     pageId,
   })
   await loadBrand(brandId).catch(() => undefined)
-  return { webhooks, missing: missing ?? [], instagramRefused: instagramRefused ?? null }
+  metaLinked = brandId
+  return {
+    webhooks,
+    missing: missing ?? [],
+    instagramRefused: instagramRefused ?? null,
+    /** The brand has an Instagram account now. */
+    instagram: Boolean(accounts[brandId]?.ig),
+  }
 }
 
 /**
@@ -177,8 +191,68 @@ export async function unlinkMake(brandId: BrandId, key: MakeKey) {
   }
 }
 
+/**
+ * Forgets the brand's Page and Instagram account together, as one Facebook sign-in linked them,
+ * and one typed in for Make with them; on a refusal the brand reloads with what the server keeps.
+ */
+export async function disconnectMeta(brandId: BrandId) {
+  const { [brandId]: was = {}, ...others } = accounts
+  const held = (['ig', 'fb'] as const).filter((k) => was[k])
+  accounts = others
+  changed()
+  try {
+    if (held.some((k) => was[k]!.via === 'meta')) {
+      await request('DELETE', `/brands/${brandId}/meta`)
+    }
+    for (const k of held.filter((k) => was[k]!.via !== 'meta')) {
+      await request('DELETE', `/brands/${brandId}/make/${PLATFORM[k]}`)
+    }
+  } finally {
+    await loadBrand(brandId).catch(() => undefined)
+  }
+}
+
+/**
+ * The profile pictures of the brand's accounts linked through our own Meta app, read from Meta
+ * when the page opens and kept nowhere; none until they come, or when Meta gives none.
+ */
+export function useMetaPictures(brandId: BrandId): Partial<Record<MakeKey, string>> {
+  const ig = useMakeAccount(brandId, 'ig')
+  const fb = useMakeAccount(brandId, 'fb')
+  const ids = [ig, fb].map((a) => (a?.via === 'meta' ? a.accountId : ''))
+  // Another account asks again, and never shows the last one's picture.
+  const key = ids.some(Boolean) ? [brandId, ...ids].join(' ') : null
+  const [got, setGot] = React.useState<{
+    key: string
+    pictures: Partial<Record<MakeKey, string>>
+  } | null>(null)
+  React.useEffect(() => {
+    if (!key) return
+    let live = true
+    request<{ instagram?: string | null; facebook?: string | null }>(
+      'GET',
+      `/brands/${brandId}/meta/pictures`,
+    ).then(
+      ({ instagram, facebook }) => {
+        if (!live) return
+        setGot({
+          key,
+          pictures: { ...(instagram && { ig: instagram }), ...(facebook && { fb: facebook }) },
+        })
+      },
+      // The logos stand in for them.
+      () => undefined,
+    )
+    return () => {
+      live = false
+    }
+  }, [brandId, key])
+  return got && got.key === key ? got.pictures : {}
+}
+
 /** For tests. */
 export function resetMake() {
   accounts = {}
+  metaLinked = null
   changed()
 }

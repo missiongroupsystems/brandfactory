@@ -95,10 +95,11 @@ export default function Page() {
           them. It keeps each comment and message (its words, the sender&rsquo;s name or username,
           when it came, and the ids an answer needs) with the brand, with the answer and who on the
           team wrote it. It sends only the answer a person on the team writes, and hides a comment
-          only when a person asks. A comment or message is kept until the brand disconnects Facebook
-          or we are asked to delete it; a Facebook comment or an Instagram message its writer
-          deletes is deleted here too. The Feed shows the account&rsquo;s newest posts and their
-          views, likes, comments and shares, read from Meta each time and not stored.
+          only when a person asks. A comment or message is kept until the brand disconnects Meta or
+          we are asked to delete it; a Facebook comment or an Instagram message its writer deletes
+          is deleted here too. The Feed shows the account&rsquo;s newest posts and their views,
+          likes, comments and shares, and Connections shows the Page&rsquo;s and the account&rsquo;s
+          profile pictures; both are read from Meta each time and not stored.
         </p>
         <p>
           For the Insights page, brand base reads the Instagram account&rsquo;s own posts, Reels and
@@ -135,7 +136,7 @@ export default function Page() {
           unless a brand still uses it. The posts people saved stay in Ideas.
         </p>
         <p>
-          To delete what brand base keeps from Facebook and Instagram, disconnect Facebook in
+          To delete what brand base keeps from Facebook and Instagram, disconnect Meta in
           Connections: the Page, the Instagram account, the token, and the comments and messages
           that came through them are deleted at once, and the Page stops sending brand base new
           ones. The posts and counts on the Insights page stay with the brand, so the team keeps its
