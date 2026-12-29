@@ -203,19 +203,9 @@ export function metaRoutes(
         if (viaMeta(before) && before.accountId !== page.igUserId) {
           await forgetAccount(core, who(c), brand, 'instagram', before.accountId)
         }
-        // A Page linked before stops sending its webhooks here, and its comments and DMs go.
+        // The comments and DMs of a Page linked before go; its webhooks stop below.
         if (viaMeta(oldPage) && oldPage.accountId !== page.id) {
           await metaMove(c, 'inbox.meta_forget', { brand, platform: 'facebook' })
-          try {
-            const old = app.openToken(oldPage.tokens, bound('facebook', brand, oldPage.accountId))
-            await unsubscribe(app, brand, oldPage.accountId, old)
-          } catch (err) {
-            console.error(
-              'meta: the old Page’s webhooks did not turn off',
-              brand,
-              (err as Error).message,
-            )
-          }
         }
         // A refused Instagram account (another brand holds it) is answered with the Page's link:
         // the Page is this brand's now, and its comments and DMs must still come. Connections
@@ -241,6 +231,19 @@ export function metaRoutes(
         // keeps its own copy of the Page's token, so this sign-in renews that one too.
         capture.refresh()
         if (page.igUserId) await renewSaveAccount(core, app, capture, who(c), brand, page)
+        // Once no row names it: a Page linked before stops sending its webhooks here.
+        if (viaMeta(oldPage) && oldPage.accountId !== page.id) {
+          try {
+            const old = app.openToken(oldPage.tokens, bound('facebook', brand, oldPage.accountId))
+            await unsubscribe(app, brand, oldPage.accountId, old)
+          } catch (err) {
+            console.error(
+              'meta: the old Page’s webhooks did not turn off',
+              brand,
+              (err as Error).message,
+            )
+          }
+        }
         // Linked either way: without the webhooks only the inbox misses this Page.
         const keeps = await canKeepMessages(brand, page.id)
         let webhooks = keeps === 'yes'

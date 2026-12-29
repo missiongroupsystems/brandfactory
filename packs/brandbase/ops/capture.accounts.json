@@ -1,6 +1,6 @@
 {
   "name": "capture.accounts",
-  "description": "Every save account within the caller's reach, with its Page and sealed token. shared: it is also a brand's own Instagram account linked through Meta, so what is not a save goes to that brand's Inbox. Internal: packages/connect, as the principal META_WEBHOOK_AS names.",
+  "description": "Every save account within the caller's reach, with its Page and sealed token. shared: it is also a brand's own Instagram account linked through Meta, so what is not a save goes to that brand's Inbox. It also forgets the people not on a list whose last share is over 30 days old: it runs every minute. Internal: packages/connect, as the principal META_WEBHOOK_AS names.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -10,5 +10,5 @@
   "before": ["account.exists"],
   "internal": true,
   "returns": "many",
-  "sql": "select jsonb_build_object('id', c.account_id, 'org', c.org_id, 'username', c.username, 'pageId', c.page_id, 'tokens', c.tokens, 'linkedAt', brandbase.iso(c.created_at), 'shared', exists (select 1 from brandbase.accounts a where a.platform = 'instagram' and a.account_id = c.account_id and a.details ->> 'via' = 'meta')) as result from brandbase.capture_accounts c order by c.account_id"
+  "sql": "with old as (delete from brandbase.capture_people p where not p.allowed and p.at < :now::timestamptz - interval '30 days') select jsonb_build_object('id', c.account_id, 'org', c.org_id, 'username', c.username, 'pageId', c.page_id, 'tokens', c.tokens, 'linkedAt', brandbase.iso(c.created_at), 'shared', exists (select 1 from brandbase.accounts a where a.platform = 'instagram' and a.account_id = c.account_id and a.details ->> 'via' = 'meta')) as result from brandbase.capture_accounts c order by c.account_id"
 }

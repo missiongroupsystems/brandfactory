@@ -111,9 +111,12 @@ export async function renewSaveAccount(
 ) {
   const { igUserId } = page
   try {
-    if (!igUserId || !(await capture.holds(igUserId))) return
+    if (!igUserId) return
     const move = (op: string, input: Record<string, unknown>) =>
       call(core, { authorization: who.authorization, pack: PACK, op, input, internal: true })
+    // Only one the company has: this never adds one.
+    const { accounts } = (await move('capture.settings', { brand })) as Settings
+    if (!accounts.some((a) => a.id === igUserId)) return
     const { org } = (await move('capture.manage_check', { brand })) as { org: string }
     await move('capture.account_add', {
       brand,
@@ -195,6 +198,7 @@ export function saveRoutes(
           pageId: string
           tokens: string
         }
+        capture.revived(gone.accountId)
         capture.refresh()
         try {
           if (meta && !(await pageUsed(core, hooks, gone.pageId))) {

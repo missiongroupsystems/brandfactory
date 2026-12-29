@@ -1,6 +1,6 @@
 {
   "name": "capture.account_drop",
-  "description": "Removes a save account of the brand's company, its token and what it kept of its senders. What people saved stays, with what a delete on Instagram needs to take it back. Answers its Page and sealed token once, so packages/connect can turn the Page's webhooks off. Internal.",
+  "description": "Removes a save account of the brand's company, its token and what it kept of its senders. With the company's last one go the people who waited or were ignored. What people saved stays, with what a delete on Instagram needs to take it back. Answers its Page and sealed token once, so packages/connect can turn the Page's webhooks off. Internal.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -24,5 +24,5 @@
     "code": "NOT_FOUND",
     "message": "save account not found"
   },
-  "sql": "with a as (delete from brandbase.capture_accounts a where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) returning a.*), s as (delete from brandbase.capture_senders x using a where x.account = a.account_id), c as (delete from brandbase.captures y using a where y.account = a.account_id and y.brand_id is null) select jsonb_build_object('org', a.org_id, 'accountId', a.account_id, 'pageId', a.page_id, 'tokens', a.tokens) as result from a"
+  "sql": "with a as (delete from brandbase.capture_accounts a where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) returning a.*), s as (delete from brandbase.capture_senders x using a where x.account = a.account_id), c as (delete from brandbase.captures y using a where y.account = a.account_id and y.brand_id is null), q as (delete from brandbase.capture_people p using a where p.org_id = a.org_id and not p.allowed and not exists (select 1 from brandbase.capture_accounts o where o.org_id = a.org_id and o.account_id <> a.account_id)) select jsonb_build_object('org', a.org_id, 'accountId', a.account_id, 'pageId', a.page_id, 'tokens', a.tokens) as result from a"
 }

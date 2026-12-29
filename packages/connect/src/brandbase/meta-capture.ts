@@ -26,7 +26,7 @@ import { type MetaDelivery, type MetaHooks } from './meta-webhooks'
 
 /** The largest reel or post copied: a 90-second reel fits. */
 export const MAX_CAPTURE_BYTES = 100 * 1024 * 1024
-/** One copy may take this long, from Meta's read to the last byte stored. */
+/** A post's media may take this long to copy, every address tried. */
 const COPY_WAIT_MS = 120_000
 /** How long the save accounts are kept in memory before they are read again. */
 const ACCOUNT_TTL_MS = 60_000
@@ -66,6 +66,9 @@ const TYPES: Record<string, 'video' | 'image'> = {
   'video/quicktime': 'video',
   'video/webm': 'video',
 }
+
+/** The pack's words for a brand the account does not offer (`capture.brand_reached`). */
+const NO_BRAND = 'brand not found'
 
 /** What the account says, in plain words. */
 export const SAY = {
@@ -185,9 +188,13 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   const dead = new Set<string>()
   /**
    * Brand choices waiting for a tap, by account and sender: every brand on offer, the first one
-   * shown now, and the shares one answer is for, the newest last.
+   * shown now, the shares one answer is for (the newest last), and the share the question on
+   * screen names, which may be gone since.
    */
-  const pending = new Map<string, { ids: string[]; choices: Choice[]; from: number; at: number }>()
+  const pending = new Map<
+    string,
+    { ids: string[]; last: string; choices: Choice[]; from: number; at: number }
+  >()
   /** Senders' names, by account and sender; a lookup that failed is kept too. */
   const names = new Map<string, { at: number; named: Named | null }>()
   /** How each post's address was found, counted for the log. */
@@ -203,12 +210,16 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     taken.add(mid)
     if (taken.size > 5000) taken.delete(taken.values().next().value!)
   }
-  /** The jobs that run after Meta's 200, one after another. */
-  let queue: Promise<void> = Promise.resolve()
-  const later = (name: string, job: () => Promise<void>) => {
-    queue = queue.then(job).catch((err: unknown) => {
+  /**
+   * The jobs that run after Meta's 200: one after another for one account, so a slow copy never
+   * holds up another company's.
+   */
+  const queues = new Map<string, Promise<void>>()
+  const later = (acc: CaptureAccount, name: string, job: () => Promise<void>) => {
+    const next = (queues.get(acc.id) ?? Promise.resolve()).then(job).catch((err: unknown) => {
       console.error('meta capture:', name, 'failed', (err as Error).message)
     })
+    queues.set(acc.id, next)
   }
 
   const warnOnce = (why: string) => {
@@ -276,7 +287,9 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const had = names.get(key)
     const ttl = had?.named?.username ? NAME_TTL_MS : NO_NAME_TTL_MS
     if (had && core.now().getTime() - had.at < ttl) return had.named
-    const named = await readSenderName(meta!, acc.token, sender)
+    const named = await readSenderName(meta!, acc.token, sender, (err) => {
+      if (err instanceof MetaReconnect) dead.add(acc.id)
+    })
     if (names.size >= 2000) names.delete(names.keys().next().value!)
     names.set(key, { at: core.now().getTime(), named })
     return named
@@ -404,11 +417,11 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   }
 
   /** Meta's media read: its hosts only, redirects checked one by one. */
-  async function readMedia(address: string): Promise<Response> {
+  async function readMedia(address: string, signal: AbortSignal): Promise<Response> {
     let at = address
     for (let hop = 0; hop < 4; hop++) {
       if (!isMetaMedia(at)) throw new Error(`not a Meta media host: ${new URL(at).host}`)
-      const res = await get(at, { redirect: 'manual', signal: AbortSignal.timeout(COPY_WAIT_MS) })
+      const res = await get(at, { redirect: 'manual', signal })
       const next = res.headers.get('location')
       if (res.status >= 300 && res.status < 400 && next) {
         void res.body?.cancel().catch(() => undefined)
@@ -429,10 +442,11 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /**
    * Copies the shared media into our files, streamed (the server has 512 MB). Answers its stable
-   * address and its kind. `only` refuses another kind before anything is stored.
+   * address and its kind. `only` answers 'cover' for another kind, with
+   * nothing stored.
    */
-  async function copy(id: string, address: string, only?: 'video') {
-    const got = await readMedia(address)
+  async function copy(id: string, address: string, signal: AbortSignal, only?: 'video') {
+    const got = await readMedia(address, signal)
     const drop = (why: string) => {
       void got.body?.cancel().catch(() => undefined)
       return new Error(why)
@@ -441,7 +455,10 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const mime = (got.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     const kind = TYPES[mime]
     if (!kind) throw drop(`media is ${mime || 'of no type'}`)
-    if (only && kind !== only) throw drop(`media is ${mime}, not the ${only}`)
+    if (only && kind !== only) {
+      drop('')
+      return 'cover' as const
+    }
     const length = Number(got.headers.get('content-length') ?? NaN)
     if (length > maxBytes) throw drop('media too large')
     const made = (await asAgent('capture.file', { id, mime })) as {
@@ -471,7 +488,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       body,
       // A stream goes as it reads (Node's fetch needs it named).
       ...({ duplex: 'half' } as object),
-      signal: AbortSignal.timeout(COPY_WAIT_MS),
+      signal,
     })
     if (!put.ok) throw new Error(`upload ${put.status}`)
     return { src: made.src, kind }
@@ -502,7 +519,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     mid: string,
     shares: Json[],
   ) {
-    later('share', async () => {
+    later(acc, 'share', async () => {
       if (choices.length === 0) {
         await reply(acc, sender, SAY.noBrand)
         return
@@ -514,8 +531,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         for (const [key, wait] of pending) if (now - wait.at > CHOICE_MS) pending.delete(key)
         const key = `${acc.id}:${sender}`
         const before = pending.get(key)
-        const ids = before && now - before.at < TOGETHER_MS ? [...before.ids, id].slice(-20) : [id]
-        pending.set(key, { ids, choices, from: 0, at: now })
+        const ids = before && now - before.at < TOGETHER_MS ? [...before.ids, id] : [id]
+        pending.set(key, { ids, last: id, choices, from: 0, at: now })
         // A question that did not go must not stop the copy: a typed brand name still answers it.
         await reply(acc, sender, SAY.pick, { id, choices, from: 0 }).catch((err: unknown) =>
           console.error('meta capture: the question did not go', (err as Error).message),
@@ -527,16 +544,28 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       console.info('meta capture: post address', JSON.stringify(paths))
       const reel = shares.some((s) => REELS.has(str(s.type))) || Boolean(link?.includes('/reel/'))
       let copied: { src: string; kind: 'video' | 'image' } | null = null
-      // A reel's message may hold its cover too: the video first, the cover when no video copies.
-      for (const only of reel ? (['video', undefined] as const) : [undefined]) {
-        for (const address of copied ? [] : media.slice(0, 3)) {
-          try {
-            copied = await copy(id, address, only)
-            break
-          } catch (err) {
-            console.error('meta capture: media not copied', (err as Error).message)
-          }
+      const signal = AbortSignal.timeout(COPY_WAIT_MS)
+      const attempt = async (address: string, only?: 'video') => {
+        try {
+          return await copy(id, address, signal, only)
+        } catch (err) {
+          console.error('meta capture: media not copied', (err as Error).message)
+          return null
         }
+      }
+      // A reel's message may hold its cover too: the video first, the cover when no video copies.
+      let cover: string | null = null
+      for (const address of media.slice(0, 3)) {
+        const got = await attempt(address, reel ? 'video' : undefined)
+        if (got === 'cover') cover ??= address
+        else if (got) {
+          copied = got
+          break
+        }
+      }
+      if (!copied && cover) {
+        const got = await attempt(cover)
+        if (got && got !== 'cover') copied = got
       }
       if (!copied && !link) {
         if (media.length === 0) console.error('meta capture: Meta sent no media and no address')
@@ -546,6 +575,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         // The posts shared just before it still need their brand, and its buttons were the last.
         const left = wait?.ids.at(-1)
         if (wait && left) {
+          wait.last = left
           await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
         }
         return
@@ -571,21 +601,22 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const key = `${acc.id}:${sender}`
     const wait = pending.get(key)
     // Only while the question tapped is one of them: an older question answers for itself.
-    const others = wait?.ids.includes(id) ? wait.ids.filter((i) => i !== id) : []
-    const done = [await save(id, sender, { brand })]
-    for (const other of others) {
+    const together = wait?.ids.includes(id) || wait?.last === id
+    const others = together ? wait!.ids.filter((i) => i !== id) : []
+    const done: Saved[] = []
+    for (const one of [id, ...others]) {
       // One gone since (its message deleted) does not stop the rest.
-      const saved = await save(other, sender, { brand }).catch((err: unknown) => {
-        if (err instanceof Refused && err.status === 404) return null
+      const saved = await save(one, sender, { brand }).catch((err: unknown) => {
+        if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return null
         throw err
       })
       if (saved) done.push(saved)
     }
-    if (wait?.ids.includes(id)) pending.delete(key)
+    if (together) pending.delete(key)
     const saved = done.filter((d) => d.saved)
     if (saved.length > 0) {
       const name = saved[0]!.brandName ?? 'the brand'
-      later('saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
+      later(acc, 'saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
     }
   }
 
@@ -595,16 +626,17 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     if (!allowed || choices.length === 0) return
     const start = from < choices.length ? from : 0
     const wait = pending.get(`${acc.id}:${sender}`)
-    if (wait?.ids.includes(id)) Object.assign(wait, { choices, from: start })
+    if (wait?.ids.includes(id)) Object.assign(wait, { last: id, choices, from: start })
     else {
       pending.set(`${acc.id}:${sender}`, {
         ids: [id],
+        last: id,
         choices,
         from: start,
         at: core.now().getTime(),
       })
     }
-    later('more', () => reply(acc, sender, SAY.pick, { id, choices, from: start }))
+    later(acc, 'more', () => reply(acc, sender, SAY.pick, { id, choices, from: start }))
   }
 
   /** The sender's waiting question, while it may still be answered. */
@@ -626,10 +658,13 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   }
 
   /** A message deleted on Instagram: what it saved goes too. */
-  const forget = (mid: string) =>
-    asAgent('capture.drop', { id: idOf(mid) }).catch((err: unknown) => {
+  async function forget(mid: string) {
+    const id = idOf(mid)
+    for (const wait of pending.values()) wait.ids = wait.ids.filter((i) => i !== id)
+    await asAgent('capture.drop', { id }).catch((err: unknown) => {
       if (!(err instanceof Refused && err.status < 500)) throw err
     })
+  }
 
   /**
    * One message to a save account: true when it is the capture's, so the Inbox never keeps it.
@@ -683,8 +718,17 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       !next && !brand && wait && wait.choices.length > MAX_CHOICES && text.trim() === MORE
     if (!id || !(brand || next || typedMore)) return false
     try {
-      if (brand) await picked(acc, sender, id, brand)
-      else {
+      if (brand) {
+        await picked(acc, sender, id, brand).catch(async (err: unknown) => {
+          // The account offers other brands since it asked: its own one takes the posts, or the
+          // question goes again.
+          if (!(err instanceof Refused && err.message === NO_BRAND)) throw err
+          const now = await claim(acc, sender, id, await nameOf(acc, sender))
+          if (now.allowed && now.choices.length === 1) {
+            await picked(acc, sender, id, now.choices[0]!.brand)
+          } else await more(acc, sender, id, 0)
+        })
+      } else {
         const shown = typedMore ? pageOf(wait.choices, wait.from).length : 0
         await more(acc, sender, id, next ? Number(next[2]) : wait!.from + shown)
       }
@@ -704,24 +748,22 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       cached = null
     },
 
-    /** Whether an Instagram account is a save account, its token good or not. */
-    holds: async (id: string) => (await accounts()).has(id) || dead.has(id),
-
     /** Whether a save account takes shared posts through a Page. */
     usesPage: async (page: string) =>
       [...(await accounts()).values()].some((a) => a.pageId === page),
 
     /** Whether Meta stopped taking a save account's token, so it must be added again. */
     isDead: (id: string) => dead.has(id),
-    /** Added again: its token is new. */
+    /** Added again with a new token, or removed. */
     revived: (id: string) => void dead.delete(id),
     asAccount,
 
     /** Waits for the jobs queued so far (tests, and a clean stop). */
     idle: async () => {
-      for (let seen = queue; ; seen = queue) {
-        await seen
-        if (seen === queue) return
+      for (let seen = [...queues.values()]; ; seen = [...queues.values()]) {
+        await Promise.all(seen)
+        const now = [...queues.values()]
+        if (now.length === seen.length && now.every((q, i) => q === seen[i])) return
       }
     },
 

@@ -1477,6 +1477,178 @@
           }
         }
       ]
+    },
+    {
+      "name": "someone ignored stays ignored for 30 days with no share, then may ask again; an old ask is forgotten",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "asking": [
+                {
+                  "handle": "ana.cooks",
+                  "name": "Ana"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.person_drop",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks"
+          },
+          "expect": {
+            "result": {
+              "dropped": 1
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "asking": []
+            }
+          }
+        },
+        {
+          "sql": "update brandbase.capture_people set at = at - interval '31 days'"
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s3",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "asking": [
+                {
+                  "handle": "ana.cooks",
+                  "name": "Ana"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "sql": "update brandbase.capture_people set at = at - interval '31 days'"
+        },
+        {
+          "call": "capture.accounts",
+          "input": {},
+          "expect": {}
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.capture_people",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s4",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": false
+            }
+          }
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.capture_people",
+          "expect": {
+            "rows": [
+              {
+                "n": 1
+              }
+            ]
+          }
+        },
+        {
+          "call": "capture.account_drop",
+          "input": {
+            "brand": "casa",
+            "accountId": "17841400000000001"
+          },
+          "expect": {}
+        },
+        {
+          "sql": "select count(*)::int as n from brandbase.capture_people",
+          "expect": {
+            "rows": [
+              {
+                "n": 0
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

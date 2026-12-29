@@ -128,7 +128,9 @@ export default function Page() {
           and to say what it did. A shared post its sender deletes is deleted here too. When someone
           not on the list shares a post to an account used only for this, brand base answers nothing
           and keeps only their name and username, shown to the company for 30 days so it can add
-          them.
+          them. An owner or admin removes such an account on the Ideas page, not in Connections: its
+          token is deleted at once, and its Page stops sending brand base messages unless a brand
+          still uses it. The posts people saved stay in Ideas.
         </p>
         <p>
           To delete what brand base keeps from Facebook and Instagram, disconnect Facebook in

@@ -432,6 +432,33 @@ describe('Instagram capture', () => {
     expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toBe(`cap:${idOf('mid-1')}:casa`)
   })
 
+  it('still saves the posts shared together when the last is deleted before the tap', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2'))
+    await t.deliver(dm('mid-2', '', SENDER, { is_deleted: true }))
+    await t.deliver(tap('mid-tap', idOf('mid-2'), 'casa'))
+    expect((await t.pasted()).map((p) => p.id)).toEqual([idOf('mid-1')])
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Casa Vostra'))
+  })
+
+  it('answers a tap on a brand the account no longer offers with the one it saves to', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.db.query("update brandbase.capture_accounts set brand_id = 'osteria'")
+    await t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    expect(await t.pasted()).toMatchObject([{ id: idOf('mid-1'), brand_id: 'osteria' }])
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Osteria'))
+  })
+
+  it('says a save account stopped when a name read finds its token dead', async () => {
+    const t = await setUp()
+    t.state.expired = true
+    await t.deliver(share('mid-1', '7001'))
+    const { data } = await t.request('GET', '/brands/casa/saving')
+    expect(data.accounts).toMatchObject([{ dead: true }])
+  })
+
   it('takes a deleted post back after its save account was removed', async () => {
     const t = await setUp()
     await t.deliver(share('mid-1'))
