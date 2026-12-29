@@ -6,7 +6,6 @@ import * as React from 'react'
 
 import { AppHeader } from '@/components/app-header'
 import { Segmented } from '@/components/controls'
-import { LoadingDots } from '@/components/loading-dots'
 import { PlatformLogo } from '@/components/platform-logos'
 import { usePhone } from '@/components/use-phone'
 import { useAllHere } from '@/features/all-brands/hooks'
@@ -17,6 +16,7 @@ import { insightsUrl, viewIn, type InsightsView } from './address'
 import { AllBrands } from './all-brands'
 import { Cards } from './arrange'
 import { boardOf, gaugesFor, platformsOf, usualFor, type GaugeId } from './board'
+import { CardBones } from './bones'
 import {
   Accounts,
   BestPosts,
@@ -329,7 +329,7 @@ function OneBrand({
     setHeld(shown)
   if (!list && failed) return <Failed retry={retry} after={!!held.list} />
   const now = list ? shown : held
-  if (!now.list) return <LoadingDots label="Loading the numbers" className="py-24" />
+  if (!now.list) return <CardBones story={view.show === 'stories'} />
   const pick = {
     by: now.view.by,
     period: reachable(now.whole, today) ?? now.whole,

@@ -151,6 +151,40 @@ describe('Insights on the core', () => {
     expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('Crust day')
   })
 
+  it('stands grey cards in for the numbers until they come, with nothing to read as one', async () => {
+    let come = (_: InsightList) => {}
+    request.mockReturnValue(new Promise<InsightList>((r) => (come = r)))
+    await open()
+    const wait = screen.getByRole('status', { name: 'Loading the numbers' })
+    expect(wait).toHaveTextContent(/^$/)
+    await act(async () => come(LIST))
+    expect(screen.queryByRole('status', { name: 'Loading the numbers' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Posts' })).toHaveTextContent('5.0%')
+  })
+
+  it('brings the brands in together, and after a while without the slow one', async () => {
+    vi.useFakeTimers()
+    try {
+      request.mockImplementation((_: string, url: string) =>
+        url.includes('/temper/') ? new Promise(() => {}) : Promise.resolve(LIST),
+      )
+      await open()
+      const { setAllBrands } = await import('@/features/all-brands/all-brands')
+      await act(async () => setAllBrands(true))
+      const brands = within(screen.getByRole('list', { name: 'Brands' }))
+      // One brand still out: no number is shown, and no title counts the others.
+      expect(brands.queryByText('5.0%')).toBeNull()
+      expect(screen.queryByText(/better than average/)).toBeNull()
+      await act(async () => vi.advanceTimersByTime(5_000))
+      expect(brands.getAllByText('5.0%').length).toBeGreaterThan(1)
+      expect(brands.getAllByRole('status')).toHaveLength(1)
+    } finally {
+      const { setAllBrands } = await import('@/features/all-brands/all-brands')
+      act(() => setAllBrands(false))
+      vi.useRealTimers()
+    }
+  })
+
   it('offers a second try when the numbers did not load', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     request.mockRejectedValueOnce(new Error('down')).mockResolvedValue(LIST)

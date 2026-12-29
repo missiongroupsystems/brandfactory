@@ -6,6 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
+- **2.105.0** — 2026-12-29 — `claude/project-thread-siya56`: Insights shows grey cards with a passing light while its numbers load, in place of three dots, and All brands brings its brands in together. No pack change.
 - **2.104.0** — 2026-12-28 — `claude/project-thread-z0qvt5`: a shoot can be deleted from its page and from the calendar, after one question that says who is told, and one with people on it no longer goes by accident (pack 1.45.0, no migration).
 - **2.103.0** — 2026-12-28 — `claude/project-thread-siya56`: a post can be hidden from Insights and shown again (pack 1.44.0, migration `0046_insight_hidden.sql`, additive), the platforms keep one order, and a visual review with the real history fixed fifteen things.
 - **2.102.7** — 2026-12-28 — `claude/project-thread-siya56`: Insights is ready for BrandWatch's history: its engagement rate counts reposts as marketing's does, and a best topic is the first row or none. No pack change.
@@ -211,6 +212,20 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 ---
 
+## 2.105.0 — 2026-12-29
+
+**Insights while its numbers load** (no pack change)
+
+- One brand: the overview, the best posts and the topics stand in grey, in the person's own order, with
+  a light that passes over them. Each has the size of the card that follows, so nothing jumps.
+- All brands: the names stand at once and the numbers come in together. Before, the rows changed places
+  as each brand came, and the title counted only those here so far. A brand slower than five seconds
+  comes in by itself.
+- The four large pictures have the same light until each is here. With reduced motion it is still.
+
+New: 2 page tests; the 78 of Insights pass. The record is phase 6 of
+`docs/completions/insights-phases-1-to-6.md`.
+
 ## 2.104.0 — 2026-12-28
 
 **Deleting a shoot** (pack 1.45.0, no migration)
@@ -250,7 +265,7 @@ New: 12 pack cases and 15 page tests; web-next's 1,400 tests and the pack's 366 
 - A long caption in a post's detail is five lines with More, so the numbers stay in view.
 
 The page's 76 tests and the pack's 354 pass; the full count is in CI. New: a pack case for a hidden post, and page tests for hiding, for showing again, for a refusal, and
-for the platforms' order. Phase 5 of `docs/completions/insights-phases-1-to-5.md`.
+for the platforms' order. Phase 5 of `docs/completions/insights-phases-1-to-6.md`.
 
 ## 2.102.7 — 2026-12-28
 

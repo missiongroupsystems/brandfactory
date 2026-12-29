@@ -252,6 +252,7 @@ export function Cover({
   sizes = '64px',
   tall = false,
   small = false,
+  lit = false,
 }: {
   post: InsightPost
   sizes?: string
@@ -259,11 +260,24 @@ export function Cover({
   tall?: boolean
   /** A row's thumbnail: its words are beside it, so without a picture it is the mark alone. */
   small?: boolean
+  /** One of the few large ones: a light passes over its box until the picture is here. */
+  lit?: boolean
 }) {
   const [failed, setFailed] = React.useState(false)
+  const [here, setHere] = React.useState(false)
   if (post.cover && !failed)
     return (
-      <span className="absolute inset-0" onErrorCapture={() => setFailed(true)}>
+      <span
+        className="absolute inset-0"
+        onErrorCapture={() => setFailed(true)}
+        onLoadCapture={() => setHere(true)}
+        onLoadedDataCapture={() => setHere(true)}
+      >
+        {lit && !here && (
+          <span aria-hidden="true" className="absolute inset-0">
+            <span className="bb-shine block size-full" />
+          </span>
+        )}
         <Media src={post.cover} sizes={sizes} />
       </span>
     )
