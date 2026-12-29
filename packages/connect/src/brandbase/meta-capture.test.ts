@@ -663,6 +663,29 @@ describe('Instagram capture', () => {
     expect(await t.db.query('select 1 from brandbase.capture_people')).toEqual([])
   })
 
+  it('asks about the next post, and again once the first saved, while a copy is slow', async () => {
+    const t = await setUp()
+    let go = () => {}
+    t.state.held = new Promise<void>((done) => (go = done))
+    const texts = () => dms(t.graph).map((d) => d.text)
+    const first = t.deliver(share('mid-1'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick]), { timeout: 5000 })
+    const tapped = t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    await vi.waitFor(
+      async () =>
+        expect(
+          await t.db.query("select 1 from brandbase.captures where brand_id = 'casa'"),
+        ).toHaveLength(1),
+      { timeout: 5000 },
+    )
+    const second = t.deliver(share('mid-2'))
+    await vi.waitFor(() => expect(texts()).toEqual([SAY.pick, SAY.pick]), { timeout: 5000 })
+    go()
+    await Promise.all([first, tapped, second])
+    expect(texts()).toEqual([SAY.pick, SAY.pick, SAY.saved('Casa Vostra'), SAY.pick])
+    expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toContain(idOf('mid-2'))
+  })
+
   it('keeps the posts shared together when More brands is tapped after a restart', async () => {
     const t = await setUp()
     await t.db.query(
@@ -802,11 +825,12 @@ describe('Instagram capture', () => {
     await t.deliver(share('mid-x', '7001'))
     // Meta does not give this one's profile, and will not: nothing to wait for.
     expect(await t.deliver(share('mid-z', '7003'))).toBe(200)
-    // A name that did not read may be someone listed: Meta sends the share again three times,
-    // then they are nobody the company lists.
+    // A name that did not read may be someone listed: Meta sends the share again for ten
+    // minutes, then they are nobody the company lists.
     t.state.busy = true
     const unnamed = share('mid-y', '7002')
     for (let i = 0; i < 3; i++) expect(await t.deliver(unnamed)).toBe(500)
+    t.setNow(new Date(NOW.getTime() + 11 * 60 * 1000))
     expect(await t.deliver(unnamed)).toBe(200)
     t.state.busy = false
     expect(dms(t.graph)).toEqual([])

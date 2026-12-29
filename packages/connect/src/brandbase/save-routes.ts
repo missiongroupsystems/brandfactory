@@ -30,20 +30,25 @@ interface SavePage {
 export async function pageUsed(core: CoreDeps, hooks: MetaHooks | undefined, page: string) {
   // With no principal nothing a Page sends is kept, so none is needed.
   if (!hooks?.as) return false
-  try {
-    const { used } = (await call(core, {
-      authorization: undefined,
-      as: hooks.as,
-      internal: true,
-      pack: PACK,
-      op: 'capture.page_used',
-      input: { page },
-    })) as { used: boolean }
-    return used
-  } catch (err) {
-    // Not known: they stay on. What comes for an account nobody holds is not kept.
-    console.error('meta: could not check whether a Page is used', page, (err as Error).message)
-    return true
+  for (let left = 2; ; left--) {
+    try {
+      const { used } = (await call(core, {
+        authorization: undefined,
+        as: hooks.as,
+        internal: true,
+        pack: PACK,
+        op: 'capture.page_used',
+        input: { page },
+      })) as { used: boolean }
+      return used
+    } catch (err) {
+      console.error('meta: could not check whether a Page is used', page, (err as Error).message)
+      // A server that may not ask keeps none on: the token to turn them off is gone after this.
+      if (err instanceof Refused && err.status < 500) return false
+      // A failure that passes: once more, then they stay on for whoever may need them.
+      if (left === 0) return true
+      await new Promise((done) => setTimeout(done, 300))
+    }
   }
 }
 

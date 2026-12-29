@@ -28,6 +28,8 @@ import { type MetaDelivery, type MetaHooks } from './meta-webhooks'
 export const MAX_CAPTURE_BYTES = 100 * 1024 * 1024
 /** A post's media may take this long to copy, every address tried. */
 const COPY_WAIT_MS = 120_000
+/** How long a share waits for its sender's name while Meta does not give it. */
+const UNNAMED_MS = 10 * 60 * 1000
 /** How long the save accounts are kept in memory before they are read again. */
 const ACCOUNT_TTL_MS = 60_000
 /** How long a sender's name is kept before it is read again. */
@@ -241,21 +243,27 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * one, and a tap read the second time no longer finds its question.
    */
   const taken = new Set<string>()
-  /** Shares whose sender's name did not read, and how often Meta was asked to send them again. */
+  /** Shares whose sender's name did not read, and when each came first. */
   const unnamed = new Map<string, number>()
   const remember = (mid: string) => {
     taken.add(mid)
     if (taken.size > 5000) taken.delete(taken.values().next().value!)
   }
   /**
-   * The jobs that run after Meta's 200: one after another for one sender, so the last thing they
-   * read is the question that stands, and a slow copy holds up nobody else's questions.
+   * The jobs that run after Meta's 200: one after another for one sender. Their copies are a queue
+   * of their own (`copies`), so a slow one holds up no question.
    */
   const queues = new Map<string, Promise<void>>()
   /** One copy at a time for the server: a file with no length is held in memory whole. */
   let copying: Promise<unknown> = Promise.resolve()
-  const later = (acc: CaptureAccount, sender: string, name: string, job: () => Promise<void>) => {
-    const key = `${acc.id}:${sender}`
+  const later = (
+    acc: CaptureAccount,
+    sender: string,
+    name: string,
+    job: () => Promise<void>,
+    copies = false,
+  ) => {
+    const key = `${acc.id}:${sender}${copies ? ':copies' : ''}`
     const next: Promise<void> = (queues.get(key) ?? Promise.resolve())
       .then(job)
       .catch((err: unknown) => {
@@ -610,6 +618,21 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       ...what,
     }) as Promise<Saved>
 
+  /**
+   * Says these posts saved. Only the last message shows its buttons, so a question that still
+   * stands goes again.
+   */
+  function told(acc: CaptureAccount, sender: string, text: string, ids: string[]) {
+    later(acc, sender, 'saved', async () => {
+      await reply(acc, sender, text)
+      const wait = waiting(acc, sender)
+      const id = wait?.ids.filter((i) => !ids.includes(i)).at(-1)
+      if (!wait || !id) return
+      wait.last = id
+      await reply(acc, sender, SAY.pick, { id, choices: wait.choices, from: wait.from })
+    })
+  }
+
   /** After a share is claimed: ask which brand (or save at once), and copy its media. */
   function afterShare(
     acc: CaptureAccount,
@@ -633,11 +656,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
       }
     }
-    const keep = async () => {
-      if (choices.length === 0) {
-        await reply(acc, sender, SAY.noBrand)
-        return
-      }
+    const ask = async () => {
       if (choices.length === 1) await save(id, sender, { brand: choices[0]!.brand })
       else {
         const now = core.now().getTime()
@@ -660,6 +679,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
           )
         }
       }
+    }
+    const keep = async () => {
       const payloads = shares.map((s) => obj(s.payload))
       const { link, path, media } = await look(acc, mid, payloads)
       paths[path]++
@@ -668,7 +689,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       const copied = await inTurn(() => copyOf(id, media.slice(0, 3), reel))
       if (!copied && !link) {
         if (media.length === 0) console.error('meta capture: Meta sent no media and no address')
-        await lost()
+        later(acc, sender, 'lost', lost)
         return
       }
       // With no copy, the post is kept by its address: the tile opens it on Instagram.
@@ -682,19 +703,28 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       })
       // The post is kept from here on: an answer that does not go is not a lost post.
       if (saved.saved) {
-        later(acc, sender, 'saved', () =>
-          reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand')),
-        )
+        told(acc, sender, SAY.saved(saved.brandName ?? 'the brand'), [id])
       }
     }
-    later(acc, sender, 'share', () =>
-      keep().catch(async (err: unknown) => {
-        console.error('meta capture: share failed', (err as Error).message)
-        // Deleted while it was copied: there is nothing to say.
-        if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return
-        await lost()
-      }),
-    )
+    const failed = (err: unknown) => {
+      console.error('meta capture: share failed', (err as Error).message)
+      // Deleted while it was copied: there is nothing to say.
+      if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return
+      later(acc, sender, 'lost', lost)
+    }
+    if (choices.length === 0) {
+      later(acc, sender, 'share', () => reply(acc, sender, SAY.noBrand))
+      return
+    }
+    later(acc, sender, 'share', async () => {
+      try {
+        await ask()
+      } catch (err) {
+        failed(err)
+        return
+      }
+      later(acc, sender, 'copy', () => keep().catch(failed), true)
+    })
   }
 
   /**
@@ -738,7 +768,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const saved = done.filter((d) => d.saved)
     if (saved.length > 0) {
       const name = saved[0]!.brandName ?? 'the brand'
-      later(acc, sender, 'saved', () => reply(acc, sender, SAY.saved(name, saved.length)))
+      told(acc, sender, SAY.saved(name, saved.length), all)
     }
   }
 
@@ -845,13 +875,14 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         // Taken while they were listed, and read again since.
         if (kept) return true
         // Nor does someone whose username did not read; but they may be on the list, so Meta
-        // sends it again, a few times, before they count as a stranger. Not when Meta gives no
+        // sends it again, for ten minutes, before they count as a stranger. Not when Meta gives no
         // username for them at all: that does not pass, and their DM goes on to the Inbox.
-        const tries = unnamed.get(mid) ?? 0
+        const now = core.now().getTime()
+        const first = unnamed.get(mid) ?? now
         const key = `${acc.id}:${sender}`
-        if (!named && !names.get(key)?.refused && tries < 3) {
+        if (!named && !names.get(key)?.refused && now - first < UNNAMED_MS) {
           if (unnamed.size > 1000) unnamed.clear()
-          unnamed.set(mid, tries + 1)
+          unnamed.set(mid, first)
           names.delete(key)
           return 'again'
         }
