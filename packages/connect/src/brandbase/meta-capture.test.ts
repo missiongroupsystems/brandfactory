@@ -72,6 +72,9 @@ function fakes() {
     if (params.access_token === 'dead') {
       return Response.json({ error: { message: 'expired', code: 190 } }, { status: 400 })
     }
+    if (params.access_token === 'limited') {
+      return Response.json({ error: { message: 'no permission', code: 200 } }, { status: 403 })
+    }
     expect(params.access_token).toBe(TOKEN)
     if (state.expired) {
       return Response.json({ error: { message: 'expired', code: 190 } }, { status: 400 })
@@ -931,20 +934,26 @@ describe('the regular reads', () => {
     expect(await dead()).toBe(false)
   })
 
-  it('reads a brand’s own save account with its save token when the brand’s sign-in died', async () => {
-    const t = await setUp()
-    await t.db.query(`update brandbase.accounts set tokens = $1 where platform = 'instagram'`, [
-      t.meta.sealToken('dead', `instagram:casa:${IG}`),
-    ])
-    const { capture } = t.handler
-    const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true, capture })
-    t.state.conversations = [
-      conversation([{ ...message('mid-pl', '', SENDER), shares: { data: [{ link: CDN }] } }]),
-    ]
-    await poll.dms()
-    await capture.idle()
-    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
-  })
+  it.each([
+    ['died', 'dead'],
+    ['may not read DMs', 'limited'],
+  ])(
+    'reads a brand’s own save account with its save token when the brand’s sign-in %s',
+    async (_, token) => {
+      const t = await setUp()
+      await t.db.query(`update brandbase.accounts set tokens = $1 where platform = 'instagram'`, [
+        t.meta.sealToken(token, `instagram:casa:${IG}`),
+      ])
+      const { capture } = t.handler
+      const poll = metaPoll(t.core, t.meta, t.handler.handle, { as: AGENT, dms: true, capture })
+      t.state.conversations = [
+        conversation([{ ...message('mid-pl', '', SENDER), shares: { data: [{ link: CDN }] } }]),
+      ]
+      await poll.dms()
+      await capture.idle()
+      expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+    },
+  )
 
   it('reads nothing with META_POLL_DMS off', async () => {
     const t = await setUp()
