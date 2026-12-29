@@ -20,6 +20,12 @@ vi.mock('@/lib/remote', async (original) => ({
   },
 }))
 
+// The brand on screen, and the companies the person is an owner or admin of.
+const managed = vi.hoisted(() => ({ companies: [] as { id: string; name: string }[] }))
+vi.mock('@/features/schedule/posts-store', () => ({
+  useBrand: () => ({ brand: { id: 'casa', orgId: 'co-a' }, companies: managed.companies }),
+}))
+
 import { AccountMenu, initials } from './account-menu'
 
 afterEach(() => {
@@ -62,6 +68,25 @@ describe('the account menu on the core', () => {
     const items = screen.getAllByRole('menuitem')
     expect(items.map((i) => i.textContent)).toEqual(['Edit profile', 'Sign out'])
     expect(items[0]).toHaveAttribute('href', '/profile')
+  })
+
+  it('offers Save by DM to an owner or admin of the brand’s company alone', () => {
+    managed.companies = [{ id: 'co-b', name: 'Other' }]
+    try {
+      const { unmount } = render(<AccountMenu />)
+      fireEvent.click(avatar())
+      expect(screen.queryByRole('menuitem', { name: 'Save by DM' })).toBeNull()
+      unmount()
+      managed.companies = [{ id: 'co-a', name: 'Mission' }]
+      render(<AccountMenu />)
+      fireEvent.click(avatar())
+      expect(screen.getByRole('menuitem', { name: 'Save by DM' })).toHaveAttribute(
+        'href',
+        '/saving',
+      )
+    } finally {
+      managed.companies = []
+    }
   })
 
   it('signs out and loads the sign-in page afresh, so the next person starts clean', () => {

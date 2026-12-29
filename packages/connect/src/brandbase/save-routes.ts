@@ -6,12 +6,14 @@ import { type MetaApp } from './meta'
 import { handleOf, type MetaCapture, saveBound } from './meta-capture'
 import { appOf, startSignIn } from './meta-routes'
 import { type MetaHooks } from './meta-webhooks'
+import { saveFaces } from './save-faces'
 
 /** What `capture.settings` answers. */
 interface Settings {
   manage: boolean
   accounts: { id: string; username: string; brand: string | null }[]
-  people: { handle: string; name: string }[]
+  /** brands: the only ones they may save to; null for every one. */
+  people: { handle: string; name: string; brands: string[] | null }[]
   asking: { handle: string; name: string }[]
 }
 
@@ -45,6 +47,27 @@ export async function pageUsed(core: CoreDeps, hooks: MetaHooks | undefined, pag
   }
 }
 
+/** What `capture.account_add` answers: the Page the account came through before, if another. */
+interface Added {
+  was: { pageId: string; tokens: string } | null
+}
+
+/** Turns off the webhooks of a Page a save account no longer uses, unless something here does. */
+async function letGo(
+  core: CoreDeps,
+  meta: MetaApp,
+  hooks: MetaHooks | undefined,
+  sealedTo: string,
+  page: { pageId: string; tokens: string },
+) {
+  try {
+    if (await pageUsed(core, hooks, page.pageId)) return
+    await meta.unsubscribe(page.pageId, meta.openToken(page.tokens, sealedTo))
+  } catch (err) {
+    console.error('meta: a save account’s webhooks did not turn off', (err as Error).message)
+  }
+}
+
 /**
  * Adds a Page's Instagram account to the brand's company as a save account, as the person who
  * signed in, and turns the Page's webhooks on. Answers its username, and whether they are on.
@@ -53,6 +76,7 @@ export async function addSaveAccount(
   core: CoreDeps,
   meta: MetaApp,
   capture: MetaCapture,
+  hooks: MetaHooks | undefined,
   authorization: string | undefined,
   brand: string,
   page: SavePage,
@@ -62,15 +86,16 @@ export async function addSaveAccount(
   // The company, for the row the token is sealed to; and whether they may still add one.
   const { org } = (await move('capture.manage_check', { brand })) as { org: string }
   const username = page.igUsername ?? page.name
-  await move('capture.account_add', {
+  const added = (await move('capture.account_add', {
     brand,
     accountId: page.igUserId,
     username,
     pageId: page.id,
     tokens: meta.sealToken(page.token, saveBound(org, page.igUserId)),
-  })
+  })) as Added
   capture.revived(page.igUserId)
   capture.refresh()
+  if (added.was) await letGo(core, meta, hooks, saveBound(org, page.igUserId), added.was)
   let webhooks = false
   try {
     // Only when what is shared can be kept: the webhook's principal must reach the company.
@@ -102,6 +127,7 @@ export async function renewSaveAccount(
   core: CoreDeps,
   meta: MetaApp,
   capture: MetaCapture,
+  hooks: MetaHooks | undefined,
   who: { authorization: string | undefined },
   brand: string,
   page: { id: string; token: string; name: string } & {
@@ -118,24 +144,25 @@ export async function renewSaveAccount(
     const { accounts } = (await move('capture.settings', { brand })) as Settings
     if (!accounts.some((a) => a.id === igUserId)) return
     const { org } = (await move('capture.manage_check', { brand })) as { org: string }
-    await move('capture.account_add', {
+    const added = (await move('capture.account_add', {
       brand,
       accountId: igUserId,
       username: page.igUsername ?? page.name,
       pageId: page.id,
       tokens: meta.sealToken(page.token, saveBound(org, igUserId)),
-    })
+    })) as Added
     capture.revived(igUserId)
     capture.refresh()
+    if (added.was) await letGo(core, meta, hooks, saveBound(org, igUserId), added.was)
   } catch (err) {
     console.warn('meta: a save account was not renewed', brand, (err as Error).message)
   }
 }
 
 /**
- * Saving by DM, for the Ideas page: the company's save accounts, who may save, and who asked.
- * Every read and write is one of the pack's internal moves run as the person: any member of the
- * company says who may save; only its owners and admins add, change or remove an account. The
+ * Saving by DM, for its page under the profile picture: the company's save accounts, who may save, and who asked.
+ * Every read and write is one of the pack's internal moves run as the person: only the company's
+ * owners and admins see or change any of it, except the accounts' names, which Ideas shows. The
  * sign-in that adds one is Facebook's own (`meta-routes.ts`), started here.
  */
 export function saveRoutes(
@@ -152,6 +179,7 @@ export function saveRoutes(
       input: { brand: c.req.param('brand')!, ...input },
       internal: true,
     })
+  const faces = meta && saveFaces(meta, () => core.now().getTime())
   const handle = (c: Context) => {
     const h = handleOf(c.req.param('handle')!)
     if (!h) throw new Refused(400, 'VALIDATION', 'that is not an Instagram username')
@@ -169,6 +197,19 @@ export function saveRoutes(
           manage: s.manage && on,
           accounts: on ? s.accounts.map((a) => ({ ...a, dead: capture.isDead(a.id) })) : [],
         })
+      })
+
+      // Their profile pictures, and who to pick from. Apart from the settings: Meta may be slow.
+      .get('/brands/:brand/saving/faces', async (c) => {
+        const s = (await move(c, 'capture.settings')) as Settings
+        if (!faces || !s.manage) return c.json({ accounts: {}, people: {}, recent: [] })
+        const all = await capture.accounts()
+        return c.json(
+          await faces.read(
+            s.accounts.flatMap((a) => all.get(a.id) ?? []),
+            [...s.asking, ...s.people].map((p) => p.handle),
+          ),
+        )
       })
 
       .post('/brands/:brand/saving/connect', async (c) => {
@@ -200,20 +241,23 @@ export function saveRoutes(
         }
         capture.revived(gone.accountId)
         capture.refresh()
-        try {
-          if (meta && !(await pageUsed(core, hooks, gone.pageId))) {
-            const token = meta.openToken(gone.tokens, saveBound(gone.org, gone.accountId))
-            await meta.unsubscribe(gone.pageId, token)
-          }
-        } catch (err) {
-          console.error('meta: a save account’s webhooks did not turn off', (err as Error).message)
-        }
+        if (meta) await letGo(core, meta, hooks, saveBound(gone.org, gone.accountId), gone)
         return c.json({ id: gone.accountId })
       })
 
-      .put('/brands/:brand/saving/people/:handle', async (c) =>
-        c.json((await move(c, 'capture.person_add', { handle: handle(c) })) as object),
-      )
+      // Adds someone; with `brands`, says which brands someone on the list may save to.
+      .put('/brands/:brand/saving/people/:handle', async (c) => {
+        const body = (await c.req.json().catch(() => null)) as { brands?: unknown } | null
+        if (body?.brands === undefined) {
+          return c.json((await move(c, 'capture.person_add', { handle: handle(c) })) as object)
+        }
+        return c.json(
+          (await move(c, 'capture.person_brands', {
+            handle: handle(c),
+            brands: body.brands,
+          })) as object,
+        )
+      })
       .delete('/brands/:brand/saving/people/:handle', async (c) =>
         c.json((await move(c, 'capture.person_drop', { handle: handle(c) })) as object),
       )

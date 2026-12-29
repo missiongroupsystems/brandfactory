@@ -139,7 +139,7 @@ export type LinkPath = 'payload' | 'message' | 'media' | 'copy'
 /** An Instagram username as the pack keeps it (lower case, no @), or null when it is not one. */
 export function handleOf(s: string): string | null {
   const h = s.trim().replace(/^@/, '').toLowerCase()
-  return /^[a-z0-9._]{1,30}$/.test(h) ? h : null
+  return /^(?=.*[a-z0-9_])[a-z0-9._]{1,30}$/.test(h) ? h : null
 }
 
 /** The start of a post's caption, on one line, whole words only; null when there is none. */
@@ -215,6 +215,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * holds up another company's.
    */
   const queues = new Map<string, Promise<void>>()
+  /** One copy at a time for the server: a file with no length is held in memory whole. */
+  let copying: Promise<unknown> = Promise.resolve()
   const later = (acc: CaptureAccount, name: string, job: () => Promise<void>) => {
     const next = (queues.get(acc.id) ?? Promise.resolve()).then(job).catch((err: unknown) => {
       console.error('meta capture:', name, 'failed', (err as Error).message)
@@ -494,6 +496,34 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     return { src: made.src, kind }
   }
 
+  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = copying.then(run)
+    copying = next.catch(() => undefined)
+    return next
+  }
+
+  /** Copies the first of a post's media that copies: null when none does. */
+  async function copyOf(id: string, media: string[], reel: boolean) {
+    const signal = AbortSignal.timeout(COPY_WAIT_MS)
+    const attempt = async (address: string, only?: 'video') => {
+      try {
+        return await copy(id, address, signal, only)
+      } catch (err) {
+        console.error('meta capture: media not copied', (err as Error).message)
+        return null
+      }
+    }
+    // A reel's message may hold its cover too: the video first, the cover when no video copies.
+    let cover: string | null = null
+    for (const address of media) {
+      const got = await attempt(address, reel ? 'video' : undefined)
+      if (got === 'cover') cover ??= address
+      else if (got) return got
+    }
+    const got = cover ? await attempt(cover) : null
+    return got === 'cover' ? null : got
+  }
+
   /** One `capture.save`: what is not named stays as it is. */
   const save = (id: string, sender: string, what: Json) =>
     asAgent('capture.save', {
@@ -519,7 +549,19 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     mid: string,
     shares: Json[],
   ) {
-    later(acc, 'share', async () => {
+    /** The post did not save: the sender hears it, and the ones shared before it are asked again. */
+    const lost = async () => {
+      const wait = pending.get(`${acc.id}:${sender}`)
+      if (wait) wait.ids = wait.ids.filter((i) => i !== id)
+      await reply(acc, sender, SAY.failed)
+      // The posts shared just before it still need their brand, and its buttons were the last.
+      const left = wait?.ids.at(-1)
+      if (wait && left) {
+        wait.last = left
+        await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
+      }
+    }
+    const keep = async () => {
       if (choices.length === 0) {
         await reply(acc, sender, SAY.noBrand)
         return
@@ -543,41 +585,10 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       paths[path]++
       console.info('meta capture: post address', JSON.stringify(paths))
       const reel = shares.some((s) => REELS.has(str(s.type))) || Boolean(link?.includes('/reel/'))
-      let copied: { src: string; kind: 'video' | 'image' } | null = null
-      const signal = AbortSignal.timeout(COPY_WAIT_MS)
-      const attempt = async (address: string, only?: 'video') => {
-        try {
-          return await copy(id, address, signal, only)
-        } catch (err) {
-          console.error('meta capture: media not copied', (err as Error).message)
-          return null
-        }
-      }
-      // A reel's message may hold its cover too: the video first, the cover when no video copies.
-      let cover: string | null = null
-      for (const address of media.slice(0, 3)) {
-        const got = await attempt(address, reel ? 'video' : undefined)
-        if (got === 'cover') cover ??= address
-        else if (got) {
-          copied = got
-          break
-        }
-      }
-      if (!copied && cover) {
-        const got = await attempt(cover)
-        if (got && got !== 'cover') copied = got
-      }
+      const copied = await inTurn(() => copyOf(id, media.slice(0, 3), reel))
       if (!copied && !link) {
         if (media.length === 0) console.error('meta capture: Meta sent no media and no address')
-        const wait = pending.get(`${acc.id}:${sender}`)
-        if (wait) wait.ids = wait.ids.filter((i) => i !== id)
-        await reply(acc, sender, SAY.failed)
-        // The posts shared just before it still need their brand, and its buttons were the last.
-        const left = wait?.ids.at(-1)
-        if (wait && left) {
-          wait.last = left
-          await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
-        }
+        await lost()
         return
       }
       // With no copy, the post is kept by its address: the tile opens it on Instagram.
@@ -589,8 +600,19 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         link,
         title: payloads.map((p) => captionOf(str(p.title))).find(Boolean) ?? null,
       })
-      if (saved.saved) await reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand'))
-    })
+      // The post is kept from here on: an answer that does not go is not a lost post.
+      if (saved.saved) {
+        later(acc, 'saved', () => reply(acc, sender, SAY.saved(saved.brandName ?? 'the brand')))
+      }
+    }
+    later(acc, 'share', () =>
+      keep().catch(async (err: unknown) => {
+        console.error('meta capture: share failed', (err as Error).message)
+        // Deleted while it was copied: there is nothing to say.
+        if (err instanceof Refused && err.status === 404 && err.message !== NO_BRAND) return
+        await lost()
+      }),
+    )
   }
 
   /**

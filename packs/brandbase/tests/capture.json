@@ -711,7 +711,7 @@
       ]
     },
     {
-      "name": "someone not on the list is told nothing, and asks once; a yes lets them save, and off the list they cannot",
+      "name": "someone not on the list is told nothing, and asks once; an admin's yes lets them save, and off the list they cannot",
       "steps": [
         {
           "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
@@ -791,6 +791,17 @@
             "handle": "ana.cooks"
           },
           "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.person_add",
+          "input": {
+            "brand": "osteria",
+            "handle": "ana.cooks"
+          },
+          "expect": {
             "result": {
               "handle": "ana.cooks"
             }
@@ -820,7 +831,18 @@
           },
           "expect": {
             "result": {
-              "manage": false,
+              "people": [],
+              "asking": []
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
               "people": [
                 {
                   "handle": "ana.cooks"
@@ -869,6 +891,17 @@
             "handle": "ana.cooks"
           },
           "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          }
+        },
+        {
+          "call": "capture.person_drop",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks"
+          },
+          "expect": {
             "result": {
               "dropped": 1
             }
@@ -893,6 +926,18 @@
         {
           "call": "capture.settings",
           "as": "member",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "people": [],
+              "asking": []
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
           "input": {
             "brand": "casa"
           },
@@ -1699,6 +1744,177 @@
             "status": 404,
             "code": "NOT_FOUND",
             "message": "brand not found"
+          }
+        }
+      ]
+    },
+    {
+      "name": "someone limited to some brands is offered those alone, and no tap on another saves; an admin alone sets them",
+      "steps": [
+        {
+          "sql": "insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, brand_id, connected_by) values ('17841400000000001', 'co-a', 'saves.co-a', '100000000000001', 'sealed', null, 'owner')"
+        },
+        {
+          "call": "capture.person_brands",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks",
+            "brands": ["osteria"]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND"
+          }
+        },
+        {
+          "sql": "insert into brandbase.capture_people (org_id, handle, allowed) values ('co-a', 'ana.cooks', true)"
+        },
+        {
+          "call": "capture.person_brands",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks",
+            "brands": ["osteria"]
+          },
+          "expect": {
+            "status": 403,
+            "code": "FORBIDDEN"
+          },
+          "as": "member"
+        },
+        {
+          "call": "capture.person_brands",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks",
+            "brands": ["osteria", "temper"]
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "brand not found"
+          }
+        },
+        {
+          "call": "capture.person_brands",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks",
+            "brands": ["osteria"]
+          },
+          "expect": {
+            "result": {
+              "handle": "ana.cooks",
+              "brands": ["osteria"]
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s1",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "choices": [
+                {
+                  "brand": "osteria",
+                  "name": "Osteria"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "casa",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {
+            "status": 404,
+            "code": "NOT_FOUND",
+            "message": "brand not found"
+          }
+        },
+        {
+          "call": "capture.save",
+          "input": {
+            "id": "meta-s1",
+            "sender": "5001",
+            "brand": "osteria",
+            "src": null,
+            "kind": null,
+            "name": null,
+            "handle": null,
+            "link": null,
+            "title": null
+          },
+          "expect": {}
+        },
+        {
+          "call": "capture.settings",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "people": [
+                {
+                  "handle": "ana.cooks",
+                  "name": "",
+                  "brands": ["osteria"]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "capture.person_brands",
+          "input": {
+            "brand": "casa",
+            "handle": "ana.cooks",
+            "brands": null
+          },
+          "expect": {
+            "result": {
+              "brands": null
+            }
+          }
+        },
+        {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {
+            "result": {
+              "allowed": true,
+              "choices": [
+                {
+                  "brand": "osteria"
+                },
+                {
+                  "brand": "casa"
+                }
+              ]
+            }
           }
         }
       ]

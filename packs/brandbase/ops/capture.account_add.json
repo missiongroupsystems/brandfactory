@@ -1,6 +1,6 @@
 {
   "name": "capture.account_add",
-  "description": "Adds an Instagram account to the brand's company as a save account, or gives one it has a new token, handle and Page. One another company has is refused. Internal: packages/connect, after Facebook's sign-in, as the person.",
+  "description": "Adds an Instagram account to the brand's company as a save account, or gives one it has a new token, handle and Page. One another company has is refused. was: the Page it came through before, when that changed, with its sealed token, so packages/connect can turn that Page's webhooks off. Internal: packages/connect, after Facebook's sign-in, as the person.",
   "input": {
     "type": "object",
     "additionalProperties": false,
@@ -33,6 +33,6 @@
   "before": ["brand.reachable", "capture.manage"],
   "internal": true,
   "returns": "one",
-  "sql": "with u as (update brandbase.capture_accounts a set username = :username, page_id = :pageId, tokens = :tokens, connected_by = :actor, updated_at = :now::timestamptz where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) returning a.account_id, a.username), i as (insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, connected_by, created_at, updated_at) select :accountId, (select b.org_id from brandbase.brands b where b.id = :brand), :username, :pageId, :tokens, :actor, :now::timestamptz, :now::timestamptz where not exists (select 1 from u) returning account_id, username) select jsonb_build_object('id', x.account_id, 'username', x.username) as result from (select * from u union all select * from i) x",
+  "sql": "with was as (select a.page_id, a.tokens from brandbase.capture_accounts a where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand)), u as (update brandbase.capture_accounts a set username = :username, page_id = :pageId, tokens = :tokens, connected_by = :actor, updated_at = :now::timestamptz where a.account_id = :accountId and a.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) returning a.account_id, a.username), i as (insert into brandbase.capture_accounts (account_id, org_id, username, page_id, tokens, connected_by, created_at, updated_at) select :accountId, (select b.org_id from brandbase.brands b where b.id = :brand), :username, :pageId, :tokens, :actor, :now::timestamptz, :now::timestamptz where not exists (select 1 from u) returning account_id, username) select jsonb_build_object('id', x.account_id, 'username', x.username, 'was', (select jsonb_build_object('pageId', w.page_id, 'tokens', w.tokens) from was w where w.page_id <> :pageId)) as result from (select * from u union all select * from i) x",
   "secret": ["tokens"]
 }

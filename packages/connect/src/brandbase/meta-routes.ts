@@ -160,7 +160,12 @@ export function metaRoutes(
           brandId: was.brandId,
           saves: was.saves === true,
           choice: app.sealChoice({ ...was, pages, missing }, now()),
-          pages: pages.map((p) => ({ id: p.id, name: p.name, igUsername: p.igUsername })),
+          pages: pages.map((p) => ({
+            id: p.id,
+            name: p.name,
+            igUsername: p.igUsername,
+            ...(was.saves && { picture: p.igPicture ?? null }),
+          })),
           missing,
         })
       })
@@ -176,10 +181,18 @@ export function metaRoutes(
         if (offered.saves) {
           const { igUserId } = page
           if (!igUserId) throw new Refused(404, 'NOT_FOUND', 'page not found')
-          const added = await addSaveAccount(core, app, capture, who(c).authorization, brand, {
-            ...page,
-            igUserId,
-          })
+          const added = await addSaveAccount(
+            core,
+            app,
+            capture,
+            hooks,
+            who(c).authorization,
+            brand,
+            {
+              ...page,
+              igUserId,
+            },
+          )
           // A Page can be told to send its messages with no leave to: those it needs are named.
           const missing = (offered.missing ?? []).filter((p) => SAVE_PERMISSIONS.has(p))
           return c.json({
@@ -230,7 +243,10 @@ export function metaRoutes(
         // A save account may be this brand's own too now: what is not a save is its Inbox's. It
         // keeps its own copy of the Page's token, so this sign-in renews that one too.
         capture.refresh()
-        if (page.igUserId) await renewSaveAccount(core, app, capture, who(c), brand, page)
+        // One that lacks a permission saving needs would break an account that works.
+        if (page.igUserId && !(offered.missing ?? []).some((p) => SAVE_PERMISSIONS.has(p))) {
+          await renewSaveAccount(core, app, capture, hooks, who(c), brand, page)
+        }
         // Once no row names it: a Page linked before stops sending its webhooks here.
         if (viaMeta(oldPage) && oldPage.accountId !== page.id) {
           try {

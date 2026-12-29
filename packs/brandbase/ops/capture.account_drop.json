@@ -1,6 +1,6 @@
 {
   "name": "capture.account_drop",
-  "description": "Removes a save account of the brand's company, its token and what it kept of its senders. With the company's last one go the people who waited or were ignored. What people saved stays, with what a delete on Instagram needs to take it back. Answers its Page and sealed token once, so packages/connect can turn the Page's webhooks off. Internal.",
+  "description": "Removes a save account of the brand's company, its token and what it kept of its senders. With the company's last one go the people who waited or were ignored. What people saved stays, with what a delete on Instagram needs to take it back while the account is a brand's own. Answers its Page and sealed token once, so packages/connect can turn the Page's webhooks off. Internal.",
   "input": {
     "type": "object",
     "additionalProperties": false,

@@ -6,7 +6,7 @@ Latest releases at the top. Each version has a one-line entry in the index below
 
 One line each — full write-ups are under the matching `##` heading further down.
 
-- **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on Ideas, and says who may save; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
+- **2.107.0** — 2026-12-29 — `claude/project-thread-z5p1e8`: each company adds its own Instagram save accounts, one or several, on a Save by DM page, and says who may save to which brands; a shared reel now saves when Meta sends only its address (pack 1.46.0, migration `0047_capture_accounts.sql`, additive).
 - **2.106.1** — 2026-12-29 — `claude/project-thread-mzrnoq`: Review A and Review B show to Meta's reviewer only, not beside our own brands.
 - **2.106.0** — 2026-12-29 — `claude/project-thread-mzrnoq`: a workflow task, `review-company`, makes the company Meta's app reviewers sign in to (Review A, Review B), and the privacy page says what Insights, creators and the AI features keep and send. No pack change.
 - **2.105.0** — 2026-12-29 — `claude/project-thread-siya56`: Insights shows grey cards with a passing light while its numbers load, in place of three dots, and All brands brings its brands in together. No pack change.
@@ -219,13 +219,18 @@ One line each — full write-ups are under the matching `##` heading further dow
 
 **Save accounts: several per company** (pack 1.46.0, migration `0047_capture_accounts.sql`, additive)
 
-- On Ideas, under Shared, an owner or admin adds any number of Instagram accounts that take shared
-  reels and posts. Before, one server setting named one account for every company.
+- "Save by DM" in the menu under a person's own picture opens a page where an owner or admin adds any
+  number of Instagram accounts that take shared reels and posts. Before, one server setting named one
+  account for every company. Connections does not change.
 - An account offers its own company's brands only, or saves straight to one brand with no question.
-- It answers only the people the company lists by Instagram username. Someone else who shares a post
-  hears nothing, and shows on Ideas with Allow and Ignore.
+- It answers only the company's trusted senders, listed by Instagram username and picked from who
+  wrote to the account, with their pictures. Someone else who shares a post hears nothing, and shows
+  on the page with Allow and Ignore.
+- Each trusted sender may save to every brand of the company, or to the ones picked for them. They are
+  asked about those alone.
+- Ideas names the account to share to, and links an owner or admin to the page.
 - `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS` are gone. Nothing saves by DM until an account is
-  added again on Ideas.
+  added again on that page.
 
 **A shared reel that did not save**
 

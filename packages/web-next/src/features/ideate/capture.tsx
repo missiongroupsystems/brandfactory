@@ -1,15 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import * as React from 'react'
 
-import type { BrandId } from '@/data/brands'
 import { useBrand } from '@/features/schedule/posts-store'
 import { loadBrand, remote, request } from '@/lib/remote'
 
-import { SaveSheet } from './save-sheet'
-
 /**
- * Saving by DM on the Ideas page (docs/completions/save-accounts-plan.md): a reel or a post shared to
+ * Saving by DM (docs/completions/save-accounts-plan.md): a reel or a post shared to
  * one of the company's save accounts lands under Shared, added by the sender's @handle.
  */
 
@@ -27,11 +25,13 @@ export interface SaveAccount {
 export interface SavePerson {
   handle: string
   name: string
+  /** The only brands they may save to; null, and for who asks: every brand. */
+  brands?: string[] | null
 }
 
 /** The company's save accounts, who may save, and who asked to. */
 export interface Saving {
-  /** The person may add, change and remove accounts: an owner or admin. */
+  /** The person may change any of it: an owner or admin. Only they get the people. */
   manage: boolean
   accounts: SaveAccount[]
   people: SavePerson[]
@@ -64,6 +64,8 @@ export const removeAccount = (brandId: string, accountId: string) =>
   change(brandId, 'DELETE', `/accounts/${accountId}`)
 export const allowPerson = (brandId: string, handle: string) =>
   change(brandId, 'PUT', `/people/${handle}`)
+export const letSaveTo = (brandId: string, handle: string, brands: string[] | null) =>
+  change(brandId, 'PUT', `/people/${handle}`, { brands })
 export const dropPerson = (brandId: string, handle: string) =>
   change(brandId, 'DELETE', `/people/${handle}`)
 
@@ -92,17 +94,41 @@ export function useSaving(brandId: string): Saving | null {
   )
 }
 
-/** Back from Facebook's sign-in for a save account: Shared opens, with the settings on it. */
-let openNext = false
-export const openSavingNext = () => {
-  openNext = true
+/** Profile pictures for the page, and who to pick from: those who messaged one of the accounts. */
+export interface SaveFaces {
+  /** By account id. */
+  accounts: Partial<Record<string, string>>
+  /** By username. */
+  people: Partial<Record<string, string>>
+  recent: { handle: string; name: string; picture: string | null }[]
 }
-export const peekSavingNext = () => openNext
+
+const NO_FACES: SaveFaces = { accounts: {}, people: {}, recent: [] }
+
+/** Read after the settings, and again when an account or a person is added: Meta may be slow. */
+export function useSaveFaces(brandId: string, saving: Saving): SaveFaces {
+  const [faces, setFaces] = React.useState(NO_FACES)
+  const of = [...saving.accounts.map((a) => a.id), ...saving.people.map((p) => p.handle)]
+    .sort()
+    .join(' ')
+  React.useEffect(() => {
+    if (!remote || !of) return
+    let here = true
+    // With none, each shows its first letter.
+    request<SaveFaces>('GET', path(brandId, '/faces')).then(
+      (got) => here && setFaces(got),
+      () => undefined,
+    )
+    return () => {
+      here = false
+    }
+  }, [brandId, of])
+  return faces
+}
 
 /** For tests. */
 export function resetSaving() {
   known = {}
-  openNext = false
 }
 
 /** What lands by DM shows without a reload: the brand is read again every 10 s while in view. */
@@ -131,37 +157,38 @@ function Names({ accounts }: { accounts: SaveAccount[] }) {
 const LINK = 'font-medium text-ink-2 underline underline-offset-2 transition-colors hover:text-ink'
 
 /**
- * One line under the paste field: which account to share a reel or a post to so it lands here,
- * and the way to its settings. An account that saves to another brand is not named here.
+ * One line on the moodboard: which account to share a reel or a post to so it lands here. An owner
+ * or admin also gets the way to its page (`/saving`); a teammate learns who to ask. An account that
+ * saves to another brand is not named here. `under` a paste field, it is the other way to add.
  */
-export function CaptureLink() {
+export function CaptureLink({ under = false }: { under?: boolean }) {
   const { brand } = useBrand()
   const saving = useSaving(brand.id)
-  const [open, setOpen] = React.useState(peekSavingNext)
-  React.useEffect(() => {
-    openNext = false
-  }, [])
   if (!saving) return null
-  const here = saving.accounts.filter((a) => a.brand === null || a.brand === brand.id)
-  if (saving.accounts.length === 0 && !saving.manage) return null
-  const waiting = saving.accounts.length > 0 ? saving.asking.length : 0
+  const { accounts, asking, manage } = saving
+  const here = accounts.filter((a) => a.brand === null || a.brand === brand.id)
+  if (here.length === 0 && !manage) return null
   return (
-    <>
-      <p className="px-4 text-[12px] leading-[1.6] text-ink-4">
-        {here.length > 0 ? (
-          <>
-            Or share a reel or a post to <Names accounts={here} /> on Instagram.{' '}
-          </>
-        ) : (
-          'Or save by sharing posts to an Instagram account. '
-        )}
-        <button type="button" onClick={() => setOpen(true)} className={LINK}>
-          {saving.accounts.length === 0 ? 'Set up' : waiting > 0 ? `${waiting} waiting` : 'Manage'}
-        </button>
-      </p>
-      {open && (
-        <SaveSheet brandId={brand.id as BrandId} saving={saving} onClose={() => setOpen(false)} />
+    <p className={`text-[12.5px] leading-[1.6] text-ink-4 ${under ? 'px-4' : ''}`}>
+      {here.length > 0 ? (
+        <>
+          {under ? 'Or share' : 'Share'} a reel or a post to <Names accounts={here} /> on Instagram
+          to save it here.{' '}
+        </>
+      ) : (
+        `${under ? 'Or save' : 'Save'} reels and posts by sharing them to an Instagram account. `
       )}
-    </>
+      {manage ? (
+        <Link href="/saving" className={LINK}>
+          {accounts.length === 0
+            ? 'Set up'
+            : asking.length > 0
+              ? `${asking.length} waiting`
+              : 'Manage'}
+        </Link>
+      ) : (
+        'Ask an admin to add you.'
+      )}
+    </p>
   )
 }

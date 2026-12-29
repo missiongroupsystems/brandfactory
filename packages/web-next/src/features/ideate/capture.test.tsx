@@ -5,7 +5,7 @@ import { RemoteError } from '@/lib/remote'
 import type * as Remote from '@/lib/remote'
 
 import { CaptureLink, resetSaving, type Saving } from './capture'
-import { usernameOf } from './save-sheet'
+import { SavingPage, usernameOf } from './saving-page'
 
 vi.hoisted(() => {
   process.env.NEXT_PUBLIC_CORE_URL = 'https://core.test'
@@ -13,6 +13,7 @@ vi.hoisted(() => {
 const server = vi.hoisted(() => ({
   calls: [] as { call: string; body: unknown }[],
   saving: null as unknown,
+  faces: null as unknown,
   refuses: null as Error | null,
 }))
 vi.mock('@/lib/remote', async (original) => ({
@@ -21,6 +22,7 @@ vi.mock('@/lib/remote', async (original) => ({
   request: async (method: string, path: string, body?: unknown) => {
     server.calls.push({ call: `${method} ${path}`, body })
     if (method !== 'GET' && server.refuses) throw server.refuses
+    if (path.endsWith('/faces')) return server.faces
     return server.saving
   },
 }))
@@ -30,8 +32,10 @@ vi.mock('@/features/schedule/posts-store', () => {
     { id: 'osteria', name: 'Osteria', orgId: 'co-a' },
     { id: 'temper', name: 'Temper', orgId: 'co-b' },
   ]
-  return { useBrand: () => ({ brand: brands[0], brands }) }
+  const companies = [{ id: 'co-a', name: 'Mission' }]
+  return { useBrand: () => ({ brand: brands[0], brands, companies }) }
 })
+vi.mock('@/components/app-header', () => ({ AppHeader: () => null }))
 
 const ONE = { id: '178', username: 'mission.saves', brand: null }
 const set = (saving: Partial<Saving>) => {
@@ -39,14 +43,16 @@ const set = (saving: Partial<Saving>) => {
 }
 const changes = () => server.calls.filter((c) => !c.call.startsWith('GET'))
 const open = async () => {
-  render(<CaptureLink />)
-  fireEvent.click(await screen.findByRole('button', { name: /Set up|Manage|waiting/ }))
-  return within(screen.getByRole('dialog', { name: 'Save from Instagram' }))
+  render(<SavingPage />)
+  await screen.findByRole('button', { name: 'Add an account' })
+  return screen
 }
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn()
   server.calls.length = 0
   server.refuses = null
+  server.faces = { accounts: {}, people: {}, recent: [] }
   resetSaving()
 })
 
@@ -72,13 +78,36 @@ describe('the save accounts on Shared', () => {
     await waitFor(() => expect(server.calls).toHaveLength(1))
     expect(container).toBeEmptyDOMElement()
     unmount()
+    resetSaving()
     set({ manage: true })
-    const sheet = await open()
-    expect(sheet.getByRole('button', { name: 'Add an account' })).toBeVisible()
-    expect(sheet.queryByText('Who can save')).toBeNull()
+    render(<CaptureLink />)
+    expect(await screen.findByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/saving')
   })
 
-  it('says how many wait, and allows or ignores them', async () => {
+  it('links an admin to the page and tells a member who to ask', async () => {
+    set({ accounts: [ONE], asking: [{ handle: 'guest', name: '' }] })
+    const { unmount } = render(<CaptureLink />)
+    expect(await screen.findByRole('link', { name: '1 waiting' })).toHaveAttribute(
+      'href',
+      '/saving',
+    )
+    unmount()
+    resetSaving()
+    set({ manage: false, accounts: [ONE] })
+    render(<CaptureLink />)
+    expect(await screen.findByText(/Ask an admin to add you\./)).toBeVisible()
+    expect(screen.queryByRole('link', { name: /Manage|Set up/ })).toBeNull()
+  })
+})
+
+describe('the Save by DM page', () => {
+  it('starts with the accounts alone', async () => {
+    set({})
+    const page = await open()
+    expect(page.queryByText('Trusted senders')).toBeNull()
+  })
+
+  it('allows who waits', async () => {
     set({
       accounts: [ONE],
       asking: [
@@ -87,13 +116,63 @@ describe('the save accounts on Shared', () => {
       ],
     })
     const sheet = await open()
-    expect(screen.getByRole('button', { name: '2 waiting' })).toBeInTheDocument()
     set({ accounts: [ONE], people: [{ handle: 'ana.cooks', name: 'Ana' }] })
     fireEvent.click(sheet.getByRole('button', { name: 'Allow @ana.cooks' }))
     expect(await sheet.findByRole('button', { name: 'Remove @ana.cooks' })).toBeVisible()
     expect(changes()).toEqual([
       { call: 'PUT /brands/casa/saving/people/ana.cooks', body: undefined },
     ])
+  })
+
+  it('limits a person to some brands of the company, and never to none', async () => {
+    const ana = { handle: 'ana.cooks', name: 'Ana', brands: null as string[] | null }
+    set({ accounts: [ONE], people: [ana] })
+    const page = await open()
+    const pill = page.getByRole('button', { name: 'Brands @ana.cooks can save to: All brands' })
+    expect(page.queryByRole('group')).toBeNull()
+    fireEvent.click(pill)
+    const group = within(page.getByRole('group', { name: 'Brands @ana.cooks can save to' }))
+    expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All brands',
+      'Casa Vostra',
+      'Osteria',
+    ])
+    set({ accounts: [ONE], people: [{ ...ana, brands: ['osteria'] }] })
+    fireEvent.click(group.getByRole('button', { name: 'Osteria' }))
+    await waitFor(() =>
+      expect(group.getByRole('button', { name: 'Osteria' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    const call = 'PUT /brands/casa/saving/people/ana.cooks'
+    expect(changes()).toEqual([{ call, body: { brands: ['osteria'] } }])
+    // The last one stays on.
+    fireEvent.click(group.getByRole('button', { name: 'Osteria' }))
+    expect(changes()).toHaveLength(1)
+    fireEvent.click(group.getByRole('button', { name: 'All brands' }))
+    await waitFor(() => expect(changes().at(-1)).toEqual({ call, body: { brands: null } }))
+  })
+
+  it('offers who messaged the account to pick from, with their pictures', async () => {
+    const picture = 'https://scontent.cdninstagram.com/ana.jpg'
+    server.faces = {
+      accounts: {},
+      people: {},
+      recent: [{ handle: 'ana.cooks', name: 'Ana Lee', picture }],
+    }
+    set({ accounts: [ONE] })
+    const page = await open()
+    const field = page.getByLabelText('Instagram username')
+    await waitFor(() => {
+      fireEvent.focus(field)
+      fireEvent.change(field, { target: { value: 'an' } })
+      expect(page.getByRole('option', { name: /Ana Lee/ })).toBeVisible()
+    })
+    const option = page.getByRole('option', { name: /Ana Lee/ })
+    expect(option.querySelector('img')?.getAttribute('src')).toContain('ana.jpg')
+    fireEvent.click(option)
+    await waitFor(() => expect(changes()[0]?.call).toBe('PUT /brands/casa/saving/people/ana.cooks'))
   })
 
   it('adds a person by username or profile link, and refuses what is neither', async () => {
@@ -143,12 +222,17 @@ describe('the save accounts on Shared', () => {
     expect(changes().map((c) => c.call)).toEqual(['DELETE /brands/casa/saving/accounts/178'])
   })
 
-  it('offers a member the people but no account control, and says when one stopped', async () => {
-    set({ manage: false, accounts: [{ ...ONE, dead: true }] })
-    const sheet = await open()
-    expect(sheet.getByText('Stopped working')).toBeVisible()
-    expect(sheet.queryByRole('button', { name: /Connect again|Add an account/ })).toBeNull()
-    expect(sheet.queryByRole('button', { name: 'Remove @mission.saves' })).toBeNull()
-    expect(sheet.getByLabelText('Instagram username')).toBeVisible()
+  it('says when an account stopped working', async () => {
+    set({ accounts: [{ ...ONE, dead: true }] })
+    const page = await open()
+    expect(page.getByText('Stopped working')).toBeVisible()
+    expect(page.getByRole('button', { name: 'Connect again' })).toBeVisible()
+  })
+
+  it('gives a member no control', async () => {
+    set({ manage: false, accounts: [ONE] })
+    render(<SavingPage />)
+    await waitFor(() => expect(server.calls).toHaveLength(1))
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

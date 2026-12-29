@@ -46,6 +46,8 @@ export interface MetaPage {
   token: string
   igUserId: string | null
   igUsername: string | null
+  /** Its profile picture, on Meta's media host, for a picker. */
+  igPicture?: string | null
 }
 
 /**
@@ -182,10 +184,14 @@ export function metaApp(config: MetaConfig) {
           id: string
           name: string
           access_token?: string
-          instagram_business_account?: { id: string; username?: string }
+          instagram_business_account?: {
+            id: string
+            username?: string
+            profile_picture_url?: string
+          }
         }[]
       }>('/me/accounts', {
-        fields: 'id,name,access_token,instagram_business_account{id,username}',
+        fields: 'id,name,access_token,instagram_business_account{id,username,profile_picture_url}',
         limit: '100',
         access_token: long.access_token,
       })
@@ -212,6 +218,7 @@ export function metaApp(config: MetaConfig) {
                 token: p.access_token,
                 igUserId: p.instagram_business_account?.id ?? null,
                 igUsername: p.instagram_business_account?.username ?? null,
+                igPicture: p.instagram_business_account?.profile_picture_url ?? null,
               },
             ]
           : [],

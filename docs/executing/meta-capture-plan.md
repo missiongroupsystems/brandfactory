@@ -1,7 +1,7 @@
 # Instagram capture to Ideation, and the Meta Inbox, for the demo
 
 > **2.107.0 replaces the capture settings below.** `META_CAPTURE_BRAND` and `META_CAPTURE_SENDERS`
-> are gone: each company adds its save accounts, and who may use them, on the Ideas page. See
+> are gone: each company adds its save accounts, and who may use them, on the Save by DM page. See
 > `docs/completions/save-accounts-phases-1-to-1.md`.
 
 Plan of 18 Nov 2026. Two flows on two accounts:

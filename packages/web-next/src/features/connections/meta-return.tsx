@@ -7,7 +7,7 @@ import * as React from 'react'
 import { CONTACT } from '@/components/legal'
 import type { BrandId } from '@/data/brands'
 import { usePickBrand } from '@/features/all-brands/hooks'
-import { openSavingNext } from '@/features/ideate/capture'
+import { Face } from '@/features/ideate/face'
 
 import { finishMeta, type MetaPage, pickPage, pickSaving } from './make'
 
@@ -52,13 +52,12 @@ export function MetaReturn({
     (got: Found, pageId: string) => {
       setPicking(true)
       if (got.saves) {
-        // A save account of the brand's company: back to Ideas, where who may save is set.
+        // A save account of the brand's company: back to its page, where the trusted senders are.
         pickSaving(got.choice, pageId).then(({ saves, webhooks, missing }) => {
           setBrandId(got.brandId)
           if (missing.length > 0) setError(notGiven(missing))
           else if (webhooks) {
-            openSavingNext()
-            router.replace('/ideate')
+            router.replace('/saving')
           } else {
             setError(
               `@${saves} is added, but posts shared to it will not save yet. Write to ${CONTACT} to turn it on.`,
@@ -106,10 +105,10 @@ export function MetaReturn({
             </p>
           ))}
           <Link
-            href={saves ? '/ideate' : '/brand/connections'}
+            href={saves ? '/saving' : '/brand/connections'}
             className="text-[13px] font-medium underline"
           >
-            {saves ? 'Back to Ideas' : 'Back to Connections'}
+            {saves ? 'Back to Save by DM' : 'Back to Connections'}
           </Link>
         </>
       ) : found && !picking ? (
@@ -123,17 +122,20 @@ export function MetaReturn({
                 <button
                   type="button"
                   onClick={() => pick(found, p.id)}
-                  className="flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left hover:bg-surface"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface"
                 >
-                  <span className="text-[14.5px] font-medium">
-                    {saves && p.igUsername ? `@${p.igUsername}` : p.name}
-                  </span>
-                  <span className="text-[12.5px] text-ink-4">
-                    {saves
-                      ? p.name
-                      : p.igUsername
-                        ? `Instagram @${p.igUsername}`
-                        : 'No Instagram account'}
+                  {saves && <Face handle={p.igUsername ?? p.name} src={p.picture ?? undefined} />}
+                  <span className="flex min-w-0 flex-col items-start gap-0.5">
+                    <span className="max-w-full truncate text-[14.5px] font-medium">
+                      {saves && p.igUsername ? `@${p.igUsername}` : p.name}
+                    </span>
+                    <span className="max-w-full truncate text-[12.5px] text-ink-4">
+                      {saves
+                        ? p.name
+                        : p.igUsername
+                          ? `Instagram @${p.igUsername}`
+                          : 'No Instagram account'}
+                    </span>
                   </span>
                 </button>
               </li>

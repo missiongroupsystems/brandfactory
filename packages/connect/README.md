@@ -48,7 +48,7 @@ described below; it is not deployed.
   `META_APP_SECRET`, `META_CONFIG_ID` (the Facebook Login for Business configuration) and
   `META_REDIRECT_URL` (the web app's `/connect/meta`), all four or none, turn on Facebook's
   sign-in for each brand's Page and Instagram account. Each company adds its own save accounts
-  (Instagram accounts that take shared posts) on the Ideas page (`save-routes.ts`,
+  (Instagram accounts that take shared posts) on the Save by DM page (`save-routes.ts`,
   `meta-capture.ts`); no variable names one. `META_POLL_DMS=off` stops the DM read every 30 seconds (`meta-poll.ts`), which stands in
   while Meta sends no webhooks. `TAGS_OPENROUTER_API_KEY` turns on the creator tags job
   (`creator-tags.ts`): every five minutes it tags up to five creators with an OpenRouter model,

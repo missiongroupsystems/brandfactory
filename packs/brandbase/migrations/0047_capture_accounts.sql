@@ -25,11 +25,13 @@ CREATE INDEX capture_accounts_org ON brandbase.capture_accounts (org_id);
 -- Who may save, by Instagram username, for every save account of the company. A row that is not
 -- allowed is someone who shared a post to a save account and waits for a yes, or, with ignored_at, someone
 -- the team ignored or took off (both kept 30 days after their last share).
+-- `brands`: the only brands they may save to; null for every brand, one added later included.
 CREATE TABLE brandbase.capture_people (
   org_id text NOT NULL REFERENCES brandbase.organizations (id) ON DELETE CASCADE,
   handle text NOT NULL CHECK (handle ~ '^[a-z0-9._]{1,30}$'),
   name text NOT NULL DEFAULT '',
   allowed boolean NOT NULL,
+  brands text[] CHECK (cardinality(brands) > 0),
   added_by text,
   ignored_at timestamp with time zone,
   at timestamp with time zone NOT NULL DEFAULT now(),
@@ -41,7 +43,8 @@ CREATE TABLE brandbase.capture_people (
 ALTER TABLE brandbase.captures ADD COLUMN title text NOT NULL DEFAULT '';
 
 -- The walls, each asked once per statement: a member reads their company's; its owners and admins
--- alone add, change or remove an account; any member says who may save.
+-- alone add, change or remove an account, and say who may save (`capture.manage` on the moves: the
+-- webhook's agent, a member, writes who asked).
 ALTER TABLE brandbase.capture_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE brandbase.capture_accounts FORCE ROW LEVEL SECURITY;
 CREATE POLICY reach ON brandbase.capture_accounts FOR SELECT

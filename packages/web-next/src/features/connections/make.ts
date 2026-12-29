@@ -104,6 +104,8 @@ export interface MetaPage {
   id: string
   name: string
   igUsername: string | null
+  /** The Instagram account's picture, for a save account's picker. */
+  picture?: string | null
 }
 
 /** The code from Facebook's redirect: the person's Pages, and the sealed choice to pick from. */

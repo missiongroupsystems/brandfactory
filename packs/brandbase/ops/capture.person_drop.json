@@ -17,8 +17,8 @@
     }
   },
   "secret": ["handle"],
-  "before": ["brand.reachable"],
+  "before": ["brand.reachable", "capture.manage"],
   "internal": true,
   "returns": "one",
-  "sql": "with d as (update brandbase.capture_people p set allowed = false, ignored_at = :now::timestamptz, at = :now::timestamptz where p.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) and p.handle = :handle returning 1) select jsonb_build_object('dropped', (select count(*) from d)) as result"
+  "sql": "with d as (update brandbase.capture_people p set allowed = false, brands = null, ignored_at = :now::timestamptz, at = :now::timestamptz where p.org_id = (select b.org_id from brandbase.brands b where b.id = :brand) and p.handle = :handle returning 1) select jsonb_build_object('dropped', (select count(*) from d)) as result"
 }

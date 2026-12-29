@@ -81,6 +81,26 @@ function fakes() {
         ? Response.json(person)
         : Response.json({ error: { message: 'no', code: 100 } }, { status: 400 })
     }
+    if (params.fields === 'name,profile_pic') {
+      const person = state.people[path.slice(1)] as { name?: string } | undefined
+      return Response.json({
+        name: person?.name,
+        profile_pic: `https://scontent.cdninstagram.com${path}.jpg`,
+      })
+    }
+    if (params.fields === 'profile_picture_url') {
+      return Response.json({ profile_picture_url: 'https://scontent.cdninstagram.com/own.jpg' })
+    }
+    const asked = /^business_discovery\.username\((.+)\)/.exec(params.fields ?? '')?.[1]
+    if (asked) {
+      return asked.includes('creator')
+        ? Response.json({
+            business_discovery: {
+              profile_picture_url: `https://scontent.cdninstagram.com/${asked}.jpg`,
+            },
+          })
+        : Response.json({ error: { message: 'no', code: 110 } }, { status: 400 })
+    }
     if (params.fields?.startsWith('shares')) return Response.json(state.message)
     if (params.fields === 'permalink') {
       return state.permalink
@@ -260,27 +280,72 @@ describe('Instagram capture', () => {
     expect((await read()).data).toEqual({
       manage: true,
       accounts: [{ id: IG, username: 'mission.saves', brand: null, dead: false }],
-      people: [{ handle: 'ana.cooks', name: '' }],
+      people: [{ handle: 'ana.cooks', name: '', brands: null }],
       asking: [{ handle: 'guest', name: 'Guest' }],
     })
-    expect((await read('member')).data).toMatchObject({ manage: false })
+    expect((await read('member')).data).toMatchObject({ manage: false, people: [], asking: [] })
     await addPrincipal(t.db, 'b-owner')
     await setLoadout(t.db, 'b-owner', 'brandbase', ['capture.settings'])
     expect((await read('b-owner')).status).toBe(404)
   })
 
-  it('lets any member say who may save, and only an owner or admin change an account', async () => {
+  it('gives pictures of its accounts, of who wrote to them and of creators, to an admin alone', async () => {
+    const t = await setUp({ people: ['ana.cooks', 'chef.creator', 'private.person'] })
+    t.state.conversations = [
+      {
+        participants: {
+          data: [
+            { id: IG, username: 'mission.saves' },
+            { id: SENDER, username: 'Ana.Cooks' },
+          ],
+        },
+      },
+      { participants: { data: [{ id: '7001', username: 'guest' }] } },
+    ]
+    t.state.people['7001'] = { name: 'Guest', username: 'guest' }
+    const read = async (token?: string) =>
+      (await t.request('GET', '/brands/osteria/saving/faces', token)).data
+    expect(await read()).toEqual({
+      accounts: { [IG]: 'https://scontent.cdninstagram.com/own.jpg' },
+      people: {
+        'ana.cooks': `https://scontent.cdninstagram.com/${SENDER}.jpg`,
+        'chef.creator': 'https://scontent.cdninstagram.com/chef.creator.jpg',
+      },
+      recent: [
+        {
+          handle: 'ana.cooks',
+          name: 'Ana Lee',
+          picture: `https://scontent.cdninstagram.com/${SENDER}.jpg`,
+        },
+        { handle: 'guest', name: 'Guest', picture: 'https://scontent.cdninstagram.com/7001.jpg' },
+      ],
+    })
+    // Kept for some hours: Meta is not asked again.
+    const calls = t.graph.length
+    await read()
+    expect(t.graph).toHaveLength(calls)
+    expect(await read('member')).toEqual({ accounts: {}, people: {}, recent: [] })
+  })
+
+  it('lets an owner or admin alone say who may save, to which brands, and change an account', async () => {
     const t = await setUp({ people: [] })
     const people = '/brands/casa/saving/people/'
-    expect((await t.request('PUT', `${people}@Ana.Cooks`, 'member')).data).toEqual({
-      handle: 'ana.cooks',
-    })
-    expect((await t.request('PUT', `${people}not%20a%20name`, 'member')).status).toBe(400)
+    expect((await t.request('PUT', `${people}ana.cooks`, 'member')).status).toBe(403)
+    expect((await t.request('PUT', `${people}@Ana.Cooks`)).data).toEqual({ handle: 'ana.cooks' })
+    expect((await t.request('PUT', `${people}not%20a%20name`)).status).toBe(400)
     await t.deliver(share('mid-1'))
     expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
-    await t.request('DELETE', `${people}ana.cooks`, 'member')
+    // Limited to one brand, it saves there at once.
+    const only = { brands: ['osteria'] }
+    expect((await t.request('PUT', `${people}ana.cooks`, 'member', only)).status).toBe(403)
+    expect((await t.request('PUT', `${people}ana.cooks`, 'owner', only)).data).toMatchObject(only)
+    await t.deliver(share('mid-3'))
+    expect(dms(t.graph).at(-1)!.text).toBe(SAY.saved('Osteria'))
+    expect((await t.request('DELETE', `${people}ana.cooks`, 'member')).status).toBe(403)
+    await t.request('DELETE', `${people}ana.cooks`)
+    const before = dms(t.graph).length
     await t.deliver(share('mid-2'))
-    expect(dms(t.graph)).toHaveLength(1)
+    expect(dms(t.graph)).toHaveLength(before)
     const account = `/brands/casa/saving/accounts/${IG}`
     for (const [method, body] of [
       ['PUT', { brand: 'casa' }],

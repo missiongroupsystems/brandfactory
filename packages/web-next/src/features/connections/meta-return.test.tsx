@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { peekSavingNext, resetSaving } from '@/features/ideate/capture'
+import { resetSaving } from '@/features/ideate/capture'
 import type * as Remote from '@/lib/remote'
 
 import { MetaReturn } from './meta-return'
@@ -111,7 +111,7 @@ describe('the page Facebook returns to', () => {
     expect(screen.getByRole('link', { name: 'Back to Connections' })).toBeInTheDocument()
   })
 
-  it('adds a save account and opens Ideas on its settings, with nothing linked to the brand', async () => {
+  it('adds a save account and opens Save by DM, with nothing linked to the brand', async () => {
     pages.saves = true
     pages.list = [
       { id: '1001', name: 'Mission Saves', igUsername: 'mission.saves' },
@@ -120,8 +120,7 @@ describe('the page Facebook returns to', () => {
     render(<MetaReturn code="c" state="s" declined={null} />)
     expect(await screen.findByText('Which account takes shared posts?')).toBeInTheDocument()
     fireEvent.click(screen.getByText('@mission.saves'))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/ideate'))
-    expect(peekSavingNext()).toBe(true)
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/saving'))
     expect(requests.map((r) => r.call)).toEqual(['POST /meta/callback', 'POST /meta/select'])
   })
 
@@ -140,7 +139,10 @@ describe('the page Facebook returns to', () => {
     pages.list = [{ id: '1001', name: 'Mission Saves', igUsername: 'mission.saves' }]
     render(<MetaReturn code="c" state="s" declined={null} />)
     expect(await screen.findByText(/@mission.saves is added, but/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Ideas' })).toHaveAttribute('href', '/ideate')
+    expect(screen.getByRole('link', { name: 'Back to Save by DM' })).toHaveAttribute(
+      'href',
+      '/saving',
+    )
     expect(replace).not.toHaveBeenCalled()
   })
 

@@ -498,7 +498,7 @@ const ACCOUNT_ROUTES: Array<[method: string, path: RegExp]> = [
   ['GET', /^\/brands\/[^/]+\/posts\/[^/]+\/collaborators$/],
   ['GET', /^\/brands\/[^/]+\/instagram\/accounts\/[^/]+$/],
   // Saving by DM: the company's save accounts, and who may save.
-  ['GET', /^\/brands\/[^/]+\/saving$/],
+  ['GET', /^\/brands\/[^/]+\/saving(\/faces)?$/],
   ['POST', /^\/brands\/[^/]+\/saving\/connect$/],
   ['PUT', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
   ['DELETE', /^\/brands\/[^/]+\/saving\/(accounts|people)\/[^/]+$/],
