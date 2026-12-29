@@ -436,7 +436,7 @@ function PostCard({
         className={`relative w-full overflow-hidden rounded-[14px] bg-tile ${!pictured ? 'aspect-[3/2]' : story ? 'aspect-[3/4]' : 'aspect-[4/5]'}`}
       >
         <span className="absolute inset-0 transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover/post:scale-[1.03]">
-          <Cover post={post} sizes="260px" tall={pictured} />
+          <Cover post={post} sizes="260px" tall={pictured} lit={beside.length <= LEAD} />
         </span>
         {a && (
           <span

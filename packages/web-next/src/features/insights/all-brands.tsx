@@ -1,7 +1,8 @@
 'use client'
 
+import * as React from 'react'
+
 import { BrandMark } from '@/components/brand-mark'
-import { LoadingDots } from '@/components/loading-dots'
 import { usePhone } from '@/components/use-phone'
 import { usePickBrand } from '@/features/all-brands/hooks'
 import { BrandScope, useBrand } from '@/features/schedule/posts-store'
@@ -10,12 +11,16 @@ import { todayDate } from '@/lib/dates'
 
 import type { InsightsView } from './address'
 import { boardOf, stand, usualFor, type Gauge, type GaugeId } from './board'
+import { BestBones, Bone, PhoneBestBones } from './bones'
 import { Bar, BestPosts, CARD, HEAD, Mark, leftWords } from './cards'
 import type { Loaded } from './insights-store'
 import type { InsightPost } from './model'
 import { radioKeys } from './parts'
 import type { Span } from './periods'
 import { ANSWER, AgainstDates, GaugeChoice, PhoneBest, type Against } from './phone'
+
+/** How long the brands are waited for together; one slower than that comes in by itself. */
+const TOGETHER_MS = 5_000
 
 /** Every brand against its own average, the best first, and the best posts of them all. */
 export function AllBrands({
@@ -41,14 +46,26 @@ export function AllBrands({
   const { brands } = useBrand()
   const pick = usePickBrand()
   const phone = usePhone()
+  // The brands come in together: one by one, the rows would change places under the reader and
+  // the title would count only those here so far.
+  const here = brands.every((b) => got[b.id]!.list || got[b.id]!.failed)
+  const asked = `${period.from} ${period.to} ${versus?.from} ${versus?.to}`
+  const [late, setLate] = React.useState<string>()
+  React.useEffect(() => {
+    if (here) return
+    const wait = window.setTimeout(() => setLate(asked), TOGETHER_MS)
+    return () => window.clearTimeout(wait)
+  }, [here, asked])
+  const waiting = !here && late !== asked
   const boards = brands.map((brand) => {
     const mine = got[brand.id]!
     return {
       brand,
-      failed: mine.failed,
+      failed: !waiting && mine.failed,
       board:
-        mine.list &&
-        boardOf(mine.list, { by: view.by, period, versus, show: view.show, tag: null }),
+        waiting || !mine.list
+          ? undefined
+          : boardOf(mine.list, { by: view.by, period, versus, show: view.show, tag: null }),
     }
   })
   const every = boards.flatMap((b) => b.board?.posts ?? [])
@@ -89,16 +106,26 @@ export function AllBrands({
     .filter((b) => b.board && b.board.left.length > 0)
     .map((b) => `${b.brand.name}: ${leftWords(b.board!, today)}`)
   return (
-    <div className="flex flex-col gap-4 max-md:gap-3">
+    <div aria-busy={!here} className="flex flex-col gap-4 max-md:gap-3">
       <section
         aria-label="Brands against their average"
         className={phone ? 'flex flex-col gap-1' : `${CARD} flex flex-col gap-5`}
       >
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 max-md:gap-y-0.5">
           <h2 className={phone ? ANSWER : HEAD}>
-            {known.length > 0
-              ? `${up} of ${known.length} brands ${up === 1 ? 'is' : 'are'} doing better than average`
-              : 'Brands'}
+            {waiting ? (
+              <span className="bb-wait block">
+                <span className="sr-only">Brands</span>
+                <span className="bb-shine flex h-[26px] flex-col justify-center gap-1.5 max-md:h-[52px]">
+                  <Bone className="h-5 w-[300px] rounded-full max-md:w-[240px]" />
+                  <Bone className="h-5 w-[190px] rounded-full md:hidden" />
+                </span>
+              </span>
+            ) : known.length > 0 ? (
+              `${up} of ${known.length} brands ${up === 1 ? 'is' : 'are'} doing better than average`
+            ) : (
+              'Brands'
+            )}
           </h2>
           {phone ? (
             <GaugeChoice gauges={gauges} gauge={gauge} onGauge={onBy} />
@@ -156,9 +183,11 @@ export function AllBrands({
                         )}
                       </span>
                     </>
+                  ) : !failed ? (
+                    <RowBones name={brand.name} />
                   ) : (
                     <span className="col-start-3 justify-self-end text-[13px] text-ink-4 max-md:col-start-2">
-                      {failed ? 'Did not load' : <LoadingDots label={`Loading ${brand.name}`} />}
+                      Did not load
                     </span>
                   )}
                 </button>
@@ -169,6 +198,11 @@ export function AllBrands({
         {phone && <AgainstDates {...dates} />}
         {left.length > 0 && <p className="text-[12.5px] text-ink-3">{left.join(' ')}</p>}
       </section>
+      {waiting && (
+        <div aria-hidden="true" className={`bb-wait ${phone ? '' : CARD}`}>
+          {phone ? <PhoneBestBones /> : <BestBones story={view.show === 'stories'} />}
+        </div>
+      )}
       {every.length > 0 &&
         (phone ? (
           <PhoneBest {...best} />
@@ -178,5 +212,24 @@ export function AllBrands({
           </div>
         ))}
     </div>
+  )
+}
+
+/** A brand's bar and its number, on their way: whose they are is known already. */
+function RowBones({ name }: { name: string }) {
+  return (
+    <span
+      role="status"
+      aria-label={`Loading ${name}`}
+      className="bb-wait col-span-2 max-md:col-span-1"
+    >
+      <span className="bb-shine grid grid-cols-[minmax(0,1fr)_130px] items-center gap-6 max-md:block">
+        <Bone className="h-3.5 rounded-r-[4px] max-md:hidden" />
+        <span className="flex h-[43px] flex-col items-end justify-center gap-2.5">
+          <Bone className="h-4 w-14 rounded-full" />
+          <Bone className="h-2.5 w-[84px] rounded-full" />
+        </span>
+      </span>
+    </span>
   )
 }

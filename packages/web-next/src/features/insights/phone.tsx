@@ -712,7 +712,7 @@ export function PhoneBest({
                   className={`bb-give relative block w-full overflow-hidden rounded-[26px] bg-tile text-left ${few.some((x) => x.cover) ? 'aspect-[10/9]' : 'aspect-[16/10]'}`}
                 >
                   <span data-lag={p.cover ? '' : undefined} className="absolute inset-0">
-                    <Cover post={p} sizes="90vw" tall={few.some((x) => x.cover)} />
+                    <Cover post={p} sizes="90vw" tall={few.some((x) => x.cover)} lit />
                   </span>
                   <span className="bg-page absolute inset-x-2.5 bottom-2.5 rounded-[18px] px-4 py-2.5">
                     {words(p, 'text-[24px]')}

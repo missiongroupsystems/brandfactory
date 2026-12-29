@@ -85,7 +85,7 @@ drops the prefix, so each brand's Food is one tag. No BrandWatch data goes in th
 is public.
 
 It went live on 28 December 2026 for the eight brands BrandBase has: 8,208 posts, stories and videos,
-4,620 pictures and the accounts' figures by day. Two in five have no picture, as BrandWatch keeps
+4,620 pictures and the accounts' figures by day. Mission Group and Gaudí Room followed on 28 and 29 December (347 posts and stories, 203 pictures). Two in five have no picture, as BrandWatch keeps
 none: a card then shows the post's first words, or the platform's mark.
 
 ## Phase 5 — a post left out
@@ -106,6 +106,16 @@ A review of the page with the real history (the owner's "adv visual review loop"
 - On a phone a count says what it counts ("869 reach"), a post with no rate shows its likes, and the
   panel over a picture is solid.
 - A card without a picture shows as many words as fit.
+
+## Phase 6 — while the numbers load
+
+Three dots stood on an empty page while a brand's numbers loaded, and on All brands the rows came one by
+one: they changed places, and the title counted only the brands here so far ("2 of 2 brands").
+`bones.tsx` now draws the same cards in grey, in the person's own order, with a light that passes over
+them. They have the size of the cards that follow, so nothing jumps, and hold no number or word that
+could be read as one. All brands shows its brands' names at once and brings their numbers in together;
+one slower than five seconds comes in by itself. Older dates of a brand already on the page still dim
+the cards that are there. With reduced motion the grey cards stand still.
 
 ## Owed
 
