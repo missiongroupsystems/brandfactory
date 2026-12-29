@@ -23,13 +23,15 @@ CREATE TABLE brandbase.capture_accounts (
 CREATE INDEX capture_accounts_org ON brandbase.capture_accounts (org_id);
 
 -- Who may save, by Instagram username, for every save account of the company. A row that is not
--- allowed is someone who shared a post to a save account and waits for a yes (kept 30 days).
+-- allowed is someone who shared a post to a save account and waits for a yes, or, with ignored_at, someone
+-- the team ignored or took off (both kept 30 days after their last share).
 CREATE TABLE brandbase.capture_people (
   org_id text NOT NULL REFERENCES brandbase.organizations (id) ON DELETE CASCADE,
   handle text NOT NULL CHECK (handle ~ '^[a-z0-9._]{1,30}$'),
   name text NOT NULL DEFAULT '',
   allowed boolean NOT NULL,
   added_by text,
+  ignored_at timestamp with time zone,
   at timestamp with time zone NOT NULL DEFAULT now(),
   PRIMARY KEY (org_id, handle)
 );

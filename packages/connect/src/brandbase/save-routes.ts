@@ -84,6 +84,51 @@ export async function addSaveAccount(
   return { username, webhooks }
 }
 
+/** What Facebook must give for shared posts to come and be answered. */
+export const SAVE_PERMISSIONS = new Set([
+  'pages_show_list',
+  'pages_manage_metadata',
+  'pages_messaging',
+  'instagram_basic',
+  'instagram_manage_messages',
+])
+
+/**
+ * A brand's sign-in renews the token of its company's save account on the same Instagram account.
+ * Never a reason the link fails: a refusal (another company's account, no right to it) changes
+ * nothing.
+ */
+export async function renewSaveAccount(
+  core: CoreDeps,
+  meta: MetaApp,
+  capture: MetaCapture,
+  who: { authorization: string | undefined },
+  brand: string,
+  page: { id: string; token: string; name: string } & {
+    igUserId: string | null
+    igUsername: string | null
+  },
+) {
+  const { igUserId } = page
+  try {
+    if (!igUserId || !(await capture.holds(igUserId))) return
+    const move = (op: string, input: Record<string, unknown>) =>
+      call(core, { authorization: who.authorization, pack: PACK, op, input, internal: true })
+    const { org } = (await move('capture.manage_check', { brand })) as { org: string }
+    await move('capture.account_add', {
+      brand,
+      accountId: igUserId,
+      username: page.igUsername ?? page.name,
+      pageId: page.id,
+      tokens: meta.sealToken(page.token, saveBound(org, igUserId)),
+    })
+    capture.revived(igUserId)
+    capture.refresh()
+  } catch (err) {
+    console.warn('meta: a save account was not renewed', brand, (err as Error).message)
+  }
+}
+
 /**
  * Saving by DM, for the Ideas page: the company's save accounts, who may save, and who asked.
  * Every read and write is one of the pack's internal moves run as the person: any member of the

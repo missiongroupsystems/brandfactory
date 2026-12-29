@@ -11,6 +11,9 @@ import { openSavingNext } from '@/features/ideate/capture'
 
 import { finishMeta, type MetaPage, pickPage, pickSaving } from './make'
 
+const notGiven = (missing: string[]) =>
+  `Facebook did not give brand base these permissions: ${missing.join(', ')}. Ask the Meta app admin to add them, then connect again.`
+
 type Found = { brandId: BrandId; choice: string; pages: MetaPage[]; saves?: boolean }
 
 /**
@@ -50,9 +53,10 @@ export function MetaReturn({
       setPicking(true)
       if (got.saves) {
         // A save account of the brand's company: back to Ideas, where who may save is set.
-        pickSaving(got.choice, pageId).then(({ saves, webhooks }) => {
+        pickSaving(got.choice, pageId).then(({ saves, webhooks, missing }) => {
           setBrandId(got.brandId)
-          if (webhooks) {
+          if (missing.length > 0) setError(notGiven(missing))
+          else if (webhooks) {
             openSavingNext()
             router.replace('/ideate')
           } else {
@@ -70,7 +74,7 @@ export function MetaReturn({
             `Facebook is connected, but Instagram is not: ${instagramRefused.replace(/\.$/, '')}.`,
           // A missing permission is the reason the comments and DMs do not come: say that one.
           missing.length > 0
-            ? `Facebook did not give brand base these permissions: ${missing.join(', ')}. Ask the Meta app admin to add them, then connect again.`
+            ? notGiven(missing)
             : webhooks === false &&
               `Facebook is connected and can post, but its comments and DMs will not reach the Inbox yet. Write to ${CONTACT} to turn them on.`,
         ].filter((n): n is string => Boolean(n))

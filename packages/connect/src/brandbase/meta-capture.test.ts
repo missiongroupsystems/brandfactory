@@ -414,6 +414,34 @@ describe('Instagram capture', () => {
     expect(casa.sort()).toEqual([idOf('mid-4'), idOf('mid-5')].sort())
   })
 
+  it('saves a listed person’s share whose name read failed at first', async () => {
+    const t = await setUp({ saves: 'only' })
+    const ana = t.state.people[SENDER]!
+    delete t.state.people[SENDER]
+    expect(await t.deliver(share('mid-1'))).toBe(500)
+    t.state.people[SENDER] = ana
+    expect(await t.deliver(share('mid-1'))).toBe(200)
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick])
+  })
+
+  it('asks again for the posts shared before one that did not save', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(share('mid-2', SENDER, 'ig_reel', 'https://example.com/none'))
+    expect(dms(t.graph).map((d) => d.text)).toEqual([SAY.pick, SAY.pick, SAY.failed, SAY.pick])
+    expect(dms(t.graph).at(-1)!.quick_replies![0]!.payload).toBe(`cap:${idOf('mid-1')}:casa`)
+  })
+
+  it('takes a deleted post back after its save account was removed', async () => {
+    const t = await setUp()
+    await t.deliver(share('mid-1'))
+    await t.deliver(tap('mid-tap', idOf('mid-1'), 'casa'))
+    expect(await t.pasted()).toHaveLength(1)
+    await t.request('DELETE', `/brands/casa/saving/accounts/${IG}`)
+    await t.deliver(dm('mid-1', '', SENDER, { is_deleted: true }))
+    expect(await t.pasted()).toEqual([])
+  })
+
   it('shows more than 13 brands in pages, by a tap or by its words', async () => {
     const t = await setUp()
     await t.db.query(
@@ -462,8 +490,11 @@ describe('Instagram capture', () => {
     const t = await setUp()
     t.state.people['7001'] = { name: 'Guest', username: 'guest' }
     await t.deliver(share('mid-x', '7001'))
-    // A profile Meta does not give is nobody the company lists.
-    await t.deliver(share('mid-y', '7002'))
+    // A profile Meta does not give may be someone listed: it sends the share again three times,
+    // then they are nobody the company lists.
+    const unnamed = share('mid-y', '7002')
+    for (let i = 0; i < 3; i++) expect(await t.deliver(unnamed)).toBe(500)
+    expect(await t.deliver(unnamed)).toBe(200)
     expect(dms(t.graph)).toEqual([])
     expect(t.media).toEqual([])
     expect((await t.inbox()).map((m) => m.id).sort()).toEqual([idOf('mid-x'), idOf('mid-y')].sort())

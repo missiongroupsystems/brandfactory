@@ -537,6 +537,11 @@ describe('Meta: connecting a brand’s Page and Instagram account', () => {
       )
       // The brand takes it back, and the save account goes: the brand still needs it.
       await select(false)
+      // Its sign-in renewed the save account's own copy of the token.
+      const [renewed] = await t.db.query<{ tokens: string }>(
+        'select tokens from brandbase.capture_accounts',
+      )
+      expect(renewed!.tokens).not.toBe(kept!.tokens)
       const id = kept!.account_id
       await t.call('DELETE', `/brands/casa/saving/accounts/${id}`, undefined, 'owner')
       expect(deletes()).toBe(0)

@@ -197,6 +197,8 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
    * one, and a tap read the second time no longer finds its question.
    */
   const taken = new Set<string>()
+  /** Shares whose sender's name did not read, and how often Meta was asked to send them again. */
+  const unnamed = new Map<string, number>()
   const remember = (mid: string) => {
     taken.add(mid)
     if (taken.size > 5000) taken.delete(taken.values().next().value!)
@@ -272,7 +274,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
   async function nameOf(acc: CaptureAccount, sender: string) {
     const key = `${acc.id}:${sender}`
     const had = names.get(key)
-    const ttl = had?.named ? NAME_TTL_MS : NO_NAME_TTL_MS
+    const ttl = had?.named?.username ? NAME_TTL_MS : NO_NAME_TTL_MS
     if (had && core.now().getTime() - had.at < ttl) return had.named
     const named = await readSenderName(meta!, acc.token, sender)
     if (names.size >= 2000) names.delete(names.keys().next().value!)
@@ -427,9 +429,9 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
   /**
    * Copies the shared media into our files, streamed (the server has 512 MB). Answers its stable
-   * address and its kind.
+   * address and its kind. `only` refuses another kind before anything is stored.
    */
-  async function copy(id: string, address: string) {
+  async function copy(id: string, address: string, only?: 'video') {
     const got = await readMedia(address)
     const drop = (why: string) => {
       void got.body?.cancel().catch(() => undefined)
@@ -439,6 +441,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     const mime = (got.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
     const kind = TYPES[mime]
     if (!kind) throw drop(`media is ${mime || 'of no type'}`)
+    if (only && kind !== only) throw drop(`media is ${mime}, not the ${only}`)
     const length = Number(got.headers.get('content-length') ?? NaN)
     if (length > maxBytes) throw drop('media too large')
     const made = (await asAgent('capture.file', { id, mime })) as {
@@ -522,13 +525,17 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       const { link, path, media } = await look(acc, mid, payloads)
       paths[path]++
       console.info('meta capture: post address', JSON.stringify(paths))
+      const reel = shares.some((s) => REELS.has(str(s.type))) || Boolean(link?.includes('/reel/'))
       let copied: { src: string; kind: 'video' | 'image' } | null = null
-      for (const address of media.slice(0, 3)) {
-        try {
-          copied = await copy(id, address)
-          break
-        } catch (err) {
-          console.error('meta capture: media not copied', (err as Error).message)
+      // A reel's message may hold its cover too: the video first, the cover when no video copies.
+      for (const only of reel ? (['video', undefined] as const) : [undefined]) {
+        for (const address of copied ? [] : media.slice(0, 3)) {
+          try {
+            copied = await copy(id, address, only)
+            break
+          } catch (err) {
+            console.error('meta capture: media not copied', (err as Error).message)
+          }
         }
       }
       if (!copied && !link) {
@@ -536,10 +543,14 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
         const wait = pending.get(`${acc.id}:${sender}`)
         if (wait) wait.ids = wait.ids.filter((i) => i !== id)
         await reply(acc, sender, SAY.failed)
+        // The posts shared just before it still need their brand, and its buttons were the last.
+        const left = wait?.ids.at(-1)
+        if (wait && left) {
+          await reply(acc, sender, SAY.pick, { id: left, choices: wait.choices, from: wait.from })
+        }
         return
       }
       // With no copy, the post is kept by its address: the tile opens it on Instagram.
-      const reel = shares.some((s) => REELS.has(str(s.type))) || Boolean(link?.includes('/reel/'))
       const saved = await save(id, sender, {
         src: copied?.src ?? null,
         kind: copied?.kind ?? (reel ? 'video' : 'image'),
@@ -614,6 +625,12 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     return named.length === 1 ? named[0]!.brand : null
   }
 
+  /** A message deleted on Instagram: what it saved goes too. */
+  const forget = (mid: string) =>
+    asAgent('capture.drop', { id: idOf(mid) }).catch((err: unknown) => {
+      if (!(err instanceof Refused && err.status < 500)) throw err
+    })
+
   /**
    * One message to a save account: true when it is the capture's, so the Inbox never keeps it.
    */
@@ -626,9 +643,7 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
 
     // A message deleted on Instagram takes its capture with it; the Inbox removes its own too.
     if (message.is_deleted === true) {
-      await asAgent('capture.drop', { id: idOf(mid) }).catch((err: unknown) => {
-        if (!(err instanceof Refused && err.status === 404)) throw err
-      })
+      await forget(mid)
       return false
     }
 
@@ -640,7 +655,18 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       const id = idOf(mid)
       const { allowed, claimed, choices } = await claim(acc, sender, id, named)
       // Someone the company does not list gets no answer: their share is a DM.
-      if (!allowed) return false
+      if (!allowed) {
+        // Nor does someone whose username did not read; but they may be on the list, so Meta
+        // sends it again, a few times, before they count as a stranger.
+        const tries = unnamed.get(mid) ?? 0
+        if (!named?.username && tries < 3) {
+          if (unnamed.size > 1000) unnamed.clear()
+          unnamed.set(mid, tries + 1)
+          names.delete(`${acc.id}:${sender}`)
+          throw new Error('a sharer’s username did not read')
+        }
+        return false
+      }
       // Claimed before: Meta sent it again, or the DM read found it too.
       if (claimed) afterShare(acc, sender, choices, named, id, mid, shares)
       return true
@@ -678,6 +704,13 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
       cached = null
     },
 
+    /** Whether an Instagram account is a save account, its token good or not. */
+    holds: async (id: string) => (await accounts()).has(id) || dead.has(id),
+
+    /** Whether a save account takes shared posts through a Page. */
+    usesPage: async (page: string) =>
+      [...(await accounts()).values()].some((a) => a.pageId === page),
+
     /** Whether Meta stopped taking a save account's token, so it must be added again. */
     isDead: (id: string) => dead.has(id),
     /** Added again: its token is new. */
@@ -695,13 +728,18 @@ export function metaCapture(core: CoreDeps, meta: MetaApp | undefined, opts: Cap
     /** The delivery without the capture's messages. Anything else is left as it is. */
     async route(delivery: MetaDelivery): Promise<MetaDelivery> {
       if (delivery.object !== 'instagram') return delivery
+      if (!opts.as || !meta) return delivery
       const all = await accounts()
-      if (all.size === 0) return delivery
       let count = 0
       const entry: Json[] = []
       for (const e of delivery.entry) {
         const acc = all.get(str(e.id))
         if (!acc) {
+          // A brand's own account that was a save account once: a delete still takes what it saved.
+          for (const m of Array.isArray(e.messaging) ? e.messaging : []) {
+            const message = obj(obj(m).message)
+            if (message.is_deleted === true && str(message.mid)) await forget(str(message.mid))
+          }
           entry.push(e)
           continue
         }

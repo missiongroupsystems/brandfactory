@@ -13,7 +13,7 @@ import {
 import { type MetaApp, MetaError, MetaReconnect } from './meta'
 import { type MetaCapture } from './meta-capture'
 import { type MetaHooks } from './meta-webhooks'
-import { addSaveAccount, pageUsed } from './save-routes'
+import { addSaveAccount, pageUsed, renewSaveAccount, SAVE_PERMISSIONS } from './save-routes'
 
 export function appOf(app: MetaApp | undefined): MetaApp {
   if (!app) throw new Refused(503, 'PLATFORM_OFF', 'Facebook and Instagram are not set up')
@@ -180,7 +180,14 @@ export function metaRoutes(
             ...page,
             igUserId,
           })
-          return c.json({ brandId: brand, saves: added.username, webhooks: added.webhooks })
+          // A Page can be told to send its messages with no leave to: those it needs are named.
+          const missing = (offered.missing ?? []).filter((p) => SAVE_PERMISSIONS.has(p))
+          return c.json({
+            brandId: brand,
+            saves: added.username,
+            webhooks: added.webhooks,
+            missing,
+          })
         }
         const oldPage = await readAccount(core, who(c), brand, 'facebook')
         const before = await readAccount(core, who(c), brand, 'instagram')
@@ -230,15 +237,20 @@ export function metaRoutes(
             } else refusal = err
           }
         }
-        // A save account may be this brand's own too now: what is not a save is its Inbox's.
+        // A save account may be this brand's own too now: what is not a save is its Inbox's. It
+        // keeps its own copy of the Page's token, so this sign-in renews that one too.
         capture.refresh()
+        if (page.igUserId) await renewSaveAccount(core, app, capture, who(c), brand, page)
         // Linked either way: without the webhooks only the inbox misses this Page.
         const keeps = await canKeepMessages(brand, page.id)
         let webhooks = keeps === 'yes'
         try {
           if (webhooks) await app.subscribe(page.id, page.token)
           // A Page subscribed before must stop too: what Meta delivers now would be lost.
-          else if (keeps === 'no') await app.unsubscribe(page.id, page.token)
+          // Another company's save account may still take shared posts through it.
+          else if (keeps === 'no' && !(await capture.usesPage(page.id))) {
+            await app.unsubscribe(page.id, page.token)
+          }
         } catch (err) {
           webhooks = false
           console.error('meta: the Page webhooks did not change', brand, (err as Error).message)

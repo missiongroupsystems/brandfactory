@@ -19,5 +19,5 @@
   "before": ["brand.reachable"],
   "internal": true,
   "returns": "one",
-  "sql": "insert into brandbase.capture_people as p (org_id, handle, allowed, added_by, at) values ((select b.org_id from brandbase.brands b where b.id = :brand), :handle, true, :actor, :now::timestamptz) on conflict (org_id, handle) do update set allowed = true, added_by = excluded.added_by, at = excluded.at returning jsonb_build_object('handle', p.handle) as result"
+  "sql": "insert into brandbase.capture_people as p (org_id, handle, allowed, added_by, at) values ((select b.org_id from brandbase.brands b where b.id = :brand), :handle, true, :actor, :now::timestamptz) on conflict (org_id, handle) do update set allowed = true, ignored_at = null, added_by = excluded.added_by, at = excluded.at returning jsonb_build_object('handle', p.handle) as result"
 }

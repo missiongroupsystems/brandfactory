@@ -526,6 +526,17 @@
           "expect": {}
         },
         {
+          "call": "capture.take",
+          "input": {
+            "account": "17841400000000001",
+            "sender": "5001",
+            "id": "meta-s2",
+            "handle": "ana.cooks",
+            "name": "Ana"
+          },
+          "expect": {}
+        },
+        {
           "call": "capture.account_drop",
           "input": {
             "brand": "osteria",
@@ -541,11 +552,12 @@
           }
         },
         {
-          "sql": "select (select count(*) from brandbase.capture_senders)::int + (select count(*) from brandbase.captures)::int as senders",
+          "sql": "select (select count(*) from brandbase.capture_senders)::int as senders, (select string_agg(id, ',') from brandbase.captures) as kept",
           "expect": {
             "rows": [
               {
-                "senders": 0
+                "senders": 0,
+                "kept": "meta-s1"
               }
             ]
           }
@@ -875,6 +887,19 @@
             "result": {
               "allowed": false,
               "choices": []
+            }
+          }
+        },
+        {
+          "call": "capture.settings",
+          "as": "member",
+          "input": {
+            "brand": "casa"
+          },
+          "expect": {
+            "result": {
+              "people": [],
+              "asking": []
             }
           }
         }
@@ -1419,6 +1444,36 @@
           "expect": {
             "status": 404,
             "code": "NOT_FOUND"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a Page is still used by a brand whose Instagram alone is linked through it",
+      "steps": [
+        {
+          "call": "capture.page_used",
+          "input": {
+            "page": "100000000000077"
+          },
+          "expect": {
+            "result": {
+              "used": false
+            }
+          }
+        },
+        {
+          "sql": "insert into brandbase.accounts (brand_id, platform, account_id, username, tokens, details, connected_by) values ('casa', 'instagram', '17841400000000077', 'casa', 'sealed', '{\"via\": \"meta\", \"pageId\": \"100000000000077\"}', 'owner')"
+        },
+        {
+          "call": "capture.page_used",
+          "input": {
+            "page": "100000000000077"
+          },
+          "expect": {
+            "result": {
+              "used": true
+            }
           }
         }
       ]
