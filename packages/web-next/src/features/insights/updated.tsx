@@ -19,7 +19,10 @@ const SAID: Record<Refreshed, string> = {
   failed: 'The refresh did not work. Try again.',
 }
 
-const takeFocus = (el: HTMLElement | null) => el?.focus({ preventScroll: true })
+/** Only where nothing has it: a post may be open by now. */
+const takeFocus = (el: HTMLElement | null) => {
+  if (document.activeElement === document.body) el?.focus({ preventScroll: true })
+}
 
 /** "today at 13:51", "28 Dec at 13:51", in the brand's own zone. */
 export function readAtLabel(at: string, zone: string, now = new Date()) {

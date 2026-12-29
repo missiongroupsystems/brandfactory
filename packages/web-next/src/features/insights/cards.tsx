@@ -431,7 +431,7 @@ export function SortBy({
       {order && (
         <Dropdown
           size="sm"
-          align="right"
+          align="left"
           label="Order"
           value={order}
           choices={[
