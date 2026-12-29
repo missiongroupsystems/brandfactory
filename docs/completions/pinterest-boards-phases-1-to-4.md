@@ -70,8 +70,10 @@ account holds one board per brand, most of them split into sections (up to ten).
   account with no sections costs no more reads. A failed read leaves the board without sections.
 - **web-next.** A chosen board with sections shows a second, quieter row: All, then each section.
   It is one brand's page only; All brands keeps one mixed board.
-- **Limit.** The sections split the pins the moodboard has read (the newest 250 across its boards),
-  so a section whose pins are all older does not show.
+- **Limit.** The sections split the pins the moodboard has read, so a section whose pins are all
+  older does not show. That was the newest 250 across the boards, and in production Petra, with four
+  boards, showed 6 of its 9 sections. Since 2.113.1 it is the newest 250 of each board, at the same
+  number of reads.
 
 ## Production steps (phase 1)
 

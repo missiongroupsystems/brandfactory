@@ -213,8 +213,8 @@ export function pinterestApp(config: PinterestConfig) {
       }))
     },
 
-    /** A board's newest pins, one page of `size`. Pins with no picture are left out. */
-    async pins(access: string, boardId: string, size: number) {
+    /** A board's newest pins, one page of 250 (the most Pinterest gives). Pins with no picture are left out. */
+    async pins(access: string, boardId: string) {
       const id = encodeURIComponent(boardId)
       const body = await get<{
         items: {
@@ -225,7 +225,7 @@ export function pinterestApp(config: PinterestConfig) {
           board_section_id?: string | null
           media?: { images?: Record<string, ImageSize> }
         }[]
-      }>(access, `/boards/${id}/pins?page_size=${size}`)
+      }>(access, `/boards/${id}/pins?page_size=250`)
       return body.items.flatMap((p): PinterestPin[] => {
         const images = p.media?.images ?? {}
         const image = images['600x'] ?? images['1200x'] ?? images['400x300']
